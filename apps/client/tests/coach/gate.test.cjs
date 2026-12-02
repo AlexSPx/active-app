@@ -38,14 +38,16 @@ test('development and release gates fail closed without evidence', () => {
 })
 
 
-test('disabled Expo config works without evidence; enabled and promoted configurations fail closed', () => {
+test('Expo local and development config work without external evidence while promotion requires it', () => {
   const config = (flags) => spawnSync(process.execPath, [require.resolve('expo/bin/cli'), 'config', '--json'], {
     cwd: root, encoding: 'utf8', env: { ...process.env, EXPO_PUBLIC_COACH_DEV: '', EXPO_PUBLIC_COACH_PROMOTE: '', COACH_EVIDENCE_ROOT: path.join(root, 'missing-evidence'), ...flags },
   })
   const disabled = config({})
   assert.equal(disabled.status, 0, disabled.stderr)
   assert.equal(JSON.parse(disabled.stdout).extra.coachAvailability, 'disabled')
-  assert.notEqual(config({ EXPO_PUBLIC_COACH_DEV: '1' }).status, 0)
+  const development = config({ EXPO_PUBLIC_COACH_DEV: '1' })
+  assert.equal(development.status, 0, development.stderr)
+  assert.equal(JSON.parse(development.stdout).extra.coachAvailability, 'development')
   assert.notEqual(config({ EXPO_PUBLIC_COACH_PROMOTE: '1' }).status, 0)
 })
 

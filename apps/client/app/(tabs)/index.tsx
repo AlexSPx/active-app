@@ -11,6 +11,7 @@ import { FlexibleRoutineView } from '../../features/training/components/Flexible
 import { WeeklyView } from '../../components/WeeklyView'
 import { TrainingWidgets } from '../../features/training/components/TrainingWidgets'
 import { useTrainingHomeController } from '../../features/training/hooks/useTrainingHomeController'
+import { progressionOnly } from '../../features/coach/runtime/modelManifest'
 import { isCoachAvailable } from '../../features/coach/availability'
 
 export default function HomeScreen() {
@@ -93,7 +94,9 @@ export default function HomeScreen() {
 
         {isCoachAvailable() && (
           <Link href="/coach" asChild>
-            <Button variant="secondary">Open local coach</Button>
+            <Button variant="secondary">
+              {progressionOnly ? 'Open progression review (dev)' : 'Open local coach'}
+            </Button>
           </Link>
         )}
         <TrainingWidgets />

@@ -1,5 +1,8 @@
 import type { CoachRuntimeSession } from './runtime/types'
 
+export const coachMaxOutputTokens = 1024
+export const coachTurnTimeoutMs = 120_000
+
 // A byte ceiling bounds transcript growth; exact tokenizer and template accounting requires native support.
 export function boundedCoachSession(session: CoachRuntimeSession, maxBytes = 12000) {
   let bytes = 0

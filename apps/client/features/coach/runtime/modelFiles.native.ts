@@ -2,13 +2,13 @@ import { sha256 } from '@noble/hashes/sha256'
 import { bytesToHex } from '@noble/hashes/utils'
 import { Directory, File, FileMode, Paths } from 'expo-file-system'
 import { Platform } from 'react-native'
-import type { CoachModelManifest } from './modelManifest'
+import { isCoachArtifactUrlAllowed, type CoachArtifactManifest } from './modelManifest'
 import type { VerifiedCoachArtifact } from './types'
 
 const directory = new Directory(Paths.document, 'coach-models')
 const active = new Set<string>()
 
-function verificationProof(file: File, model: CoachModelManifest): string | null {
+function verificationProof(file: File, model: CoachArtifactManifest): string | null {
   if (!file.exists) return null
   const size = file.size
   const modified = file.modificationTime
@@ -18,7 +18,7 @@ function verificationProof(file: File, model: CoachModelManifest): string | null
     : null
 }
 
-function verificationReceipt(model: CoachModelManifest): File {
+function verificationReceipt(model: CoachArtifactManifest): File {
   return new File(directory, `${model.sha256}.verified`)
 }
 
@@ -41,7 +41,7 @@ function saveReceipt(receipt: File, proof: string): void {
 function promote(
   partial: File,
   target: File,
-  model: CoachModelManifest,
+  model: CoachArtifactManifest,
   receipt: File,
   proof: string | null
 ): void {
@@ -49,12 +49,12 @@ function promote(
   if (proof && verificationProof(target, model) === proof) saveReceipt(receipt, proof)
 }
 
-function validManifest(model: CoachModelManifest): boolean {
+function validManifest(model: CoachArtifactManifest): boolean {
   return (
     /^[a-f0-9]{64}$/.test(model.sha256) &&
     Number.isSafeInteger(model.byteSize) &&
     model.byteSize > 0 &&
-    model.url.startsWith('https://')
+    isCoachArtifactUrlAllowed(model)
   )
 }
 
@@ -68,7 +68,7 @@ export type ModelFileResult =
 
 async function verify(
   file: File,
-  model: CoachModelManifest,
+  model: CoachArtifactManifest,
   signal?: AbortSignal,
   onProgress?: (bytes: number, total: number) => void,
   receipt?: File
@@ -114,12 +114,12 @@ async function verify(
   return { proof }
 }
 
-function artifact(file: File, model: CoachModelManifest): VerifiedCoachArtifact {
+function artifact(file: File, model: CoachArtifactManifest): VerifiedCoachArtifact {
   return { path: file.uri, sha256: model.sha256, byteSize: model.byteSize, verified: true }
 }
 
 export async function getVerifiedModel(
-  model: CoachModelManifest,
+  model: CoachArtifactManifest,
   signal?: AbortSignal,
   onProgress?: (bytes: number, total: number) => void
 ): Promise<ModelFileResult> {
@@ -178,7 +178,7 @@ export async function getVerifiedModel(
 }
 
 export async function downloadCoachModel(
-  model: CoachModelManifest,
+  model: CoachArtifactManifest,
   options: {
     signal?: AbortSignal
     onProgress?: (phase: 'download' | 'verify', bytes: number, total: number) => void
@@ -271,7 +271,7 @@ export async function downloadCoachModel(
   }
 }
 
-export function deleteCoachModel(model: CoachModelManifest): void {
+export function deleteCoachModel(model: CoachArtifactManifest): void {
   if (!validManifest(model)) throw new Error('Invalid model manifest.')
   if (active.has(model.sha256)) throw new Error('Model download is in progress.')
   const file = new File(directory, `${model.sha256}.gguf`)

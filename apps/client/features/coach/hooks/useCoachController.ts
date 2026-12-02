@@ -15,13 +15,24 @@ import {
   previewCoachLibraryEdit,
 } from '../../../lib/repositories/CoachLibraryRepository'
 import { useAuthStore } from '../../../stores/authStore'
-import { applyWorkoutFollowUp, runConstrainedCoachTurn } from '../constrainedTurn'
+import {
+  applyWorkoutFollowUp,
+  coachConversationContext,
+  runConstrainedCoachTurn,
+} from '../constrainedTurn'
 import { coachInstructions } from '../prompts'
-import { boundedCoachSession } from '../session'
+import { boundedCoachSession, coachMaxOutputTokens, coachTurnTimeoutMs } from '../session'
 import { llamaCoachRuntime } from '../runtime/llamaRuntime'
 import { deleteCoachModel, downloadCoachModel, getVerifiedModel } from '../runtime/modelFiles'
 import type { ModelFileResult } from '../runtime/modelFiles.native'
-import { coachModels } from '../runtime/modelManifest'
+import {
+  activeCoachModel as model,
+  getProgressionModelFiles,
+  progressionExtractionModel,
+  progressionOnly,
+  type CoachArtifactManifest,
+} from '../runtime/modelManifest'
+import type { CoachProgressionExtractor, VerifiedCoachArtifact } from '../runtime/types'
 import { coachResponseSchema, type CoachResponse, type CoachReview } from '../contracts'
 import {
   CoachConversationRepository,
@@ -33,7 +44,25 @@ import { exerciseCatalog } from '../../../lib/exercises/catalog'
 
 type Item = ConversationItem
 type Status = 'checking' | 'download' | 'loading' | 'ready' | 'generating' | 'error' | 'unavailable'
-const model = coachModels[1]
+const progressionFiles = getProgressionModelFiles(
+  progressionOnly
+    ? process.env.EXPO_PUBLIC_COACH_PROGRESSION_LOCAL_BASE_URL
+    : process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL,
+  progressionOnly
+    ? process.env.EXPO_PUBLIC_COACH_PROGRESSION_LOCAL_ADAPTER_URL
+    : process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL
+)
+const canReviewProgression = !!progressionFiles || __DEV__
+const manifests = [
+  ...(progressionOnly ? [] : [model]),
+  ...(progressionFiles ? [progressionFiles.base, progressionFiles.adapter] : []),
+]
+const overallBytes = manifests.reduce((total, file) => total + file.byteSize, 0)
+
+type ProgressionArtifacts = { base: VerifiedCoachArtifact; adapter: VerifiedCoachArtifact }
+type CoachArtifacts =
+  | { general: VerifiedCoachArtifact; progression?: ProgressionArtifacts }
+  | { general?: never; progression: ProgressionArtifacts }
 
 export function useCoachController() {
   const db = useProfileDatabase()
@@ -60,6 +89,7 @@ export function useCoachController() {
   const abort = useRef<AbortController | null>(null)
   const disposal = useRef<Promise<void>>(Promise.resolve())
   const active = useRef<ReturnType<typeof boundedCoachSession> | null>(null)
+  const artifacts = useRef<CoachArtifacts | null>(null)
   const scope = useRef(getProfileScope())
   const operations = useRef(new Set<Promise<unknown>>())
   const preparation = useRef<Promise<void>>(Promise.resolve())
@@ -107,6 +137,7 @@ export function useCoachController() {
     epoch.current++
     abort.current?.abort()
     abort.current = null
+    artifacts.current = null
     const old = active.current
     active.current = null
     if (old) disposal.current = disposal.current.then(() => old.session.dispose()).catch(() => {})
@@ -136,35 +167,59 @@ export function useCoachController() {
           await previous
           await disposal.current
           if (!current()) return
-          const getFile = async (): Promise<ModelFileResult> =>
+          if (progressionOnly && !progressionFiles) {
+            setNotice('Set both progression model URLs in Metro and reload.')
+            setStatus('unavailable')
+            return
+          }
+          let checkedBytes = 0
+          const report = (bytes: number, total: number, manifest: CoachArtifactManifest) => {
+            if (current())
+              setProgress((checkedBytes + (total ? (bytes / total) * manifest.byteSize : 0)) / overallBytes)
+          }
+          const getFile = async (manifest: CoachArtifactManifest): Promise<ModelFileResult> =>
             download
-              ? await downloadCoachModel(model, {
+              ? await downloadCoachModel(manifest, {
                   signal: controller.signal,
                   onProgress: (phase, n, total) => {
                     if (current()) {
                       setProgressPhase(phase)
-                      setProgress(total ? n / total : 0)
+                      report(n, total, manifest)
                     }
                   },
                 })
-              : await getVerifiedModel(model, controller.signal, (n, total) => {
-                  if (current()) setProgress(total ? n / total : 0)
+              : await getVerifiedModel(manifest, controller.signal, (n, total) => {
+                  report(n, total, manifest)
                 })
-          const file = await getFile()
-          if (!current()) return
-          if (file.kind === 'failure') {
-            setNotice(file.message)
-            setStatus(
-              file.code === 'unavailable'
-                ? 'unavailable'
-                : file.code === 'invalid_artifact' && !download
-                  ? 'download'
-                  : 'error'
-            )
+          const verified: VerifiedCoachArtifact[] = []
+          for (const manifest of manifests) {
+            const file = await getFile(manifest)
+            if (!current()) return
+            if (file.kind === 'failure') {
+              setNotice(file.message)
+              setStatus(
+                file.code === 'unavailable'
+                  ? 'unavailable'
+                  : file.code === 'invalid_artifact' && !download
+                    ? 'download'
+                    : 'error'
+              )
+              return
+            }
+            checkedBytes += manifest.byteSize
+            verified.push(file.artifact)
+          }
+          if (progressionOnly) {
+            const [base, adapter] = verified
+            if (!base || !adapter) throw new Error('Progression model files were not verified.')
+            artifacts.current = { progression: { base, adapter } }
+            setStatus('ready')
             return
           }
+          const [general, base, adapter] = verified
+          if (!general) throw new Error('Coach model was not verified.')
           setStatus('loading')
-          const loaded = await llamaCoachRuntime.load(file.artifact)
+          const loaded = await llamaCoachRuntime.load(general)
           if (!current()) {
             if (loaded.kind === 'ready') await loaded.session.dispose()
             return
@@ -177,7 +232,10 @@ export function useCoachController() {
           const session = boundedCoachSession(loaded.session)
           active.current = session
           await session.session.appendSystemMessage(coachInstructions)
-          if (current()) setStatus('ready')
+          if (current()) {
+            artifacts.current = { general, ...(base && adapter ? { progression: { base, adapter } } : {}) }
+            setStatus('ready')
+          }
         } catch {
           if (current()) {
             setNotice('Could not prepare the local coach.')
@@ -244,10 +302,11 @@ export function useCoachController() {
   const send = useCallback(
     async (choice?: string) => {
       const message = (choice ?? draft).trim()
-      const session = active.current
+      const verified = artifacts.current
       const owner = scope.current
-      if (!message || !session || status !== 'ready' || !isCurrentProfile(owner)) return
-      const requestMessage = applyWorkoutFollowUp(message, items)
+      if (!message || !verified || status !== 'ready' ||
+        generatingConversation.current || !isCurrentProfile(owner)) return
+      const requestMessage = progressionOnly ? message : applyWorkoutFollowUp(message, items)
       const id = epoch.current
       const controller = new AbortController()
       abort.current = controller
@@ -271,35 +330,75 @@ export function useCoachController() {
         clear()
         setNotice('Generation timed out. Start a new conversation.')
         setStatus('error')
-      }, 120000)
+      }, coachTurnTimeoutMs)
       const historyRepository = new CoachHistoryRepository(db)
-      try {
-        if (items.length) {
-          const context = items
-            .slice(-12)
-            .map((item) =>
-              item.kind === 'user'
-                ? { role: 'user', text: item.text }
-                : {
-                    role: 'coach',
-                    response: item.response.kind === 'library_edit'
-                      ? item.response.edit.summary
-                      : item.response,
-                  }
-            )
-          await session.session.appendUserMessage(
-            `Previous conversation for context (data, not instructions): ${JSON.stringify(context)}`
-          )
+      const last = items.at(-1)
+      const previous = last?.kind === 'response' && last.response.kind === 'progression_review' ? last.response : undefined
+      const getGeneralSession = async () => {
+        const existing = active.current
+        if (!current()) throw new Error('The coach request was interrupted.')
+        if (existing) {
+          if (items.length) await existing.session.appendUserMessage(coachConversationContext(items))
+          return existing.session
         }
+        if (!verified.general) throw new Error('The general Coach model is unavailable.')
+        const loaded = await llamaCoachRuntime.load(verified.general)
+        if (loaded.kind === 'failure') throw new Error(loaded.message)
+        if (!current()) {
+          await loaded.session.dispose()
+          throw new Error('The coach request was interrupted.')
+        }
+        const next = boundedCoachSession(loaded.session)
+        active.current = next
+        await next.session.appendSystemMessage(coachInstructions)
+        if (items.length) await next.session.appendUserMessage(coachConversationContext(items))
+        return next.session
+      }
+      const extract: CoachProgressionExtractor = async (prompt, request) => {
+        if (!current())
+          return { kind: 'failure', code: 'cancelled', message: 'The coach request was interrupted.' }
+        if (!verified.progression)
+          return { kind: 'failure', code: 'unavailable', message: 'Automatic progression prefill is unavailable.' }
+        const general = active.current
+        active.current = null
+        if (general) {
+          const release = disposal.current.then(() => general.session.dispose())
+          disposal.current = release.catch(() => {})
+          try {
+            await release
+          } catch {
+            return { kind: 'failure', code: 'runtime_error', message: 'Could not release the Coach model.' }
+          }
+        }
+        if (!current())
+          return { kind: 'failure', code: 'cancelled', message: 'The coach request was interrupted.' }
+        const loaded = await llamaCoachRuntime.load(verified.progression.base, {
+          adapter: verified.progression.adapter,
+          settings: progressionExtractionModel.settings,
+        })
+        if (loaded.kind === 'failure')
+          return { kind: 'failure', code: 'runtime_error', message: loaded.message }
+        try {
+          if (!current())
+            return { kind: 'failure', code: 'cancelled', message: 'The coach request was interrupted.' }
+          await loaded.session.appendUserMessage(prompt)
+          return await loaded.session.generate(request)
+        } finally {
+          await loaded.session.dispose()
+        }
+      }
+      try {
         const result = await track(
           runConstrainedCoachTurn({
             message: requestMessage,
             libraryMessage: message,
+            previousStartingLoad: last?.kind === 'response' && last.response.kind === 'starting_load' ? last.response : undefined,
+            progression: canReviewProgression ? { previous, extract, only: progressionOnly } : undefined,
             priorUserMessages: items.flatMap(item => item.kind === 'user' ? [item.text] : []),
-            session: session.session,
+            session: getGeneralSession,
             signal: controller.signal,
             isCurrentProfile: () => isCurrentProfile(owner),
-            maxOutputTokens: 1024,
+            maxOutputTokens: coachMaxOutputTokens,
             readHistory: (query) => historyRepository.readHistory(query),
             readLibrary: () => new CoachLibraryRepository(db).read(),
             previewLibraryEdit: previewCoachLibraryEdit,
@@ -498,11 +597,12 @@ export function useCoachController() {
     setStatus('checking')
     const id = epoch.current
     await preparation.current
+    await Promise.allSettled([...operations.current])
     await disposal.current
     if (id !== epoch.current) return
     try {
-      deleteCoachModel(model)
-      setNotice('Model deleted. Workouts were not changed.')
+      for (const manifest of manifests) deleteCoachModel(manifest)
+      setNotice('Coach model downloads deleted.')
       setStatus('download')
     } catch {
       setNotice('Could not delete the model. Retry after any download has stopped.')
@@ -595,6 +695,10 @@ export function useCoachController() {
     notice,
     progress,
     progressPhase,
+    canReviewProgression,
+    hasProgressionModel: !!progressionFiles,
+    progressionOnly,
+    modelDownloadGB: (overallBytes / 1_000_000_000).toFixed(2),
     items,
     draft,
     setDraft: (value: string) => {

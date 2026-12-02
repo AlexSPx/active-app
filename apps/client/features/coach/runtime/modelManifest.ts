@@ -1,9 +1,12 @@
-export interface CoachModelManifest {
-  id: string
+export interface CoachArtifactManifest {
   url: string
-  revision: string
   byteSize: number
   sha256: string
+}
+
+export interface CoachModelManifest extends CoachArtifactManifest {
+  id: string
+  revision: string
   quantization: string
   runtime: string
   tokenizerAndChatTemplate: string
@@ -38,3 +41,48 @@ export const coachModels: readonly CoachModelManifest[] = [
     settings: { contextTokens: 4096, temperature: 0.2 },
   },
 ]
+
+export const activeCoachModel = coachModels[1]
+
+export const progressionExtractionModel = {
+  id: 'qwen2-5-0-5b-progression-extraction',
+  baseRevision: '7ae557604adf67be50417f59c2c2f167def9a775',
+  license: 'Apache-2.0: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/7ae557604adf67be50417f59c2c2f167def9a775/LICENSE',
+  settings: { contextTokens: 4096, temperature: 0.2 },
+  base: {
+    byteSize: 397807424,
+    sha256: '0cb482f79af9f2c7326af0f312d19c15b8d52865a6a311378824d96ea40d59b6',
+  },
+  adapter: {
+    byteSize: 17619936,
+    sha256: '2b1d3fe0fab8f322135f97c9c26c98949c4e7e43ca527167398add40a3f62e6a',
+  },
+}
+
+export const progressionOnly =
+  typeof __DEV__ !== 'undefined' && __DEV__ && process.env.EXPO_PUBLIC_COACH_PROGRESSION_ONLY === '1'
+
+export function isCoachArtifactUrlAllowed(model: CoachArtifactManifest): boolean {
+  return model.url.startsWith('https://') || (progressionOnly && isLocalProgressionArtifact(model))
+}
+
+function isLocalProgressionArtifact(model: CoachArtifactManifest): boolean {
+  return (['base', 'adapter'] as const).some((kind) => {
+    const pinned = progressionExtractionModel[kind]
+    const name = kind === 'base'
+      ? 'qwen2.5-0.5b-instruct-q4_k_m.gguf'
+      : 'qwen2.5-0.5b-progression-extraction-lora.gguf'
+    return model.byteSize === pinned.byteSize && model.sha256 === pinned.sha256 &&
+      ['192.168.0.15', '127.0.0.1', '100.65.94.91'].some(
+        (host) => model.url === `http://${host}:8100/${name}`
+      )
+  })
+}
+
+export function getProgressionModelFiles(baseUrl?: string, adapterUrl?: string) {
+  if (!baseUrl || !adapterUrl) return undefined
+  const base = { ...progressionExtractionModel.base, url: baseUrl }
+  const adapter = { ...progressionExtractionModel.adapter, url: adapterUrl }
+  const allowed = progressionOnly ? isLocalProgressionArtifact : isCoachArtifactUrlAllowed
+  if (allowed(base) && allowed(adapter)) return { base, adapter }
+}

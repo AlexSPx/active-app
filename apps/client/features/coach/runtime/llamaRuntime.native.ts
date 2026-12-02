@@ -1,10 +1,12 @@
 import { initLlama, releaseAllLlama, type LlamaContext } from 'llama.rn'
 import { coachInstructions } from '../prompts'
+import { activeCoachModel } from './modelManifest'
 import type {
   CoachGenerationRequest,
   CoachGenerationResult,
   CoachRuntime,
   CoachRuntimeSession,
+  VerifiedCoachArtifact,
 } from './types'
 
 // Platform safety bounds, not measurements of device performance.
@@ -35,7 +37,8 @@ export function createLlamaSession(
   context: Pick<
     LlamaContext,
     'completion' | 'stopCompletion' | 'release' | 'getFormattedChat' | 'tokenize'
-  >
+  >,
+  settings = activeCoachModel.settings
 ): CoachRuntimeSession {
   const messages: ChatMessage[] = [{ role: 'system', content: coachInstructions }]
   let pending: Promise<CoachGenerationResult> | undefined
@@ -104,7 +107,7 @@ export function createLlamaSession(
           if (stopping || request.signal.aborted) return cancelled()
           const counted = await context.tokenize(formatted.prompt)
           // Allow space for binding-added special tokens; device behavior still needs verification.
-          if (counted.has_media || counted.tokens.length + 8 + request.maxOutputTokens > 4096)
+          if (counted.has_media || counted.tokens.length + 8 + request.maxOutputTokens > settings.contextTokens)
             return {
               kind: 'failure',
               code: 'truncated',
@@ -116,7 +119,7 @@ export function createLlamaSession(
             prompt: formatted.prompt,
             response_format,
             n_predict: request.maxOutputTokens,
-            temperature: 0.2,
+            temperature: settings.temperature,
             enable_thinking: false,
           })
           if (stopping || request.signal.aborted || result.interrupted) return cancelled()
@@ -176,14 +179,15 @@ export function createLlamaSession(
 }
 
 let contextAvailable: Promise<void> = Promise.resolve()
+function isVerifiedArtifact(artifact: VerifiedCoachArtifact): boolean {
+  return artifact.verified && !!artifact.path &&
+    /^[a-f0-9]{64}$/.test(artifact.sha256) &&
+    Number.isSafeInteger(artifact.byteSize) && artifact.byteSize > 0
+}
+
 export const llamaCoachRuntime: CoachRuntime = {
-  async load(artifact) {
-    if (
-      !artifact.verified ||
-      !artifact.path ||
-      !/^[a-f0-9]{64}$/.test(artifact.sha256) ||
-      artifact.byteSize <= 0
-    )
+  async load(artifact, options) {
+    if (!isVerifiedArtifact(artifact) || (options && !isVerifiedArtifact(options.adapter)))
       return {
         kind: 'failure',
         code: 'invalid_artifact',
@@ -195,6 +199,7 @@ export const llamaCoachRuntime: CoachRuntime = {
       unlock = resolve
     })
     let timedOut = false
+    const settings = options?.settings ?? activeCoachModel.settings
     const operation = (async () => {
       await previous
       if (contextReleaseFailed || timedOut) {
@@ -204,16 +209,23 @@ export const llamaCoachRuntime: CoachRuntime = {
       try {
         const context = await initLlama({
           model: artifact.path,
-          n_ctx: 4096,
+          n_ctx: settings.contextTokens,
           n_gpu_layers: 0,
           use_mmap: true,
+          ...(options ? { lora: options.adapter.path } : {}),
         })
+        if (options && !timedOut) {
+          const adapterPath = options.adapter.path.replace(/^file:\/\//, '')
+          const adapters = await context.getLoadedLoraAdapters()
+          if (!adapters.some(({ path }) => path === adapterPath))
+            throw new Error('The progression adapter was not loaded.')
+        }
         if (timedOut) {
           try { await context.release() } catch { contextReleaseFailed = true }
           unlock()
           return { kind: 'failure' as const, code: 'runtime_error' as const, message: STALL_MESSAGE }
         }
-        const session = createLlamaSession(context)
+        const session = createLlamaSession(context, settings)
         const dispose = session.dispose
         let disposal: Promise<void> | undefined
         session.dispose = () => {

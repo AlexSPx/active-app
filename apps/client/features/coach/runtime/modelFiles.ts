@@ -1,4 +1,4 @@
-import type { CoachModelManifest } from './modelManifest'
+import type { CoachArtifactManifest } from './modelManifest'
 
 const unavailable = {
   kind: 'failure',
@@ -6,14 +6,14 @@ const unavailable = {
   message: 'Model files are unavailable on this platform.',
 } as const
 export async function getVerifiedModel(
-  _model: CoachModelManifest,
+  _model: CoachArtifactManifest,
   _signal?: AbortSignal,
   _onProgress?: (bytes: number, total: number) => void
 ) {
   return unavailable
 }
 export async function downloadCoachModel(
-  _model: CoachModelManifest,
+  _model: CoachArtifactManifest,
   _options?: {
     signal?: AbortSignal
     onProgress?: (phase: 'download' | 'verify', bytes: number, total: number) => void
@@ -21,4 +21,4 @@ export async function downloadCoachModel(
 ) {
   return unavailable
 }
-export function deleteCoachModel(_model: CoachModelManifest): void {}
+export function deleteCoachModel(_model: CoachArtifactManifest): void {}

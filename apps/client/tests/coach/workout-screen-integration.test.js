@@ -11,8 +11,30 @@ jest.mock('../../lib/db/connection', () => ({ getDatabase: async () => mockDb })
 jest.mock('../../lib/db/ProfileSQLiteProvider', () => ({ useProfileDatabase: () => mockDb, useProfileDatabaseCleanup: () => {} }))
 jest.mock('../../utils/haptics', () => ({ haptics: { success: () => {} } }))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
-jest.mock('../../features/coach/runtime/modelFiles', () => ({ getVerifiedModel: async () => ({ kind: 'ready', artifact: {} }) }))
-jest.mock('../../features/coach/runtime/llamaRuntime', () => ({ llamaCoachRuntime: { load: async () => ({ kind: 'ready', session: { appendSystemMessage: async () => {}, appendUserMessage: async () => {}, generate: async () => ({ kind: 'final', content: await mockOutputs.shift() }), cancel: () => {}, dispose: async () => {} } }) } }))
+jest.mock('../../features/coach/runtime/modelFiles', () => ({
+  getVerifiedModel: async ({ sha256 }) => ({ kind: 'ready', artifact: { sha256 } }),
+}))
+jest.mock('../../features/coach/runtime/llamaRuntime', () => ({
+  llamaCoachRuntime: {
+    load: async (artifact, options) => {
+      const purpose = options?.adapter ? 'extraction' : 'general'
+      mockModelEvents?.push(['load', purpose, artifact.sha256, options?.adapter?.sha256])
+      return {
+        kind: 'ready',
+        session: {
+          appendSystemMessage: async () => {},
+          appendUserMessage: async () => {},
+          generate: async () => {
+            mockModelEvents?.push(['generate', purpose])
+            return { kind: 'final', content: await mockOutputs.shift() }
+          },
+          cancel: () => {},
+          dispose: async () => { mockModelEvents?.push(['dispose', purpose]) },
+        },
+      }
+    },
+  },
+}))
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: () => {} }) }))
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }))
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: async () => {} }) }))
@@ -23,11 +45,20 @@ const { DatabaseSync } = require('node:sqlite')
 const { useRunningWorkoutStore } = require('../../features/workout-session/stores/runningWorkoutStore')
 const { WorkoutRepository } = require('../../lib/repositories/WorkoutRepository')
 const { CoachConversationRepository } = require('../../features/coach/conversations')
+const { activeCoachModel, progressionExtractionModel } = require('../../features/coach/runtime/modelManifest')
+const priorBaseUrl = process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL
+const priorAdapterUrl = process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL
+process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL = 'https://example.test/base.gguf'
+process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL = 'https://example.test/adapter.gguf'
 const { CoachScreen } = require('../../features/coach/components/CoachScreen')
+if (priorBaseUrl === undefined) delete process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL
+else process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL = priorBaseUrl
+if (priorAdapterUrl === undefined) delete process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL
+else process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL = priorAdapterUrl
 AppState.addEventListener.mockImplementation((event, listener) =>
   DeviceEventEmitter.addListener(event, listener)
 )
-let mockDb, mockOutputs
+let mockDb, mockOutputs, mockModelEvents
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)) }
 
 async function sendMessage(tree, message) {
@@ -39,6 +70,47 @@ async function sendMessage(tree, message) {
     await flush()
   })
 }
+
+test('Coach releases the general model for one extraction, then restores it for general advice', async () => {
+  const sql = new DatabaseSync(':memory:')
+  sql.exec(`CREATE TABLE coach_conversations(id TEXT PRIMARY KEY, updated_at TEXT, items_json TEXT);
+    CREATE TABLE workout_records(id TEXT PRIMARY KEY, created_at TEXT, start_time TEXT, exercise_records TEXT, is_deleted INTEGER DEFAULT 0);`)
+  mockDb = {
+    getFirstAsync: async (query, ...params) => sql.prepare(query).get(...params) ?? null,
+    getAllAsync: async (query, ...params) => sql.prepare(query).all(...params),
+    runAsync: async (query, ...params) => sql.prepare(query).run(...params),
+  }
+  mockModelEvents = []
+  mockOutputs = [
+    { current_kg: 40, next_kg: 45, completed_reps: [8, 8], min_reps: 8, max_reps: 10, reps_in_reserve: 2 },
+    { intent: 'coach_qa' },
+    { text: 'Use a rest interval that lets you repeat the intended effort.' },
+  ]
+  let tree
+  try {
+    await act(async () => { tree = create(React.createElement(CoachScreen)); await flush() })
+    await sendMessage(tree, 'Review my progression for Sled Push: I used 40 kg for 8 and 8 reps. My target is 8 to 10 reps. The next weight is 45 kg. I had 2 reps left.')
+    expect(JSON.stringify(tree.toJSON())).toContain('Working weight: 40 kg.')
+    await sendMessage(tree, 'Confirm progression')
+    expect(JSON.stringify(tree.toJSON())).toContain('Keep 40 kg and aim to add one rep')
+    await sendMessage(tree, 'How long should I rest?')
+    expect(JSON.stringify(tree.toJSON())).toContain('Use a rest interval')
+    expect(mockModelEvents).toEqual([
+      ['load', 'general', activeCoachModel.sha256, undefined],
+      ['dispose', 'general'],
+      ['load', 'extraction', progressionExtractionModel.base.sha256, progressionExtractionModel.adapter.sha256],
+      ['generate', 'extraction'],
+      ['dispose', 'extraction'],
+      ['load', 'general', activeCoachModel.sha256, undefined],
+      ['generate', 'general'],
+      ['generate', 'general'],
+    ])
+  } finally {
+    if (tree) await act(async () => tree.unmount())
+    mockModelEvents = undefined
+    sql.close()
+  }
+})
 
 test('Coach restores readiness when returning to the app with a draft', async () => {
   mockDb = { getAllAsync: async () => [], runAsync: async () => {} }

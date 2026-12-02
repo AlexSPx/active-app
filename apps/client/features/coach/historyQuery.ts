@@ -8,19 +8,50 @@ export const normalizeHistoryName = (value: string) => value.toLowerCase().repla
 const normalize = normalizeHistoryName
 const catalogIds = new Set(exerciseCatalog.map(exercise => exercise.id))
 
+export const catalogExerciseAliases = metadata.flatMap(entry =>
+  entry.aliases.map(alias => ({ alias, sourceKey: entry.sourceKey })),
+)
+
 export function resolveHistoryExercise(name: string) {
   const target = normalize(name)
-  const matches = exerciseCatalog.filter(e => normalize(e.name) === target || metadata.some(a => a.sourceKey === e.sourceKey && a.aliases.some(alias => normalize(alias) === target)))
+  const matches = exerciseCatalog.filter(e => normalize(e.name) === target || catalogExerciseAliases.some(a => a.sourceKey === e.sourceKey && normalize(a.alias) === target))
   return matches.length === 1 ? { kind: 'match' as const, exercise: matches[0] } : { kind: matches.length ? 'ambiguous' as const : 'unknown' as const }
 }
 
-export function historyExerciseFilter(name: string): HistoryExerciseFilter {
-  const resolved = resolveHistoryExercise(name)
+export function catalogExerciseSpans(message: string): string[] {
+  const names = new Set(exerciseCatalog.map(exercise => normalize(exercise.name)))
+  for (const { alias } of catalogExerciseAliases) names.add(normalize(alias))
+  const words = [...message.matchAll(/[a-z0-9]+/gi)]
+  const spans = new Set<string>()
+  for (let start = 0; start < words.length; start++) {
+    for (let end = start; end < words.length; end++) {
+      const span = message.slice(words[start].index, words[end].index + words[end][0].length)
+      if (span.length > 120 || /[.!?;\n]/.test(span)) break
+      const normalized = normalize(span)
+      const key = names.has(normalized) ? normalized : normalized.replace(/s$/, '')
+      if (names.has(key)) spans.add(span)
+    }
+  }
+  return [...spans].filter(span => ![...spans].some(other => other !== span && other.includes(span)))
+}
+
+export function historyExerciseFilter(name: string, exactCatalogId?: string): HistoryExerciseFilter {
   const target = normalize(name)
   const suggest = (entry: { name: string }) => {
     const label = normalize(entry.name)
     return target.length >= 3 && (label === target || label.startsWith(`${target} `))
   }
+  if (exactCatalogId) return {
+    kind: 'catalog',
+    suggest,
+    match: entry => {
+      const sameId = entry.exerciseId === exactCatalogId
+      const sameName = normalize(entry.name) === target
+      if (sameId && sameName) return 'match'
+      return sameId || sameName ? 'conflict' : null
+    },
+  }
+  const resolved = resolveHistoryExercise(name)
   if (resolved.kind === 'ambiguous') return { kind: 'ambiguous', suggest }
   const catalogId = resolved.kind === 'match' ? resolved.exercise.id : null
   const canonicalName = resolved.kind === 'match' ? normalize(resolved.exercise.name) : target
