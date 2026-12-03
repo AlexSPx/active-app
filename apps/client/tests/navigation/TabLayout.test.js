@@ -6,7 +6,7 @@ jest.mock('react-native', () => ({
   View: (props) => require('react').createElement('View', props, props.children),
   Platform: { OS: 'android' },
   Keyboard: { addListener: jest.fn(() => ({ remove: jest.fn() })) },
-  useWindowDimensions: jest.fn(() => ({ width: 390, fontScale: 1 })),
+  useWindowDimensions: jest.fn(() => ({ width: 400, fontScale: 1 })),
   I18nManager: { isRTL: false },
 }))
 jest.mock('react-native-reanimated', () => ({
@@ -16,8 +16,34 @@ jest.mock('react-native-reanimated', () => ({
   },
   useSharedValue: (value) => require('react').useRef({ value }).current,
   useAnimatedStyle: (callback) => callback(),
-  withSpring: jest.fn((value) => value),
-  ReduceMotion: { System: 'system' },
+  withTiming: jest.fn((value) => value),
+  Easing: { out: (easing) => easing, cubic: 'cubic' },
+}))
+jest.mock('@expo/ui/jetpack-compose', () => {
+  const React = require('react')
+  const components = ['Box', 'Column', 'HorizontalFloatingToolbar', 'Host', 'Icon', 'Row', 'Text']
+  return {
+    ...Object.fromEntries(
+      components.map((name) => [name, (props) => React.createElement(name, props, props.children)])
+    ),
+    useMaterialColors: () => ({}),
+  }
+})
+jest.mock('@expo/ui/jetpack-compose/modifiers', () => ({
+  background: jest.fn(),
+  clip: jest.fn(),
+  defaultMinSize: jest.fn(),
+  fillMaxWidth: jest.fn(),
+  padding: jest.fn(),
+  selectable: (selected, onPress, role) => ({ selected, onPress, role }),
+  selectableGroup: jest.fn(),
+  semantics: jest.fn(),
+  Shapes: { RoundedCorner: jest.fn() },
+  size: jest.fn(),
+  weight: jest.fn(),
+}))
+jest.mock('../../features/settings/stores/settingsStore', () => ({
+  useSettingsStore: (selector) => selector({ theme: 'system' }),
 }))
 jest.mock('expo-router/js-tabs', () => ({
   BottomTabBar: (props) => require('react').createElement('BottomTabBar', props),
@@ -86,7 +112,7 @@ beforeEach(() => {
   jest.useFakeTimers()
   jest.clearAllMocks()
   mockStore.runningWorkout = null
-  useWindowDimensions.mockReturnValue({ width: 390, fontScale: 1 })
+  useWindowDimensions.mockReturnValue({ width: 400, fontScale: 1 })
 })
 afterEach(() => {
   act(() => view.unmount())
@@ -107,10 +133,68 @@ test('idle tabs reserve content space and grow for larger text', () => {
   expect(normal.sceneStyle.paddingBottom).toBeUndefined()
   const normalInset = bottomInset()
   expect(normalInset).toBeGreaterThan(normal.tabBarStyle.height)
-  useWindowDimensions.mockReturnValue({ width: 320, fontScale: 1.5 })
+  useWindowDimensions.mockReturnValue({ width: 400, fontScale: 1.5 })
   act(() => view.update(React.createElement(TabLayout)))
   expect(options().tabBarStyle.height).toBeGreaterThan(normal.tabBarStyle.height)
   expect(bottomInset()).toBeGreaterThan(normalInset)
+})
+
+test('the native toolbar selects the current route and honors tab press listeners', () => {
+  const { AnimatedTabBar } = require('../../navigation/AnimatedTabBar.android')
+  const routes = [
+    { key: 'home', name: 'index' },
+    { key: 'history', name: '(history)' },
+    { key: 'workouts', name: '(workouts)' },
+    { key: 'exercises', name: 'exercises' },
+  ]
+  const emit = jest.fn(() => ({ defaultPrevented: false }))
+  const navigateToTab = jest.fn()
+  const props = {
+    state: { routes, index: 0 },
+    descriptors: {
+      home: { options: { title: 'Home' } },
+      history: { options: { title: 'History' } },
+      workouts: { options: { title: 'Workouts' } },
+      exercises: { options: { title: 'Exercises' } },
+    },
+    emitter: { emit },
+    navigateToTab,
+  }
+
+  act(() => {
+    view = create(React.createElement(AnimatedTabBar, props))
+  })
+
+  const [home, history] = view.root
+    .findByType('HorizontalFloatingToolbar')
+    .findAllByType('Column')
+    .map(({ props }) => props.modifiers.find((modifier) => modifier?.role === 'tab'))
+  expect(home.selected).toBe(true)
+  expect(history.selected).toBe(false)
+  act(home.onPress)
+  expect(emit).toHaveBeenLastCalledWith({
+    type: 'tabPress',
+    target: 'home',
+    canPreventDefault: true,
+  })
+  expect(navigateToTab).not.toHaveBeenCalled()
+  emit.mockReturnValueOnce({ defaultPrevented: true })
+  act(history.onPress)
+  expect(navigateToTab).not.toHaveBeenCalled()
+  act(history.onPress)
+  expect(navigateToTab).toHaveBeenCalledWith('history')
+
+  useWindowDimensions.mockReturnValue({ width: 320, fontScale: 2 })
+  act(() => {
+    view.update(React.createElement(AnimatedTabBar, { ...props, state: { routes, index: 1 } }))
+  })
+  expect(view.root.findAllByType('Text').map(({ props }) => props.children)).toEqual(['History'])
+  const { semantics } = require('@expo/ui/jetpack-compose/modifiers')
+  expect(semantics.mock.calls.map(([{ contentDescription }]) => contentDescription)).toEqual([
+    'Home',
+    'Workouts',
+    'Exercises',
+  ])
 })
 
 test('tab press shows a pill until release and preserves handlers', () => {
@@ -132,8 +216,8 @@ test('tab press shows a pill until release and preserves handlers', () => {
   expect(overlay.props.style).toMatchObject({
     top: 4,
     bottom: 4,
-    left: 4,
-    right: 4,
+    left: -4,
+    right: -4,
     borderRadius: 9999,
   })
   expect(onPressIn).toHaveBeenCalledWith('down')
@@ -162,7 +246,7 @@ test('a measured running shortcut clears the content, resumes the session, and h
   expect(shortcut().props.accessibilityValue.text).toContain('1 of 2 sets complete')
   const card = () => view.root.findAllByType('View').find((node) => node.props.onLayout)
   act(() => card().props.onLayout({ nativeEvent: { layout: { height: 132 } } }))
-  expect(bottomInset()).toBe(options().tabBarStyle.height + 132 + 8 + 8 + 16)
+  expect(bottomInset()).toBe(options().tabBarStyle.height + 8 + 126 + 16)
   act(() => shortcut().props.onPress())
   expect(mockPush).toHaveBeenCalledWith('/workouts/session')
   act(() => keyboard('keyboardDidShow'))
@@ -171,7 +255,7 @@ test('a measured running shortcut clears the content, resumes the session, and h
   expect(view.root.findAllByType('BottomTabBar')).toHaveLength(0)
   act(() => keyboard('keyboardDidHide'))
   expect(shortcut().props.accessibilityRole).toBe('button')
-  expect(bottomInset()).toBe(options().tabBarStyle.height + 132 + 8 + 8 + 16)
+  expect(bottomInset()).toBe(options().tabBarStyle.height + 8 + 126 + 16)
   mockStore.runningWorkout = null
   act(() => view.update(React.createElement(TabLayout)))
   expect(view.root.findAllByType('Pressable')).toHaveLength(0)
@@ -182,7 +266,7 @@ test('a measured running shortcut clears the content, resumes the session, and h
 test('the shared highlight follows selection, bar width, and right-to-left layout', () => {
   const { AnimatedTabBar } = require('../../navigation/AnimatedTabBar')
   const { I18nManager } = require('react-native')
-  const { withSpring } = require('react-native-reanimated')
+  const { withTiming } = require('react-native-reanimated')
   const routes = [{}, {}, {}, {}]
   const render = (index) => React.createElement(AnimatedTabBar, { state: { index, routes } })
   const highlight = () => view.root.findByType('AnimatedView').props
@@ -191,42 +275,34 @@ test('the shared highlight follows selection, bar width, and right-to-left layou
   })
   act(() => {
     view.root
-      .findAllByType('View')
-      .find((node) => node.props.onLayout)
+      .findByType('View')
       .props.onLayout({ nativeEvent: { layout: { width: 400, height: 72 } } })
   })
   expect(highlight().pointerEvents).toBe('none')
-  expect(highlight().style[0].start).toBe(22)
+  expect(highlight().style[0].start).toBe(8)
   expect(highlight().style[0].left).toBeUndefined()
-  expect(highlight().style[0].width).toBe(56)
-  expect(highlight().style[0].top).toBe(6)
-  expect(highlight().style[0].height).toBe(32)
-  expect(highlight().style[0].borderRadius).toBe(16)
-  expect(highlight().style[2].transform).toEqual([{ translateX: 200 }])
+  expect(highlight().style[0].width).toBe(96)
+  expect(highlight().style[0].top).toBe(8)
+  expect(highlight().style[0].bottom).toBe(8)
+  expect(highlight().style[0].borderRadius).toBe(28)
+  expect(highlight().style[2].transform).toEqual([{ translateX: 192 }])
 
   act(() => view.update(render(0)))
-  expect(withSpring).toHaveBeenLastCalledWith(
-    0,
-    expect.objectContaining({ reduceMotion: 'system' })
-  )
+  expect(withTiming).toHaveBeenLastCalledWith(0, expect.objectContaining({ duration: 260 }))
   act(() => view.update(render(3)))
-  expect(withSpring).toHaveBeenLastCalledWith(
-    3,
-    expect.objectContaining({ reduceMotion: 'system' })
-  )
+  expect(withTiming).toHaveBeenLastCalledWith(3, expect.objectContaining({ duration: 260 }))
   act(() => {
     view.root
-      .findAllByType('View')
-      .find((node) => node.props.onLayout)
+      .findByType('View')
       .props.onLayout({ nativeEvent: { layout: { width: 800, height: 90 } } })
   })
-  expect(highlight().style[0].width).toBe(56)
-  expect(highlight().style[0].borderRadius).toBe(16)
-  expect(highlight().style[2].transform).toEqual([{ translateX: 600 }])
+  expect(highlight().style[0].width).toBe(196)
+  expect(highlight().style[0].borderRadius).toBe(37)
+  expect(highlight().style[2].transform).toEqual([{ translateX: 588 }])
 
   I18nManager.isRTL = true
   act(() => view.update(render(3)))
-  expect(highlight().style[2].transform).toEqual([{ translateX: -600 }])
+  expect(highlight().style[2].transform).toEqual([{ translateX: -588 }])
   I18nManager.isRTL = false
 })
 
@@ -242,15 +318,14 @@ test.each([0, 1, 2, 3])('RTL highlight aligns with tab %i from the logical start
     })
     act(() => {
       view.root
-        .findAllByType('View')
-        .find((node) => node.props.onLayout)
+        .findByType('View')
         .props.onLayout({ nativeEvent: { layout: { width: 400, height: 72 } } })
     })
     const styles = view.root.findByType('AnimatedView').props.style
     const { start, width } = styles[0]
     const { translateX } = styles[2].transform[0]
-    expect(start).toBe(22)
-    expect(400 - start - width + translateX).toBe((3 - index) * 100 + 22)
+    expect(start).toBe(8)
+    expect(400 - start - width + translateX).toBe((3 - index) * 96 + 8)
   } finally {
     I18nManager.isRTL = false
   }

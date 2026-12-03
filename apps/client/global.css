@@ -66,7 +66,6 @@
       --color-raised: #e9dff0;
       --color-divider: #dcd0e4;
       --color-accent: #624572;
-      --color-accent-container: #e8d9f5;
       --color-on-accent: #faf5fc;
       --color-destructive: #a12549;
     }
@@ -79,7 +78,6 @@
       --color-raised: #42314d;
       --color-divider: #51415d;
       --color-accent: #e3d7ee;
-      --color-accent-container: #554064;
       --color-on-accent: #2d2235;
       --color-destructive: #ffc0cd;
     }
