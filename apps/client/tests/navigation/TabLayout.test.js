@@ -6,7 +6,7 @@ jest.mock('react-native', () => ({
   View: (props) => require('react').createElement('View', props, props.children),
   Platform: { OS: 'android' },
   Keyboard: { addListener: jest.fn(() => ({ remove: jest.fn() })) },
-  useWindowDimensions: jest.fn(() => ({ fontScale: 1 })),
+  useWindowDimensions: jest.fn(() => ({ width: 400, fontScale: 1 })),
   I18nManager: { isRTL: false },
 }))
 jest.mock('react-native-reanimated', () => ({
@@ -18,6 +18,32 @@ jest.mock('react-native-reanimated', () => ({
   useAnimatedStyle: (callback) => callback(),
   withTiming: jest.fn((value) => value),
   Easing: { out: (easing) => easing, cubic: 'cubic' },
+}))
+jest.mock('@expo/ui/jetpack-compose', () => {
+  const React = require('react')
+  const components = ['Box', 'Column', 'HorizontalFloatingToolbar', 'Host', 'Icon', 'Row', 'Text']
+  return {
+    ...Object.fromEntries(
+      components.map((name) => [name, (props) => React.createElement(name, props, props.children)])
+    ),
+    useMaterialColors: () => ({}),
+  }
+})
+jest.mock('@expo/ui/jetpack-compose/modifiers', () => ({
+  background: jest.fn(),
+  clip: jest.fn(),
+  defaultMinSize: jest.fn(),
+  fillMaxWidth: jest.fn(),
+  padding: jest.fn(),
+  selectable: (selected, onPress, role) => ({ selected, onPress, role }),
+  selectableGroup: jest.fn(),
+  semantics: jest.fn(),
+  Shapes: { RoundedCorner: jest.fn() },
+  size: jest.fn(),
+  weight: jest.fn(),
+}))
+jest.mock('../../features/settings/stores/settingsStore', () => ({
+  useSettingsStore: (selector) => selector({ theme: 'system' }),
 }))
 jest.mock('expo-router/js-tabs', () => ({
   BottomTabBar: (props) => require('react').createElement('BottomTabBar', props),
@@ -86,7 +112,7 @@ beforeEach(() => {
   jest.useFakeTimers()
   jest.clearAllMocks()
   mockStore.runningWorkout = null
-  useWindowDimensions.mockReturnValue({ fontScale: 1 })
+  useWindowDimensions.mockReturnValue({ width: 400, fontScale: 1 })
 })
 afterEach(() => {
   act(() => view.unmount())
@@ -107,10 +133,68 @@ test('idle tabs reserve content space and grow for larger text', () => {
   expect(normal.sceneStyle.paddingBottom).toBeUndefined()
   const normalInset = bottomInset()
   expect(normalInset).toBeGreaterThan(normal.tabBarStyle.height)
-  useWindowDimensions.mockReturnValue({ fontScale: 1.5 })
+  useWindowDimensions.mockReturnValue({ width: 400, fontScale: 1.5 })
   act(() => view.update(React.createElement(TabLayout)))
   expect(options().tabBarStyle.height).toBeGreaterThan(normal.tabBarStyle.height)
   expect(bottomInset()).toBeGreaterThan(normalInset)
+})
+
+test('the native toolbar selects the current route and honors tab press listeners', () => {
+  const { AnimatedTabBar } = require('../../navigation/AnimatedTabBar.android')
+  const routes = [
+    { key: 'home', name: 'index' },
+    { key: 'history', name: '(history)' },
+    { key: 'workouts', name: '(workouts)' },
+    { key: 'exercises', name: 'exercises' },
+  ]
+  const emit = jest.fn(() => ({ defaultPrevented: false }))
+  const navigateToTab = jest.fn()
+  const props = {
+    state: { routes, index: 0 },
+    descriptors: {
+      home: { options: { title: 'Home' } },
+      history: { options: { title: 'History' } },
+      workouts: { options: { title: 'Workouts' } },
+      exercises: { options: { title: 'Exercises' } },
+    },
+    emitter: { emit },
+    navigateToTab,
+  }
+
+  act(() => {
+    view = create(React.createElement(AnimatedTabBar, props))
+  })
+
+  const [home, history] = view.root
+    .findByType('HorizontalFloatingToolbar')
+    .findAllByType('Column')
+    .map(({ props }) => props.modifiers.find((modifier) => modifier?.role === 'tab'))
+  expect(home.selected).toBe(true)
+  expect(history.selected).toBe(false)
+  act(home.onPress)
+  expect(emit).toHaveBeenLastCalledWith({
+    type: 'tabPress',
+    target: 'home',
+    canPreventDefault: true,
+  })
+  expect(navigateToTab).not.toHaveBeenCalled()
+  emit.mockReturnValueOnce({ defaultPrevented: true })
+  act(history.onPress)
+  expect(navigateToTab).not.toHaveBeenCalled()
+  act(history.onPress)
+  expect(navigateToTab).toHaveBeenCalledWith('history')
+
+  useWindowDimensions.mockReturnValue({ width: 320, fontScale: 2 })
+  act(() => {
+    view.update(React.createElement(AnimatedTabBar, { ...props, state: { routes, index: 1 } }))
+  })
+  expect(view.root.findAllByType('Text').map(({ props }) => props.children)).toEqual(['History'])
+  const { semantics } = require('@expo/ui/jetpack-compose/modifiers')
+  expect(semantics.mock.calls.map(([{ contentDescription }]) => contentDescription)).toEqual([
+    'Home',
+    'Workouts',
+    'Exercises',
+  ])
 })
 
 test('tab press shows a pill until release and preserves handlers', () => {

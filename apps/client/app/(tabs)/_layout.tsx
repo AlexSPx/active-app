@@ -65,12 +65,15 @@ export default function TabLayout() {
   const workoutRunning = useRunningWorkoutStore((state) => !!state.runningWorkout)
   const [keyboardVisible, setKeyboardVisible] = useState(false)
   const [runningStripHeight, setRunningStripHeight] = useState(RUNNING_STRIP_ESTIMATED_HEIGHT)
+  const [androidBarHeight, setAndroidBarHeight] = useState(0)
   const tabBarHeight = Math.max(72, 72 + (fontScale - 1) * 18)
+  const visibleBarHeight =
+    Platform.OS === 'android' && androidBarHeight > 0 ? androidBarHeight : tabBarHeight
   const contentBottomClearance = keyboardVisible
     ? 0
     : workoutRunning
-      ? tabBarHeight + TAB_BAR_MARGIN + runningStripHeight + CONTENT_GAP
-      : tabBarHeight + TAB_BAR_MARGIN + CONTENT_GAP
+      ? visibleBarHeight + TAB_BAR_MARGIN + runningStripHeight + CONTENT_GAP
+      : visibleBarHeight + TAB_BAR_MARGIN + CONTENT_GAP
 
   useFocusEffect(
     useCallback(() => {
@@ -104,7 +107,13 @@ export default function TabLayout() {
                 }}
               >
                 <RunningWorkoutStrip onHeightChange={setRunningStripHeight} />
-                <AnimatedTabBar {...props} />
+                {Platform.OS === 'android' ? (
+                  <View onLayout={(event) => setAndroidBarHeight(event.nativeEvent.layout.height)}>
+                    <AnimatedTabBar {...props} />
+                  </View>
+                ) : (
+                  <AnimatedTabBar {...props} />
+                )}
               </View>
             )
           }
