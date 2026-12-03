@@ -2,28 +2,30 @@ import { BottomTabBar, type BottomTabBarProps } from 'expo-router/js-tabs'
 import { useEffect, useState } from 'react'
 import { I18nManager, View } from 'react-native'
 import Animated, {
-  Easing,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated'
 import { useResolveClassNames } from 'uniwind'
 
-const TAB_BAR_INSET = 8
+const INDICATOR_WIDTH = 56
 
 export function AnimatedTabBar(props: BottomTabBarProps) {
-  const [layout, setLayout] = useState({ width: 0, height: 72 })
-  const surfaceStyles = useResolveClassNames('bg-navigation')
-  const selectedStyles = useResolveClassNames('bg-featured')
+  const [width, setWidth] = useState(0)
+  const surfaceStyles = useResolveClassNames('bg-surface')
+  const selectedStyles = useResolveClassNames('bg-accent-container')
   const selectedIndex = useSharedValue(props.state.index)
   const routeCount = props.state.routes.length
-  const tabWidth = (layout.width - TAB_BAR_INSET * 2) / routeCount
+  const tabWidth = width / routeCount
+  const indicatorWidth = Math.min(INDICATOR_WIDTH, tabWidth)
   const isRTL = I18nManager.isRTL
 
   useEffect(() => {
-    selectedIndex.value = withTiming(props.state.index, {
-      duration: 260,
-      easing: Easing.out(Easing.cubic),
+    selectedIndex.value = withSpring(props.state.index, {
+      stiffness: 420,
+      damping: 32,
+      reduceMotion: ReduceMotion.System,
     })
   }, [props.state.index, selectedIndex])
 
@@ -37,33 +39,36 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
 
   return (
     <View
-      onLayout={(event) => setLayout(event.nativeEvent.layout)}
       style={{
-        borderRadius: layout.height / 2,
-        paddingHorizontal: TAB_BAR_INSET,
         ...surfaceStyles,
-        overflow: 'hidden',
+        borderRadius: 999,
+        boxShadow: '0px 3px 12px rgba(32, 22, 38, 0.20)',
       }}
     >
-      {layout.width > 0 && (
-        <Animated.View
-          pointerEvents="none"
-          accessible={false}
-          style={[
-            {
-              position: 'absolute',
-              start: TAB_BAR_INSET,
-              top: TAB_BAR_INSET,
-              bottom: TAB_BAR_INSET,
-              width: tabWidth,
-              borderRadius: Math.max(0, layout.height / 2 - TAB_BAR_INSET),
-            },
-            selectedStyles,
-            highlightStyle,
-          ]}
-        />
-      )}
-      <BottomTabBar {...props} />
+      <View
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        style={{ borderRadius: 999, overflow: 'hidden' }}
+      >
+        {width > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            accessible={false}
+            style={[
+              {
+                position: 'absolute',
+                start: (tabWidth - indicatorWidth) / 2,
+                top: 6,
+                width: indicatorWidth,
+                height: 32,
+                borderRadius: 16,
+              },
+              selectedStyles,
+              highlightStyle,
+            ]}
+          />
+        )}
+        <BottomTabBar {...props} />
+      </View>
     </View>
   )
 }
