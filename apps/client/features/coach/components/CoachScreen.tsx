@@ -1431,7 +1431,10 @@ export function CoachScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Back"
-                  onPress={() => router.back()}
+                  onPress={() => {
+                    if (router.canGoBack()) router.back()
+                    else router.replace('/(tabs)')
+                  }}
                   className="focus:border focus:border-accent active:bg-raised"
                   style={chatStyles.iconButton}
                 >

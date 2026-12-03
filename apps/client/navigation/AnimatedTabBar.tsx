@@ -11,7 +11,9 @@ import { useResolveClassNames } from 'uniwind'
 
 const TAB_BAR_INSET = 8
 
-export function AnimatedTabBar(props: BottomTabBarProps) {
+export type AnimatedTabBarProps = BottomTabBarProps & { onOpenCoach?: () => void }
+
+export function AnimatedTabBar({ onOpenCoach: _onOpenCoach, ...props }: AnimatedTabBarProps) {
   const [layout, setLayout] = useState({ width: 0, height: 72 })
   const surfaceStyles = useResolveClassNames('bg-navigation')
   const selectedStyles = useResolveClassNames('bg-featured')

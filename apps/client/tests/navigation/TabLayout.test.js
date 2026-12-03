@@ -1,6 +1,9 @@
 const React = require('react')
 const { act, create } = require('react-test-renderer')
 
+jest.mock('lucide-react-native', () => ({ MessageCircle: () => null }))
+jest.mock('../../features/coach/availability', () => ({ isCoachAvailable: () => false }))
+
 jest.mock('react-native', () => ({
   Pressable: (props) => require('react').createElement('Pressable', props, props.children),
   View: (props) => require('react').createElement('View', props, props.children),
@@ -21,12 +24,20 @@ jest.mock('react-native-reanimated', () => ({
 }))
 jest.mock('@expo/ui/jetpack-compose', () => {
   const React = require('react')
-  const components = ['Box', 'Column', 'HorizontalFloatingToolbar', 'Host', 'Icon', 'Row', 'Text']
+  const mockComponent = (name) => (props) => React.createElement(name, props, props.children)
+  const HorizontalFloatingToolbar = mockComponent('HorizontalFloatingToolbar')
+  const FloatingActionButton = mockComponent('FloatingActionButton')
+  FloatingActionButton.Icon = mockComponent('FloatingActionButtonIcon')
+  const components = ['Box', 'Column', 'Host', 'Icon', 'Row', 'Text']
   return {
     ...Object.fromEntries(
       components.map((name) => [name, (props) => React.createElement(name, props, props.children)])
     ),
-    useMaterialColors: () => ({}),
+    AnimatedVisibility: ({ visible, children }) => (visible ? children : null),
+    EnterTransition: { fadeIn: () => ({ plus: jest.fn() }), expandHorizontally: jest.fn() },
+    ExitTransition: { fadeOut: () => ({ plus: jest.fn() }), shrinkHorizontally: jest.fn() },
+    HorizontalFloatingToolbar,
+    FloatingActionButton,
   }
 })
 jest.mock('@expo/ui/jetpack-compose/modifiers', () => ({
@@ -41,6 +52,7 @@ jest.mock('@expo/ui/jetpack-compose/modifiers', () => ({
   Shapes: { RoundedCorner: jest.fn() },
   size: jest.fn(),
   weight: jest.fn(),
+  tween: jest.fn(),
 }))
 jest.mock('../../features/settings/stores/settingsStore', () => ({
   useSettingsStore: (selector) => selector({ theme: 'system' }),
@@ -57,7 +69,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }))
 jest.mock('uniwind', () => ({
   useCSSVariable: () => ['#faf7fc', '#2d2235', '#76627e', '#dcd0e4', '#624572', '#faf5fc'],
-  useResolveClassNames: () => ({}),
+  useResolveClassNames: (className) => className === 'bg-surface' ? { backgroundColor: '#f0e9f5' } : {},
 }))
 jest.mock('../../components/ui/Controls', () => {
   const React = require('react')
@@ -159,16 +171,31 @@ test('the native toolbar selects the current route and honors tab press listener
     },
     emitter: { emit },
     navigateToTab,
+    onOpenCoach: jest.fn(),
   }
 
   act(() => {
     view = create(React.createElement(AnimatedTabBar, props))
   })
 
-  const [home, history] = view.root
+  expect(view.root.findByType('HorizontalFloatingToolbar').props.colors).toEqual({
+    toolbarContainerColor: '#f0e9f5',
+    toolbarContentColor: '#2d2235',
+  })
+  const coachButton = view.root.findByType('FloatingActionButton')
+  expect(coachButton.findByType('Icon').props.contentDescription).toBe('Open Coach')
+  act(coachButton.props.onClick)
+  expect(props.onOpenCoach).toHaveBeenCalledTimes(1)
+  const tabs = view.root
     .findByType('HorizontalFloatingToolbar')
-    .findAllByType('Column')
-    .map(({ props }) => props.modifiers.find((modifier) => modifier?.role === 'tab'))
+    .findAllByType('Row')
+    .filter(({ props }) => props.modifiers.some((modifier) => modifier?.role === 'tab'))
+  expect(tabs[0].findByType('Icon').props.modifiers).toBeUndefined()
+  expect(tabs[0].findByType('Text').props.children).toBe('Home')
+  expect(tabs.slice(1).flatMap((tab) => tab.findAllByType('Text'))).toHaveLength(0)
+  const [home, history] = tabs.map(({ props }) =>
+    props.modifiers.find((modifier) => modifier?.role === 'tab')
+  )
   expect(home.selected).toBe(true)
   expect(history.selected).toBe(false)
   act(home.onPress)
@@ -184,6 +211,7 @@ test('the native toolbar selects the current route and honors tab press listener
   act(history.onPress)
   expect(navigateToTab).toHaveBeenCalledWith('history')
 
+  require('@expo/ui/jetpack-compose/modifiers').semantics.mockClear()
   useWindowDimensions.mockReturnValue({ width: 320, fontScale: 2 })
   act(() => {
     view.update(React.createElement(AnimatedTabBar, { ...props, state: { routes, index: 1 } }))
@@ -244,9 +272,8 @@ test('a measured running shortcut clears the content, resumes the session, and h
   expect(options().sceneStyle.backgroundColor).toBe('transparent')
   expect(shortcut().props.accessibilityLabel).toBe('Resume Morning workout, workout in progress')
   expect(shortcut().props.accessibilityValue.text).toContain('1 of 2 sets complete')
-  const card = () => view.root.findAllByType('View').find((node) => node.props.onLayout)
-  act(() => card().props.onLayout({ nativeEvent: { layout: { height: 132 } } }))
-  expect(bottomInset()).toBe(options().tabBarStyle.height + 8 + 126 + 16)
+  act(() => shortcut().props.onLayout({ nativeEvent: { layout: { height: 132 } } }))
+  expect(bottomInset()).toBe(options().tabBarStyle.height + 8 + 132 + 8 + 16)
   act(() => shortcut().props.onPress())
   expect(mockPush).toHaveBeenCalledWith('/workouts/session')
   act(() => keyboard('keyboardDidShow'))
@@ -255,7 +282,7 @@ test('a measured running shortcut clears the content, resumes the session, and h
   expect(view.root.findAllByType('BottomTabBar')).toHaveLength(0)
   act(() => keyboard('keyboardDidHide'))
   expect(shortcut().props.accessibilityRole).toBe('button')
-  expect(bottomInset()).toBe(options().tabBarStyle.height + 8 + 126 + 16)
+  expect(bottomInset()).toBe(options().tabBarStyle.height + 8 + 132 + 8 + 16)
   mockStore.runningWorkout = null
   act(() => view.update(React.createElement(TabLayout)))
   expect(view.root.findAllByType('Pressable')).toHaveLength(0)

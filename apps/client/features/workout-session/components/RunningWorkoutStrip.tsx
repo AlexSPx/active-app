@@ -3,13 +3,8 @@ import { Pressable, View, type LayoutChangeEvent } from 'react-native'
 import { useRouter } from 'expo-router'
 import { UiText } from '../../../components/ui/Controls'
 import { Clock } from '../../../components/ui/icons'
+import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { useRunningWorkoutStore } from '../stores/runningWorkoutStore'
-
-const stripSurfaceStyle = {
-  bottom: -16,
-  borderTopLeftRadius: 24,
-  borderTopRightRadius: 24,
-}
 
 type RunningWorkoutStripProps = {
   onHeightChange?: (height: number) => void
@@ -17,6 +12,7 @@ type RunningWorkoutStripProps = {
 
 export default function RunningWorkoutStrip({ onHeightChange }: RunningWorkoutStripProps) {
   const router = useRouter()
+  const colors = useCadenceColors()
   const { runningWorkout, isWorkoutRunning, getElapsedTime } = useRunningWorkoutStore()
   const [elapsedTime, setElapsedTime] = useState(0)
   const workoutRunning = isWorkoutRunning()
@@ -67,48 +63,33 @@ export default function RunningWorkoutStrip({ onHeightChange }: RunningWorkoutSt
   const formattedElapsedTime = formatElapsedTime(elapsedTime)
 
   return (
-    <View
-      className="mx-8"
-      style={{ marginBottom: -6 }}
-      onLayout={(event: LayoutChangeEvent) => onHeightChange?.(event.nativeEvent.layout.height - 6)}
+    <Pressable
+      onLayout={(event: LayoutChangeEvent) => onHeightChange?.(event.nativeEvent.layout.height)}
+      className="min-h-touch flex-row items-center gap-compact rounded-full bg-surface px-field py-2 hover:opacity-90 active:bg-raised focus:border-2 focus:border-accent"
+      accessibilityRole="button"
+      accessibilityLabel={`Resume ${runningWorkout.name}, workout in progress`}
+      accessibilityHint="Opens the running workout session"
+      accessibilityValue={{
+        text: `${completedSets} of ${totalSets} sets complete. ${formattedElapsedTime} elapsed.`,
+      }}
+      onPress={handlePress}
     >
-      <View
-        pointerEvents="none"
-        className="absolute inset-x-0 top-0 bg-navigation"
-        style={{
-          ...stripSurfaceStyle,
-          boxShadow: [{ inset: true, offsetX: 0, offsetY: 1, blurRadius: 4, color: '#0000003E' }],
-        }}
-      />
-      <Pressable
-        hitSlop={{ top: 6 }}
-        className="min-h-touch w-full flex-row items-center justify-start gap-compact rounded-t-[24px] px-field py-2 hover:opacity-90 active:opacity-80 focus:border-2 focus:border-accent"
-        accessibilityRole="button"
-        accessibilityLabel={`Resume ${runningWorkout.name}, workout in progress`}
-        accessibilityHint="Opens the running workout session"
-        accessibilityValue={{
-          text: `${completedSets} of ${totalSets} sets complete. ${formattedElapsedTime} elapsed.`,
-        }}
-        onPress={handlePress}
+      <UiText
+        textRole="bodyEmphasis"
+        className="min-w-0 flex-1"
+        numberOfLines={1}
       >
-        <UiText
-          textRole="bodyEmphasis"
-          className="min-w-0 flex-1"
-          style={{ color: '#2d2235' }}
-          numberOfLines={1}
-        >
-          {runningWorkout.name}
+        {runningWorkout.name}
+      </UiText>
+      <View className="shrink-0 flex-row items-center gap-compact">
+        <Clock size={12} color={colors.muted} aria-hidden />
+        <UiText textRole="meta" className="text-muted">
+          {formattedElapsedTime}
         </UiText>
-        <View className="shrink-0 flex-row items-center gap-compact">
-          <Clock size={12} color="#76627d" aria-hidden />
-          <UiText textRole="meta" style={{ color: '#76627d' }}>
-            {formattedElapsedTime}
-          </UiText>
-        </View>
-        <UiText textRole="meta" className="shrink-0" style={{ color: '#76627d' }}>
-          {completedSets}/{totalSets} sets
-        </UiText>
-      </Pressable>
-    </View>
+      </View>
+      <UiText textRole="meta" className="shrink-0 text-muted">
+        {completedSets}/{totalSets} sets
+      </UiText>
+    </Pressable>
   )
 }
