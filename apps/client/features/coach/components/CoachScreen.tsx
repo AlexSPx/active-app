@@ -1,3 +1,5 @@
+import { cancelStartingLoad, confirmStartingLoad, startingLoadPrompt } from '../startingLoad'
+import { progressionReviewLines } from '../progressionReview'
 import {
   Alert,
   KeyboardAvoidingView,
@@ -855,8 +857,16 @@ function Response({
   }, [saving, saved, saveNotice])
   const insets = useSafeAreaInsets()
   const c = colors(useUniwind().theme === 'dark')
-  if (response.kind === 'clarification' || response.kind === 'cannot_fulfill') {
-    const message = response.kind === 'clarification' ? response.question : response.reason
+  if (response.kind === 'progression_review') {
+    return (
+      <View className="gap-compact">
+        <UiText textRole="cardTitle">Progression review for {response.exercise}</UiText>
+        {progressionReviewLines(response).map(line => <UiText key={line} selectable style={messageTextStyle}>{line}</UiText>)}
+      </View>
+    )
+  }
+  if (response.kind === 'starting_load' || response.kind === 'clarification' || response.kind === 'cannot_fulfill') {
+    const message = response.kind === 'cannot_fulfill' ? response.reason : response.question
     return (
       <UiText
         accessible
@@ -1781,15 +1791,17 @@ export function CoachScreen() {
                   lineHeight: 34,
                 }}
               >
-                What would you like to work on?
+                {coach.progressionOnly ? 'What exercise would you like to review?' : 'What would you like to work on?'}
               </Text>
               {isReady && (
                 <PromptChips
-                  choices={[
+                  choices={coach.progressionOnly ? ['Review exercise progression'] : [
                     'Build me a workout',
                     'Build me a plan',
+                    startingLoadPrompt,
                     'How long should I rest?',
                     'Show my saved workouts and routines',
+                    ...(coach.canReviewProgression ? ['Review exercise progression'] : []),
                   ]}
                   onChoose={(choice) => void coach.send(choice)}
                 />
@@ -1822,7 +1834,13 @@ export function CoachScreen() {
                 ? ['Make it easier', 'Build a plan around this']
                 : item.response.kind === 'routine_draft'
                   ? ['How do I progress?', 'Make sessions shorter']
-                  : null
+                  : item.response.kind === 'progression_review' && coach.canReviewProgression
+                    ? ['Confirm progression', 'Cancel progression']
+                    : item.response.kind === 'starting_load'
+                      ? item.response.selection.kind === 'confirm_lift'
+                        ? [confirmStartingLoad, cancelStartingLoad]
+                        : [cancelStartingLoad]
+                      : null
             return (
               <View key={item.reviewId} style={{ gap: 10 }}>
                 <View
@@ -1885,8 +1903,11 @@ export function CoachScreen() {
           {coach.status === 'download' && (
             <View style={{ gap: 8 }}>
               <Text style={{ color: c.quiet, fontFamily: 'DM Sans', lineHeight: 21 }}>
-                Download the 2.08 GB fine-tuned Qwen 3.5 2B model to use Coach. Extra free space is
-                needed for verification.
+                Download {coach.modelDownloadGB} GB for{' '}
+                {coach.progressionOnly
+                  ? 'the 0.5B progression model and adapter'
+                  : coach.hasProgressionModel ? 'Coach and progression review' : 'Coach'}.
+                Extra free space is needed for verification.
               </Text>
               <Button onPress={() => void coach.prepare(true)}>Download model</Button>
             </View>

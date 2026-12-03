@@ -208,6 +208,41 @@ test('invalid artifact does not claim a native context', async () => {
   expect(initLlama).not.toHaveBeenCalled()
 })
 
+test('loads the verified adapter only for the dedicated model and checks it attached', async () => {
+  const { initLlama, releaseAllLlama } = require('llama.rn')
+  let runtime
+  jest.isolateModules(() => { runtime = require('../../features/coach/runtime/llamaRuntime.native') })
+  const artifact = { verified: true, path: 'file:///model.gguf', sha256: 'a'.repeat(64), byteSize: 1 }
+  const adapter = { ...artifact, path: 'file:///adapter.gguf', sha256: 'b'.repeat(64) }
+  const settings = { contextTokens: 4096, temperature: 0.2 }
+  const getLoadedLoraAdapters = jest.fn()
+    .mockResolvedValueOnce([{ path: '/adapter.gguf' }])
+    .mockResolvedValueOnce([])
+  initLlama.mockReset().mockResolvedValue(context({ getLoadedLoraAdapters, release: async () => {} }))
+  releaseAllLlama.mockClear()
+
+  expect(await runtime.llamaCoachRuntime.load(artifact, {
+    adapter: { ...adapter, verified: false },
+    settings,
+  })).toMatchObject({ kind: 'failure', code: 'invalid_artifact' })
+  expect(initLlama).not.toHaveBeenCalled()
+  const loaded = await runtime.llamaCoachRuntime.load(artifact, { adapter, settings })
+  expect(loaded.kind).toBe('ready')
+  expect(initLlama).toHaveBeenLastCalledWith(expect.objectContaining({
+    model: artifact.path,
+    lora: adapter.path,
+  }))
+  await loaded.session.dispose()
+
+  expect(await runtime.llamaCoachRuntime.load(artifact, { adapter, settings }))
+    .toMatchObject({ kind: 'failure', code: 'runtime_error' })
+  expect(releaseAllLlama).toHaveBeenCalledTimes(1)
+
+  const general = await runtime.llamaCoachRuntime.load(artifact)
+  expect(initLlama.mock.lastCall[0]).not.toHaveProperty('lora')
+  await general.session.dispose()
+})
+
 test('waits for release before starting another context', async () => {
   const { initLlama } = require('llama.rn')
   const { llamaCoachRuntime } = require('../../features/coach/runtime/llamaRuntime.native')

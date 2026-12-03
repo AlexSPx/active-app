@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { startingLoadSchema } from './startingLoad'
+import { progressionReviewSchema } from './progressionReview'
 import { coachLibraryEditSchema } from './libraryContracts'
 
 const text = z.string().trim().min(1)
@@ -135,6 +137,8 @@ const modelResponseShapeSchema = z.discriminatedUnion('kind', modelResponseSchem
 const coachResponseShapeSchema = z.discriminatedUnion('kind', [
   ...modelResponseSchemas,
   libraryEditResponseSchema,
+  progressionReviewSchema,
+  startingLoadSchema,
 ])
 
 export const coachResponseSchema = coachResponseShapeSchema.superRefine((response, context) => {

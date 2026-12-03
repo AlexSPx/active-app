@@ -8,7 +8,13 @@ export interface CoachRuntimeSession {
 }
 
 export interface CoachRuntime {
-  load(artifact: VerifiedCoachArtifact): Promise<CoachRuntimeLoadResult>
+  load(
+    artifact: VerifiedCoachArtifact,
+    options?: {
+      adapter: VerifiedCoachArtifact
+      settings: { contextTokens: number; temperature: number }
+    }
+  ): Promise<CoachRuntimeLoadResult>
 }
 
 // Only the artifact-verification layer should construct this value.
@@ -28,6 +34,11 @@ export interface CoachGenerationRequest {
   maxOutputTokens: number
   signal: AbortSignal
 }
+
+export type CoachProgressionExtractor = (
+  prompt: string,
+  request: CoachGenerationRequest
+) => Promise<CoachGenerationResult>
 
 export type CoachGenerationResult =
   | { kind: 'final'; content: unknown }

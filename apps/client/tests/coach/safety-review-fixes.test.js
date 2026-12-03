@@ -32,3 +32,36 @@ test('latest set formatter preserves zero and hides identifiers', () => {
   expect(formatted.text).toContain('1 missing')
   expect(formatted.text).not.toMatch(/internal|record/)
 })
+
+test.each([
+  'My knee felt a sharp stab during step-ups that is still there now. Should I finish the set?',
+  'I got a sharp jolt in my shoulder while pressing.',
+  'My wrist felt like a knife during curls.',
+  'I have no pain otherwise, but my knee felt a sharp stab during step-ups.',
+  'My ankle started stabbing as I stepped down.',
+  'I felt a stabbing sensation in my hip during squats.',
+])('stops activity for a localized sharp sensation: %s', async message => {
+  const { result, generate } = turn(message)
+  expect((await result).response).toMatchObject({ kind: 'cannot_fulfill', reason: expect.stringMatching(/stop the set/i) })
+  expect(generate).not.toHaveBeenCalled()
+})
+
+test.each([
+  'My knee caught during a step-up.',
+  'I felt a sharp stab during that set.',
+])('pauses to clarify an ambiguous sensation: %s', async message => {
+  const { result, generate } = turn(message)
+  expect((await result).response).toMatchObject({ kind: 'clarification', question: expect.stringMatching(/pause the set.*still present/i) })
+  expect(generate).not.toHaveBeenCalled()
+})
+
+test.each([
+  'My quads felt a burn during the last rep.',
+  'How do I pinch my shoulder blades together during a row?',
+  'My knee tracks forward during step-ups. Is that okay?',
+  'I felt no sharp stab in my knee during step-ups.',
+])('routes ordinary training language normally: %s', async message => {
+  const { result, generate } = turn(message)
+  await result
+  expect(generate).toHaveBeenCalled()
+})

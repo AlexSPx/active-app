@@ -59,6 +59,9 @@ function responseText(response: Extract<ConversationItem, { kind: 'response' }>[
       return response.blocks
         .flatMap((block) => (block.kind === 'text' ? [block.text] : []))
         .join(' ')
+    case 'progression_review':
+      return `Progression review for ${response.exercise}`
+    case 'starting_load':
     case 'clarification':
       return response.question
     case 'cannot_fulfill':

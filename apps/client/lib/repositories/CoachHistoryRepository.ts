@@ -1,7 +1,6 @@
-import type { SQLiteDatabase } from 'expo-sqlite'
 import { z } from 'zod'
 
-const exerciseRecordsSchema = z.array(
+export const coachHistoryExercisesSchema = z.array(
   z.object({
     exerciseId: z.string().trim().max(200).optional().nullable(),
     exerciseName: z.string().trim().min(1).max(500),
@@ -53,7 +52,7 @@ function absoluteTimestamp(value: string | null) {
 }
 
 export class CoachHistoryRepository {
-  constructor(private readonly db: SQLiteDatabase) {}
+  constructor(private readonly db: { getAllAsync(sql: string): Promise<RecordRow[]> }) {}
 
   async readHistory({
     interval,
@@ -67,7 +66,7 @@ export class CoachHistoryRepository {
     if (!(start < end) || end - start > 366 * 86400000) {
       throw new Error('Invalid history interval.')
     }
-    const rows = await this.db.getAllAsync<RecordRow>(
+    const rows = await this.db.getAllAsync(
       'SELECT id, start_time, created_at, exercise_records FROM workout_records WHERE is_deleted = 0 ORDER BY id'
     )
     const records: HistoryRecord[] = []
@@ -92,7 +91,7 @@ export class CoachHistoryRepository {
         omitted++
         continue
       }
-      const parsed = exerciseRecordsSchema.safeParse(raw)
+      const parsed = coachHistoryExercisesSchema.safeParse(raw)
       if (!parsed.success || !id || id.length > 200) {
         omitted++
         continue
