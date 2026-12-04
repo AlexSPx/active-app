@@ -1,18 +1,17 @@
 import { memo } from 'react'
 import { View } from 'react-native'
-import { Check } from '../../../components/ui/icons'
-import {
-  Button,
-  StrengthTargetInput,
-  SwipeToDeleteRow,
-  UiText,
-  useCadenceColors,
-} from '../../../components/ui'
+import { SetCompletionButton } from './SetCompletionButton'
+import { Button, StrengthTargetInput, SwipeToDeleteRow, UiText } from '../../../components/ui'
 import type { Set } from '../../../types/workout-session'
+
+type PreviousStrengthSet = { weight: number; reps: number }
 
 interface WorkoutSessionSetRowProps {
   set: Set
+  previous?: PreviousStrengthSet
+  onCopyPrevious: (values: PreviousStrengthSet) => void
   index: number
+  isNext: boolean
   canDelete: boolean
   onUpdateSet: (field: 'reps' | 'weight', value: number | null) => void
   onToggleComplete: () => void
@@ -22,24 +21,24 @@ interface WorkoutSessionSetRowProps {
 export const WorkoutSessionSetRow = memo(
   function WorkoutSessionSetRow({
     set,
+    previous,
+    onCopyPrevious,
     index,
+    isNext,
     canDelete,
     onUpdateSet,
     onToggleComplete,
     onDelete,
   }: WorkoutSessionSetRowProps) {
-    const colors = useCadenceColors()
-
     return (
       <SwipeToDeleteRow onDelete={onDelete} canDelete={canDelete}>
         <View
-          className={`w-full min-w-0 flex-row items-center gap-compact ${set.completed ? 'bg-accent' : 'bg-surface'}`}
+          className={`w-full min-w-0 flex-row items-center gap-compact rounded-control ${isNext ? 'bg-raised' : set.completed ? 'bg-surface' : 'bg-background'}`}
         >
-          <View className="w-8 items-center">
+          <View className="w-7 items-center">
             <UiText
-              textRole="caption"
-              className={set.completed ? 'text-on-accent' : ''}
-              accessibilityLabel={`Set ${index + 1}`}
+              textRole={isNext ? 'captionEmphasis' : 'caption'}
+              accessibilityLabel={`Set ${index + 1}${isNext ? ', up next' : ''}`}
               accessibilityHint={
                 canDelete
                   ? 'Swipe left or use the Delete action to remove this set.'
@@ -53,12 +52,30 @@ export const WorkoutSessionSetRow = memo(
               {index + 1}
             </UiText>
           </View>
+          {previous && !set.completed ? (
+            <Button
+              variant="ghost"
+              density="compact"
+              className="min-h-action w-[72px]"
+              accessibilityLabel={`Copy previous set ${index + 1}, ${previous.weight} kilograms, ${previous.reps} reps`}
+              onPress={() => onCopyPrevious(previous)}
+            >
+              <UiText textRole="captionEmphasis">
+                {previous.weight} × {previous.reps}
+              </UiText>
+            </Button>
+          ) : (
+            <UiText textRole="caption" className="w-[72px] text-center">
+              {previous ? `${previous.weight} × ${previous.reps}` : '—'}
+            </UiText>
+          )}
           <StrengthTargetInput
             mode="session"
             field="weight"
             index={index}
             value={set.weight}
             completed={set.completed}
+            isNext={isNext}
             onChange={(value) => onUpdateSet('weight', value)}
           />
           <StrengthTargetInput
@@ -67,25 +84,15 @@ export const WorkoutSessionSetRow = memo(
             index={index}
             value={set.reps}
             completed={set.completed}
+            isNext={isNext}
             onChange={(value) => onUpdateSet('reps', value)}
           />
-          <View className="w-touch items-center">
-            <Button
-              variant={set.completed ? 'primary' : 'secondary'}
-              shape="control"
-              density="compact"
-              className={`h-touch w-touch min-w-touch border p-0 ${set.completed ? 'border-accent' : 'border-divider'}`}
-              hitSlop={6}
-              onPress={onToggleComplete}
-              accessibilityRole="checkbox"
-              accessibilityLabel={`Set ${index + 1} completed`}
-              accessibilityState={{ checked: set.completed }}
-            >
-              {set.completed && (
-                <Check size={18} color={colors.onAccent} strokeWidth={2} aria-hidden />
-              )}
-            </Button>
-          </View>
+          <SetCompletionButton
+            completed={set.completed}
+            isNext={isNext}
+            label={`Set ${index + 1} completed`}
+            onPress={onToggleComplete}
+          />
         </View>
       </SwipeToDeleteRow>
     )
@@ -94,10 +101,13 @@ export const WorkoutSessionSetRow = memo(
     // Only re-render if set data has changed
     return (
       prevProps.set.id === nextProps.set.id &&
+      prevProps.previous?.weight === nextProps.previous?.weight &&
+      prevProps.previous?.reps === nextProps.previous?.reps &&
       prevProps.set.weight === nextProps.set.weight &&
       prevProps.set.reps === nextProps.set.reps &&
       prevProps.set.completed === nextProps.set.completed &&
       prevProps.index === nextProps.index &&
+      prevProps.isNext === nextProps.isNext &&
       prevProps.canDelete === nextProps.canDelete
     )
   }

@@ -42,7 +42,7 @@ export function WorkoutActions({
   }
 
   return (
-    <View className="gap-field pt-section">
+    <View className="gap-compact border-t border-divider pt-field">
       {onAddExercise && (
         <Button
           variant="secondary"
@@ -55,28 +55,31 @@ export function WorkoutActions({
         </Button>
       )}
 
-      <Button
-        variant="primary"
-        className="h-action"
-        onPress={handleFinishWorkout}
-        loading={isFinishing}
-        accessibilityLabel="Finish workout"
-      >
-        <UiText textRole="buttonOnAccent">{isFinishing ? 'Saving…' : 'Finish workout'}</UiText>
-      </Button>
-
-      {onCancelWorkout && (
+      <View className="flex-row items-center gap-field">
         <Button
-          variant="ghost"
-          disabled={isFinishing}
-          onPress={() => {
-            onCancelWorkout()
-            onGoBack()
-          }}
+          className="min-h-action flex-1 rounded-full"
+          onPress={handleFinishWorkout}
+          loading={isFinishing}
+          accessibilityLabel="Finish workout"
         >
-          <UiText textRole="captionDestructive">Cancel workout</UiText>
+          <UiText textRole="buttonOnAccent">{isFinishing ? 'Saving…' : 'Finish'}</UiText>
         </Button>
-      )}
+
+        {onCancelWorkout && (
+          <Button
+            variant="ghost"
+            className="min-h-action flex-1"
+            accessibilityLabel="Cancel workout"
+            disabled={isFinishing}
+            onPress={() => {
+              onCancelWorkout()
+              onGoBack()
+            }}
+          >
+            <UiText textRole="captionDestructive">Cancel</UiText>
+          </Button>
+        )}
+      </View>
     </View>
   )
 }

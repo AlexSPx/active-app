@@ -10,7 +10,6 @@ import type { WorkoutExercise, WorkoutSet } from '../../../types/workout'
 
 interface ExerciseEditorProps {
   exercise: WorkoutExercise
-  index?: number
   onUpdateSets: (exerciseId: string, sets: WorkoutSet[]) => void
   onAddSet: (exerciseId: string) => void
   onRemoveSet: (exerciseId: string, setIndex: number) => void
@@ -22,7 +21,6 @@ interface ExerciseEditorProps {
 
 export default function ExerciseEditor({
   exercise,
-  index = 0,
   onUpdateSets,
   onAddSet,
   onRemoveSet,
@@ -49,7 +47,7 @@ export default function ExerciseEditor({
   }
 
   return (
-    <View className="gap-field rounded-card border border-divider bg-surface p-card">
+    <View className="gap-field border-b border-divider pb-field">
       <View className="flex-row items-start gap-compact">
         <Pressable
           className="min-h-touch flex-1 justify-center"
@@ -58,9 +56,7 @@ export default function ExerciseEditor({
           accessibilityState={{ expanded }}
           accessibilityLabel={`${exercise.name}, ${expanded ? 'hide' : 'edit'} sets`}
         >
-          <UiText textRole="cardTitle">
-            {index + 1}. {exercise.name}
-          </UiText>
+          <UiText textRole="compactScreenTitle">{exercise.name}</UiText>
           <UiText textRole="caption">
             {exercise.primaryMuscles[0] || (cardio ? 'Cardio' : 'Other')} · {exercise.sets.length}{' '}
             {cardio ? 'intervals' : 'sets'} · {expanded ? 'Hide sets' : 'Edit sets'}
@@ -102,18 +98,18 @@ export default function ExerciseEditor({
             </UiText>
           )}
           <View className="flex-row items-center gap-compact">
-            <UiText textRole="meta" className="w-8 text-center">
+            <UiText textRole="meta" className="w-7 text-center">
               {cardio ? '#' : 'Set'}
             </UiText>
             <UiText textRole="meta" className="flex-1 text-center">
-              {cardio ? 'Duration (min:sec)' : 'Weight (kg)'}
+              {cardio ? 'Duration (min:sec)' : 'kg'}
             </UiText>
             {!cardio && (
               <UiText textRole="meta" className="flex-1 text-center">
                 Reps
               </UiText>
             )}
-            <View className="w-touch" />
+            <View className="w-action" />
           </View>
 
           {exercise.sets.map((set, setIndex) => {
@@ -128,8 +124,8 @@ export default function ExerciseEditor({
                 canDelete={canDelete}
                 onDelete={deleteSet}
               >
-                <View className="flex-row items-center gap-compact bg-surface">
-                  <UiText textRole="meta" className="w-8 text-center">
+                <View className="flex-row items-center gap-compact bg-background">
+                  <UiText textRole="meta" className="w-7 text-center">
                     {setIndex + 1}
                   </UiText>
                   {set.coachBodyweight && <UiText textRole="caption">Bodyweight</UiText>}
@@ -161,6 +157,7 @@ export default function ExerciseEditor({
                   <Button
                     variant="ghost"
                     density="compact"
+                    className="h-action w-action"
                     disabled={!canDelete}
                     accessibilityLabel={`Delete ${cardio ? 'interval' : 'set'} ${setIndex + 1} for ${exercise.name}`}
                     accessibilityHint={
@@ -168,7 +165,7 @@ export default function ExerciseEditor({
                     }
                     onPress={deleteSet}
                   >
-                    <UiText textRole="captionDestructive">Delete</UiText>
+                    <Trash2 size={16} color={colors.muted} aria-hidden />
                   </Button>
                 </View>
               </SwipeToDeleteRow>
@@ -176,7 +173,8 @@ export default function ExerciseEditor({
           })}
 
           <Button
-            variant="secondary"
+            variant="ghost"
+            className="self-start"
             onPress={() => onAddSet(exercise.id)}
             accessibilityLabel={`Add ${cardio ? 'interval' : 'set'} to ${exercise.name}`}
           >

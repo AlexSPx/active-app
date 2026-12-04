@@ -44,7 +44,7 @@ beforeEach(() => {
   jest.clearAllMocks()
 })
 
-function SessionExerciseWithAddSet({ category }) {
+function SessionExerciseWithAddSet({ category, previousExercise }) {
   const [sets, setSets] = React.useState([
     {
       id: 'set-1',
@@ -78,6 +78,7 @@ function SessionExerciseWithAddSet({ category }) {
       sets,
     },
     index: 0,
+    previousExercise,
     onUpdateSet: updateSet,
     onToggleSetComplete: toggleComplete,
     onAddSet: addSet,
@@ -109,3 +110,26 @@ test.each([
     await act(async () => renderer.unmount())
   }
 )
+
+test('copying a previous result updates both fields without completing the set', async () => {
+  let renderer
+  await act(async () => {
+    renderer = create(
+      React.createElement(SessionExerciseWithAddSet, {
+        category: 'STRENGTH',
+        previousExercise: { weight: [60], reps: [7] },
+      })
+    )
+  })
+  await act(async () => {
+    renderer.root
+      .findByProps({
+        accessibilityLabel: 'Copy previous set 1, 60 kilograms, 7 reps',
+      })
+      .props.onPress()
+  })
+  expect(updateSet).toHaveBeenCalledTimes(1)
+  expect(updateSet).toHaveBeenCalledWith('session-exercise-1', 'set-1', { weight: 60, reps: 7 })
+  expect(toggleComplete).not.toHaveBeenCalled()
+  await act(async () => renderer.unmount())
+})

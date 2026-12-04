@@ -180,7 +180,6 @@ export function WorkoutDraftEditor({
                   <ExerciseEditor
                     key={exercise.id}
                     exercise={exercise}
-                    index={index}
                     onUpdateSets={updateExerciseSets}
                     onAddSet={addSetToExercise}
                     onRemoveSet={removeSetFromExercise}

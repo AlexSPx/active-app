@@ -306,12 +306,17 @@ export function TextField({
   id?: string
   invalid?: boolean
   backgroundTone?: 'raised' | 'background'
-  appearance?: 'standard' | 'measurement'
+  appearance?: 'standard' | 'measurement' | 'compactSet'
 }) {
+  const isCompactSet = appearance === 'compactSet'
   const appearanceClasses =
     appearance === 'measurement'
       ? 'min-h-[65px] py-field pr-9 text-center text-[26px] font-dm-medium'
       : 'h-action px-field text-body font-dm-regular'
+
+  const fieldClasses = isCompactSet
+    ? 'h-action w-full p-0 text-center font-dm-medium text-body text-foreground focus:text-accent'
+    : `rounded-control border ${invalid ? 'border-destructive' : 'border-divider'} ${backgroundTone === 'background' ? 'bg-background' : 'bg-raised'} ${appearanceClasses} text-foreground focus:border-accent`
 
   return (
     <NativeTextInput
@@ -320,7 +325,8 @@ export function TextField({
       editable={disabled ? false : editable}
       placeholderTextColorClassName="accent-muted"
       cursorColorClassName="accent-accent"
-      className={`rounded-control border ${invalid ? 'border-destructive' : 'border-divider'} ${backgroundTone === 'background' ? 'bg-background' : 'bg-raised'} ${appearanceClasses} text-foreground focus:border-accent ${disabled ? 'opacity-50' : ''} ${className}`}
+      underlineColorAndroid={isCompactSet ? 'transparent' : props.underlineColorAndroid}
+      className={`${fieldClasses} ${disabled ? 'opacity-50' : ''} ${className}`}
     />
   )
 }

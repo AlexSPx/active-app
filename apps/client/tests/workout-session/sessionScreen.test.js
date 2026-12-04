@@ -1,3 +1,7 @@
+jest.mock('../../components/ui/icons', () => ({ ChevronLeft: 'ChevronLeft' }))
+jest.mock('../../features/workouts/hooks/useWorkoutRecords', () => ({
+  useWorkoutRecords: () => ({ workoutRecords: [] }),
+}))
 jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 80 }))
 jest.mock('expo-router', () => ({
   Stack: { Screen: (props) => require('react').createElement('Screen', props) },
@@ -15,7 +19,9 @@ jest.mock('@shopify/flash-list', () => {
       React.createElement(
         'FlashList',
         null,
-        React.createElement(ListHeaderComponent),
+        React.isValidElement(ListHeaderComponent)
+          ? ListHeaderComponent
+          : React.createElement(ListHeaderComponent),
         ListFooterComponent ? React.createElement(ListFooterComponent) : null
       ),
   }

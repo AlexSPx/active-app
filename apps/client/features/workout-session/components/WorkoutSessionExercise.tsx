@@ -1,6 +1,6 @@
 import { Button, UiText } from '../../../components/ui/Controls'
-import { Check } from '../../../components/ui/icons'
-import { useCadenceColors } from '../../../components/ui'
+import type { WorkoutRecordExercise } from '../../../types/api'
+import type { WorkoutSessionActions } from '../hooks/useWorkoutSession'
 import { View } from 'react-native'
 import { FlashList } from '@shopify/flash-list'
 import { useCallback, memo } from 'react'
@@ -10,19 +10,12 @@ import { CardioSessionSetRow } from './CardioSessionSetRow'
 
 import { hasSetValues } from '../utils'
 
-function SetRowSeparator() {
-  return <View className="h-compact" />
-}
-
 interface WorkoutSessionExerciseProps {
   exercise: Exercise
+  nextSetId: string | undefined
   index: number
-  onUpdateSet: (
-    exerciseId: string,
-    setId: string,
-    field: 'reps' | 'weight' | 'duration',
-    value: number | null
-  ) => void
+  previousExercise?: WorkoutRecordExercise
+  onUpdateSet: WorkoutSessionActions['updateSet']
   onToggleSetComplete: (exerciseId: string, setId: string) => void
   onAddSet: (exerciseId: string) => void
   onRemoveSet: (exerciseId: string, setIndex: number) => void
@@ -33,13 +26,14 @@ export const WorkoutSessionExercise = memo(
   function WorkoutSessionExercise({
     exercise,
     index,
+    nextSetId,
+    previousExercise,
     onUpdateSet,
     onToggleSetComplete,
     onAddSet,
     onRemoveSet,
     onStartRestTimer,
   }: WorkoutSessionExerciseProps) {
-    const colors = useCadenceColors()
     const isCardio =
       exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
     const renderSetRow = useCallback(
@@ -49,19 +43,33 @@ export const WorkoutSessionExercise = memo(
             <CardioSessionSetRow
               set={set}
               index={index}
+              isNext={set.id === nextSetId}
               canDelete={exercise.sets.length > 1}
-              onUpdateDuration={(secs) => onUpdateSet(exercise.sessionId, set.id, 'duration', secs)}
+              onUpdateDuration={(secs) =>
+                onUpdateSet(exercise.sessionId, set.id, { durationSeconds: secs })
+              }
               onToggleComplete={() => onToggleSetComplete(exercise.sessionId, set.id)}
               onDelete={() => onRemoveSet(exercise.sessionId, index)}
             />
           )
         }
+        const weight = previousExercise?.weight[index]
+        const reps = previousExercise?.reps[index]
+        const previous =
+          weight != null && reps != null && hasSetValues(exercise.category, { weight, reps })
+            ? { weight, reps }
+            : undefined
         return (
           <WorkoutSessionSetRow
             set={set}
             index={index}
+            isNext={set.id === nextSetId}
             canDelete={exercise.sets.length > 1}
-            onUpdateSet={(field, value) => onUpdateSet(exercise.sessionId, set.id, field, value)}
+            previous={previous}
+            onCopyPrevious={(values) => onUpdateSet(exercise.sessionId, set.id, values)}
+            onUpdateSet={(field, value) =>
+              onUpdateSet(exercise.sessionId, set.id, { [field]: value })
+            }
             onToggleComplete={() => {
               onToggleSetComplete(exercise.sessionId, set.id)
               if (!set.completed && hasSetValues(exercise.category, set)) {
@@ -74,6 +82,8 @@ export const WorkoutSessionExercise = memo(
       },
       [
         isCardio,
+        nextSetId,
+        previousExercise,
         exercise.category,
         exercise.sessionId,
         exercise.sets.length,
@@ -85,14 +95,15 @@ export const WorkoutSessionExercise = memo(
     )
 
     return (
-      <View className="w-full gap-field rounded-card border border-divider bg-surface p-card">
-        <View className="min-h-touch justify-center gap-compact">
-          <UiText accessibilityRole="header" textRole="cardTitle">
-            {index + 1}. {exercise.name}
+      <View className="w-full gap-field">
+        <View className="gap-compact">
+          <UiText accessibilityRole="header" textRole="compactScreenTitle">
+            {exercise.name}
           </UiText>
           <UiText textRole="caption">
-            {exercise.primaryMuscles[0] || (isCardio ? 'Cardio' : 'Other')} · {exercise.sets.length}{' '}
-            {isCardio ? 'intervals' : 'sets'}
+            {previousExercise && !isCardio
+              ? 'Tap a previous result to copy it.'
+              : exercise.primaryMuscles[0] || (isCardio ? 'Cardio' : 'Strength')}
           </UiText>
         </View>
         {exercise.coachPrescription?.guidance?.effort && (
@@ -118,20 +129,25 @@ export const WorkoutSessionExercise = memo(
         )}
         <View className="gap-compact">
           <View className="mb-compact w-full min-w-0 flex-row items-center gap-compact">
-            <UiText textRole="meta" className="w-8 text-center">
+            <UiText textRole="caption" className="w-7 text-center">
               {isCardio ? '#' : 'Set'}
             </UiText>
-            <UiText textRole="meta" className="flex-1 text-center">
-              {isCardio ? 'Duration (min:sec)' : 'Weight (kg)'}
+            {!isCardio && (
+              <UiText textRole="caption" className="w-[72px] text-center">
+                Previous
+              </UiText>
+            )}
+            <UiText textRole="caption" className="flex-1 text-center">
+              {isCardio ? 'Duration (min:sec)' : 'kg'}
             </UiText>
             {!isCardio && (
-              <UiText textRole="meta" className="flex-1 text-center">
+              <UiText textRole="caption" className="flex-1 text-center">
                 Reps
               </UiText>
             )}
-            <View className="w-touch items-center" accessibilityLabel="Completion">
-              <Check size={18} color={colors.muted} strokeWidth={2} aria-hidden />
-            </View>
+            <UiText textRole="caption" className="w-action text-center">
+              Done
+            </UiText>
           </View>
 
           {/* Sets */}
@@ -140,7 +156,6 @@ export const WorkoutSessionExercise = memo(
               data={exercise.sets}
               renderItem={renderSetRow}
               keyExtractor={(item) => item.id}
-              ItemSeparatorComponent={SetRowSeparator}
               showsVerticalScrollIndicator={false}
               scrollEnabled={false}
             />
@@ -148,8 +163,8 @@ export const WorkoutSessionExercise = memo(
 
           {/* Add Set Button */}
           <Button
-            variant="secondary"
-            className="mt-compact"
+            variant="ghost"
+            className="self-start"
             accessibilityLabel={`Add ${isCardio ? 'interval' : 'set'} to ${exercise.name}`}
             onPress={() => onAddSet(exercise.sessionId)}
           >
@@ -163,6 +178,8 @@ export const WorkoutSessionExercise = memo(
     // Only re-render if exercise data has changed
     return (
       prevProps.index === nextProps.index &&
+      prevProps.nextSetId === nextProps.nextSetId &&
+      prevProps.previousExercise === nextProps.previousExercise &&
       prevProps.exercise.sessionId === nextProps.exercise.sessionId &&
       prevProps.exercise.sets.length === nextProps.exercise.sets.length &&
       prevProps.exercise.sets.every((set, index) => {

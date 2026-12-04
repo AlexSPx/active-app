@@ -1,5 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
+import { View, type TextInputProps } from 'react-native'
 import { TextField } from './Controls'
+
+function SetValueInput({
+  completed,
+  isNext,
+  ...props
+}: TextInputProps & { completed: boolean; isNext: boolean }) {
+  return (
+    <View className="min-w-0 flex-1 items-center justify-center">
+      {!completed && (
+        <View
+          pointerEvents="none"
+          className={`absolute h-7 w-[90%] max-w-[64px] rounded-md ${isNext ? 'bg-background' : 'bg-surface'}`}
+        />
+      )}
+      <TextField {...props} appearance="compactSet" />
+    </View>
+  )
+}
 
 type StrengthField = 'weight' | 'reps'
 
@@ -8,7 +27,10 @@ type StrengthTargetInputProps = {
   field: StrengthField
   value: number | null | undefined
   onChange: (value: number | null) => void
-} & ({ mode: 'editor'; completed?: never } | { mode: 'session'; completed: boolean })
+} & (
+  | { mode: 'editor'; completed?: never; isNext?: never }
+  | { mode: 'session'; completed: boolean; isNext: boolean }
+)
 
 function strengthLabel(field: StrengthField, index: number) {
   return `Set ${index + 1} ${field === 'weight' ? 'weight in kilograms' : 'reps'}`
@@ -24,6 +46,7 @@ export function StrengthTargetInput({
   value,
   mode,
   completed = false,
+  isNext = false,
   onChange,
 }: StrengthTargetInputProps) {
   const [text, setText] = useState(() => strengthInputValue(value))
@@ -39,8 +62,9 @@ export function StrengthTargetInput({
   }, [value])
 
   return (
-    <TextField
-      className={`h-touch min-h-touch flex-1 px-compact text-center ${completed ? 'border-accent bg-accent text-on-accent' : 'border-divider bg-raised text-foreground'}`}
+    <SetValueInput
+      completed={completed}
+      isNext={isNext}
       accessibilityLabel={strengthLabel(field, index)}
       keyboardType={field === 'weight' ? 'decimal-pad' : 'number-pad'}
       placeholder={isFocused ? '' : field === 'weight' ? 'kg' : 'reps'}
@@ -68,14 +92,19 @@ export function StrengthTargetInput({
 
 type DurationTargetInputProps = {
   index: number
-  completed?: boolean
 } & (
   | {
       mode: 'editor'
       seconds: number | null | undefined
       onChange: (seconds: number | null) => void
     }
-  | { mode: 'session'; seconds: number; onChange: (seconds: number) => void }
+  | {
+      mode: 'session'
+      seconds: number
+      completed: boolean
+      isNext: boolean
+      onChange: (seconds: number) => void
+    }
 )
 
 function digitsToSeconds(raw: string) {
@@ -115,8 +144,9 @@ export function DurationTargetInput(props: DurationTargetInputProps) {
 
   const completed = props.mode === 'session' && props.completed
   return (
-    <TextField
-      className={`h-touch min-h-touch flex-1 px-compact text-center ${completed ? 'border-accent bg-accent text-on-accent' : 'border-divider bg-raised text-foreground'}`}
+    <SetValueInput
+      completed={completed}
+      isNext={props.mode === 'session' && props.isNext}
       accessibilityLabel={`Interval ${index + 1} duration in minutes and seconds`}
       keyboardType="number-pad"
       placeholder="0:00"

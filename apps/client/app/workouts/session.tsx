@@ -9,7 +9,8 @@ import {
 import { Stack } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { FlashList } from '@shopify/flash-list'
-import { UiText } from '../../components/ui/Controls'
+import { ChevronLeft } from '../../components/ui/icons'
+import { useCadenceColors } from '../../components/ui/useCadenceColors'
 
 import {
   WorkoutSessionExercise,
@@ -25,6 +26,9 @@ import type { Exercise } from '../../types/workout-session'
 import { useWorkoutCompletion } from '../../features/workout-session/hooks/useWorkoutCompletion'
 import { getRestTimerNextStepText } from '../../features/workout-session/utils'
 
+import { useWorkoutRecords } from '../../features/workouts/hooks/useWorkoutRecords'
+import type { WorkoutRecordExercise } from '../../types/api'
+
 function SessionExerciseSeparator() {
   return <View style={{ height: 16 }} />
 }
@@ -32,6 +36,7 @@ function SessionExerciseSeparator() {
 export default function WorkoutSessionScreen() {
   const { goBack } = useAppNavigation()
   const headerHeight = useHeaderHeight()
+  const { accent } = useCadenceColors()
   const [footerHeight, setFooterHeight] = useState(0)
   const startTime = useRunningWorkoutStore((state) => state.runningWorkout?.startTime ?? null)
   const {
@@ -56,11 +61,37 @@ export default function WorkoutSessionScreen() {
 
   const finishWorkoutWithFeedback = useWorkoutCompletion(finishWorkout)
 
+  const nextExercise = exercises.find((exercise) => exercise.sets.some((set) => !set.completed))
+  const nextExerciseId = nextExercise?.sessionId
+  const nextSetId = nextExercise?.sets.find((set) => !set.completed)?.id
+
+  const { workoutRecords } = useWorkoutRecords()
+  const previousSets = useMemo(() => {
+    const byId = new Map<string, WorkoutRecordExercise>()
+    const byLegacyName = new Map<string, WorkoutRecordExercise>()
+    for (const record of workoutRecords) {
+      for (const exercise of record.exerciseRecords) {
+        if (exercise.exerciseId) {
+          if (!byId.has(exercise.exerciseId)) byId.set(exercise.exerciseId, exercise)
+        } else {
+          const name = exercise.exerciseName.trim().toLowerCase()
+          if (!byLegacyName.has(name)) byLegacyName.set(name, exercise)
+        }
+      }
+    }
+    return { byId, byLegacyName }
+  }, [workoutRecords])
+
   const renderExercise = useCallback(
     ({ item: exercise, index }: { item: Exercise; index: number }) => (
       <WorkoutSessionExercise
         exercise={exercise}
         index={index}
+        nextSetId={exercise.sessionId === nextExerciseId ? nextSetId : undefined}
+        previousExercise={
+          previousSets.byId.get(exercise.id) ??
+          previousSets.byLegacyName.get(exercise.name.trim().toLowerCase())
+        }
         onUpdateSet={updateSet}
         onToggleSetComplete={toggleSetComplete}
         onAddSet={addSet}
@@ -68,15 +99,22 @@ export default function WorkoutSessionScreen() {
         onStartRestTimer={startRestTimer}
       />
     ),
-    [addSet, removeSet, startRestTimer, toggleSetComplete, updateSet]
+    [
+      addSet,
+      nextExerciseId,
+      nextSetId,
+      previousSets,
+      removeSet,
+      startRestTimer,
+      toggleSetComplete,
+      updateSet,
+    ]
   )
 
   const sessionDate = useMemo(() => getCurrentDate(), [])
-  const ListHeaderComponent = useCallback(
-    () => (
-      <WorkoutSessionHeader workoutName={workoutName} startTime={startTime} date={sessionDate} />
-    ),
-    [sessionDate, startTime, workoutName]
+  const listHeader = useMemo(
+    () => <WorkoutSessionHeader startTime={startTime} date={sessionDate} />,
+    [sessionDate, startTime]
   )
   const sessionList = useMemo(
     () => (
@@ -86,14 +124,14 @@ export default function WorkoutSessionScreen() {
         renderItem={renderExercise}
         keyExtractor={(item) => item.sessionId}
         ItemSeparatorComponent={SessionExerciseSeparator}
-        ListHeaderComponent={ListHeaderComponent}
+        ListHeaderComponent={listHeader}
         ListHeaderComponentStyle={{ marginBottom: 16 }}
         showsVerticalScrollIndicator={false}
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         keyboardShouldPersistTaps="handled"
       />
     ),
-    [ListHeaderComponent, exercises, renderExercise]
+    [listHeader, exercises, renderExercise]
   )
   const nextStepText = useMemo(
     () =>
@@ -103,18 +141,18 @@ export default function WorkoutSessionScreen() {
     [activeTimer, exercises]
   )
 
-  const leaveAction = useCallback(
+  const backAction = useCallback(
     () => (
       <Pressable
-        className="min-h-touch justify-center px-compact"
+        className="h-action w-action items-center justify-center"
         accessibilityRole="button"
-        accessibilityLabel="Leave workout session"
+        accessibilityLabel="Go back"
         onPress={goBack}
       >
-        <UiText textRole="captionEmphasis">Leave</UiText>
+        <ChevronLeft size={24} color={accent} aria-hidden />
       </Pressable>
     ),
-    [goBack]
+    [accent, goBack]
   )
 
   return (
@@ -126,10 +164,11 @@ export default function WorkoutSessionScreen() {
       <View className="flex-1 bg-background px-page">
         <Stack.Screen
           options={{
-            title: 'Workout',
+            title: workoutName || 'Workout',
+            headerTitleAlign: 'left',
             headerBackVisible: false,
-            headerLeft: () => null,
-            headerRight: leaveAction,
+            headerLeft: backAction,
+            headerRight: () => null,
           }}
         />
         {sessionList}
