@@ -58,7 +58,7 @@ export function RootLayoutNav() {
 
           <Stack.Screen
             name="coach"
-            options={{ headerShown: false }}
+            options={{ headerShown: false, animation: 'fade_from_bottom' }}
           />
 
           <Stack.Screen

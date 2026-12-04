@@ -59,23 +59,52 @@ export const progressionExtractionModel = {
   },
 }
 
+const progressionDownloadUrls = {
+  base: 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBqkIykuelrXJ6vO3xUoAY50tMZmj4eBcLRhlTn',
+  adapter: 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBq7spqXj8pvR4QfnzV5WXokae3A16rHOLqb0jw',
+}
+
+const generalDevAdapter: CoachArtifactManifest = {
+  url: 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBqVLt6vkhrQuKozHDfSR4m7p93snN1kxFUPVv5',
+  byteSize: 17619936,
+  sha256: 'd97c4da4bf9214893562bb7a44fafcb6ad8714c82475a4c4f3f81cae02ae0287',
+}
+
+function isGeneralDevAdapter(file: CoachArtifactManifest): boolean {
+  return typeof __DEV__ !== 'undefined' && __DEV__ &&
+    file.url === generalDevAdapter.url &&
+    file.byteSize === generalDevAdapter.byteSize &&
+    file.sha256 === generalDevAdapter.sha256
+}
+
+export function getGeneralDevModelFiles(adapterUrl?: string) {
+  const adapter = { ...generalDevAdapter, url: adapterUrl ?? '' }
+  if (isGeneralDevAdapter(adapter)) {
+    return {
+      base: { ...progressionExtractionModel.base, url: progressionDownloadUrls.base },
+      adapter,
+    }
+  }
+}
+
 export const progressionOnly =
   typeof __DEV__ !== 'undefined' && __DEV__ && process.env.EXPO_PUBLIC_COACH_PROGRESSION_ONLY === '1'
 
 export function isCoachArtifactUrlAllowed(model: CoachArtifactManifest): boolean {
-  return model.url.startsWith('https://') || (progressionOnly && isLocalProgressionArtifact(model))
+  return model.url.startsWith('https://') || (progressionOnly && isPinnedProgressionArtifact(model))
 }
 
-function isLocalProgressionArtifact(model: CoachArtifactManifest): boolean {
+function isPinnedProgressionArtifact(model: CoachArtifactManifest): boolean {
   return (['base', 'adapter'] as const).some((kind) => {
     const pinned = progressionExtractionModel[kind]
     const name = kind === 'base'
       ? 'qwen2.5-0.5b-instruct-q4_k_m.gguf'
       : 'qwen2.5-0.5b-progression-extraction-lora.gguf'
     return model.byteSize === pinned.byteSize && model.sha256 === pinned.sha256 &&
-      ['192.168.0.15', '127.0.0.1', '100.65.94.91'].some(
-        (host) => model.url === `http://${host}:8100/${name}`
-      )
+      (model.url === progressionDownloadUrls[kind] ||
+        ['192.168.0.15', '127.0.0.1', '100.65.94.91'].some(
+          (host) => model.url === `http://${host}:8100/${name}`
+        ))
   })
 }
 
@@ -83,6 +112,6 @@ export function getProgressionModelFiles(baseUrl?: string, adapterUrl?: string) 
   if (!baseUrl || !adapterUrl) return undefined
   const base = { ...progressionExtractionModel.base, url: baseUrl }
   const adapter = { ...progressionExtractionModel.adapter, url: adapterUrl }
-  const allowed = progressionOnly ? isLocalProgressionArtifact : isCoachArtifactUrlAllowed
+  const allowed = progressionOnly ? isPinnedProgressionArtifact : isCoachArtifactUrlAllowed
   if (allowed(base) && allowed(adapter)) return { base, adapter }
 }

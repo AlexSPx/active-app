@@ -1,9 +1,12 @@
 import type { BottomTabBarButtonProps } from 'expo-router/js-tabs'
 import { PlatformPressable } from 'expo-router/react-navigation'
-import { Tabs, useFocusEffect } from 'expo-router'
+import { Link, Tabs, useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
-import { Keyboard, Platform, View, useWindowDimensions } from 'react-native'
+import { Keyboard, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native'
+import { MessageCircle } from 'lucide-react-native'
 import { Dumbbell, History, Home, Library } from '../../components/ui/icons'
+import { useCadenceColors } from '../../components/ui/useCadenceColors'
+import { isCoachAvailable } from '../../features/coach/availability'
 import { RunningWorkoutStrip } from '../../features/workout-session'
 import { useRunningWorkoutStore } from '../../features/workout-session/stores/runningWorkoutStore'
 import { AnimatedTabBar } from '../../navigation/AnimatedTabBar'
@@ -12,6 +15,7 @@ import { TabHeader } from '../../navigation/TabHeader'
 
 const TAB_BAR_MARGIN = 8
 const CONTENT_GAP = 16
+const CONTROLS_GAP = 8
 const RUNNING_STRIP_ESTIMATED_HEIGHT = 48
 
 function TabBarButton(props: BottomTabBarButtonProps) {
@@ -62,6 +66,10 @@ function TabBarButton(props: BottomTabBarButtonProps) {
 
 export default function TabLayout() {
   const { fontScale } = useWindowDimensions()
+  const router = useRouter()
+  const colors = useCadenceColors()
+  const coachAvailable = isCoachAvailable()
+  const nativeCoach = Platform.OS === 'android' && coachAvailable
   const workoutRunning = useRunningWorkoutStore((state) => !!state.runningWorkout)
   const [keyboardVisible, setKeyboardVisible] = useState(false)
   const [runningStripHeight, setRunningStripHeight] = useState(RUNNING_STRIP_ESTIMATED_HEIGHT)
@@ -72,7 +80,7 @@ export default function TabLayout() {
   const contentBottomClearance = keyboardVisible
     ? 0
     : workoutRunning
-      ? visibleBarHeight + TAB_BAR_MARGIN + runningStripHeight + CONTENT_GAP
+      ? visibleBarHeight + TAB_BAR_MARGIN + runningStripHeight + CONTROLS_GAP + CONTENT_GAP
       : visibleBarHeight + TAB_BAR_MARGIN + CONTENT_GAP
 
   useFocusEffect(
@@ -104,16 +112,45 @@ export default function TabLayout() {
                   left: 16,
                   right: 16,
                   bottom: TAB_BAR_MARGIN,
+                  gap: CONTROLS_GAP,
                 }}
               >
                 <RunningWorkoutStrip onHeightChange={setRunningStripHeight} />
-                {Platform.OS === 'android' ? (
-                  <View onLayout={(event) => setAndroidBarHeight(event.nativeEvent.layout.height)}>
-                    <AnimatedTabBar {...props} />
+                <View
+                  onLayout={(event) => {
+                    if (Platform.OS === 'android') {
+                      setAndroidBarHeight(event.nativeEvent.layout.height)
+                    }
+                  }}
+                  style={{ flexDirection: 'row', alignItems: 'stretch', gap: CONTROLS_GAP }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <AnimatedTabBar
+                      {...props}
+                      onOpenCoach={nativeCoach ? () => router.push('/coach') : undefined}
+                    />
                   </View>
-                ) : (
-                  <AnimatedTabBar {...props} />
-                )}
+                  {coachAvailable && !nativeCoach && (
+                    <Link href="/coach" asChild>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Open Coach"
+                        className="items-center justify-center rounded-full bg-surface active:bg-raised"
+                        style={{ width: 68, minHeight: tabBarHeight, gap: 4 }}
+                      >
+                        <MessageCircle color={colors.foreground} size={24} />
+                        <Text
+                          className="font-dm-medium text-foreground"
+                          style={{ fontSize: 12 }}
+                          numberOfLines={1}
+                          maxFontSizeMultiplier={1.5}
+                        >
+                          Coach
+                        </Text>
+                      </Pressable>
+                    </Link>
+                  )}
+                </View>
               </View>
             )
           }

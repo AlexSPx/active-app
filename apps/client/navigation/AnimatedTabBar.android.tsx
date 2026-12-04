@@ -1,13 +1,14 @@
-import type { BottomTabBarProps } from 'expo-router/js-tabs'
+import type { AnimatedTabBarProps } from './AnimatedTabBar'
 import {
-  Box,
-  Column,
+  AnimatedVisibility,
+  EnterTransition,
+  ExitTransition,
+  FloatingActionButton,
   HorizontalFloatingToolbar,
   Host,
   Icon,
   Row,
   Text,
-  useMaterialColors,
 } from '@expo/ui/jetpack-compose'
 import {
   background,
@@ -20,13 +21,16 @@ import {
   semantics,
   Shapes,
   size,
+  tween,
   weight,
 } from '@expo/ui/jetpack-compose/modifiers'
-import { useWindowDimensions, type ImageSourcePropType } from 'react-native'
-import { useSettingsStore } from '../features/settings/stores/settingsStore'
+import type { ImageSourcePropType } from 'react-native'
+import { useResolveClassNames } from 'uniwind'
+import { useCadenceColors } from '../components/ui/useCadenceColors'
 
-const TOOLBAR_HORIZONTAL_INSETS = 48
-const TAB_LABEL_WIDTH = 59
+const labelEnter = EnterTransition.fadeIn().plus(EnterTransition.expandHorizontally())
+const labelExit = ExitTransition.fadeOut().plus(ExitTransition.shrinkHorizontally())
+const selectionAnimation = tween({ durationMillis: 220 })
 
 const icons: Record<string, ImageSourcePropType | undefined> = {
   index: require('../assets/icons/navigation/home.xml'),
@@ -35,92 +39,108 @@ const icons: Record<string, ImageSourcePropType | undefined> = {
   exercises: require('../assets/icons/navigation/exercises.xml'),
 }
 
-export function AnimatedTabBar(props: BottomTabBarProps) {
-  const theme = useSettingsStore((store) => store.theme)
-
+export function AnimatedTabBar(props: AnimatedTabBarProps) {
   return (
-    <Host
-      colorScheme={theme === 'system' ? undefined : theme}
-      matchContents={{ vertical: true }}
-      ignoreSafeAreaKeyboardInsets
-    >
+    <Host matchContents={{ vertical: true }} ignoreSafeAreaKeyboardInsets>
       <Toolbar {...props} />
     </Host>
   )
 }
 
-function Toolbar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
-  const colors = useMaterialColors()
-  const { width, fontScale } = useWindowDimensions()
-  const widthPerTab = (width - TOOLBAR_HORIZONTAL_INSETS) / state.routes.length
-  const compact = widthPerTab < TAB_LABEL_WIDTH * fontScale
+function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: AnimatedTabBarProps) {
+  const colors = useCadenceColors()
+  const surface = useResolveClassNames('bg-surface')
 
   return (
-    <HorizontalFloatingToolbar modifiers={[fillMaxWidth()]}>
-      <Row modifiers={[fillMaxWidth(), selectableGroup()]} verticalAlignment="center">
-        {state.routes.map((route, index) => {
-          const { options } = descriptors[route.key]
-          const label =
-            typeof options.tabBarLabel === 'string'
-              ? options.tabBarLabel
-              : (options.title ?? route.name)
-          const accessibilityLabel = options.tabBarAccessibilityLabel ?? label
-          const icon = icons[route.name]
-          const selected = index === state.index
-          const showLabel = !compact || selected || icon === undefined
-          const press = () => {
-            const event = emitter.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            })
-            if (!selected && !event.defaultPrevented) navigateToTab(route.key)
-          }
+    <Row modifiers={[fillMaxWidth()]} horizontalArrangement={{ spacedBy: 8 }} verticalAlignment="center">
+      <HorizontalFloatingToolbar
+        colors={{
+          toolbarContainerColor: surface.backgroundColor,
+          toolbarContentColor: colors.foreground,
+        }}
+        modifiers={[weight(1)]}
+      >
+        <Row
+          modifiers={[fillMaxWidth(), selectableGroup()]}
+          verticalAlignment="center"
+        >
+          {state.routes.map((route, index) => {
+            const { options } = descriptors[route.key]
+            const label =
+              typeof options.tabBarLabel === 'string'
+                ? options.tabBarLabel
+                : (options.title ?? route.name)
+            const accessibilityLabel = options.tabBarAccessibilityLabel ?? label
+            const icon = icons[route.name]
+            const selected = index === state.index
+            const showLabel = selected || icon === undefined
+            const press = () => {
+              const event = emitter.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              })
+              if (!selected && !event.defaultPrevented) navigateToTab(route.key)
+            }
 
-          return (
-            <Column
-              key={route.key}
-              horizontalAlignment="center"
-              verticalArrangement={showLabel ? { spacedBy: 2 } : 'center'}
-              modifiers={[
-                weight(compact && selected ? 2.5 : 1),
-                defaultMinSize({ minHeight: 48 }),
-                clip(Shapes.RoundedCorner(24)),
-                selectable(selected, press, 'tab'),
-                ...(showLabel ? [] : [semantics({ contentDescription: accessibilityLabel })]),
-                padding(0, 4, 0, 4),
-              ]}
-            >
-              {icon !== undefined && (
-                <Box
-                  contentAlignment="center"
-                  modifiers={[
-                    size(48, 28),
-                    clip(Shapes.RoundedCorner(14)),
-                    ...(selected ? [background(colors.secondaryContainer)] : []),
-                  ]}
-                >
+            return (
+              <Row
+                key={route.key}
+                horizontalArrangement="center"
+                verticalAlignment="center"
+                modifiers={[
+                  weight(selected ? 2.5 : 1),
+                  defaultMinSize({ minHeight: 48 }),
+                  clip(Shapes.RoundedCorner(24)),
+                  background(selected ? colors.accent : 'transparent', { animationSpec: selectionAnimation }),
+                  selectable(selected, press, 'tab'),
+                  ...(!showLabel ? [semantics({ contentDescription: accessibilityLabel })] : []),
+                  padding(selected ? 8 : 0, 0, selected ? 8 : 0, 0),
+                ]}
+              >
+                {icon !== undefined && (
                   <Icon
                     source={icon}
                     size={20}
-                    tint={selected ? colors.onSecondaryContainer : colors.onSurfaceVariant}
+                    tint={selected ? colors.onAccent : colors.muted}
                   />
-                </Box>
-              )}
-              {showLabel && (
-                <Text
-                  color={selected ? colors.onSurface : colors.onSurfaceVariant}
-                  style={{ typography: 'labelMedium', textAlign: 'center' }}
-                  maxLines={1}
-                  overflow="ellipsis"
+                )}
+                <AnimatedVisibility
+                  visible={showLabel}
+                  enterTransition={labelEnter}
+                  exitTransition={labelExit}
                 >
-                  {label}
-                </Text>
-              )}
-            </Column>
-          )
-        })}
-      </Row>
-    </HorizontalFloatingToolbar>
+                  <Text
+                    color={selected ? colors.onAccent : colors.muted}
+                    modifiers={icon === undefined ? undefined : [padding(6, 0, 0, 0)]}
+                    style={{ typography: 'labelMedium', textAlign: 'center' }}
+                    maxLines={1}
+                    overflow="ellipsis"
+                  >
+                    {label}
+                  </Text>
+                </AnimatedVisibility>
+              </Row>
+            )
+          })}
+        </Row>
+      </HorizontalFloatingToolbar>
+      {onOpenCoach && (
+        <FloatingActionButton
+          onClick={onOpenCoach}
+          containerColor={surface.backgroundColor}
+          modifiers={[size(64, 64), clip(Shapes.RoundedCorner(32))]}
+        >
+          <FloatingActionButton.Icon>
+            <Icon
+              source={require('../assets/icons/navigation/coach.xml')}
+              size={24}
+              tint={colors.foreground}
+              contentDescription="Open Coach"
+            />
+          </FloatingActionButton.Icon>
+        </FloatingActionButton>
+      )}
+    </Row>
   )
 }

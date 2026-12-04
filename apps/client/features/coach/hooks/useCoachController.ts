@@ -27,6 +27,7 @@ import { deleteCoachModel, downloadCoachModel, getVerifiedModel } from '../runti
 import type { ModelFileResult } from '../runtime/modelFiles.native'
 import {
   activeCoachModel as model,
+  getGeneralDevModelFiles,
   getProgressionModelFiles,
   progressionExtractionModel,
   progressionOnly,
@@ -53,16 +54,23 @@ const progressionFiles = getProgressionModelFiles(
     : process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL
 )
 const canReviewProgression = !!progressionFiles || __DEV__
-const manifests = [
-  ...(progressionOnly ? [] : [model]),
-  ...(progressionFiles ? [progressionFiles.base, progressionFiles.adapter] : []),
-]
+const generalDev = getGeneralDevModelFiles(process.env.EXPO_PUBLIC_COACH_GENERAL_DEV_ADAPTER_URL)
+const generalFiles = progressionOnly ? undefined : generalDev ?? { base: model, adapter: undefined }
+const manifests = [...new Map(
+  [generalFiles?.base, generalFiles?.adapter, progressionFiles?.base, progressionFiles?.adapter]
+    .flatMap((file) => file ? [[file.sha256, file] as const] : [])
+).values()]
 const overallBytes = manifests.reduce((total, file) => total + file.byteSize, 0)
 
+type GeneralArtifacts = { base: VerifiedCoachArtifact; adapter?: VerifiedCoachArtifact }
 type ProgressionArtifacts = { base: VerifiedCoachArtifact; adapter: VerifiedCoachArtifact }
 type CoachArtifacts =
-  | { general: VerifiedCoachArtifact; progression?: ProgressionArtifacts }
+  | { general: GeneralArtifacts; progression?: ProgressionArtifacts }
   | { general?: never; progression: ProgressionArtifacts }
+
+function loadGeneralModel({ base, adapter }: GeneralArtifacts) {
+  return llamaCoachRuntime.load(base, adapter ? { adapter, settings: model.settings } : undefined)
+}
 
 export function useCoachController() {
   const db = useProfileDatabase()
@@ -191,7 +199,7 @@ export function useCoachController() {
               : await getVerifiedModel(manifest, controller.signal, (n, total) => {
                   report(n, total, manifest)
                 })
-          const verified: VerifiedCoachArtifact[] = []
+          const verified = new Map<string, VerifiedCoachArtifact>()
           for (const manifest of manifests) {
             const file = await getFile(manifest)
             if (!current()) return
@@ -207,19 +215,24 @@ export function useCoachController() {
               return
             }
             checkedBytes += manifest.byteSize
-            verified.push(file.artifact)
+            verified.set(manifest.sha256, file.artifact)
           }
-          if (progressionOnly) {
-            const [base, adapter] = verified
-            if (!base || !adapter) throw new Error('Progression model files were not verified.')
-            artifacts.current = { progression: { base, adapter } }
+          const base = progressionFiles && verified.get(progressionFiles.base.sha256)
+          const adapter = progressionFiles && verified.get(progressionFiles.adapter.sha256)
+          const progression = base && adapter ? { base, adapter } : undefined
+          if (!generalFiles) {
+            if (!progression) throw new Error('Progression model files were not verified.')
+            artifacts.current = { progression }
             setStatus('ready')
             return
           }
-          const [general, base, adapter] = verified
-          if (!general) throw new Error('Coach model was not verified.')
+          const generalBase = verified.get(generalFiles.base.sha256)
+          const generalAdapter = generalFiles.adapter && verified.get(generalFiles.adapter.sha256)
+          if (!generalBase || (generalFiles.adapter && !generalAdapter))
+            throw new Error('Coach model files were not verified.')
+          const general = { base: generalBase, adapter: generalAdapter }
           setStatus('loading')
-          const loaded = await llamaCoachRuntime.load(general)
+          const loaded = await loadGeneralModel(general)
           if (!current()) {
             if (loaded.kind === 'ready') await loaded.session.dispose()
             return
@@ -233,7 +246,7 @@ export function useCoachController() {
           active.current = session
           await session.session.appendSystemMessage(coachInstructions)
           if (current()) {
-            artifacts.current = { general, ...(base && adapter ? { progression: { base, adapter } } : {}) }
+            artifacts.current = { general, progression }
             setStatus('ready')
           }
         } catch {
@@ -342,7 +355,7 @@ export function useCoachController() {
           return existing.session
         }
         if (!verified.general) throw new Error('The general Coach model is unavailable.')
-        const loaded = await llamaCoachRuntime.load(verified.general)
+        const loaded = await loadGeneralModel(verified.general)
         if (loaded.kind === 'failure') throw new Error(loaded.message)
         if (!current()) {
           await loaded.session.dispose()

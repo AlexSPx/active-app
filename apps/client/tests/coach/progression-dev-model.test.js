@@ -36,6 +36,21 @@ test.each([
   })
 })
 
+test('progression-only mode accepts the pinned hosted pair and rejects swapped artifacts', () => {
+  global.__DEV__ = true
+  process.env[flag] = '1'
+  jest.isolateModules(() => {
+    const { getProgressionModelFiles } = require('../../features/coach/runtime/modelManifest')
+    const hostedBase = 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBqkIykuelrXJ6vO3xUoAY50tMZmj4eBcLRhlTn'
+    const hostedAdapter = 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBq7spqXj8pvR4QfnzV5WXokae3A16rHOLqb0jw'
+    expect(getProgressionModelFiles(hostedBase, hostedAdapter)).toMatchObject({
+      base: { url: hostedBase },
+      adapter: { url: hostedAdapter },
+    })
+    expect(getProgressionModelFiles(hostedAdapter, hostedBase)).toBeUndefined()
+  })
+})
+
 test('progression-only turns direct other requests to progression review without opening a general session', async () => {
   const { runConstrainedCoachTurn } = require('../../features/coach/constrainedTurn')
   const session = jest.fn()
@@ -57,4 +72,22 @@ test('progression-only turns direct other requests to progression review without
   expect(session).not.toHaveBeenCalled()
   expect(extract).not.toHaveBeenCalled()
   expect(readHistory).not.toHaveBeenCalled()
+})
+
+test.each([true, false])('general 0.5B adapter is available only in dev=%s', (dev) => {
+  global.__DEV__ = dev
+  jest.isolateModules(() => {
+    const { getGeneralDevModelFiles, isCoachArtifactUrlAllowed, progressionExtractionModel } =
+      require('../../features/coach/runtime/modelManifest')
+    const url = 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBqVLt6vkhrQuKozHDfSR4m7p93snN1kxFUPVv5'
+    expect(getGeneralDevModelFiles()).toBeUndefined()
+    expect(getGeneralDevModelFiles(url.replace('gbpgvjxjnr.ufs.sh', 'example.com'))).toBeUndefined()
+    const files = getGeneralDevModelFiles(url)
+    if (dev) {
+      expect(files.base).toMatchObject(progressionExtractionModel.base)
+      expect(isCoachArtifactUrlAllowed(files.adapter)).toBe(true)
+    } else {
+      expect(files).toBeUndefined()
+    }
+  })
 })
