@@ -218,7 +218,7 @@ export const llamaCoachRuntime: CoachRuntime = {
           const adapterPath = options.adapter.path.replace(/^file:\/\//, '')
           const adapters = await context.getLoadedLoraAdapters()
           if (!adapters.some(({ path }) => path === adapterPath))
-            throw new Error('The progression adapter was not loaded.')
+            throw new Error('The Coach adapter was not loaded.')
         }
         if (timedOut) {
           try { await context.release() } catch { contextReleaseFailed = true }
