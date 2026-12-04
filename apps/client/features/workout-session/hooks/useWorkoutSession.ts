@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { AppState } from 'react-native'
-import type { Exercise } from '../../../types/workout-session'
+import type { Exercise, Set } from '../../../types/workout-session'
 import { useRunningWorkoutStore } from '../stores/runningWorkoutStore'
 import { useSettingsStore } from '../../settings'
 import type { LocalWorkoutRecordingResult } from '../../../types/api'
@@ -31,8 +31,7 @@ export interface WorkoutSessionActions {
   updateSet: (
     exerciseId: string,
     setId: string,
-    field: 'reps' | 'weight' | 'duration',
-    value: number | null
+    values: Partial<Pick<Set, 'reps' | 'weight' | 'durationSeconds'>>
   ) => void
   toggleSetComplete: (exerciseId: string, setId: string) => void
   addSet: (exerciseId: string) => void
@@ -89,67 +88,42 @@ export function useWorkoutSession(
     setExercises(convertToSessionExercises())
   }, [convertToSessionExercises])
 
-  const updateSet = useCallback(
-    (
-      exerciseId: string,
-      setId: string,
-      field: 'reps' | 'weight' | 'duration',
-      value: number | null
-    ) => {
-      // Update in the store if running workout exists
+  const updateSet = useCallback<WorkoutSessionActions['updateSet']>(
+    (exerciseId, setId, values) => {
       if (runningWorkout) {
-        const currentSet = runningWorkout.exercises
-          .find((ex) => ex.sessionId === exerciseId)
+        const currentSet = useRunningWorkoutStore
+          .getState()
+          .runningWorkout?.exercises.find((exercise) => exercise.sessionId === exerciseId)
           ?.sessionSets.find((set) => set.id === setId)
-
-        if (currentSet) {
-          if (field === 'duration') {
-            updateExerciseSet(exerciseId, setId, currentSet.reps, currentSet.weight, value)
-          } else {
-            const newReps = field === 'reps' ? value : currentSet.reps
-            const newWeight = field === 'weight' ? value : currentSet.weight
-            updateExerciseSet(exerciseId, setId, newReps, newWeight, currentSet.durationSeconds)
-          }
-        }
-      } else {
-        // Fallback to local state for non-running workouts
-        setExercises((prev) =>
-          prev.map((exercise) =>
-            exercise.sessionId === exerciseId
-              ? {
-                  ...exercise,
-                  sets: exercise.sets.map((set) =>
-                    set.id === setId
-                      ? field === 'duration'
-                        ? {
-                            ...set,
-                            durationSeconds: value,
-                            completed:
-                              set.completed &&
-                              hasSetValues(
-                                exercise.category,
-                                { ...set, durationSeconds: value },
-                                exercise.coachPrescription?.sets[0]?.kind === 'timed'
-                              ),
-                          }
-                        : {
-                            ...set,
-                            [field]: value,
-                            completed:
-                              set.completed &&
-                              hasSetValues(
-                                exercise.category,
-                                { ...set, [field]: value },
-                                exercise.coachPrescription?.sets[0]?.kind === 'timed'
-                              ),
-                          }
-                      : set
-                  ),
-                }
-              : exercise
-          )
-        )
+        if (!currentSet) return
+        const next = { ...currentSet, ...values }
+        updateExerciseSet(exerciseId, setId, next.reps, next.weight, next.durationSeconds)
+        return
       }
+
+      setExercises((previous) =>
+        previous.map((exercise) =>
+          exercise.sessionId === exerciseId
+            ? {
+                ...exercise,
+                sets: exercise.sets.map((set) => {
+                  if (set.id !== setId) return set
+                  const next = { ...set, ...values }
+                  return {
+                    ...next,
+                    completed:
+                      set.completed &&
+                      hasSetValues(
+                        exercise.category,
+                        next,
+                        exercise.coachPrescription?.sets[0]?.kind === 'timed'
+                      ),
+                  }
+                }),
+              }
+            : exercise
+        )
+      )
     },
     [runningWorkout, setExercises, updateExerciseSet]
   )

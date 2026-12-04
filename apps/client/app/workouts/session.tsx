@@ -25,6 +25,9 @@ import type { Exercise } from '../../types/workout-session'
 import { useWorkoutCompletion } from '../../features/workout-session/hooks/useWorkoutCompletion'
 import { getRestTimerNextStepText } from '../../features/workout-session/utils'
 
+import { useWorkoutRecords } from '../../features/workouts/hooks/useWorkoutRecords'
+import type { WorkoutRecordExercise } from '../../types/api'
+
 function SessionExerciseSeparator() {
   return <View style={{ height: 16 }} />
 }
@@ -60,12 +63,33 @@ export default function WorkoutSessionScreen() {
   const nextExerciseId = nextExercise?.sessionId
   const nextSetId = nextExercise?.sets.find((set) => !set.completed)?.id
 
+  const { workoutRecords } = useWorkoutRecords()
+  const previousSets = useMemo(() => {
+    const byId = new Map<string, WorkoutRecordExercise>()
+    const byLegacyName = new Map<string, WorkoutRecordExercise>()
+    for (const record of workoutRecords) {
+      for (const exercise of record.exerciseRecords) {
+        if (exercise.exerciseId) {
+          if (!byId.has(exercise.exerciseId)) byId.set(exercise.exerciseId, exercise)
+        } else {
+          const name = exercise.exerciseName.trim().toLowerCase()
+          if (!byLegacyName.has(name)) byLegacyName.set(name, exercise)
+        }
+      }
+    }
+    return { byId, byLegacyName }
+  }, [workoutRecords])
+
   const renderExercise = useCallback(
     ({ item: exercise, index }: { item: Exercise; index: number }) => (
       <WorkoutSessionExercise
         exercise={exercise}
         index={index}
         nextSetId={exercise.sessionId === nextExerciseId ? nextSetId : undefined}
+        previousExercise={
+          previousSets.byId.get(exercise.id) ??
+          previousSets.byLegacyName.get(exercise.name.trim().toLowerCase())
+        }
         onUpdateSet={updateSet}
         onToggleSetComplete={toggleSetComplete}
         onAddSet={addSet}
@@ -73,7 +97,16 @@ export default function WorkoutSessionScreen() {
         onStartRestTimer={startRestTimer}
       />
     ),
-    [addSet, nextExerciseId, nextSetId, removeSet, startRestTimer, toggleSetComplete, updateSet]
+    [
+      addSet,
+      nextExerciseId,
+      nextSetId,
+      previousSets,
+      removeSet,
+      startRestTimer,
+      toggleSetComplete,
+      updateSet,
+    ]
   )
 
   const totalSets = exercises.reduce((total, exercise) => total + exercise.sets.length, 0)
@@ -85,15 +118,9 @@ export default function WorkoutSessionScreen() {
   const sessionDate = useMemo(() => getCurrentDate(), [])
   const listHeader = useMemo(
     () => (
-      <WorkoutSessionHeader
-        workoutName={workoutName}
-        startTime={startTime}
-        date={sessionDate}
-        completedSets={completedSets}
-        totalSets={totalSets}
-      />
+      <WorkoutSessionHeader workoutName={workoutName} startTime={startTime} date={sessionDate} />
     ),
-    [completedSets, sessionDate, startTime, totalSets, workoutName]
+    [sessionDate, startTime, workoutName]
   )
   const sessionList = useMemo(
     () => (
@@ -155,6 +182,8 @@ export default function WorkoutSessionScreen() {
           onLayout={(event: LayoutChangeEvent) => setFooterHeight(event.nativeEvent.layout.height)}
         >
           <WorkoutActions
+            completedSets={completedSets}
+            totalSets={totalSets}
             onFinishWorkout={finishWorkoutWithFeedback}
             onCancelWorkout={cancelWorkout}
             onGoBack={goBack}

@@ -12,7 +12,7 @@ function SetValueInput({
       {!completed && (
         <View
           pointerEvents="none"
-          className={`absolute h-7 w-[90%] max-w-[88px] rounded-md ${isNext ? 'bg-background' : 'bg-raised'}`}
+          className={`absolute h-7 w-[90%] max-w-[64px] rounded-md ${isNext ? 'bg-background' : 'bg-surface'}`}
         />
       )}
       <TextField {...props} appearance="compactSet" />

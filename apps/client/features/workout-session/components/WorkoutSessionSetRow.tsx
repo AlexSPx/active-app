@@ -1,11 +1,15 @@
 import { memo } from 'react'
 import { View } from 'react-native'
 import { SetCompletionButton } from './SetCompletionButton'
-import { StrengthTargetInput, SwipeToDeleteRow, UiText } from '../../../components/ui'
+import { Button, StrengthTargetInput, SwipeToDeleteRow, UiText } from '../../../components/ui'
 import type { Set } from '../../../types/workout-session'
+
+type PreviousStrengthSet = { weight: number; reps: number }
 
 interface WorkoutSessionSetRowProps {
   set: Set
+  previous?: PreviousStrengthSet
+  onCopyPrevious: (values: PreviousStrengthSet) => void
   index: number
   isNext: boolean
   canDelete: boolean
@@ -17,6 +21,8 @@ interface WorkoutSessionSetRowProps {
 export const WorkoutSessionSetRow = memo(
   function WorkoutSessionSetRow({
     set,
+    previous,
+    onCopyPrevious,
     index,
     isNext,
     canDelete,
@@ -27,9 +33,9 @@ export const WorkoutSessionSetRow = memo(
     return (
       <SwipeToDeleteRow onDelete={onDelete} canDelete={canDelete}>
         <View
-          className={`w-full min-w-0 flex-row items-center gap-compact rounded-control ${isNext ? 'bg-raised' : set.completed ? 'bg-background' : 'bg-surface'}`}
+          className={`w-full min-w-0 flex-row items-center gap-compact rounded-control ${isNext ? 'bg-raised' : set.completed ? 'bg-surface' : 'bg-background'}`}
         >
-          <View className="w-8 items-center">
+          <View className="w-7 items-center">
             <UiText
               textRole={isNext ? 'captionEmphasis' : 'caption'}
               accessibilityLabel={`Set ${index + 1}${isNext ? ', up next' : ''}`}
@@ -46,6 +52,23 @@ export const WorkoutSessionSetRow = memo(
               {index + 1}
             </UiText>
           </View>
+          {previous && !set.completed ? (
+            <Button
+              variant="ghost"
+              density="compact"
+              className="min-h-action w-[72px]"
+              accessibilityLabel={`Copy previous set ${index + 1}, ${previous.weight} kilograms, ${previous.reps} reps`}
+              onPress={() => onCopyPrevious(previous)}
+            >
+              <UiText textRole="captionEmphasis">
+                {previous.weight} × {previous.reps}
+              </UiText>
+            </Button>
+          ) : (
+            <UiText textRole="caption" className="w-[72px] text-center">
+              {previous ? `${previous.weight} × ${previous.reps}` : '—'}
+            </UiText>
+          )}
           <StrengthTargetInput
             mode="session"
             field="weight"
@@ -78,6 +101,8 @@ export const WorkoutSessionSetRow = memo(
     // Only re-render if set data has changed
     return (
       prevProps.set.id === nextProps.set.id &&
+      prevProps.previous?.weight === nextProps.previous?.weight &&
+      prevProps.previous?.reps === nextProps.previous?.reps &&
       prevProps.set.weight === nextProps.set.weight &&
       prevProps.set.reps === nextProps.set.reps &&
       prevProps.set.completed === nextProps.set.completed &&

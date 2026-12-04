@@ -5,6 +5,8 @@ import { Plus } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 
 export interface WorkoutActionsProps {
+  completedSets: number
+  totalSets: number
   onAddExercise?: () => void
   onFinishWorkout: (notes?: string) => Promise<boolean>
   onCancelWorkout?: () => void
@@ -12,6 +14,8 @@ export interface WorkoutActionsProps {
 }
 
 export function WorkoutActions({
+  completedSets,
+  totalSets,
   onAddExercise,
   onFinishWorkout,
   onCancelWorkout,
@@ -42,7 +46,7 @@ export function WorkoutActions({
   }
 
   return (
-    <View className="gap-field pt-section">
+    <View className="gap-compact border-t border-divider pt-field">
       {onAddExercise && (
         <Button
           variant="secondary"
@@ -55,15 +59,40 @@ export function WorkoutActions({
         </Button>
       )}
 
-      <Button
-        variant="primary"
-        className="h-action"
-        onPress={handleFinishWorkout}
-        loading={isFinishing}
-        accessibilityLabel="Finish workout"
-      >
-        <UiText textRole="buttonOnAccent">{isFinishing ? 'Saving…' : 'Finish workout'}</UiText>
-      </Button>
+      <View className="flex-row flex-wrap items-center justify-between gap-field">
+        {totalSets > 0 && (
+          <View className="min-w-[104px] flex-1 gap-compact">
+            <UiText textRole="caption" accessibilityLiveRegion="polite">
+              {completedSets} of {totalSets} complete
+            </UiText>
+            <View className="flex-row gap-compact" aria-hidden>
+              {totalSets <= 12 ? (
+                Array.from({ length: totalSets }, (_, index) => (
+                  <View
+                    key={index}
+                    className={`h-1.5 flex-1 rounded-full ${index < completedSets ? 'bg-accent' : 'bg-divider'}`}
+                  />
+                ))
+              ) : (
+                <View className="h-1.5 flex-1 overflow-hidden rounded-full bg-divider">
+                  <View
+                    className="h-full rounded-full bg-accent"
+                    style={{ width: `${(completedSets / totalSets) * 100}%` }}
+                  />
+                </View>
+              )}
+            </View>
+          </View>
+        )}
+        <Button
+          className="min-h-action rounded-full"
+          onPress={handleFinishWorkout}
+          loading={isFinishing}
+          accessibilityLabel="Finish workout"
+        >
+          <UiText textRole="buttonOnAccent">{isFinishing ? 'Saving…' : 'Finish workout'}</UiText>
+        </Button>
+      </View>
 
       {onCancelWorkout && (
         <Button

@@ -4,8 +4,6 @@ import { UiText } from '../../../components/ui/Controls'
 
 interface WorkoutSessionHeaderProps {
   workoutName: string
-  completedSets: number
-  totalSets: number
   date: string
   startTime: string | null
 }
@@ -19,8 +17,6 @@ function formatElapsedTime(startTimestamp: number | null, now: number) {
 
 export const WorkoutSessionHeader = memo(function WorkoutSessionHeader({
   workoutName,
-  completedSets,
-  totalSets,
   date,
   startTime,
 }: WorkoutSessionHeaderProps) {
@@ -45,24 +41,9 @@ export const WorkoutSessionHeader = memo(function WorkoutSessionHeader({
       <UiText accessibilityRole="header" textRole="cardTitle">
         {workoutName}
       </UiText>
-      <View className="flex-row flex-wrap justify-between gap-compact">
-        <UiText textRole="caption">
-          {date} • {duration}
-        </UiText>
-        {totalSets > 0 && (
-          <UiText textRole="caption" accessibilityLiveRegion="polite">
-            {completedSets} of {totalSets} complete
-          </UiText>
-        )}
-      </View>
-      {totalSets > 0 && (
-        <View className="mt-compact h-1.5 overflow-hidden rounded-full bg-divider" aria-hidden>
-          <View
-            className="h-full rounded-full bg-accent"
-            style={{ width: `${(completedSets / totalSets) * 100}%` }}
-          />
-        </View>
-      )}
+      <UiText textRole="caption">
+        {date} • {duration}
+      </UiText>
     </View>
   )
 })

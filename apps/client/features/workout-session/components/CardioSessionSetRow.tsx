@@ -27,9 +27,9 @@ export const CardioSessionSetRow = memo(
     return (
       <SwipeToDeleteRow onDelete={onDelete} canDelete={canDelete}>
         <View
-          className={`w-full min-w-0 flex-row items-center gap-compact rounded-control ${isNext ? 'bg-raised' : set.completed ? 'bg-background' : 'bg-surface'}`}
+          className={`w-full min-w-0 flex-row items-center gap-compact rounded-control ${isNext ? 'bg-raised' : set.completed ? 'bg-surface' : 'bg-background'}`}
         >
-          <View className="w-8 items-center">
+          <View className="w-7 items-center">
             <UiText
               textRole={isNext ? 'captionEmphasis' : 'caption'}
               accessibilityLabel={`Interval ${index + 1}${isNext ? ', up next' : ''}`}
