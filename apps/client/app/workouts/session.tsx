@@ -109,12 +109,6 @@ export default function WorkoutSessionScreen() {
     ]
   )
 
-  const totalSets = exercises.reduce((total, exercise) => total + exercise.sets.length, 0)
-  const completedSets = exercises.reduce(
-    (total, exercise) => total + exercise.sets.filter((set) => set.completed).length,
-    0
-  )
-
   const sessionDate = useMemo(() => getCurrentDate(), [])
   const listHeader = useMemo(
     () => (
@@ -182,8 +176,6 @@ export default function WorkoutSessionScreen() {
           onLayout={(event: LayoutChangeEvent) => setFooterHeight(event.nativeEvent.layout.height)}
         >
           <WorkoutActions
-            completedSets={completedSets}
-            totalSets={totalSets}
             onFinishWorkout={finishWorkoutWithFeedback}
             onCancelWorkout={cancelWorkout}
             onGoBack={goBack}
