@@ -16,6 +16,7 @@ function SetRowSeparator() {
 
 interface WorkoutSessionExerciseProps {
   exercise: Exercise
+  nextSetId: string | undefined
   index: number
   onUpdateSet: (
     exerciseId: string,
@@ -33,6 +34,7 @@ export const WorkoutSessionExercise = memo(
   function WorkoutSessionExercise({
     exercise,
     index,
+    nextSetId,
     onUpdateSet,
     onToggleSetComplete,
     onAddSet,
@@ -49,6 +51,7 @@ export const WorkoutSessionExercise = memo(
             <CardioSessionSetRow
               set={set}
               index={index}
+              isNext={set.id === nextSetId}
               canDelete={exercise.sets.length > 1}
               onUpdateDuration={(secs) => onUpdateSet(exercise.sessionId, set.id, 'duration', secs)}
               onToggleComplete={() => onToggleSetComplete(exercise.sessionId, set.id)}
@@ -60,6 +63,7 @@ export const WorkoutSessionExercise = memo(
           <WorkoutSessionSetRow
             set={set}
             index={index}
+            isNext={set.id === nextSetId}
             canDelete={exercise.sets.length > 1}
             onUpdateSet={(field, value) => onUpdateSet(exercise.sessionId, set.id, field, value)}
             onToggleComplete={() => {
@@ -74,6 +78,7 @@ export const WorkoutSessionExercise = memo(
       },
       [
         isCardio,
+        nextSetId,
         exercise.category,
         exercise.sessionId,
         exercise.sets.length,
@@ -85,7 +90,7 @@ export const WorkoutSessionExercise = memo(
     )
 
     return (
-      <View className="w-full gap-field rounded-card border border-divider bg-surface p-card">
+      <View className="w-full gap-field rounded-card border border-divider bg-surface p-field">
         <View className="min-h-touch justify-center gap-compact">
           <UiText accessibilityRole="header" textRole="cardTitle">
             {index + 1}. {exercise.name}
@@ -122,14 +127,14 @@ export const WorkoutSessionExercise = memo(
               {isCardio ? '#' : 'Set'}
             </UiText>
             <UiText textRole="meta" className="flex-1 text-center">
-              {isCardio ? 'Duration (min:sec)' : 'Weight (kg)'}
+              {isCardio ? 'Duration (min:sec)' : 'kg'}
             </UiText>
             {!isCardio && (
               <UiText textRole="meta" className="flex-1 text-center">
                 Reps
               </UiText>
             )}
-            <View className="w-touch items-center" accessibilityLabel="Completion">
+            <View className="w-action items-center" accessibilityLabel="Completion">
               <Check size={18} color={colors.muted} strokeWidth={2} aria-hidden />
             </View>
           </View>
@@ -163,6 +168,7 @@ export const WorkoutSessionExercise = memo(
     // Only re-render if exercise data has changed
     return (
       prevProps.index === nextProps.index &&
+      prevProps.nextSetId === nextProps.nextSetId &&
       prevProps.exercise.sessionId === nextProps.exercise.sessionId &&
       prevProps.exercise.sets.length === nextProps.exercise.sets.length &&
       prevProps.exercise.sets.every((set, index) => {

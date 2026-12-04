@@ -49,7 +49,7 @@ export default function ExerciseEditor({
   }
 
   return (
-    <View className="gap-field rounded-card border border-divider bg-surface p-card">
+    <View className="gap-field rounded-card border border-divider bg-surface p-field">
       <View className="flex-row items-start gap-compact">
         <Pressable
           className="min-h-touch flex-1 justify-center"
@@ -106,14 +106,14 @@ export default function ExerciseEditor({
               {cardio ? '#' : 'Set'}
             </UiText>
             <UiText textRole="meta" className="flex-1 text-center">
-              {cardio ? 'Duration (min:sec)' : 'Weight (kg)'}
+              {cardio ? 'Duration (min:sec)' : 'kg'}
             </UiText>
             {!cardio && (
               <UiText textRole="meta" className="flex-1 text-center">
                 Reps
               </UiText>
             )}
-            <View className="w-touch" />
+            <View className="w-action" />
           </View>
 
           {exercise.sets.map((set, setIndex) => {
@@ -161,6 +161,7 @@ export default function ExerciseEditor({
                   <Button
                     variant="ghost"
                     density="compact"
+                    className="h-action w-action"
                     disabled={!canDelete}
                     accessibilityLabel={`Delete ${cardio ? 'interval' : 'set'} ${setIndex + 1} for ${exercise.name}`}
                     accessibilityHint={
@@ -168,7 +169,7 @@ export default function ExerciseEditor({
                     }
                     onPress={deleteSet}
                   >
-                    <UiText textRole="captionDestructive">Delete</UiText>
+                    <Trash2 size={16} color={colors.muted} aria-hidden />
                   </Button>
                 </View>
               </SwipeToDeleteRow>

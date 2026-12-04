@@ -15,7 +15,9 @@ jest.mock('@shopify/flash-list', () => {
       React.createElement(
         'FlashList',
         null,
-        React.createElement(ListHeaderComponent),
+        React.isValidElement(ListHeaderComponent)
+          ? ListHeaderComponent
+          : React.createElement(ListHeaderComponent),
         ListFooterComponent ? React.createElement(ListFooterComponent) : null
       ),
   }

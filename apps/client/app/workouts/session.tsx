@@ -56,11 +56,16 @@ export default function WorkoutSessionScreen() {
 
   const finishWorkoutWithFeedback = useWorkoutCompletion(finishWorkout)
 
+  const nextExercise = exercises.find((exercise) => exercise.sets.some((set) => !set.completed))
+  const nextExerciseId = nextExercise?.sessionId
+  const nextSetId = nextExercise?.sets.find((set) => !set.completed)?.id
+
   const renderExercise = useCallback(
     ({ item: exercise, index }: { item: Exercise; index: number }) => (
       <WorkoutSessionExercise
         exercise={exercise}
         index={index}
+        nextSetId={exercise.sessionId === nextExerciseId ? nextSetId : undefined}
         onUpdateSet={updateSet}
         onToggleSetComplete={toggleSetComplete}
         onAddSet={addSet}
@@ -68,15 +73,27 @@ export default function WorkoutSessionScreen() {
         onStartRestTimer={startRestTimer}
       />
     ),
-    [addSet, removeSet, startRestTimer, toggleSetComplete, updateSet]
+    [addSet, nextExerciseId, nextSetId, removeSet, startRestTimer, toggleSetComplete, updateSet]
+  )
+
+  const totalSets = exercises.reduce((total, exercise) => total + exercise.sets.length, 0)
+  const completedSets = exercises.reduce(
+    (total, exercise) => total + exercise.sets.filter((set) => set.completed).length,
+    0
   )
 
   const sessionDate = useMemo(() => getCurrentDate(), [])
-  const ListHeaderComponent = useCallback(
+  const listHeader = useMemo(
     () => (
-      <WorkoutSessionHeader workoutName={workoutName} startTime={startTime} date={sessionDate} />
+      <WorkoutSessionHeader
+        workoutName={workoutName}
+        startTime={startTime}
+        date={sessionDate}
+        completedSets={completedSets}
+        totalSets={totalSets}
+      />
     ),
-    [sessionDate, startTime, workoutName]
+    [completedSets, sessionDate, startTime, totalSets, workoutName]
   )
   const sessionList = useMemo(
     () => (
@@ -86,14 +103,14 @@ export default function WorkoutSessionScreen() {
         renderItem={renderExercise}
         keyExtractor={(item) => item.sessionId}
         ItemSeparatorComponent={SessionExerciseSeparator}
-        ListHeaderComponent={ListHeaderComponent}
+        ListHeaderComponent={listHeader}
         ListHeaderComponentStyle={{ marginBottom: 16 }}
         showsVerticalScrollIndicator={false}
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         keyboardShouldPersistTaps="handled"
       />
     ),
-    [ListHeaderComponent, exercises, renderExercise]
+    [listHeader, exercises, renderExercise]
   )
   const nextStepText = useMemo(
     () =>

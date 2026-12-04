@@ -95,19 +95,6 @@ export default function SettingsMenuScreen() {
             </Link>
           </SettingsGroup>
 
-          {__DEV__ && (
-            <SettingsGroup title="Development">
-              <Link href="/settings/workout-log-preview" asChild>
-                <SettingsRow
-                  title="Workout log preview"
-                  description="Try previous-set values in a sample workout"
-                  icon={<ScrollText size={22} color={colors.accent} />}
-                  trailing={<ChevronRight size={20} color={colors.muted} />}
-                />
-              </Link>
-            </SettingsGroup>
-          )}
-
           {localProfile && (
             <SettingsGroup title="Data">
               <Link href="/settings/data" asChild>
