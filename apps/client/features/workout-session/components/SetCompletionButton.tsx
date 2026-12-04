@@ -23,9 +23,9 @@ export function SetCompletionButton({
       onPress={onPress}
     >
       <View
-        className={`h-7 w-7 items-center justify-center ${completed ? 'rounded-md bg-accent' : isNext ? 'rounded-full bg-accent' : 'rounded-full border border-divider'}`}
+        className={`h-7 w-7 items-center justify-center ${completed ? 'rounded-md bg-accent' : isNext ? 'rounded-full border-2 border-accent' : 'rounded-full border border-muted'}`}
       >
-        <Check size={16} color={completed || isNext ? colors.onAccent : colors.muted} aria-hidden />
+        {completed && <Check size={16} color={colors.onAccent} aria-hidden />}
       </View>
     </Pressable>
   )
