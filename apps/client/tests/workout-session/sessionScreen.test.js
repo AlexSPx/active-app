@@ -1,3 +1,4 @@
+jest.mock('../../components/ui/icons', () => ({ ChevronLeft: 'ChevronLeft' }))
 jest.mock('../../features/workouts/hooks/useWorkoutRecords', () => ({
   useWorkoutRecords: () => ({ workoutRecords: [] }),
 }))

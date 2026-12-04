@@ -3,7 +3,6 @@ import { View } from 'react-native'
 import { UiText } from '../../../components/ui/Controls'
 
 interface WorkoutSessionHeaderProps {
-  workoutName: string
   date: string
   startTime: string | null
 }
@@ -16,7 +15,6 @@ function formatElapsedTime(startTimestamp: number | null, now: number) {
 }
 
 export const WorkoutSessionHeader = memo(function WorkoutSessionHeader({
-  workoutName,
   date,
   startTime,
 }: WorkoutSessionHeaderProps) {
@@ -38,9 +36,6 @@ export const WorkoutSessionHeader = memo(function WorkoutSessionHeader({
 
   return (
     <View className="mb-field gap-compact">
-      <UiText accessibilityRole="header" textRole="cardTitle">
-        {workoutName}
-      </UiText>
       <UiText textRole="caption">
         {date} • {duration}
       </UiText>

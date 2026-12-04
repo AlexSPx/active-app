@@ -9,7 +9,8 @@ import {
 import { Stack } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { FlashList } from '@shopify/flash-list'
-import { UiText } from '../../components/ui/Controls'
+import { ChevronLeft } from '../../components/ui/icons'
+import { useCadenceColors } from '../../components/ui/useCadenceColors'
 
 import {
   WorkoutSessionExercise,
@@ -35,6 +36,7 @@ function SessionExerciseSeparator() {
 export default function WorkoutSessionScreen() {
   const { goBack } = useAppNavigation()
   const headerHeight = useHeaderHeight()
+  const { accent } = useCadenceColors()
   const [footerHeight, setFooterHeight] = useState(0)
   const startTime = useRunningWorkoutStore((state) => state.runningWorkout?.startTime ?? null)
   const {
@@ -111,10 +113,8 @@ export default function WorkoutSessionScreen() {
 
   const sessionDate = useMemo(() => getCurrentDate(), [])
   const listHeader = useMemo(
-    () => (
-      <WorkoutSessionHeader workoutName={workoutName} startTime={startTime} date={sessionDate} />
-    ),
-    [sessionDate, startTime, workoutName]
+    () => <WorkoutSessionHeader startTime={startTime} date={sessionDate} />,
+    [sessionDate, startTime]
   )
   const sessionList = useMemo(
     () => (
@@ -141,18 +141,18 @@ export default function WorkoutSessionScreen() {
     [activeTimer, exercises]
   )
 
-  const leaveAction = useCallback(
+  const backAction = useCallback(
     () => (
       <Pressable
-        className="min-h-touch justify-center px-compact"
+        className="h-action w-action items-center justify-center"
         accessibilityRole="button"
-        accessibilityLabel="Leave workout session"
+        accessibilityLabel="Go back"
         onPress={goBack}
       >
-        <UiText textRole="captionEmphasis">Leave</UiText>
+        <ChevronLeft size={24} color={accent} aria-hidden />
       </Pressable>
     ),
-    [goBack]
+    [accent, goBack]
   )
 
   return (
@@ -164,10 +164,11 @@ export default function WorkoutSessionScreen() {
       <View className="flex-1 bg-background px-page">
         <Stack.Screen
           options={{
-            title: 'Workout',
+            title: workoutName || 'Workout',
+            headerTitleAlign: 'left',
             headerBackVisible: false,
-            headerLeft: () => null,
-            headerRight: leaveAction,
+            headerLeft: backAction,
+            headerRight: () => null,
           }}
         />
         {sessionList}
