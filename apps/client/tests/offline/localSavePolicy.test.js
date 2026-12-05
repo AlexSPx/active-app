@@ -202,11 +202,24 @@ describe('native local-only policy', () => {
       []
     )
     await workouts.update(completedWorkout.id, { title: 'Edited completed' }, [])
+    const stagedSets = [
+      {
+        setIndex: 0,
+        technique: 'drop-set',
+        efforts: [{ weight: 70, reps: 3 }],
+      },
+    ]
     const completed = await workouts.recordWorkout(
       {
         workoutId: completedWorkout.id,
         exerciseRecords: [
-          { exerciseId: 'squat', reps: [8, 11], weight: [70, 70], amrapSetIndices: [1] },
+          {
+            exerciseId: 'squat',
+            reps: [8, 11],
+            weight: [70, 70],
+            amrapSetIndices: [1],
+            stagedSets,
+          },
         ],
         notes: 'Local finish',
       },
@@ -233,7 +246,7 @@ describe('native local-only policy', () => {
         workoutId: completedWorkout.id,
         workoutTitle: 'Edited completed',
         notes: 'Local finish',
-        exerciseRecords: [{ reps: [8, 11], amrapSetIndices: [1] }],
+        exerciseRecords: [{ reps: [8, 11], amrapSetIndices: [1], stagedSets }],
       },
     ])
     await expect(reopenedRoutines.getActive()).resolves.toMatchObject({

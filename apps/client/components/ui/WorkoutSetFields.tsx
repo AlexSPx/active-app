@@ -24,6 +24,7 @@ type StrengthField = 'weight' | 'reps' | 'rir'
 
 type StrengthTargetInputProps = {
   index: number
+  accessibilityLabel?: string
   field: StrengthField
   value: number | null | undefined
   onChange: (value: number | null) => void
@@ -44,6 +45,7 @@ function strengthInputValue(value: number | null | undefined) {
 export function StrengthTargetInput({
   index,
   field,
+  accessibilityLabel = strengthLabel(field, index),
   value,
   mode,
   completed = false,
@@ -66,7 +68,7 @@ export function StrengthTargetInput({
     <SetValueInput
       completed={completed}
       isNext={isNext}
-      accessibilityLabel={strengthLabel(field, index)}
+      accessibilityLabel={accessibilityLabel}
       keyboardType={field === 'weight' ? 'decimal-pad' : 'number-pad'}
       placeholder={isFocused ? '' : { weight: 'kg', reps: 'reps', rir: 'RIR' }[field]}
       onFocus={() => setIsFocused(true)}
@@ -106,6 +108,7 @@ export function StrengthTargetInput({
 
 type DurationTargetInputProps = {
   index: number
+  accessibilityLabel?: string
 } & (
   | {
       mode: 'editor'
@@ -161,7 +164,9 @@ export function DurationTargetInput(props: DurationTargetInputProps) {
     <SetValueInput
       completed={completed}
       isNext={props.mode === 'session' && props.isNext}
-      accessibilityLabel={`Interval ${index + 1} duration in minutes and seconds`}
+      accessibilityLabel={
+        props.accessibilityLabel ?? `Interval ${index + 1} duration in minutes and seconds`
+      }
       keyboardType="number-pad"
       placeholder="0:00"
       value={formatDigits(digits)}

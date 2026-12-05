@@ -1,4 +1,4 @@
-import type { Exercise, Set as SessionSet } from '../../types/workout-session'
+import type { Exercise, Set as SessionSet, DropEffort } from '../../types/workout-session'
 
 export function getRestTimerNextStepText(exercises: Exercise[], activeSetId: string) {
   const sets = exercises.flatMap((exercise) =>
@@ -23,9 +23,23 @@ export function getRestTimerNextStepText(exercises: Exercise[], activeSetId: str
   return 'All sets are complete. Finish your workout whenever you are ready.'
 }
 
+export function isCompleteDrop(
+  effort: DropEffort
+): effort is DropEffort & { weight: number; reps: number } {
+  const { weight, reps } = effort
+  return (
+    weight != null &&
+    Number.isFinite(weight) &&
+    weight >= 0 &&
+    reps != null &&
+    Number.isSafeInteger(reps) &&
+    reps > 0
+  )
+}
+
 export function hasSetValues(
   category: string | null,
-  set: Pick<SessionSet, 'reps' | 'weight' | 'durationSeconds'>,
+  set: Pick<SessionSet, 'reps' | 'weight' | 'durationSeconds' | 'stagedSet'>,
   timed = false
 ) {
   if (category === 'CARDIO' || timed) {
@@ -39,14 +53,20 @@ export function hasSetValues(
     set.reps > 0 &&
     set.weight != null &&
     Number.isFinite(set.weight) &&
-    set.weight >= 0
+    set.weight >= 0 &&
+    (set.stagedSet?.technique !== 'drop-set' ||
+      (set.stagedSet.efforts.length > 0 && set.stagedSet.efforts.every(isCompleteDrop)))
   )
 }
+
+export const EMPTY_DROP: DropEffort = { weight: null, reps: null }
+
+export type NewSessionSetKind = NonNullable<SessionSet['setType']> | 'drop-set'
 
 export function addSessionSet(
   sets: SessionSet[],
   exerciseId: string,
-  setType?: SessionSet['setType'],
+  kind?: NewSessionSetKind,
   durationSeconds?: number
 ): SessionSet[] {
   let number = sets.length + 1
@@ -58,11 +78,14 @@ export function addSessionSet(
     reps: null,
     weight: null,
     completed: false,
-    setType,
+    setType: kind === 'drop-set' ? 'working' : kind,
+    ...(kind === 'drop-set' && {
+      stagedSet: { technique: kind, efforts: [EMPTY_DROP] },
+    }),
     durationSeconds,
   }
   const nextWorkingSet =
-    setType === 'warmup' ? sets.findIndex((set) => !set.completed && set.setType !== 'warmup') : -1
+    kind === 'warmup' ? sets.findIndex((set) => !set.completed && set.setType !== 'warmup') : -1
 
   return nextWorkingSet < 0
     ? [...sets, newSet]

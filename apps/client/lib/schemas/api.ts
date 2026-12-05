@@ -115,9 +115,22 @@ export const loginResponseSchema = z.object({
 
 export const muscleGroupSchema = z.string()
 
+export const workoutDropSetSchema = z.object({
+  setIndex: z.number().int().nonnegative(),
+  efforts: z
+    .array(
+      z.object({
+        weight: z.number().finite().nonnegative(),
+        reps: z.number().int().positive(),
+      })
+    )
+    .min(1),
+})
+
 export const workoutExerciseSchema = z.object({
   exerciseId: z.string(),
   exerciseTitle: z.string(),
+  dropSets: z.array(workoutDropSetSchema).optional(),
   amrapSetIndices: z.array(z.number().int().nonnegative()).optional(),
   notes: z.string().nullable().optional(),
   reps: z

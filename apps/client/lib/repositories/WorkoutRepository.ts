@@ -266,7 +266,7 @@ export class WorkoutRepository extends BaseRepository {
       const recordRequest = {
         ...request,
         exerciseRecords: request.exerciseRecords.map(
-          ({ rir: _rir, amrapSetIndices: _amrap, ...exercise }) => exercise
+          ({ rir: _rir, amrapSetIndices: _amrap, stagedSets: _stagedSets, ...exercise }) => exercise
         ),
         workoutId: syncEngine.resolveId('workouts', request.workoutId),
       }
@@ -297,6 +297,7 @@ export class WorkoutRepository extends BaseRepository {
           er.exerciseId,
         ...(er.rir ? { rir: er.rir } : {}),
         ...(er.amrapSetIndices?.length ? { amrapSetIndices: er.amrapSetIndices } : {}),
+        ...(er.stagedSets?.length ? { stagedSets: er.stagedSets } : {}),
         reps: er.reps,
         weight: er.weight,
         durationSeconds: er.durationSeconds || null,
@@ -304,7 +305,8 @@ export class WorkoutRepository extends BaseRepository {
       }))
 
       const localSetDetails = exerciseRecords.some(
-        (exercise) => exercise.rir || exercise.amrapSetIndices?.length
+        (exercise) =>
+          exercise.rir || exercise.amrapSetIndices?.length || exercise.stagedSets?.length
       )
         ? JSON.stringify(exerciseRecords)
         : null
@@ -476,6 +478,7 @@ export class WorkoutRepository extends BaseRepository {
           ? { warmupSetIndices: exercise.warmupSetIndices }
           : {}),
         ...(exercise.amrapSetIndices?.length ? { amrapSetIndices: exercise.amrapSetIndices } : {}),
+        ...(exercise.dropSets?.length ? { dropSets: exercise.dropSets } : {}),
         durationSeconds: exercise.durationSeconds || null,
         category: details.category,
         primaryMuscles: details.primaryMuscles,
@@ -526,6 +529,7 @@ export class WorkoutRepository extends BaseRepository {
           const [local] = localExercises.splice(index, 1)
           return {
             ...exercise,
+            ...(!exercise.stagedSets && local.stagedSets ? { stagedSets: local.stagedSets } : {}),
             ...(!exercise.rir && local.rir ? { rir: local.rir } : {}),
             ...(!exercise.amrapSetIndices && local.amrapSetIndices
               ? { amrapSetIndices: local.amrapSetIndices }

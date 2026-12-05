@@ -86,6 +86,20 @@ export const formatSeconds = (secs?: number): string => {
   return `${m}:${String(ss).padStart(2, '0')}`
 }
 
+function isDropTarget(effort: {
+  weight: number | null
+  reps: number | null
+}): effort is { weight: number; reps: number } {
+  return (
+    effort.weight != null &&
+    Number.isFinite(effort.weight) &&
+    effort.weight >= 0 &&
+    effort.reps != null &&
+    Number.isSafeInteger(effort.reps) &&
+    effort.reps > 0
+  )
+}
+
 /**
  * Converts internal WorkoutExercise format to server TemplateExercise format
  */
@@ -106,6 +120,10 @@ export const convertToTemplateExercise = (exercise: CreateWorkoutExercise): Temp
   const warmupSetIndices = exercise.sets.flatMap((set, index) =>
     set.setType === 'warmup' ? [index] : []
   )
+  const dropSets = exercise.sets.flatMap((set, setIndex) => {
+    const efforts = set.dropEfforts
+    return efforts?.length && efforts.every(isDropTarget) ? [{ setIndex, efforts }] : []
+  })
   const amrapSetIndices = exercise.sets.flatMap((set, index) => (set.amrap ? [index] : []))
   return {
     exerciseId: exercise.id,
@@ -116,6 +134,7 @@ export const convertToTemplateExercise = (exercise: CreateWorkoutExercise): Temp
     ...(warmupSetIndices.length ? { warmupSetIndices } : {}),
     ...exercise.additionalTemplateSets,
     ...(amrapSetIndices.length ? { amrapSetIndices } : {}),
+    ...(dropSets.length ? { dropSets } : {}),
     notes: exercise.notes,
   }
 }
@@ -197,16 +216,20 @@ export const apiWorkoutToEditableExercises = (workout: ApiWorkout): CreateWorkou
             weight: null,
             durationSeconds,
           }))
-        : (ex.reps ?? []).map((reps, i) => ({
-            reps: ex.amrapSetIndices?.includes(i) ? null : reps,
-            ...(ex.amrapSetIndices?.includes(i) ? { amrap: true } : {}),
-            weight: ex.weight?.[i] ?? null,
-            ...(ex.warmupSetIndices?.includes(i) ? { setType: 'warmup' as const } : {}),
-            ...(ex.coachPrescription?.sets[i]?.kind === 'strength' &&
-            ex.coachPrescription.sets[i].load.kind === 'bodyweight'
-              ? { coachBodyweight: true }
-              : {}),
-          })),
+        : (ex.reps ?? []).map((reps, i) => {
+            const dropSet = ex.dropSets?.find((set) => set.setIndex === i)
+            return {
+              reps: ex.amrapSetIndices?.includes(i) ? null : reps,
+              ...(ex.amrapSetIndices?.includes(i) ? { amrap: true } : {}),
+              ...(dropSet && { dropEfforts: dropSet.efforts }),
+              weight: ex.weight?.[i] ?? null,
+              ...(ex.warmupSetIndices?.includes(i) ? { setType: 'warmup' as const } : {}),
+              ...(ex.coachPrescription?.sets[i]?.kind === 'strength' &&
+              ex.coachPrescription.sets[i].load.kind === 'bodyweight'
+                ? { coachBodyweight: true }
+                : {}),
+            }
+          }),
     }
   })
 }
@@ -243,6 +266,9 @@ export const validateWorkoutData = (
       continue
     }
     for (const set of exercise.sets) {
+      if (set.dropEfforts && !set.dropEfforts.every(isDropTarget)) {
+        return `All drops must have a valid weight and positive whole reps in "${exercise.name}"`
+      }
       if ((!set.amrap && set.reps == null) || set.weight == null) {
         return `All sets must have reps and weight in "${exercise.name}"`
       }

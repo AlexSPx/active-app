@@ -11,7 +11,7 @@ import {
 import { queryClient } from '../../../lib/queryClient'
 import { useProfileQueryKeys } from '../../../lib/hooks/useProfileQueryKeys'
 
-import { addSessionSet, hasSetValues } from '../utils'
+import { addSessionSet, hasSetValues, type NewSessionSetKind } from '../utils'
 import { haptics } from '../../../utils/haptics'
 
 export interface UseWorkoutSessionOptions {
@@ -31,10 +31,12 @@ export interface WorkoutSessionActions {
   updateSet: (
     exerciseId: string,
     setId: string,
-    values: Partial<Pick<Set, 'reps' | 'weight' | 'durationSeconds' | 'setType' | 'rir'>>
+    values: Partial<
+      Pick<Set, 'reps' | 'weight' | 'durationSeconds' | 'setType' | 'rir' | 'stagedSet'>
+    >
   ) => void
   toggleSetComplete: (exerciseId: string, setId: string) => void
-  addSet: (exerciseId: string, setType?: Set['setType']) => void
+  addSet: (exerciseId: string, kind?: NewSessionSetKind) => void
   removeSet: (exerciseId: string, setIndex: number) => void
   startRestTimer: (setId: string) => void
   extendRestTimer: () => void
@@ -104,7 +106,8 @@ export function useWorkoutSession(
           next.weight,
           next.durationSeconds,
           values.setType,
-          values.rir
+          values.rir,
+          values.stagedSet
         )
         return
       }
@@ -174,10 +177,10 @@ export function useWorkoutSession(
   )
 
   const addSet = useCallback<WorkoutSessionActions['addSet']>(
-    (exerciseId, setType) => {
+    (exerciseId, kind) => {
       // Update in the store if running workout exists
       if (runningWorkout) {
-        addExerciseSet(exerciseId, setType)
+        addExerciseSet(exerciseId, kind)
       } else {
         // Fallback to local state for non-running workouts
         setExercises((prev) =>
@@ -185,7 +188,7 @@ export function useWorkoutSession(
             exercise.sessionId === exerciseId
               ? {
                   ...exercise,
-                  sets: addSessionSet(exercise.sets, exercise.sessionId, setType),
+                  sets: addSessionSet(exercise.sets, exercise.sessionId, kind),
                 }
               : exercise
           )

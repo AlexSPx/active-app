@@ -126,71 +126,148 @@ export default function ExerciseEditor({
               if (canDelete) onRemoveSet(exercise.id, setIndex)
             }
 
+            const drops = cardio ? undefined : set.dropEfforts
+            const updateDrops = (dropEfforts: WorkoutSet['dropEfforts']) =>
+              onUpdateSets(
+                exercise.id,
+                exercise.sets.map((current, index) =>
+                  index === setIndex ? { ...current, dropEfforts } : current
+                )
+              )
             return (
-              <SwipeToDeleteRow
+              <View
                 key={`${exercise.id}-${setIndex}`}
-                canDelete={canDelete}
-                onDelete={deleteSet}
+                className={drops ? 'mb-field gap-compact' : undefined}
               >
-                <View className="flex-row items-center gap-compact rounded-control bg-background">
-                  {warmup && (
-                    <View
-                      pointerEvents="none"
-                      className="absolute inset-0 rounded-control bg-accent/10"
-                    />
-                  )}
+                {drops && (
                   <UiText
-                    textRole="meta"
-                    className={cardio ? 'w-7 text-center' : 'w-[72px] text-center'}
+                    textRole="captionEmphasis"
+                    className="w-full rounded-control bg-surface px-field py-compact"
                   >
-                    {label}
-                    {!cardio && set.amrap && '\nAMRAP'}
+                    Drop set · Set {label}
                   </UiText>
-                  {set.coachBodyweight && <UiText textRole="caption">Bodyweight</UiText>}
-                  {cardio ? (
-                    <DurationTargetInput
-                      mode="editor"
-                      index={setIndex}
-                      seconds={set.durationSeconds}
-                      onChange={(value) => updateSet(setIndex, 'durationSeconds', value)}
-                    />
-                  ) : (
-                    <>
-                      <StrengthTargetInput
-                        mode="editor"
-                        field="weight"
-                        index={setIndex}
-                        value={set.weight}
-                        onChange={(value) => updateSet(setIndex, 'weight', value)}
+                )}
+                <SwipeToDeleteRow canDelete={canDelete} onDelete={deleteSet}>
+                  <View className="flex-row items-center gap-compact rounded-control bg-background">
+                    {warmup && (
+                      <View
+                        pointerEvents="none"
+                        className="absolute inset-0 rounded-control bg-accent/10"
                       />
-                      {set.amrap ? (
-                        <View className="flex-1" />
-                      ) : (
+                    )}
+                    <UiText
+                      textRole="meta"
+                      className={cardio ? 'w-7 text-center' : 'w-[72px] text-center'}
+                    >
+                      {drops ? 'Start' : label}
+                      {!cardio && set.amrap && '\nAMRAP'}
+                    </UiText>
+                    {set.coachBodyweight && <UiText textRole="caption">Bodyweight</UiText>}
+                    {cardio ? (
+                      <DurationTargetInput
+                        mode="editor"
+                        index={setIndex}
+                        seconds={set.durationSeconds}
+                        onChange={(value) => updateSet(setIndex, 'durationSeconds', value)}
+                      />
+                    ) : (
+                      <>
+                        <StrengthTargetInput
+                          mode="editor"
+                          field="weight"
+                          index={setIndex}
+                          value={set.weight}
+                          onChange={(value) => updateSet(setIndex, 'weight', value)}
+                        />
+                        {set.amrap ? (
+                          <View className="flex-1" />
+                        ) : (
+                          <StrengthTargetInput
+                            mode="editor"
+                            field="reps"
+                            index={setIndex}
+                            value={set.reps}
+                            onChange={(value) => updateSet(setIndex, 'reps', value)}
+                          />
+                        )}
+                      </>
+                    )}
+                    <Button
+                      variant="ghost"
+                      density="compact"
+                      className="h-action w-action"
+                      disabled={!canDelete}
+                      accessibilityLabel={`Delete ${cardio ? 'interval' : 'set'} ${setIndex + 1} for ${exercise.name}`}
+                      accessibilityHint={
+                        canDelete ? undefined : 'An exercise must keep at least one set.'
+                      }
+                      onPress={deleteSet}
+                    >
+                      <Trash2 size={16} color={colors.muted} aria-hidden />
+                    </Button>
+                  </View>
+                </SwipeToDeleteRow>
+                {drops?.map((drop, index) => {
+                  const dropName = `Drop ${index + 1}`
+                  const updateDrop = (field: 'weight' | 'reps', value: number | null) =>
+                    updateDrops(
+                      drops.map((effort, position) =>
+                        position === index ? { ...effort, [field]: value } : effort
+                      )
+                    )
+                  const removeDrop = () =>
+                    updateDrops(
+                      drops.length === 1
+                        ? undefined
+                        : drops.filter((_, position) => position !== index)
+                    )
+                  return (
+                    <SwipeToDeleteRow key={index} onDelete={removeDrop}>
+                      <View className="min-h-action flex-row items-center gap-compact rounded-control bg-background">
+                        <UiText textRole="meta" className="w-[72px] text-center">
+                          {dropName}
+                        </UiText>
+                        <StrengthTargetInput
+                          mode="editor"
+                          field="weight"
+                          index={setIndex}
+                          accessibilityLabel={`Set ${label}, ${dropName} weight in kilograms`}
+                          value={drop.weight}
+                          onChange={(value) => updateDrop('weight', value)}
+                        />
                         <StrengthTargetInput
                           mode="editor"
                           field="reps"
                           index={setIndex}
-                          value={set.reps}
-                          onChange={(value) => updateSet(setIndex, 'reps', value)}
+                          accessibilityLabel={`Set ${label}, ${dropName} reps`}
+                          value={drop.reps}
+                          onChange={(value) => updateDrop('reps', value)}
                         />
-                      )}
-                    </>
-                  )}
+                        <Button
+                          variant="ghost"
+                          density="compact"
+                          className="h-action w-action"
+                          accessibilityLabel={`Delete ${dropName.toLowerCase()} from set ${label}`}
+                          onPress={removeDrop}
+                        >
+                          <Trash2 size={16} color={colors.muted} aria-hidden />
+                        </Button>
+                      </View>
+                    </SwipeToDeleteRow>
+                  )
+                })}
+                {drops && (
                   <Button
                     variant="ghost"
                     density="compact"
-                    className="h-action w-action"
-                    disabled={!canDelete}
-                    accessibilityLabel={`Delete ${cardio ? 'interval' : 'set'} ${setIndex + 1} for ${exercise.name}`}
-                    accessibilityHint={
-                      canDelete ? undefined : 'An exercise must keep at least one set.'
-                    }
-                    onPress={deleteSet}
+                    className="self-start"
+                    accessibilityLabel={`Add drop to set ${label}`}
+                    onPress={() => updateDrops([...drops, { weight: null, reps: null }])}
                   >
-                    <Trash2 size={16} color={colors.muted} aria-hidden />
+                    <UiText textRole="captionEmphasis">+ Add drop</UiText>
                   </Button>
-                </View>
-              </SwipeToDeleteRow>
+                )}
+              </View>
             )
           })}
 
@@ -207,6 +284,7 @@ export default function ExerciseEditor({
             <AddStrengthSetButton
               exerciseName={exercise.name}
               onAddSet={(setType) => onAddSet(exercise.id, setType)}
+              onAddDropSet={() => onAddSet(exercise.id, 'drop-set')}
               onAddAmrapSet={
                 exercise.coachPrescription ? undefined : () => onAddSet(exercise.id, 'amrap')
               }

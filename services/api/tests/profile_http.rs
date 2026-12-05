@@ -411,7 +411,8 @@ async fn authenticated_receipts_replay_and_deletion_fence() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    let create = json!({"title":"Workout", "notes":"note", "template":{"exercises":[{"exerciseId":exercise,"notes":"private exercise note","reps":[8,0],"weight":[10.0,12.0],"durationSeconds":[30.0,45.0],"warmupSetIndices":[0],"amrapSetIndices":[1]},{"exerciseId":exercise,"notes":"second entry","reps":[],"weight":[],"durationSeconds":[12.0]}]}}).to_string();
+    let drops = json!([{"setIndex":0,"efforts":[{"weight":8.0,"reps":4}]}]);
+    let create = json!({"title":"Workout", "notes":"note", "template":{"exercises":[{"exerciseId":exercise,"notes":"private exercise note","reps":[8,0],"weight":[10.0,12.0],"durationSeconds":[30.0,45.0],"warmupSetIndices":[0],"amrapSetIndices":[1],"dropSets":drops},{"exerciseId":exercise,"notes":"second entry","reps":[],"weight":[],"durationSeconds":[12.0]}]}}).to_string();
     let created = workout_call(
         &state,
         &alice,
@@ -523,6 +524,11 @@ async fn authenticated_receipts_replay_and_deletion_fence() {
     assert_eq!(entry["reps"], json!([8, 0]));
     assert_eq!(entry["warmupSetIndices"], json!([0]));
     assert_eq!(entry["amrapSetIndices"], json!([1]));
+    assert_eq!(entry["dropSets"], drops);
+    assert_eq!(
+        persisted["workoutTemplate"]["exercises"][0]["dropSets"],
+        drops
+    );
     assert_eq!(
         persisted["workoutTemplate"]["exercises"][0]["amrapSetIndices"],
         json!([1])

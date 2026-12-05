@@ -262,9 +262,16 @@ describe('SyncEngine queue remapping', () => {
     engine.destroy()
   })
 
-  it('keeps RIR and AMRAP when acknowledgment replaces an already hydrated record', async () => {
+  it('keeps local set details when acknowledgment replaces an already hydrated record', async () => {
     const { WorkoutRepository } = require('../../lib/repositories/WorkoutRepository')
     const exercise = { exerciseId: 'squat', exerciseName: 'Squat', reps: [8, 9], weight: [60, 65] }
+    const stagedSets = [
+      {
+        setIndex: 0,
+        technique: 'drop-set',
+        efforts: [{ weight: 60, reps: 4 }],
+      },
+    ]
     const serverRecord = {
       id: 'server-record',
       workoutId: 'server-workout',
@@ -279,7 +286,7 @@ describe('SyncEngine queue remapping', () => {
       tables: { workout_records: ['local-record', 'server-record'] },
       configureDb: (db) => {
         db.tables.workout_records.get('local-record').local_set_details = JSON.stringify([
-          { ...exercise, rir: [null, 0], amrapSetIndices: [1] },
+          { ...exercise, rir: [null, 0], amrapSetIndices: [1], stagedSets },
         ])
       },
       jobs: [
@@ -296,7 +303,7 @@ describe('SyncEngine queue remapping', () => {
     expect(await new WorkoutRepository(db).getAllRecords()).toEqual([
       expect.objectContaining({
         id: 'server-record',
-        exerciseRecords: [{ ...exercise, rir: [null, 0], amrapSetIndices: [1] }],
+        exerciseRecords: [{ ...exercise, rir: [null, 0], amrapSetIndices: [1], stagedSets }],
       }),
     ])
     engine.destroy()

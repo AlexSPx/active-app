@@ -14,7 +14,7 @@ import type { FinishedCongratsPayload } from '../../../types/congrats'
 import { haptics } from '../../../utils/haptics'
 
 import type { Set } from '../../../types/workout-session'
-import { addSessionSet, hasSetValues } from '../utils'
+import { addSessionSet, hasSetValues, isCompleteDrop, type NewSessionSetKind } from '../utils'
 
 let recordingAttempt = 0
 
@@ -53,11 +53,12 @@ interface RunningWorkoutStore {
     weight: number | null,
     durationSeconds?: number | null,
     setType?: Set['setType'],
-    rir?: Set['rir']
+    rir?: Set['rir'],
+    stagedSet?: Set['stagedSet']
   ) => void
   completeSet: (exerciseId: string, setId: string) => void
   removeExerciseSet: (exerciseId: string, setIndex: number) => void
-  addExerciseSet: (exerciseId: string, setType?: Set['setType']) => void
+  addExerciseSet: (exerciseId: string, kind?: NewSessionSetKind) => void
   isWorkoutRunning: () => boolean
   getElapsedTime: () => number
   reset: () => void
@@ -77,21 +78,25 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           ...exercise,
           sessionSets: exercise.coachPrescription
             ? exercise.sessionSets
-            : Array.from({ length: exercise.sets }, (_, index) => ({
-                id: `${exercise.sessionId}-set-${index + 1}`,
-                ...(exercise.sessionSets?.[index]?.setType === 'warmup'
-                  ? { setType: 'warmup' as const }
-                  : {}),
-                ...(exercise.sessionSets?.[index]?.amrap ? { amrap: true } : {}),
-                reps: null,
-                weight: null,
-                durationSeconds:
-                  exercise.category === 'CARDIO' ||
-                  exercise.coachPrescription?.sets[0]?.kind === 'timed'
-                    ? 0
-                    : undefined,
-                completed: false,
-              })),
+            : Array.from({ length: exercise.sets }, (_, index) => {
+                const prescribed = exercise.sessionSets?.[index]
+                return {
+                  id: `${exercise.sessionId}-set-${index + 1}`,
+                  ...(exercise.sessionSets?.[index]?.setType === 'warmup'
+                    ? { setType: 'warmup' as const }
+                    : {}),
+                  ...(exercise.sessionSets?.[index]?.amrap ? { amrap: true } : {}),
+                  ...(prescribed?.stagedSet && { stagedSet: prescribed.stagedSet }),
+                  reps: prescribed?.stagedSet ? prescribed.reps : null,
+                  weight: prescribed?.stagedSet ? prescribed.weight : null,
+                  durationSeconds:
+                    exercise.category === 'CARDIO' ||
+                    exercise.coachPrescription?.sets[0]?.kind === 'timed'
+                      ? 0
+                      : undefined,
+                  completed: false,
+                }
+              }),
         }))
 
         set({
@@ -118,7 +123,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           set({ isRecording: true, recordingError: null })
 
           // Convert running workout to workout record format (strength + cardio)
-          const rawRecords = runningWorkout.exercises.map((exercise) => {
+          const rawRecords = runningWorkout.exercises.map<ExerciseRecord | null>((exercise) => {
             const completedSets = exercise.sessionSets.filter((set) => set.completed)
             const isCardio =
               exercise.category === 'CARDIO' ||
@@ -133,7 +138,6 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
                 reps: [],
                 weight: [],
                 durationSeconds: durations,
-                notes: undefined as string | undefined,
               }
             }
             const repsArr = completedSets.map((set) => set.reps || 0)
@@ -142,21 +146,24 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             const amrapSetIndices = completedSets.flatMap((set, index) =>
               set.amrap ? [index] : []
             )
+            const stagedSets = completedSets.flatMap(({ stagedSet }, setIndex) =>
+              stagedSet?.technique === 'drop-set' &&
+              stagedSet.efforts.length &&
+              stagedSet.efforts.every(isCompleteDrop)
+                ? [{ setIndex, technique: stagedSet.technique, efforts: stagedSet.efforts }]
+                : []
+            )
             if (repsArr.length === 0) return null
             return {
               exerciseId: exercise.id,
               ...(rir.some((value) => value !== null) ? { rir } : {}),
               ...(amrapSetIndices.length ? { amrapSetIndices } : {}),
+              ...(stagedSets.length ? { stagedSets } : {}),
               reps: repsArr,
               weight: weightArr,
-              notes: undefined as string | undefined,
             }
           })
-          const exerciseRecords: ExerciseRecord[] = rawRecords
-            .filter((r): r is NonNullable<typeof r> => r != null)
-            .filter(
-              (r) => r.reps.length > 0 || (r.durationSeconds && r.durationSeconds.length > 0)
-            ) as ExerciseRecord[]
+          const exerciseRecords = rawRecords.filter((record) => record !== null)
 
           const toLocalDateTime = (date: Date) => {
             const pad = (n: number) => String(n).padStart(2, '0')
@@ -260,7 +267,16 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
         }
       },
 
-      updateExerciseSet: (exerciseId, setId, reps, weight, durationSeconds, setType, rir) => {
+      updateExerciseSet: (
+        exerciseId,
+        setId,
+        reps,
+        weight,
+        durationSeconds,
+        setType,
+        rir,
+        stagedSet
+      ) => {
         const state = get()
         if (state.runningWorkout) {
           const updatedExercises = state.runningWorkout.exercises.map((exercise) => {
@@ -273,6 +289,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
                       ...set,
                       setType: setType ?? set.setType,
                       ...(rir !== undefined ? { rir } : {}),
+                      ...(stagedSet !== undefined ? { stagedSet } : {}),
                       reps,
                       weight,
                       durationSeconds:
@@ -368,7 +385,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
         }
       },
 
-      addExerciseSet: (exerciseId, setType) => {
+      addExerciseSet: (exerciseId, kind) => {
         const state = get()
         if (state.runningWorkout) {
           const updatedExercises = state.runningWorkout.exercises.map((exercise) => {
@@ -381,7 +398,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
                 sessionSets: addSessionSet(
                   exercise.sessionSets,
                   exercise.sessionId,
-                  setType,
+                  kind,
                   timed ? 0 : undefined
                 ),
               }

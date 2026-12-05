@@ -78,6 +78,9 @@ export const WorkoutSessionExercise = memo(
             workingSetNumber={workingSetNumber}
             showRir={showRir}
             onChangeSetType={(setType) => onUpdateSet(exercise.sessionId, set.id, { setType })}
+            onChangeStagedSet={(stagedSet) =>
+              onUpdateSet(exercise.sessionId, set.id, { stagedSet })
+            }
             onCopyPrevious={(values) => onUpdateSet(exercise.sessionId, set.id, values)}
             onUpdateSet={(field, value) =>
               onUpdateSet(exercise.sessionId, set.id, { [field]: value })
@@ -196,6 +199,7 @@ export const WorkoutSessionExercise = memo(
             <AddStrengthSetButton
               exerciseName={exercise.name}
               onAddSet={(setType) => onAddSet(exercise.sessionId, setType)}
+              onAddDropSet={() => onAddSet(exercise.sessionId, 'drop-set')}
             />
           )}
         </View>
@@ -219,6 +223,7 @@ export const WorkoutSessionExercise = memo(
           set.durationSeconds === nextSet.durationSeconds &&
           set.setType === nextSet.setType &&
           set.rir === nextSet.rir &&
+          set.stagedSet === nextSet.stagedSet &&
           set.amrap === nextSet.amrap &&
           set.completed === nextSet.completed
         )

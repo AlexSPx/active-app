@@ -22,7 +22,7 @@ jest.mock('../../components/ui', () => ({
   Button: 'Button',
   DurationTargetInput: 'DurationTargetInput',
   StrengthTargetInput: 'StrengthTargetInput',
-  SwipeToDeleteRow: ({ children }) => children,
+  SwipeToDeleteRow: 'SwipeToDeleteRow',
   UiText: 'Text',
   useCadenceColors: () => ({ onAccent: '#faf5fc' }),
 }))
@@ -41,6 +41,7 @@ jest.mock('../../components/ui/CadenceOverlay', () => {
 })
 jest.mock('../../components/ui/icons', () => ({ Check: 'Check', ChevronDown: 'ChevronDown' }))
 
+const { addSessionSet } = require('../../features/workout-session/utils')
 const React = require('react')
 const { act, create } = require('react-test-renderer')
 const {
@@ -71,18 +72,10 @@ function SessionExerciseWithAddSet({ category, previousExercise }) {
     },
   ])
   const addSet = React.useCallback(
-    (_exerciseId, setType) => {
-      setSets((current) => [
-        ...current,
-        {
-          id: 'set-2',
-          setType,
-          reps: null,
-          weight: null,
-          durationSeconds: category === 'CARDIO' ? 0 : undefined,
-          completed: false,
-        },
-      ])
+    (exerciseId, kind) => {
+      setSets((current) =>
+        addSessionSet(current, exerciseId, kind, category === 'CARDIO' ? 0 : undefined)
+      )
     },
     [category]
   )
@@ -99,7 +92,10 @@ function SessionExerciseWithAddSet({ category, previousExercise }) {
     },
     index: 0,
     previousExercise,
-    onUpdateSet: updateSet,
+    onUpdateSet: (exerciseId, setId, values) => {
+      updateSet(exerciseId, setId, values)
+      setSets((current) => current.map((set) => (set.id === setId ? { ...set, ...values } : set)))
+    },
     onToggleSetComplete: toggleComplete,
     onAddSet: addSet,
     onRemoveSet: removeSet,
@@ -133,6 +129,7 @@ test.each([
 test.each([
   ['Warm-up set', 'Warm-up set, change set type'],
   ['Working set', 'Working set 2, change set type'],
+  ['Drop set', 'Working set 2, drop 1 reps'],
 ])('choosing %s from the arrow adds the selected set type', async (choice, rowLabel) => {
   let renderer
   await act(async () => {
@@ -189,5 +186,70 @@ test('the RIR setting shows and hides the column on a running strength session',
   expect(updateSet).toHaveBeenCalledWith('session-exercise-1', 'set-1', { rir: 2 })
   await act(async () => setShowRir(false))
   expect(rirInputs()).toHaveLength(0)
+  await act(async () => renderer.unmount())
+})
+
+test('a drop set shows editable rows below its parent set', async () => {
+  let renderer
+  await act(async () => {
+    renderer = create(React.createElement(SessionExerciseWithAddSet, { category: 'STRENGTH' }))
+  })
+  const control = (accessibilityLabel) => renderer.root.findByProps({ accessibilityLabel })
+  const { Alert } = require('react-native')
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  try {
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: 'Working set 1, Add drop set' })
+    ).toHaveLength(0)
+    await act(async () => control('Working set 1, change set type').props.onPress())
+    const setTypeActions = alert.mock.lastCall[2]
+    expect(setTypeActions.map(({ text }) => text)).toEqual(['Warm-up', 'Working set', 'Drop set'])
+    await act(async () => setTypeActions.find(({ text }) => text === 'Drop set').onPress())
+  } finally {
+    alert.mockRestore()
+  }
+
+  await act(async () => control('Working set 1, drop 1 weight in kilograms').props.onChange(40))
+  await act(async () => control('Working set 1, drop 1 reps').props.onChange(5))
+  const addDrop = renderer.root
+    .findAllByType('Button')
+    .find((button) =>
+      button.findAllByType('Text').some((label) => label.props.children === '+ Add drop')
+    )
+  await act(async () => addDrop.props.onPress())
+  expect(control('Working set 1, drop 2 reps').props.value).toBeNull()
+
+  expect(control('Working set 1, drop 1 weight in kilograms').props.value).toBe(40)
+  expect(control('Working set 1, drop 1 reps').props.value).toBe(5)
+  expect(control('Working set 1, drop 2 reps')).toBeDefined()
+  const labels = renderer.root
+    .findAllByType('Text')
+    .map(({ props }) => props.children)
+    .flat()
+  expect(labels).toEqual(expect.arrayContaining(['Drop set · Set 1', 'Start', 'Drop 1', 'Drop 2']))
+  expect(renderer.root.findAllByType('DurationTargetInput')).toHaveLength(0)
+  await act(async () => control('Working set 1, drop 2 weight in kilograms').props.onChange(30))
+  await act(async () => control('Working set 1, drop 2 reps').props.onChange(4))
+  const swipeAwayFirstDrop = () =>
+    renderer.root
+      .findAllByType('SwipeToDeleteRow')
+      .find(
+        (row) => row.findAllByProps({ accessibilityLabel: 'Working set 1, drop 1 reps' }).length
+      )
+      .props.onDelete()
+  await act(async () => swipeAwayFirstDrop())
+  expect(control('Working set 1, drop 1 weight in kilograms').props.value).toBe(30)
+  expect(control('Working set 1, drop 1 reps').props.value).toBe(4)
+
+  await act(async () => swipeAwayFirstDrop())
+  expect(removeSet).not.toHaveBeenCalled()
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Working set 1, drop 1 reps' })
+  ).toHaveLength(0)
+  expect(control('Working set 1, change set type').findByType('Text').props.children).toContain(1)
+  expect(
+    renderer.root.findAllByType('StrengthTargetInput').map(({ props }) => props.value)
+  ).toEqual([50, 8])
+
   await act(async () => renderer.unmount())
 })
