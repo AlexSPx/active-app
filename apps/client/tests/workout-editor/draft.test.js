@@ -126,6 +126,39 @@ test.each([
   ])
 })
 
+test.each([
+  ['create', useWorkoutStore],
+  ['edit', useEditWorkoutStore],
+])('%s saves and reopens a drop set with all its targets', (_name, store) => {
+  store.getState().setExercises([squat])
+  store.getState().addSetToExercise('squat', 'drop-set')
+  const [draft] = store.getState().selectedExercises
+  expect(draft.sets[1].dropEfforts).toEqual([{ weight: null, reps: null }])
+  const dropEfforts = [
+    { weight: 40, reps: 6 },
+    { weight: 30, reps: 5 },
+  ]
+  store
+    .getState()
+    .updateExerciseSets('squat', [
+      draft.sets[0],
+      { ...draft.sets[1], reps: 8, weight: 50, dropEfforts },
+    ])
+  const exercises = store.getState().selectedExercises
+  expect(validateWorkoutData('Squat day', exercises)).toBeNull()
+  const [saved] = convertToCreateWorkoutRequest('Squat day', exercises).template.exercises
+  expect(saved).toMatchObject({
+    reps: [8, 8],
+    weight: [60.5, 50],
+    dropSets: [{ setIndex: 1, efforts: dropEfforts }],
+  })
+  const [reopened] = apiWorkoutToEditableExercises({
+    workoutTemplate: { exercises: [{ ...saved, category: 'STRENGTH' }] },
+  })
+  expect(reopened.sets).toEqual([squat.sets[0], { reps: 8, weight: 50, dropEfforts }])
+  store.getState().reset()
+})
+
 test('duplicate conversion preserves strength and cardio targets in their original order', () => {
   const original = {
     title: 'Upper body',

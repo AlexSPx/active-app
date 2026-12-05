@@ -1,4 +1,5 @@
-import type { Exercise } from '../lib/schemas/api'
+import type { Exercise, workoutDropSetSchema } from '../lib/schemas/api'
+import type { z } from 'zod'
 
 // ==========================================
 // API Types - All API-related interfaces
@@ -120,7 +121,10 @@ export type CoachPrescription = {
   }
 }
 
+export type WorkoutDropSet = z.infer<typeof workoutDropSetSchema>
+
 export interface ApiWorkoutExercise {
+  dropSets?: WorkoutDropSet[]
   exerciseId: string
   exerciseTitle: string
   notes?: string | null
@@ -155,6 +159,7 @@ export interface ApiWorkout {
 
 // Workout Creation Request Types
 export interface TemplateExercise {
+  dropSets?: WorkoutDropSet[]
   exerciseId: string
   // Strength training fields
   reps?: number[]
@@ -186,7 +191,14 @@ export interface UpdateWorkoutRequest {
 }
 
 // Workout Record Types (Completed Workouts)
+export interface RecordedDropSet {
+  setIndex: number
+  technique: 'drop-set'
+  efforts: { weight: number; reps: number; restSeconds?: number | null }[]
+}
+
 export interface ExerciseRecord {
+  stagedSets?: RecordedDropSet[]
   rir?: (number | null)[]
   amrapSetIndices?: number[]
   exerciseId: string
@@ -205,6 +217,7 @@ export interface WorkoutRecordRequest {
 }
 
 export interface WorkoutRecordExercise {
+  stagedSets?: RecordedDropSet[]
   rir?: (number | null)[]
   amrapSetIndices?: number[]
   exerciseId?: string

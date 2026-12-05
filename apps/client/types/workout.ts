@@ -15,7 +15,7 @@ export type {
   TemplateExercise,
 } from './api'
 
-export type WorkoutDraftSetType = 'warmup' | 'amrap'
+export type WorkoutDraftSetType = 'warmup' | 'amrap' | 'drop-set'
 
 // Core workout types for the UI
 export interface WorkoutSet {
@@ -27,6 +27,7 @@ export interface WorkoutSet {
   restTime?: number
   coachBodyweight?: boolean
   amrap?: boolean
+  dropEfforts?: { weight: number | null; reps: number | null }[]
   setType?: 'warmup'
 }
 

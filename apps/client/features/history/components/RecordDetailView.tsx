@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useTabContentInset } from '../../../navigation/TabContentInset'
 import { Button, UiBadge, UiText } from '../../../components/ui/Controls'
@@ -237,29 +237,52 @@ export function RecordDetailView({
                       {cardio ? 'Duration' : 'Reps'}
                     </RecordTableCell>
                   </View>
-                  {rows.map((value, rowIndex) => (
-                    <View
-                      key={rowIndex}
-                      className="border-divider"
-                      style={[styles.row, styles.tableRow]}
-                    >
-                      <RecordTableCell column={cardio ? 'interval' : 'set'}>
-                        {rowIndex + 1}
-                      </RecordTableCell>
-                      {!cardio && (
-                        <RecordTableCell column="weight">
-                          {(exercise.weight?.[rowIndex] ?? 0).toLocaleString()}
-                        </RecordTableCell>
-                      )}
-                      <RecordTableCell column="value">
-                        {cardio ? formatSeconds(value) : value}
-                        {!cardio && exercise.amrapSetIndices?.includes(rowIndex) && ' · AMRAP'}
-                        {!cardio &&
-                          exercise.rir?.[rowIndex] != null &&
-                          ` · ${exercise.rir[rowIndex]} RIR`}
-                      </RecordTableCell>
-                    </View>
-                  ))}
+                  {rows.map((value, rowIndex) => {
+                    const staged = cardio
+                      ? undefined
+                      : exercise.stagedSets?.find(
+                          (set) => set.setIndex === rowIndex && set.technique === 'drop-set'
+                        )
+                    return (
+                      <Fragment key={rowIndex}>
+                        <View className="border-divider" style={[styles.row, styles.tableRow]}>
+                          <RecordTableCell column={cardio ? 'interval' : 'set'}>
+                            {rowIndex + 1}
+                          </RecordTableCell>
+                          {!cardio && (
+                            <RecordTableCell column="weight">
+                              {(exercise.weight?.[rowIndex] ?? 0).toLocaleString()}
+                            </RecordTableCell>
+                          )}
+                          <RecordTableCell column="value">
+                            {cardio ? formatSeconds(value) : value}
+                            {staged && ' · Drop set'}
+                            {!cardio && exercise.amrapSetIndices?.includes(rowIndex) && ' · AMRAP'}
+                            {!cardio &&
+                              exercise.rir?.[rowIndex] != null &&
+                              ` · ${exercise.rir[rowIndex]} RIR`}
+                          </RecordTableCell>
+                        </View>
+                        {staged?.efforts.map((effort, effortIndex) => (
+                          <View
+                            key={effortIndex}
+                            className="border-divider"
+                            style={[styles.row, styles.tableRow]}
+                          >
+                            <RecordTableCell column="set">↳ {effortIndex + 1}</RecordTableCell>
+                            <RecordTableCell column="weight">
+                              {effort.weight.toLocaleString()}
+                            </RecordTableCell>
+                            <RecordTableCell column="value">
+                              {effort.reps}
+                              {effort.restSeconds != null &&
+                                ` · ${formatSeconds(effort.restSeconds)} rest`}
+                            </RecordTableCell>
+                          </View>
+                        ))}
+                      </Fragment>
+                    )
+                  })}
                   {rows.length === 0 && <UiText textRole="bodyMuted">No recorded sets.</UiText>}
                   {(oneRm || volumePr) && (
                     <View className="gap-compact pt-field">

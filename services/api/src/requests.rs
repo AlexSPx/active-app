@@ -163,6 +163,22 @@ impl Validate for UpdateProfile {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DropSetTarget {
+    #[serde(deserialize_with = "super::boundary::integer")]
+    pub set_index: u64,
+    pub efforts: Vec<DropEffortTarget>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DropEffortTarget {
+    pub weight: f64,
+    #[serde(deserialize_with = "super::boundary::integer")]
+    pub reps: u64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TemplateExercise {
     pub exercise_id: String,
     #[serde(default, deserialize_with = "super::boundary::integers")]
@@ -173,6 +189,8 @@ pub struct TemplateExercise {
     pub warmup_set_indices: Vec<u64>,
     #[serde(default, deserialize_with = "super::boundary::integers")]
     pub amrap_set_indices: Vec<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drop_sets: Vec<DropSetTarget>,
     #[serde(default)]
     pub duration_seconds: Vec<f64>,
     #[serde(default)]
@@ -198,6 +216,17 @@ impl TemplateExercise {
                 .amrap_set_indices
                 .windows(2)
                 .all(|pair| pair[0] < pair[1])
+            && self
+                .drop_sets
+                .windows(2)
+                .all(|pair| pair[0].set_index < pair[1].set_index)
+            && self.drop_sets.iter().all(|set| {
+                set.set_index < self.reps.len() as u64
+                    && !set.efforts.is_empty()
+                    && set.efforts.iter().all(|effort| {
+                        effort.reps > 0 && effort.weight.is_finite() && effort.weight >= 0.0
+                    })
+            })
             && notes(&self.notes)
     }
 }

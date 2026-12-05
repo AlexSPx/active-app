@@ -2530,6 +2530,47 @@
                           "maximum": 9007199254740991
                         }
                       },
+                      "dropSets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "setIndex": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "efforts": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "weight": {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  "reps": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "weight",
+                                  "reps"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "setIndex",
+                            "efforts"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
                       "category": {
                         "anyOf": [
                           {
@@ -2664,6 +2705,47 @@
                       "items": {
                         "type": "number",
                         "minimum": 0
+                      }
+                    },
+                    "dropSets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "setIndex": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "efforts": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "weight": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "reps": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "weight",
+                                "reps"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "setIndex",
+                          "efforts"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "amrapSetIndices": {
@@ -2835,6 +2917,47 @@
                         "maximum": 9007199254740991
                       }
                     },
+                    "dropSets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "setIndex": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "efforts": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "weight": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "reps": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "weight",
+                                "reps"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "setIndex",
+                          "efforts"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "category": {
                       "anyOf": [
                         {
@@ -2971,6 +3094,47 @@
                       "items": {
                         "type": "number",
                         "minimum": 0
+                      }
+                    },
+                    "dropSets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "setIndex": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "efforts": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "weight": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "reps": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "weight",
+                                "reps"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "setIndex",
+                          "efforts"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "amrapSetIndices": {
@@ -3149,6 +3313,47 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991
+                      }
+                    },
+                    "dropSets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "setIndex": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "efforts": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "weight": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "reps": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "weight",
+                                "reps"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "setIndex",
+                          "efforts"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "category": {

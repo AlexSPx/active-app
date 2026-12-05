@@ -4,10 +4,12 @@ export function AddStrengthSetButton({
   exerciseName,
   onAddSet,
   onAddAmrapSet,
+  onAddDropSet,
 }: {
   exerciseName: string
   onAddSet: (setType?: 'warmup') => void
   onAddAmrapSet?: () => void
+  onAddDropSet?: () => void
 }) {
   return (
     <ActionMenu
@@ -21,6 +23,7 @@ export function AddStrengthSetButton({
         { label: 'Working set', onPress: () => onAddSet() },
         { label: 'Warm-up set', onPress: () => onAddSet('warmup') },
         ...(onAddAmrapSet ? [{ label: 'AMRAP set', onPress: onAddAmrapSet }] : []),
+        ...(onAddDropSet ? [{ label: 'Drop set', onPress: onAddDropSet }] : []),
       ]}
     />
   )

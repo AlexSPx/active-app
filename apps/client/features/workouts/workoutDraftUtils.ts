@@ -23,6 +23,7 @@ export function appendDraftSet(exercise: WorkoutExercise, setType?: WorkoutDraft
         weight: null,
         ...(setType === 'warmup' ? { setType } : {}),
         ...(setType === 'amrap' ? { amrap: true } : {}),
+        ...(setType === 'drop-set' ? { dropEfforts: [{ weight: null, reps: null }] } : {}),
       }
   const firstWorking =
     set.setType === 'warmup'

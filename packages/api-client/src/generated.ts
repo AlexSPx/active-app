@@ -490,6 +490,13 @@ export interface components {
                     durationSeconds: number[];
                     warmupSetIndices?: number[];
                     amrapSetIndices?: number[];
+                    dropSets?: {
+                        setIndex: number;
+                        efforts: {
+                            weight: number;
+                            reps: number;
+                        }[];
+                    }[];
                     category: ("STRENGTH" | "STRETCHING" | "PLYOMETRICS" | "STRONGMAN" | "POWERLIFTING" | "CARDIO" | "OLYMPIC_WEIGHTLIFTING") | null;
                     primaryMuscles: string[];
                     secondaryMuscles: string[];
@@ -513,6 +520,13 @@ export interface components {
                     weight: number[];
                     /** @default [] */
                     durationSeconds: number[];
+                    dropSets?: {
+                        setIndex: number;
+                        efforts: {
+                            weight: number;
+                            reps: number;
+                        }[];
+                    }[];
                     amrapSetIndices?: number[];
                     warmupSetIndices?: number[];
                     /** @default null */
@@ -542,6 +556,13 @@ export interface components {
                     durationSeconds: number[];
                     warmupSetIndices?: number[];
                     amrapSetIndices?: number[];
+                    dropSets?: {
+                        setIndex: number;
+                        efforts: {
+                            weight: number;
+                            reps: number;
+                        }[];
+                    }[];
                     category: ("STRENGTH" | "STRETCHING" | "PLYOMETRICS" | "STRONGMAN" | "POWERLIFTING" | "CARDIO" | "OLYMPIC_WEIGHTLIFTING") | null;
                     primaryMuscles: string[];
                     secondaryMuscles: string[];
@@ -565,6 +586,13 @@ export interface components {
                     weight: number[];
                     /** @default [] */
                     durationSeconds: number[];
+                    dropSets?: {
+                        setIndex: number;
+                        efforts: {
+                            weight: number;
+                            reps: number;
+                        }[];
+                    }[];
                     amrapSetIndices?: number[];
                     warmupSetIndices?: number[];
                     /** @default null */
@@ -596,6 +624,13 @@ export interface components {
                     durationSeconds: number[];
                     warmupSetIndices?: number[];
                     amrapSetIndices?: number[];
+                    dropSets?: {
+                        setIndex: number;
+                        efforts: {
+                            weight: number;
+                            reps: number;
+                        }[];
+                    }[];
                     category: ("STRENGTH" | "STRETCHING" | "PLYOMETRICS" | "STRONGMAN" | "POWERLIFTING" | "CARDIO" | "OLYMPIC_WEIGHTLIFTING") | null;
                     primaryMuscles: string[];
                     secondaryMuscles: string[];

@@ -64,6 +64,70 @@ describe('running workout ID remapping', () => {
     )
   })
 
+  it('recovers staged efforts and records them under one completed set', async () => {
+    const recordWorkout = jest.fn(async () => ({ kind: 'local', workoutRecord: { id: 'record' } }))
+    getDatabase.mockResolvedValue({})
+    WorkoutRepository.mockImplementation(() => ({ recordWorkout }))
+    useRunningWorkoutStore.setState((state) => ({
+      runningWorkout: {
+        ...state.runningWorkout,
+        exercises: [
+          {
+            id: 'squat',
+            sessionId: 'squat-session',
+            category: 'STRENGTH',
+            sessionSets: [
+              { id: 'skipped', reps: null, weight: null, completed: false },
+              { id: 'set', reps: 8, weight: 80, completed: false },
+            ],
+          },
+        ],
+      },
+    }))
+    const efforts = [
+      { weight: 60, reps: 5 },
+      { weight: 40, reps: 6 },
+    ]
+    const stagedSet = { technique: 'drop-set', efforts }
+    const store = useRunningWorkoutStore.getState()
+    store.updateExerciseSet('squat-session', 'set', 8, 80, undefined, undefined, undefined, {
+      ...stagedSet,
+      efforts: [efforts[0], { ...efforts[1], reps: null }],
+    })
+    store.completeSet('squat-session', 'set')
+    expect(
+      useRunningWorkoutStore.getState().runningWorkout.exercises[0].sessionSets[1].completed
+    ).toBe(false)
+
+    store.updateExerciseSet(
+      'squat-session',
+      'set',
+      8,
+      80,
+      undefined,
+      undefined,
+      undefined,
+      stagedSet
+    )
+    await useRunningWorkoutStore.persist.rehydrate()
+    store.completeSet('squat-session', 'set')
+    await store.stopWorkout()
+
+    expect(recordWorkout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        exerciseRecords: [
+          {
+            exerciseId: 'squat',
+            reps: [8],
+            weight: [80],
+            stagedSets: [{ setIndex: 0, ...stagedSet }],
+          },
+        ],
+      }),
+      'Workout'
+    )
+  })
+
   it('records against the current server ID after the workout is remapped', async () => {
     const result = { kind: 'local', workoutRecord: { id: 'record_1' } }
     const recordWorkout = jest.fn(async () => result)

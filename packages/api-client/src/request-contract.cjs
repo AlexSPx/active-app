@@ -41,9 +41,17 @@ const sets = {
   durationSeconds: z.array(z.number().finite().nonnegative()).default([]),
 }
 const aligned = (v) => v.reps.length === v.weight.length
+const dropSet = z.strictObject({
+  setIndex: z.number().int().nonnegative(),
+  efforts: z.array(z.strictObject({
+    weight: z.number().finite().nonnegative(),
+    reps: z.number().int().positive(),
+  })).min(1),
+})
 const templateExercise = obj({
   exerciseId: id,
   ...sets,
+  dropSets: z.array(dropSet).optional(),
   amrapSetIndices: z.array(z.number().int().nonnegative()).optional(),
   warmupSetIndices: z.array(z.number().int().nonnegative()).optional(),
   notes: notes.optional().default(null),
@@ -57,6 +65,11 @@ const templateExercise = obj({
     (index, position, indices) => index < value.reps.length && (position === 0 || indices[position - 1] < index)
   ),
   'AMRAP indices must be unique, ordered, and within the strength sets'
+).refine(
+  (value) => !value.dropSets || value.dropSets.every(
+    ({ setIndex }, position, drops) => setIndex < value.reps.length && (position === 0 || drops[position - 1].setIndex < setIndex)
+  ),
+  'drop sets must have unique, ordered indices within the strength sets'
 )
 const template = obj({ exercises: z.array(templateExercise) })
 const exerciseRecord = obj({

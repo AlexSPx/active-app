@@ -4,6 +4,16 @@ import type { ApiExercise, CoachPrescription } from './api'
 // Workout Session Types (for active workouts)
 // ==========================================
 
+export interface DropEffort {
+  weight: number | null
+  reps: number | null
+}
+
+export interface DropSet {
+  technique: 'drop-set'
+  efforts: DropEffort[]
+}
+
 export interface Set {
   id: string
   reps: number | null
@@ -11,6 +21,7 @@ export interface Set {
   completed: boolean
   amrap?: boolean
   rir?: number | null
+  stagedSet?: DropSet | null
   setType?: 'warmup' | 'working'
   restTime?: number
   durationSeconds?: number | null // cardio interval
