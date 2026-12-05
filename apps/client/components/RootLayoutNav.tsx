@@ -22,7 +22,7 @@ export function RootLayoutNav() {
       style={{ flex: 1, backgroundColor: colors.background }}
     >
       <View className="flex-1 bg-background">
-        <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+        <StatusBar style={theme.endsWith('dark') ? 'light' : 'dark'} />
         <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen
             name="welcome"

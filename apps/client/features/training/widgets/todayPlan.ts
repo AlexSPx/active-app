@@ -2,15 +2,19 @@ import type { ApiWorkout, WorkoutRecord } from '../../../types/api'
 import type { Routine } from '../../../types/routine'
 import { parseServerUtcDate, routinePatternIndex, startOfWeek } from '../../../utils/date'
 import appearance from './appearance.json'
+import type { AppearanceMode } from '../../settings/appearance/palettes'
+
+type WidgetColors = Omit<typeof appearance.light, 'onAccent'> & { onAccent?: string }
 
 export type TodayPlanProps = {
-  kind: keyof typeof appearance
+  kind: 'empty' | 'training' | 'rest'
   dateLabel: string
   title: string
   detail: string
   actionLabel: string
   url: string
-  appearance: typeof appearance.training
+  appearance: Record<AppearanceMode, WidgetColors>
+  mode?: AppearanceMode
   cycle: { current: number; total: number } | null
   progress: { label: string; value: number | null } | null
 }
@@ -22,7 +26,7 @@ export const emptyTodayPlan: TodayPlanProps = {
   detail: 'Make room for your next goal',
   actionLabel: 'Choose routine',
   url: 'activenext://routines',
-  appearance: appearance.empty,
+  appearance,
   cycle: null,
   progress: null,
 }
@@ -84,7 +88,6 @@ export function getTodayPlan(
       kind: 'training',
       title: 'Choose a workout',
       detail: routine.name,
-      appearance: appearance.training,
       progress: getWeeklyProgress(routine, records, date),
     }
   }
@@ -107,7 +110,6 @@ export function getTodayPlan(
       kind: 'rest',
       title: 'Rest day',
       detail: 'Take time to recover',
-      appearance: appearance.rest,
     }
   }
   const workout = workouts.find((workout) => workout.id === day.workoutId)
@@ -119,8 +121,7 @@ export function getTodayPlan(
         detail: routine.name,
         actionLabel: 'View workout',
         url: `activenext://workouts/${encodeURIComponent(workout.id)}`,
-        appearance: appearance.training,
-      }
+        }
     : { ...scheduledPlan, title: 'Workout unavailable', detail: 'Update your routine in Active' }
 }
 

@@ -1,3 +1,6 @@
+jest.mock('../../features/settings/stores/settingsStore', () => ({
+  useSettingsStore: (select) => select(global.__widgetAppearance),
+}))
 jest.mock('expo', () => ({ requireOptionalNativeModule: () => global.__widgetAvailable }))
 jest.mock('react-native', () => ({
   Platform: { OS: 'ios' },
@@ -46,6 +49,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   Platform.OS = 'ios'
   global.__widgetAvailable = true
+  global.__widgetAppearance = { theme: 'system', colorScheme: 'cadence' }
   global.__widgetTransition = false
   global.__widgetWorkoutTitle = 'Upper body'
   global.__widgetRecords = []
@@ -151,3 +155,18 @@ it.each(['ios', 'android'])(
     expect(latestPlan().progress).toEqual({ label: 'Progress unavailable', value: null })
   }
 )
+
+it('publishes the selected Material palette and explicit mode to the widget', () => {
+  act(() => {
+    renderer = create(<TodayPlanWidgetSync />)
+  })
+  global.__widgetAppearance = { theme: 'dark', colorScheme: 'vibrant' }
+  act(() => renderer.update(<TodayPlanWidgetSync />))
+  expect(widget.updateTimeline.mock.lastCall[0][0].props).toMatchObject({
+    mode: 'dark',
+    appearance: {
+      light: { accent: '#750dff', onAccent: '#ffffff' },
+      dark: { accent: '#d2bcff', onAccent: '#3d008f' },
+    },
+  })
+})

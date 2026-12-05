@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { parseColorSchemePreference, type ColorSchemePreference } from '../appearance/palettes'
 import { isCurrentProfile, type ProfileScope } from '../../../lib/profileScope'
 
 interface SettingsState {
@@ -13,6 +14,7 @@ interface SettingsState {
 
   // Theme
   theme: 'light' | 'dark' | 'system'
+  colorScheme: ColorSchemePreference
 
   // Body measurements
   bodyWeight: number | null // stored in kg
@@ -24,7 +26,8 @@ interface SettingsState {
   setRestTimerEnabled: (enabled: boolean) => void
   setRestTimerDefaultSeconds: (seconds: number) => void
   setTimeZone: (tz: string) => void
-  setTheme: (theme: 'light' | 'dark' | 'system') => void
+  setTheme: (theme: SettingsState['theme']) => void
+  setColorScheme: (colorScheme: SettingsState['colorScheme']) => void
   setBodyWeight: (weight: number | null) => void
   setHeight: (height: number | null) => void
   setBodyWeightUnit: (unit: 'kg' | 'lb') => void
@@ -94,6 +97,7 @@ const defaultSettings = () => ({
   restTimerDefaultSeconds: 90,
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   theme: 'system' as const,
+  colorScheme: 'cadence' as const,
   bodyWeight: null,
   height: null,
   bodyWeightUnit: 'kg' as const,
@@ -110,38 +114,34 @@ export const useSettingsStore = create<SettingsState>()(
         set({ restTimerDefaultSeconds: Math.max(0, Math.floor(seconds || 0)) }),
       setTimeZone: (tz) => set({ timeZone: tz || 'UTC' }),
       setTheme: (theme) => set({ theme }),
+      setColorScheme: (colorScheme) => set({ colorScheme }),
       setBodyWeight: (weight) =>
         set({ bodyWeight: weight == null || isNaN(weight as any) ? null : Math.max(0, weight) }),
       setHeight: (height) =>
         set({ height: height == null || isNaN(height as any) ? null : Math.max(0, height) }),
       setBodyWeightUnit: (unit) => set({ bodyWeightUnit: unit }),
       setHeightUnit: (unit) => set({ heightUnit: unit }),
-      reset: () =>
-        set({
-          restTimerEnabled: true,
-          restTimerDefaultSeconds: 90,
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-          theme: 'system',
-          bodyWeight: null,
-          height: null,
-          bodyWeightUnit: 'kg',
-          heightUnit: 'cm',
-        }),
+      reset: () => set(defaultSettings()),
     }),
     {
       name: 'settings-storage',
       storage: settingsProfileStorage,
       skipHydration: true,
-      merge: (persistedState, currentState) => ({
-        ...currentState,
-        ...defaultSettings(),
-        ...(persistedState as Partial<SettingsState> | undefined),
-      }),
+      merge: (persistedState, currentState) => {
+        const saved = persistedState as Partial<SettingsState> | undefined
+        return {
+          ...currentState,
+          ...defaultSettings(),
+          ...saved,
+          colorScheme: parseColorSchemePreference(saved?.colorScheme),
+        }
+      },
       partialize: (state) => ({
         restTimerEnabled: state.restTimerEnabled,
         restTimerDefaultSeconds: state.restTimerDefaultSeconds,
         timeZone: state.timeZone,
         theme: state.theme,
+        colorScheme: state.colorScheme,
         bodyWeight: state.bodyWeight,
         height: state.height,
         bodyWeightUnit: state.bodyWeightUnit,

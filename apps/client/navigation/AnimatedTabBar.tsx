@@ -16,7 +16,7 @@ export type AnimatedTabBarProps = BottomTabBarProps & { onOpenCoach?: () => void
 export function AnimatedTabBar({ onOpenCoach: _onOpenCoach, ...props }: AnimatedTabBarProps) {
   const [layout, setLayout] = useState({ width: 0, height: 72 })
   const surfaceStyles = useResolveClassNames('bg-navigation')
-  const selectedStyles = useResolveClassNames('bg-featured')
+  const selectedStyles = useResolveClassNames('bg-secondary-container')
   const selectedIndex = useSharedValue(props.state.index)
   const routeCount = props.state.routes.length
   const tabWidth = (layout.width - TAB_BAR_INSET * 2) / routeCount

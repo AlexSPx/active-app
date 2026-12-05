@@ -4,8 +4,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bodyweight squat · Exercise anatomy</title>
 <script>
-  const viewerMode = new URLSearchParams(location.hash.slice(1)).get('mode');
+  const viewerSettings = new URLSearchParams(location.hash.slice(1));
+  const viewerMode = viewerSettings.get('mode');
   if (viewerMode === 'app' || viewerMode === 'record') document.documentElement.dataset.viewer = viewerMode;
+  if (viewerMode === 'app') {
+    function applyAppColors() {
+      const settings = new URLSearchParams(location.hash.slice(1));
+      for (const role of ['surface', 'ink']) {
+        const color = settings.get(role);
+        if (color && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(color)) {
+          document.documentElement.style.setProperty('--app-' + role, color);
+        }
+      }
+    }
+    applyAppColors();
+    addEventListener('hashchange', applyAppColors);
+  }
 </script>
 <style>
   :root{font:16px/1.5 "Instrument Sans",system-ui,sans-serif;color:#17232e;background:#f8f9fa;--line:#dce2e8;--muted:#4d5d6c;--ink:#1d2e3c;--primary:#d74625;--secondary:#b97816;--inspect:#23629d}
@@ -72,6 +86,9 @@
   [data-viewer] .layout{display:block;border:0;border-radius:0}
   [data-viewer] header,[data-viewer] .side,[data-viewer] footer,[data-viewer] .hint,
   [data-viewer] .exercise-select,[data-viewer] .exercise-navigation{display:none}
+  [data-viewer=app], [data-viewer=app] .layout, [data-viewer=app] .stage{
+    background:var(--app-surface,#e6edf3);color:var(--app-ink,#17232e)
+  }
   [data-viewer=app] .stage{height:100vh;overflow:hidden}
   [data-viewer=app] .stage canvas{pointer-events:none}
   [data-viewer=record] .stage{height:100vh}

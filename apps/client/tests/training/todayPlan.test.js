@@ -78,8 +78,8 @@ it('distinguishes training and recovery, with the correct footer destination and
     actionLabel: 'View workout',
     url: 'activenext://workouts/upper',
     appearance: {
-      light: { paper: '#e8dff2', ink: '#39294e', panel: '#d7c5e8' },
-      dark: { paper: '#33293f', panel: '#4e3a62' },
+      light: { paper: '#f0e9f5', ink: '#2d2235', panel: '#e9dff0' },
+      dark: { paper: '#382b42', panel: '#42314d' },
     },
   })
   expect(getTodayPlan(routine, workouts, new Date(2026, 2, 29))).toMatchObject({
@@ -88,7 +88,7 @@ it('distinguishes training and recovery, with the correct footer destination and
     detail: 'Take time to recover',
     actionLabel: 'View routine',
     url: 'activenext://routines/cycle%201',
-    appearance: { light: { paper: '#eee6f3' }, dark: { paper: '#382b42' } },
+    appearance: { light: { paper: '#f0e9f5' }, dark: { paper: '#382b42' } },
   })
 })
 

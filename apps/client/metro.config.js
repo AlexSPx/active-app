@@ -49,5 +49,6 @@ if (!config.resolver.assetExts.includes('wasm')) {
 
 module.exports = withUniwindConfig(config, {
   cssEntryFile: './global.css',
+  extraThemes: ['material-light', 'material-dark'],
   dtsFile: './uniwind-types.d.ts',
 })

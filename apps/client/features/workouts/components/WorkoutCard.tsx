@@ -94,7 +94,7 @@ export const WorkoutCard = memo(function WorkoutCard({
       {featured ? (
         <>
           <View className="flex-row flex-wrap items-center gap-field">
-            <Dumbbell size={16} color="#76627e" aria-hidden />
+            <Dumbbell size={16} color={colors.featuredMuted} aria-hidden />
             <UiText textRole="featuredMeta">
               {workout.workoutTemplate.exercises.length}{' '}
               {workout.workoutTemplate.exercises.length === 1 ? 'exercise' : 'exercises'}
@@ -158,7 +158,7 @@ export const WorkoutCard = memo(function WorkoutCard({
         onPress={handleStartWorkout}
         className="flex-row gap-compact py-field"
       >
-        <Play size={18} color={featured ? '#faf5fc' : colors.onAccent} aria-hidden />
+        <Play size={18} color={colors.onAccent} aria-hidden />
         <UiText textRole={featured ? 'featuredButton' : 'buttonOnAccent'} className="shrink">
           {isWorkoutRunning ? 'Workout in Progress' : 'Start workout'}
         </UiText>

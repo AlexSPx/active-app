@@ -2118,6 +2118,11 @@
     "@jridgewell/resolve-uri" "^3.1.0"
     "@jridgewell/sourcemap-codec" "^1.4.14"
 
+"@material/material-color-utilities@0.3.0":
+  version "0.3.0"
+  resolved "https://registry.yarnpkg.com/@material/material-color-utilities/-/material-color-utilities-0.3.0.tgz#681b0ecd0820ac012d50d371912227f6b2dc7817"
+  integrity sha512-ztmtTd6xwnuh2/xu+Vb01btgV8SQWYCaK56CkRK8gEkWe5TuDyBcYJ0wgkMRn+2VcE9KUmhvkz+N9GHrqw/C0g==
+
 "@mediabunny/aac-encoder@1.61.3":
   version "1.61.3"
   resolved "https://registry.yarnpkg.com/@mediabunny/aac-encoder/-/aac-encoder-1.61.3.tgz#814080a0c1101990026c5461d9ebb94c49878463"
