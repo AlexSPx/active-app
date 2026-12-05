@@ -1093,6 +1093,13 @@
   },
   {
     "ecosystem": "JavaScript",
+    "name": "@material/material-color-utilities",
+    "version": "0.3.0",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@material/material-color-utilities/v/0.3.0"
+  },
+  {
+    "ecosystem": "JavaScript",
     "name": "@napi-rs/wasm-runtime",
     "version": "1.2.5",
     "license": "MIT",
