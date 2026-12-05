@@ -242,7 +242,7 @@ async fn replace(
         .await
         .map_err(internal)?;
     for (i, e) in template.exercises.iter().enumerate() {
-        sqlx::query("INSERT INTO workout_exercises(owner_id,workout_id,position,exercise_id,notes) VALUES(?,?,?,?,?)").bind(owner).bind(id).bind(i as i64).bind(&e.exercise_id).bind(&e.notes).execute(&mut **tx).await.map_err(internal)?;
+        sqlx::query("INSERT INTO workout_exercises(owner_id,workout_id,position,exercise_id,notes,superset_with_next) VALUES(?,?,?,?,?,?)").bind(owner).bind(id).bind(i as i64).bind(&e.exercise_id).bind(&e.notes).bind(e.superset_with_next).execute(&mut **tx).await.map_err(internal)?;
         for (j, (&reps, &weight)) in e.reps.iter().zip(&e.weight).enumerate() {
             sqlx::query("INSERT INTO workout_sets VALUES(?,?,?,'WEIGHT',?,?,NULL)")
                 .bind(id)
@@ -275,7 +275,7 @@ async fn read(tx: &mut Transaction<'_, Sqlite>, owner: &str, id: &str) -> Result
         .await
         .map_err(internal)?
         .ok_or_else(ApiError::not_found)?;
-    let entries=sqlx::query("SELECT we.position,we.notes,e.id,e.name,e.category FROM workout_exercises we JOIN exercises e ON e.id=we.exercise_id WHERE we.owner_id=? AND we.workout_id=? ORDER BY we.position").bind(owner).bind(id).fetch_all(&mut **tx).await.map_err(internal)?;
+    let entries=sqlx::query("SELECT we.position,we.notes,we.superset_with_next,e.id,e.name,e.category FROM workout_exercises we JOIN exercises e ON e.id=we.exercise_id WHERE we.owner_id=? AND we.workout_id=? ORDER BY we.position").bind(owner).bind(id).fetch_all(&mut **tx).await.map_err(internal)?;
     let mut exercises = Vec::new();
     for e in entries {
         let exercise_id: String = e.get("id");
@@ -307,7 +307,11 @@ async fn read(tx: &mut Transaction<'_, Sqlite>, owner: &str, id: &str) -> Result
                 secondary.push(m.get::<String, _>("muscle"));
             }
         }
-        exercises.push(json!({"exerciseId":exercise_id,"exerciseTitle":e.get::<String,_>("name"),"notes":e.get::<Option<String>,_>("notes"),"category":e.get::<Option<String>,_>("category"),"primaryMuscles":primary,"secondaryMuscles":secondary,"reps":reps,"weight":weights,"durationSeconds":durations}));
+        let mut exercise = json!({"exerciseId":exercise_id,"exerciseTitle":e.get::<String,_>("name"),"notes":e.get::<Option<String>,_>("notes"),"category":e.get::<Option<String>,_>("category"),"primaryMuscles":primary,"secondaryMuscles":secondary,"reps":reps,"weight":weights,"durationSeconds":durations});
+        if e.get::<bool, _>("superset_with_next") {
+            exercise["supersetWithNext"] = json!(true);
+        }
+        exercises.push(exercise);
     }
     let created: String = row.get("created_at");
     Ok(
@@ -380,7 +384,7 @@ async fn stored_template(
     owner: &str,
     id: &str,
 ) -> Result<Value, ApiError> {
-    let entries=sqlx::query("SELECT position,exercise_id,notes FROM workout_exercises WHERE owner_id=? AND workout_id=? ORDER BY position").bind(owner).bind(id).fetch_all(&mut **tx).await.map_err(internal)?;
+    let entries=sqlx::query("SELECT position,exercise_id,notes,superset_with_next FROM workout_exercises WHERE owner_id=? AND workout_id=? ORDER BY position").bind(owner).bind(id).fetch_all(&mut **tx).await.map_err(internal)?;
     let mut exercises = Vec::new();
     for e in entries {
         let sets=sqlx::query("SELECT kind,reps,weight_kg,duration_seconds FROM workout_sets WHERE workout_id=? AND exercise_position=? ORDER BY position").bind(id).bind(e.get::<i64,_>("position")).fetch_all(&mut **tx).await.map_err(internal)?;
@@ -395,7 +399,11 @@ async fn stored_template(
                 durations.push(s.get::<f64, _>("duration_seconds"));
             }
         }
-        exercises.push(json!({"exerciseId":e.get::<String,_>("exercise_id"),"notes":e.get::<Option<String>,_>("notes"),"reps":reps,"weight":weights,"durationSeconds":durations}));
+        let mut exercise = json!({"exerciseId":e.get::<String,_>("exercise_id"),"notes":e.get::<Option<String>,_>("notes"),"reps":reps,"weight":weights,"durationSeconds":durations});
+        if e.get::<bool, _>("superset_with_next") {
+            exercise["supersetWithNext"] = json!(true);
+        }
+        exercises.push(exercise);
     }
     Ok(json!({"exercises":exercises}))
 }

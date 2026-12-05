@@ -43,10 +43,17 @@ const sets = {
 const aligned = (v) => v.reps.length === v.weight.length
 const templateExercise = obj({
   exerciseId: id,
+  supersetWithNext: z.boolean().optional(),
   ...sets,
   notes: notes.optional().default(null),
 }).refine(aligned, 'reps and weight must align')
-const template = obj({ exercises: z.array(templateExercise) })
+const template = obj({ exercises: z.array(templateExercise) }).refine(
+  ({ exercises }) => exercises.every((exercise, index) =>
+    !exercise.supersetWithNext ||
+    (exercises[index + 1] && !exercises[index + 1].supersetWithNext)
+  ),
+  'each superset must pair two adjacent exercises'
+)
 const exerciseRecord = obj({
   exerciseId: id.nullable(),
   identity,

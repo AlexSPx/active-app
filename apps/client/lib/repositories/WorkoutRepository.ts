@@ -7,6 +7,7 @@ import type { WorkoutExercise } from '../../types/workout'
  */
 import { BaseRepository, nextUpdatedAt } from './BaseRepository'
 import { syncEngine } from '../sync'
+import { preserveRecordSupersets } from '../data/recordSupersets'
 import type {
   ApiExercise,
   ApiWorkout,
@@ -288,6 +289,7 @@ export class WorkoutRepository extends BaseRepository {
       // Build the exercise records array for local storage
       const exerciseRecords: WorkoutRecordExercise[] = recordRequest.exerciseRecords.map((er) => ({
         exerciseId: er.exerciseId,
+        supersetWithNext: er.supersetWithNext,
         exerciseName:
           exercises.find((exercise) => exercise.exerciseId === er.exerciseId)?.exerciseTitle ||
           er.exerciseId,
@@ -388,6 +390,13 @@ export class WorkoutRepository extends BaseRepository {
 
   async hydrateRecords(serverRecords: WorkoutRecord[]): Promise<void> {
     for (const r of serverRecords) {
+      const existing = await this.queryFirst<WorkoutRecordRow>(
+        'SELECT * FROM workout_records WHERE id = ?',
+        r.id
+      )
+      const exercises = existing
+        ? preserveRecordSupersets(r.exerciseRecords, this.rowToRecord(existing).exerciseRecords)
+        : r.exerciseRecords
       await this.run(
         `INSERT INTO workout_records (id, workout_id, workout_title, notes, created_at, start_time, exercise_records, is_synced, synced_at)
          SELECT ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE NOT EXISTS
@@ -405,7 +414,7 @@ export class WorkoutRepository extends BaseRepository {
         r.notes || null,
         r.createdAt,
         r.startTime || null,
-        JSON.stringify(r.exerciseRecords),
+        JSON.stringify(exercises),
         new Date().toISOString(),
         r.id
       )
@@ -457,6 +466,7 @@ export class WorkoutRepository extends BaseRepository {
       return {
         exerciseId: exercise.exerciseId,
         exerciseTitle: details.name,
+        supersetWithNext: exercise.supersetWithNext,
         notes: exercise.notes ?? null,
         reps: exercise.reps || [],
         weight: exercise.weight || [],

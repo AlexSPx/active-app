@@ -19,7 +19,6 @@ interface WorkoutSessionExerciseProps {
   onToggleSetComplete: (exerciseId: string, setId: string) => void
   onAddSet: (exerciseId: string) => void
   onRemoveSet: (exerciseId: string, setIndex: number) => void
-  onStartRestTimer: (setId: string) => void
 }
 
 export const WorkoutSessionExercise = memo(
@@ -32,7 +31,6 @@ export const WorkoutSessionExercise = memo(
     onToggleSetComplete,
     onAddSet,
     onRemoveSet,
-    onStartRestTimer,
   }: WorkoutSessionExerciseProps) {
     const isCardio =
       exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
@@ -70,12 +68,7 @@ export const WorkoutSessionExercise = memo(
             onUpdateSet={(field, value) =>
               onUpdateSet(exercise.sessionId, set.id, { [field]: value })
             }
-            onToggleComplete={() => {
-              onToggleSetComplete(exercise.sessionId, set.id)
-              if (!set.completed && hasSetValues(exercise.category, set)) {
-                onStartRestTimer(set.id)
-              }
-            }}
+            onToggleComplete={() => onToggleSetComplete(exercise.sessionId, set.id)}
             onDelete={() => onRemoveSet(exercise.sessionId, index)}
           />
         )
@@ -89,7 +82,6 @@ export const WorkoutSessionExercise = memo(
         exercise.sets.length,
         onUpdateSet,
         onToggleSetComplete,
-        onStartRestTimer,
         onRemoveSet,
       ]
     )

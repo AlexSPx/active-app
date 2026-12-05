@@ -165,6 +165,8 @@ impl Validate for UpdateProfile {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TemplateExercise {
     pub exercise_id: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub superset_with_next: bool,
     #[serde(default, deserialize_with = "super::boundary::integers")]
     pub reps: Vec<u64>,
     #[serde(default)]
@@ -188,7 +190,14 @@ pub struct Template {
 }
 impl Template {
     fn valid(&self) -> bool {
-        self.exercises.iter().all(TemplateExercise::valid)
+        self.exercises.iter().enumerate().all(|(index, exercise)| {
+            exercise.valid()
+                && (!exercise.superset_with_next
+                    || self
+                        .exercises
+                        .get(index + 1)
+                        .is_some_and(|next| !next.superset_with_next))
+        })
     }
 }
 #[derive(Debug, Serialize, Deserialize)]

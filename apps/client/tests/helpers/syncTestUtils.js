@@ -187,6 +187,10 @@ class FakeDb {
   }
 
   async getFirstAsync(sql, ...params) {
+    if (sql === 'SELECT * FROM workout_records WHERE id = ?') {
+      return this.tables.workout_records.get(params[0]) ?? null
+    }
+
     if (sql === 'SELECT id FROM sync_queue LIMIT 1') {
       return this.jobs[0] ? { id: this.jobs[0].id } : null
     }

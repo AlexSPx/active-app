@@ -64,6 +64,41 @@ describe('running workout ID remapping', () => {
     )
   })
 
+  it('records a superset only when both exercises contributed a completed set', async () => {
+    const recordWorkout = jest.fn(async () => ({
+      kind: 'local',
+      workoutRecord: { id: 'record_1' },
+    }))
+    WorkoutRepository.mockImplementation(() => ({ recordWorkout }))
+    getDatabase.mockResolvedValue({})
+    const exercise = (id, completed, supersetWithNext) => ({
+      id,
+      supersetWithNext,
+      sessionSets: [{ id: id + '-1', reps: 8, weight: 20, completed }],
+    })
+    useRunningWorkoutStore.setState((state) => ({
+      runningWorkout: {
+        ...state.runningWorkout,
+        exercises: [
+          exercise('squat', true, true),
+          exercise('row', true),
+          exercise('curl', true, true),
+          exercise('press', false),
+          exercise('lunge', true),
+        ],
+      },
+    }))
+
+    await useRunningWorkoutStore.getState().stopWorkout()
+
+    expect(recordWorkout.mock.calls[0][0].exerciseRecords).toEqual([
+      { exerciseId: 'squat', reps: [8], weight: [20], supersetWithNext: true },
+      { exerciseId: 'row', reps: [8], weight: [20] },
+      { exerciseId: 'curl', reps: [8], weight: [20] },
+      { exerciseId: 'lunge', reps: [8], weight: [20] },
+    ])
+  })
+
   it('records against the current server ID after the workout is remapped', async () => {
     const result = { kind: 'local', workoutRecord: { id: 'record_1' } }
     const recordWorkout = jest.fn(async () => result)

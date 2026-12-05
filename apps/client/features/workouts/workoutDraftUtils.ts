@@ -1,14 +1,17 @@
 import type { WorkoutExercise } from '../../types/workout'
+import { workoutExerciseGroups } from '../../utils/workoutSupersets'
 
 export function moveWorkoutExercise(
   exercises: WorkoutExercise[],
-  index: number,
+  groupIndex: number,
   direction: -1 | 1
 ): WorkoutExercise[] {
-  const target = index + direction
-  if (index < 0 || index >= exercises.length || target < 0 || target >= exercises.length)
-    return exercises
-  const moved = [...exercises]
-  ;[moved[index], moved[target]] = [moved[target], moved[index]]
-  return moved
+  const groups = workoutExerciseGroups(exercises)
+  const target = groupIndex + direction
+  if (!groups[groupIndex] || !groups[target]) return exercises
+
+  const group = groups[groupIndex]
+  groups[groupIndex] = groups[target]
+  groups[target] = group
+  return groups.flat()
 }

@@ -30,6 +30,7 @@ export function useWorkoutManagement(): UseWorkoutManagementActions {
       name: workout.title || 'Untitled Workout',
       exercises: workout.workoutTemplate.exercises.map((exercise, index) => ({
         coachPrescription: exercise.coachPrescription,
+        supersetWithNext: exercise.supersetWithNext,
         id: exercise.exerciseId,
         sessionId: `${workout.id}-ex-${index}`,
         name: exercise.exerciseTitle?.trim() || exercise.exerciseId.replace(/_/g, ' '),

@@ -28,7 +28,9 @@ function HistoryPreview() {
       { exerciseName: 'Barbell lunge', reps: [10, 10, 10], weight: [20, 20, 20] },
     ],
   }
-  if (process.env.EXPO_PUBLIC_HISTORY_PREVIEW_CASE === 'single') {
+  if (process.env.EXPO_PUBLIC_HISTORY_PREVIEW_CASE === 'superset') {
+    record.exerciseRecords[0].supersetWithNext = true
+  } else if (process.env.EXPO_PUBLIC_HISTORY_PREVIEW_CASE === 'single') {
     record.workoutTitle = 'Bb'
     record.createdAt = '2026-10-14T08:21:05Z'
     record.exerciseRecords = [

@@ -24,7 +24,12 @@ import { getCurrentDate } from '../../utils/date'
 import { useAppNavigation } from '../../navigation/useAppNavigation'
 import type { Exercise } from '../../types/workout-session'
 import { useWorkoutCompletion } from '../../features/workout-session/hooks/useWorkoutCompletion'
-import { getRestTimerNextStepText } from '../../features/workout-session/utils'
+import {
+  getRestTimerNextStepText,
+  getSessionSetsInOrder,
+} from '../../features/workout-session/utils'
+import { workoutExerciseGroups } from '../../utils/workoutSupersets'
+import { UiText } from '../../components/ui/Controls'
 
 import { useWorkoutRecords } from '../../features/workouts/hooks/useWorkoutRecords'
 import type { WorkoutRecordExercise } from '../../types/api'
@@ -48,7 +53,6 @@ export default function WorkoutSessionScreen() {
     toggleSetComplete,
     addSet,
     removeSet,
-    startRestTimer,
     extendRestTimer,
     skipRestTimer,
     finishWorkout,
@@ -61,9 +65,11 @@ export default function WorkoutSessionScreen() {
 
   const finishWorkoutWithFeedback = useWorkoutCompletion(finishWorkout)
 
-  const nextExercise = exercises.find((exercise) => exercise.sets.some((set) => !set.completed))
-  const nextExerciseId = nextExercise?.sessionId
-  const nextSetId = nextExercise?.sets.find((set) => !set.completed)?.id
+  const groups = useMemo(() => workoutExerciseGroups(exercises), [exercises])
+  const nextSet = useMemo(
+    () => getSessionSetsInOrder(exercises).find(({ set }) => !set.completed),
+    [exercises]
+  )
 
   const { workoutRecords } = useWorkoutRecords()
   const previousSets = useMemo(() => {
@@ -83,32 +89,37 @@ export default function WorkoutSessionScreen() {
   }, [workoutRecords])
 
   const renderExercise = useCallback(
-    ({ item: exercise, index }: { item: Exercise; index: number }) => (
-      <WorkoutSessionExercise
-        exercise={exercise}
-        index={index}
-        nextSetId={exercise.sessionId === nextExerciseId ? nextSetId : undefined}
-        previousExercise={
-          previousSets.byId.get(exercise.id) ??
-          previousSets.byLegacyName.get(exercise.name.trim().toLowerCase())
-        }
-        onUpdateSet={updateSet}
-        onToggleSetComplete={toggleSetComplete}
-        onAddSet={addSet}
-        onRemoveSet={removeSet}
-        onStartRestTimer={startRestTimer}
-      />
+    ({ item: group, index }: { item: [Exercise] | [Exercise, Exercise]; index: number }) => (
+      <View className={group.length === 2 ? 'gap-field border-l-2 border-accent pl-field' : ''}>
+        {group.length === 2 && (
+          <View className="gap-compact">
+            <UiText textRole="bodyEmphasis" accessibilityRole="header">
+              Superset
+            </UiText>
+            <UiText textRole="caption">Alternate sets, then rest after each round.</UiText>
+          </View>
+        )}
+        {group.map((exercise) => (
+          <WorkoutSessionExercise
+            key={exercise.sessionId}
+            exercise={exercise}
+            index={index}
+            nextSetId={
+              nextSet?.exercise.sessionId === exercise.sessionId ? nextSet.set.id : undefined
+            }
+            previousExercise={
+              previousSets.byId.get(exercise.id) ??
+              previousSets.byLegacyName.get(exercise.name.trim().toLowerCase())
+            }
+            onUpdateSet={updateSet}
+            onToggleSetComplete={toggleSetComplete}
+            onAddSet={addSet}
+            onRemoveSet={removeSet}
+          />
+        ))}
+      </View>
     ),
-    [
-      addSet,
-      nextExerciseId,
-      nextSetId,
-      previousSets,
-      removeSet,
-      startRestTimer,
-      toggleSetComplete,
-      updateSet,
-    ]
+    [addSet, nextSet, previousSets, removeSet, toggleSetComplete, updateSet]
   )
 
   const sessionDate = useMemo(() => getCurrentDate(), [])
@@ -120,9 +131,9 @@ export default function WorkoutSessionScreen() {
     () => (
       <FlashList
         style={{ flex: 1 }}
-        data={exercises}
+        data={groups}
         renderItem={renderExercise}
-        keyExtractor={(item) => item.sessionId}
+        keyExtractor={(item) => item[0].sessionId}
         ItemSeparatorComponent={SessionExerciseSeparator}
         ListHeaderComponent={listHeader}
         ListHeaderComponentStyle={{ marginBottom: 16 }}
@@ -131,7 +142,7 @@ export default function WorkoutSessionScreen() {
         keyboardShouldPersistTaps="handled"
       />
     ),
-    [listHeader, exercises, renderExercise]
+    [listHeader, groups, renderExercise]
   )
   const nextStepText = useMemo(
     () =>

@@ -102,6 +102,19 @@ test('exercise order controls move workouts in either direction and stay within 
   expect(moveWorkoutExercise(exercises, 1, 1)).toBe(exercises)
 })
 
+test('a superset moves as one group and removing a partner in the picker clears the link', () => {
+  const pairedSquat = { ...squat, supersetWithNext: true }
+  const row = { ...squat, id: 'row', name: 'Row' }
+  const original = [pairedSquat, run, row]
+  expect(moveWorkoutExercise(original, 0, 1)).toEqual([row, pairedSquat, run])
+
+  const pending = toggleExerciseSelection(original, run, original)
+  expect(pending[0].supersetWithNext).toBeUndefined()
+  expect(toggleExerciseSelection(pending, run, original)).toEqual([squat, row, run])
+  const removedLead = toggleExerciseSelection(original, pairedSquat, original)
+  expect(toggleExerciseSelection(removedLead, pairedSquat, original)).toEqual([run, row, squat])
+})
+
 test('duplicate conversion preserves strength and cardio targets in their original order', () => {
   const original = {
     title: 'Upper body',
@@ -112,6 +125,7 @@ test('duplicate conversion preserves strength and cardio targets in their origin
           exerciseId: 'squat',
           exerciseTitle: 'Squat',
           notes: 'Pause at the bottom',
+          supersetWithNext: true,
           category: 'STRENGTH',
           reps: [8, 6],
           weight: [60.5, 70],
@@ -140,6 +154,7 @@ test('duplicate conversion preserves strength and cardio targets in their origin
       weight: [60.5, 70],
       durationSeconds: [30, 45],
       notes: 'Pause at the bottom',
+      supersetWithNext: true,
     },
     { exerciseId: 'run', durationSeconds: [600, 900], notes: undefined },
   ])

@@ -15,9 +15,10 @@ import { type SQLiteDatabase } from 'expo-sqlite'
 import * as Network from 'expo-network'
 import { AppState, type AppStateStatus } from 'react-native'
 import { launchFacade } from '../../features/launch/launchFacade'
-import type { WorkoutRecord, EntityVersion } from '../../types/api'
+import type { WorkoutRecord, WorkoutRecordRequest, EntityVersion } from '../../types/api'
 import { syncApi, type SyncApi } from './api'
 import { replaceQueuedIdReferences } from './queuePayloadRemap'
+import { preserveRecordSupersets } from '../data/recordSupersets'
 import { resolveExerciseIdentities } from '../data/catalogIdentity'
 import {
   getProfileScope,
@@ -1058,6 +1059,11 @@ export class SyncEngine {
           Array.isArray(response.workoutRecord.exerciseRecords)
         ) {
           const record = response.workoutRecord as WorkoutRecord
+          const request: WorkoutRecordRequest = args[0]
+          const exercises = preserveRecordSupersets(
+            record.exerciseRecords,
+            request?.exerciseRecords ?? []
+          )
           await db.runAsync(
             `UPDATE workout_records
              SET workout_id = ?, workout_title = ?, notes = ?, created_at = ?, start_time = ?, exercise_records = ?
@@ -1067,7 +1073,7 @@ export class SyncEngine {
             record.notes ?? null,
             record.createdAt,
             record.startTime ?? null,
-            JSON.stringify(record.exerciseRecords),
+            JSON.stringify(exercises),
             remap?.newId ?? currentJob.local_id
           )
         }

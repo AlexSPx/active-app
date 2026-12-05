@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Keyboard, Pressable, View } from 'react-native'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
-import { ArrowDown, ArrowUp, MoreHorizontal, Trash2 } from '../../../components/ui/icons'
+import { ArrowDown, ArrowUp, Link2, MoreHorizontal, Trash2 } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { SwipeToDeleteRow } from '../../../components/ui/SwipeToDeleteRow'
 import { DurationTargetInput, StrengthTargetInput } from '../../../components/ui/WorkoutSetFields'
@@ -16,6 +16,11 @@ interface ExerciseEditorProps {
   onMove?: (direction: -1 | 1) => void
   canMoveUp?: boolean
   canMoveDown?: boolean
+  supersetAction?: {
+    kind: 'pair' | 'unpair'
+    partnerName: string
+    onPress: () => void
+  }
   onRemove?: () => void
 }
 
@@ -27,6 +32,7 @@ export default function ExerciseEditor({
   onMove,
   canMoveUp = false,
   canMoveDown = false,
+  supersetAction,
   onRemove,
 }: ExerciseEditorProps) {
   const [expanded, setExpanded] = useState(true)
@@ -218,6 +224,26 @@ export default function ExerciseEditor({
                 <UiText>Move later</UiText>
               </Button>
             </>
+          )}
+          {supersetAction && (
+            <Button
+              variant="ghost"
+              className="flex-row justify-start gap-field"
+              accessibilityLabel={
+                supersetAction.kind === 'pair'
+                  ? `Pair ${exercise.name} with ${supersetAction.partnerName}`
+                  : `Unpair ${exercise.name} and ${supersetAction.partnerName}`
+              }
+              onPress={() => {
+                setActionsOpen(false)
+                supersetAction.onPress()
+              }}
+            >
+              <Link2 size={20} color={colors.foreground} aria-hidden />
+              <UiText>
+                {supersetAction.kind === 'pair' ? 'Pair with next exercise' : 'Unpair superset'}
+              </UiText>
+            </Button>
           )}
           {onRemove && (
             <Button

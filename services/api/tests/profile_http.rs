@@ -411,7 +411,7 @@ async fn authenticated_receipts_replay_and_deletion_fence() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    let create = json!({"title":"Workout", "notes":"note", "template":{"exercises":[{"exerciseId":exercise,"notes":"private exercise note","reps":[8,4],"weight":[10.0,12.0],"durationSeconds":[30.0,45.0]},{"exerciseId":exercise,"notes":"second entry","reps":[],"weight":[],"durationSeconds":[12.0]}]}}).to_string();
+    let create = json!({"title":"Workout", "notes":"note", "template":{"exercises":[{"exerciseId":exercise,"notes":"private exercise note","supersetWithNext":true,"reps":[8,4],"weight":[10.0,12.0],"durationSeconds":[30.0,45.0]},{"exerciseId":exercise,"notes":"second entry","reps":[],"weight":[],"durationSeconds":[12.0]}]}}).to_string();
     let created = workout_call(
         &state,
         &alice,
@@ -519,6 +519,39 @@ async fn authenticated_receipts_replay_and_deletion_fence() {
         persisted["workoutTemplate"]["exercises"][0]["notes"],
         "private exercise note"
     );
+    assert_eq!(
+        persisted["workoutTemplate"]["exercises"][0]["supersetWithNext"],
+        true
+    );
+    assert!(
+        persisted["workoutTemplate"]["exercises"][1]
+            .get("supersetWithNext")
+            .is_none()
+    );
+    let template = serde_json::from_str::<Value>(&create).unwrap()["template"].clone();
+    let same_template = json!({"baseVersion":1,"template":template}).to_string();
+    let unchanged = workout_call(
+        &state,
+        &alice,
+        "PUT",
+        &workout_path,
+        Some("same-superset"),
+        &same_template,
+    )
+    .await;
+    assert_eq!(unchanged.1["version"], 1);
+
+    let dangling = json!({"baseVersion":1,"template":{"exercises":[{"exerciseId":exercise,"supersetWithNext":true}]}}).to_string();
+    let rejected = workout_call(
+        &state,
+        &alice,
+        "PUT",
+        &workout_path,
+        Some("dangling-superset"),
+        &dangling,
+    )
+    .await;
+    assert_eq!(rejected.0, StatusCode::BAD_REQUEST);
     let entry = &created.1["workoutTemplate"]["exercises"][0];
     assert_eq!(entry["reps"], json!([8, 4]));
     assert_eq!(entry["durationSeconds"], json!([30.0, 45.0]));

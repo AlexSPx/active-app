@@ -13,11 +13,13 @@ import { getProfileScope, isCurrentProfile } from '../../../lib/profileScope'
 import type { FinishedCongratsPayload } from '../../../types/congrats'
 import { haptics } from '../../../utils/haptics'
 
+import { workoutExerciseGroups } from '../../../utils/workoutSupersets'
 import { hasSetValues } from '../utils'
 
 let recordingAttempt = 0
 
 export interface RunningWorkoutExercise extends ApiExercise {
+  supersetWithNext?: boolean
   sessionId: string
   coachPrescription?: CoachPrescription
   sets: number
@@ -117,39 +119,35 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           set({ isRecording: true, recordingError: null })
 
           // Convert running workout to workout record format (strength + cardio)
-          const rawRecords = runningWorkout.exercises.map((exercise) => {
-            const completedSets = exercise.sessionSets.filter((set) => set.completed)
-            const isCardio =
-              exercise.category === 'CARDIO' ||
-              exercise.coachPrescription?.sets[0]?.kind === 'timed'
-            if (isCardio) {
-              const durations = completedSets
-                .map((s) => (typeof s.durationSeconds === 'number' ? s.durationSeconds : null))
-                .filter((v): v is number => v != null)
-              if (durations.length === 0) return null
-              return {
-                exerciseId: exercise.id,
-                reps: [],
-                weight: [],
-                durationSeconds: durations,
-                notes: undefined as string | undefined,
-              }
+          const exerciseRecords = workoutExerciseGroups(runningWorkout.exercises).flatMap(
+            (group) => {
+              const records = group.flatMap((exercise): ExerciseRecord[] => {
+                const completedSets = exercise.sessionSets.filter((set) => set.completed)
+                if (
+                  exercise.category === 'CARDIO' ||
+                  exercise.coachPrescription?.sets[0]?.kind === 'timed'
+                ) {
+                  const durationSeconds = completedSets.flatMap((set) =>
+                    typeof set.durationSeconds === 'number' ? [set.durationSeconds] : []
+                  )
+                  return durationSeconds.length
+                    ? [{ exerciseId: exercise.id, reps: [], weight: [], durationSeconds }]
+                    : []
+                }
+                return completedSets.length
+                  ? [
+                      {
+                        exerciseId: exercise.id,
+                        reps: completedSets.map((set) => set.reps || 0),
+                        weight: completedSets.map((set) => set.weight || 0),
+                      },
+                    ]
+                  : []
+              })
+              if (records.length === 2) records[0].supersetWithNext = true
+              return records
             }
-            const repsArr = completedSets.map((set) => set.reps || 0)
-            const weightArr = completedSets.map((set) => set.weight || 0)
-            if (repsArr.length === 0) return null
-            return {
-              exerciseId: exercise.id,
-              reps: repsArr,
-              weight: weightArr,
-              notes: undefined as string | undefined,
-            }
-          })
-          const exerciseRecords: ExerciseRecord[] = rawRecords
-            .filter((r): r is NonNullable<typeof r> => r != null)
-            .filter(
-              (r) => r.reps.length > 0 || (r.durationSeconds && r.durationSeconds.length > 0)
-            ) as ExerciseRecord[]
+          )
 
           const toLocalDateTime = (date: Date) => {
             const pad = (n: number) => String(n).padStart(2, '0')
@@ -364,7 +362,14 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
         if (state.runningWorkout) {
           const updatedExercises = state.runningWorkout.exercises.map((exercise) => {
             if (exercise.sessionId === exerciseId) {
-              const newSetIndex = exercise.sessionSets.length + 1
+              let newSetIndex = exercise.sessionSets.length + 1
+              while (
+                exercise.sessionSets.some(
+                  ({ id }) => id === `${exercise.sessionId}-set-${newSetIndex}`
+                )
+              ) {
+                newSetIndex += 1
+              }
               return {
                 ...exercise,
                 sessionSets: [

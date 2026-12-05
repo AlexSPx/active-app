@@ -831,7 +831,12 @@ class ApiService {
     return this.request<WorkoutRecordResponse>(url, {
       method: 'POST',
       headers: idempotencyHeaders(idempotencyKey),
-      body: JSON.stringify(workoutRecord),
+      body: JSON.stringify({
+        ...workoutRecord,
+        exerciseRecords: workoutRecord.exerciseRecords.map(
+          ({ supersetWithNext, ...exercise }) => exercise
+        ),
+      }),
     })
   }
 
