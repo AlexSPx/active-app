@@ -20,7 +20,7 @@ function SetValueInput({
   )
 }
 
-type StrengthField = 'weight' | 'reps'
+type StrengthField = 'weight' | 'reps' | 'rir'
 
 type StrengthTargetInputProps = {
   index: number
@@ -33,7 +33,8 @@ type StrengthTargetInputProps = {
 )
 
 function strengthLabel(field: StrengthField, index: number) {
-  return `Set ${index + 1} ${field === 'weight' ? 'weight in kilograms' : 'reps'}`
+  const labels = { weight: 'weight in kilograms', reps: 'reps', rir: 'reps in reserve' }
+  return `Set ${index + 1} ${labels[field]}`
 }
 
 function strengthInputValue(value: number | null | undefined) {
@@ -67,13 +68,26 @@ export function StrengthTargetInput({
       isNext={isNext}
       accessibilityLabel={strengthLabel(field, index)}
       keyboardType={field === 'weight' ? 'decimal-pad' : 'number-pad'}
-      placeholder={isFocused ? '' : field === 'weight' ? 'kg' : 'reps'}
+      placeholder={isFocused ? '' : { weight: 'kg', reps: 'reps', rir: 'RIR' }[field]}
       onFocus={() => setIsFocused(true)}
       onBlur={() => setIsFocused(false)}
       value={text}
       onChangeText={(next) => {
         setText(next)
         const normalized = next.trim().replace(',', '.')
+        if (field === 'rir') {
+          if (
+            normalized !== '' &&
+            (!/^\d+$/.test(normalized) || !Number.isSafeInteger(Number(normalized)))
+          ) {
+            setText(strengthInputValue(value))
+            return
+          }
+          const rir = normalized === '' ? null : Number(normalized)
+          lastReportedValue.current = rir
+          onChange(rir)
+          return
+        }
         const parsed =
           normalized &&
           (mode === 'session' && field === 'reps'

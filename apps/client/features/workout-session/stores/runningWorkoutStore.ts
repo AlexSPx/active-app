@@ -52,7 +52,8 @@ interface RunningWorkoutStore {
     reps: number | null,
     weight: number | null,
     durationSeconds?: number | null,
-    setType?: Set['setType']
+    setType?: Set['setType'],
+    rir?: Set['rir']
   ) => void
   completeSet: (exerciseId: string, setId: string) => void
   removeExerciseSet: (exerciseId: string, setIndex: number) => void
@@ -81,6 +82,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
                 ...(exercise.sessionSets?.[index]?.setType === 'warmup'
                   ? { setType: 'warmup' as const }
                   : {}),
+                ...(exercise.sessionSets?.[index]?.amrap ? { amrap: true } : {}),
                 reps: null,
                 weight: null,
                 durationSeconds:
@@ -136,9 +138,15 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             }
             const repsArr = completedSets.map((set) => set.reps || 0)
             const weightArr = completedSets.map((set) => set.weight || 0)
+            const rir = completedSets.map((set) => set.rir ?? null)
+            const amrapSetIndices = completedSets.flatMap((set, index) =>
+              set.amrap ? [index] : []
+            )
             if (repsArr.length === 0) return null
             return {
               exerciseId: exercise.id,
+              ...(rir.some((value) => value !== null) ? { rir } : {}),
+              ...(amrapSetIndices.length ? { amrapSetIndices } : {}),
               reps: repsArr,
               weight: weightArr,
               notes: undefined as string | undefined,
@@ -252,7 +260,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
         }
       },
 
-      updateExerciseSet: (exerciseId, setId, reps, weight, durationSeconds, setType) => {
+      updateExerciseSet: (exerciseId, setId, reps, weight, durationSeconds, setType, rir) => {
         const state = get()
         if (state.runningWorkout) {
           const updatedExercises = state.runningWorkout.exercises.map((exercise) => {
@@ -264,6 +272,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
                     const updatedSet = {
                       ...set,
                       setType: setType ?? set.setType,
+                      ...(rir !== undefined ? { rir } : {}),
                       reps,
                       weight,
                       durationSeconds:

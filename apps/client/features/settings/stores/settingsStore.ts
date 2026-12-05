@@ -8,6 +8,7 @@ interface SettingsState {
   // Rest timer settings
   restTimerEnabled: boolean
   restTimerDefaultSeconds: number
+  showRir: boolean
 
   // Time zone
   timeZone: string
@@ -23,6 +24,7 @@ interface SettingsState {
   heightUnit: 'cm' | 'in'
 
   // Actions
+  setShowRir: (enabled: boolean) => void
   setRestTimerEnabled: (enabled: boolean) => void
   setRestTimerDefaultSeconds: (seconds: number) => void
   setTimeZone: (tz: string) => void
@@ -95,6 +97,7 @@ export const settingsProfileStorage = createJSONStorage(() => ({
 const defaultSettings = () => ({
   restTimerEnabled: true,
   restTimerDefaultSeconds: 90,
+  showRir: false,
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   theme: 'system' as const,
   colorScheme: 'cadence' as const,
@@ -109,6 +112,7 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       ...defaultSettings(),
 
+      setShowRir: (showRir) => set({ showRir }),
       setRestTimerEnabled: (enabled) => set({ restTimerEnabled: enabled }),
       setRestTimerDefaultSeconds: (seconds) =>
         set({ restTimerDefaultSeconds: Math.max(0, Math.floor(seconds || 0)) }),
@@ -137,6 +141,7 @@ export const useSettingsStore = create<SettingsState>()(
         }
       },
       partialize: (state) => ({
+        showRir: state.showRir,
         restTimerEnabled: state.restTimerEnabled,
         restTimerDefaultSeconds: state.restTimerDefaultSeconds,
         timeZone: state.timeZone,

@@ -128,6 +128,7 @@ export interface ApiWorkoutExercise {
   reps: number[]
   weight: number[]
   warmupSetIndices?: number[]
+  amrapSetIndices?: number[]
   durationSeconds?: number[] | null
   category: ApiExercise['category']
   primaryMuscles?: string[]
@@ -160,6 +161,7 @@ export interface TemplateExercise {
   weight?: number[]
   // Cardio/Time-based fields
   warmupSetIndices?: number[]
+  amrapSetIndices?: number[]
   durationSeconds?: number[]
   // Common fields
   notes?: string
@@ -185,6 +187,8 @@ export interface UpdateWorkoutRequest {
 
 // Workout Record Types (Completed Workouts)
 export interface ExerciseRecord {
+  rir?: (number | null)[]
+  amrapSetIndices?: number[]
   exerciseId: string
   reps: number[]
   weight: number[] // in kg
@@ -201,6 +205,8 @@ export interface WorkoutRecordRequest {
 }
 
 export interface WorkoutRecordExercise {
+  rir?: (number | null)[]
+  amrapSetIndices?: number[]
   exerciseId?: string
   exerciseName: string
   reps: number[]

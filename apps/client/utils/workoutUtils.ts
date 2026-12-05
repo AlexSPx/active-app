@@ -106,12 +106,16 @@ export const convertToTemplateExercise = (exercise: CreateWorkoutExercise): Temp
   const warmupSetIndices = exercise.sets.flatMap((set, index) =>
     set.setType === 'warmup' ? [index] : []
   )
+  const amrapSetIndices = exercise.sets.flatMap((set, index) => (set.amrap ? [index] : []))
   return {
     exerciseId: exercise.id,
-    reps: exercise.sets.map((set) => set.reps).filter((v): v is number => v != null),
+    reps: exercise.sets
+      .map((set) => (set.amrap ? 0 : set.reps))
+      .filter((v): v is number => v != null),
     weight: exercise.sets.map((set) => set.weight).filter((v): v is number => v != null),
     ...(warmupSetIndices.length ? { warmupSetIndices } : {}),
     ...exercise.additionalTemplateSets,
+    ...(amrapSetIndices.length ? { amrapSetIndices } : {}),
     notes: exercise.notes,
   }
 }
@@ -194,7 +198,8 @@ export const apiWorkoutToEditableExercises = (workout: ApiWorkout): CreateWorkou
             durationSeconds,
           }))
         : (ex.reps ?? []).map((reps, i) => ({
-            reps,
+            reps: ex.amrapSetIndices?.includes(i) ? null : reps,
+            ...(ex.amrapSetIndices?.includes(i) ? { amrap: true } : {}),
             weight: ex.weight?.[i] ?? null,
             ...(ex.warmupSetIndices?.includes(i) ? { setType: 'warmup' as const } : {}),
             ...(ex.coachPrescription?.sets[i]?.kind === 'strength' &&
@@ -238,10 +243,10 @@ export const validateWorkoutData = (
       continue
     }
     for (const set of exercise.sets) {
-      if (set.reps == null || set.weight == null) {
+      if ((!set.amrap && set.reps == null) || set.weight == null) {
         return `All sets must have reps and weight in "${exercise.name}"`
       }
-      if (!Number.isInteger(set.reps) || (set.reps ?? 0) <= 0) {
+      if (!set.amrap && (!Number.isInteger(set.reps) || (set.reps ?? 0) <= 0)) {
         return `All sets must have whole, positive reps in "${exercise.name}"`
       }
       if (!Number.isFinite(set.weight) || (set.weight ?? 0) < 0) {

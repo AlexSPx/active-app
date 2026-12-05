@@ -230,3 +230,33 @@ test('updating a timed coach exercise saves the edited duration and preserves it
     { exerciseId: 'plank', durationSeconds: [45], notes: 'Keep hips level' },
   ])
 })
+
+test('AMRAP keeps its set position and weight across a template round trip', () => {
+  const exercise = { ...squat, sets: [...squat.sets, { amrap: true, reps: null, weight: 70 }] }
+  expect(validateWorkoutData('Squat', [exercise])).toBeNull()
+  const request = convertToCreateWorkoutRequest('Squat', [exercise])
+  expect(request.template.exercises[0]).toMatchObject({
+    amrapSetIndices: [1],
+    reps: [8, 0],
+    weight: [60.5, 70],
+  })
+
+  const [editable] = apiWorkoutToEditableExercises({
+    workoutTemplate: { exercises: request.template.exercises },
+  })
+  expect(editable.sets).toEqual(exercise.sets)
+})
+
+test.each([useWorkoutStore, useEditWorkoutStore])(
+  'adds an AMRAP draft set without a rep target',
+  (store) => {
+    store.getState().reset()
+    store.getState().setExercises([squat])
+    store.getState().addSetToExercise('squat', 'amrap')
+    expect(store.getState().selectedExercises[0].sets).toEqual([
+      ...squat.sets,
+      { amrap: true, reps: null, weight: null },
+    ])
+    store.getState().reset()
+  }
+)

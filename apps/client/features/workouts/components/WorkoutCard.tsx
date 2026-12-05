@@ -117,9 +117,13 @@ export const WorkoutCard = memo(function WorkoutCard({
                   exercise.category === 'CARDIO' ||
                   exercise.coachPrescription?.sets[0]?.kind === 'timed'
                     ? `${count} ${count === 1 ? 'interval' : 'intervals'}`
-                    : reps.length > 0 && reps.every((rep) => rep === reps[0])
-                      ? `${count} × ${reps[0]}`
-                      : `${count} sets`
+                    : exercise.amrapSetIndices?.length === count && count > 0
+                      ? `${count} × AMRAP`
+                      : !exercise.amrapSetIndices?.length &&
+                          reps.length > 0 &&
+                          reps.every((rep) => rep === reps[0])
+                        ? `${count} × ${reps[0]}`
+                        : `${count} sets`
                 return (
                   <View
                     key={`${exercise.exerciseId}-${index}`}

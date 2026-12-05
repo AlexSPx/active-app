@@ -44,6 +44,7 @@ interface WorkoutRecordRow {
   created_at: string
   start_time: string | null
   exercise_records: string | null
+  local_set_details: string | null
   is_synced: number
   synced_at: string | null
 }
@@ -264,6 +265,9 @@ export class WorkoutRepository extends BaseRepository {
     return this.commitMutation(async (tx) => {
       const recordRequest = {
         ...request,
+        exerciseRecords: request.exerciseRecords.map(
+          ({ rir: _rir, amrapSetIndices: _amrap, ...exercise }) => exercise
+        ),
         workoutId: syncEngine.resolveId('workouts', request.workoutId),
       }
       const workout = await tx.getFirstAsync<{
@@ -286,20 +290,27 @@ export class WorkoutRepository extends BaseRepository {
           : recordRequest.startTime
 
       // Build the exercise records array for local storage
-      const exerciseRecords: WorkoutRecordExercise[] = recordRequest.exerciseRecords.map((er) => ({
+      const exerciseRecords: WorkoutRecordExercise[] = request.exerciseRecords.map((er) => ({
         exerciseId: er.exerciseId,
         exerciseName:
           exercises.find((exercise) => exercise.exerciseId === er.exerciseId)?.exerciseTitle ||
           er.exerciseId,
+        ...(er.rir ? { rir: er.rir } : {}),
+        ...(er.amrapSetIndices?.length ? { amrapSetIndices: er.amrapSetIndices } : {}),
         reps: er.reps,
         weight: er.weight,
         durationSeconds: er.durationSeconds || null,
         notes: er.notes || null,
       }))
 
+      const localSetDetails = exerciseRecords.some(
+        (exercise) => exercise.rir || exercise.amrapSetIndices?.length
+      )
+        ? JSON.stringify(exerciseRecords)
+        : null
       await tx.runAsync(
-        `INSERT INTO workout_records (id, workout_id, workout_title, notes, created_at, start_time, exercise_records, is_synced)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO workout_records (id, workout_id, workout_title, notes, created_at, start_time, exercise_records, is_synced, local_set_details)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         localId,
         recordRequest.workoutId,
         workoutTitle,
@@ -307,7 +318,8 @@ export class WorkoutRepository extends BaseRepository {
         now,
         localStartTime || null,
         JSON.stringify(exerciseRecords),
-        0
+        0,
+        localSetDetails
       )
 
       // Return a local-shaped response for the UI
@@ -463,6 +475,7 @@ export class WorkoutRepository extends BaseRepository {
         ...(exercise.warmupSetIndices?.length
           ? { warmupSetIndices: exercise.warmupSetIndices }
           : {}),
+        ...(exercise.amrapSetIndices?.length ? { amrapSetIndices: exercise.amrapSetIndices } : {}),
         durationSeconds: exercise.durationSeconds || null,
         category: details.category,
         primaryMuscles: details.primaryMuscles,
@@ -497,6 +510,29 @@ export class WorkoutRepository extends BaseRepository {
     let exerciseRecords: WorkoutRecordExercise[] = []
     try {
       exerciseRecords = JSON.parse(row.exercise_records || '[]')
+      if (row.local_set_details) {
+        const localExercises: WorkoutRecordExercise[] = JSON.parse(row.local_set_details)
+        exerciseRecords = exerciseRecords.map((exercise) => {
+          const index = localExercises.findIndex(
+            (local) =>
+              local.exerciseId === exercise.exerciseId &&
+              local.reps.length === exercise.reps.length &&
+              local.reps.every(
+                (reps, set) =>
+                  reps === exercise.reps[set] && local.weight[set] === exercise.weight[set]
+              )
+          )
+          if (index < 0) return exercise
+          const [local] = localExercises.splice(index, 1)
+          return {
+            ...exercise,
+            ...(!exercise.rir && local.rir ? { rir: local.rir } : {}),
+            ...(!exercise.amrapSetIndices && local.amrapSetIndices
+              ? { amrapSetIndices: local.amrapSetIndices }
+              : {}),
+          }
+        })
+      }
     } catch {
       exerciseRecords = []
     }

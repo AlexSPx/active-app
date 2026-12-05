@@ -119,7 +119,9 @@ function WorkoutExerciseRow({
               </UiText>
               {!timed && (
                 <UiText textRole="body" className="flex-1">
-                  {exercise.reps?.[setIndex] ?? '—'}
+                  {exercise.amrapSetIndices?.includes(setIndex)
+                    ? 'AMRAP'
+                    : (exercise.reps?.[setIndex] ?? '—')}
                 </UiText>
               )}
             </View>

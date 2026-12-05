@@ -55,6 +55,7 @@ CREATE TABLE workout_records (
   created_at DATETIME,
   start_time DATETIME,
   exercise_records TEXT,
+  local_set_details TEXT,
   is_synced INTEGER DEFAULT 0,
   synced_at DATETIME,
   is_deleted INTEGER NOT NULL DEFAULT 0,
@@ -202,7 +203,13 @@ describe('native local-only policy', () => {
     )
     await workouts.update(completedWorkout.id, { title: 'Edited completed' }, [])
     const completed = await workouts.recordWorkout(
-      { workoutId: completedWorkout.id, exerciseRecords: [], notes: 'Local finish' },
+      {
+        workoutId: completedWorkout.id,
+        exerciseRecords: [
+          { exerciseId: 'squat', reps: [8, 11], weight: [70, 70], amrapSetIndices: [1] },
+        ],
+        notes: 'Local finish',
+      },
       'Edited completed'
     )
 
@@ -226,6 +233,7 @@ describe('native local-only policy', () => {
         workoutId: completedWorkout.id,
         workoutTitle: 'Edited completed',
         notes: 'Local finish',
+        exerciseRecords: [{ reps: [8, 11], amrapSetIndices: [1] }],
       },
     ])
     await expect(reopenedRoutines.getActive()).resolves.toMatchObject({

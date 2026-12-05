@@ -171,6 +171,8 @@ pub struct TemplateExercise {
     pub weight: Vec<f64>,
     #[serde(default, deserialize_with = "super::boundary::integers")]
     pub warmup_set_indices: Vec<u64>,
+    #[serde(default, deserialize_with = "super::boundary::integers")]
+    pub amrap_set_indices: Vec<u64>,
     #[serde(default)]
     pub duration_seconds: Vec<f64>,
     #[serde(default)]
@@ -186,6 +188,14 @@ impl TemplateExercise {
                 .all(|&index| index < self.reps.len() as u64)
             && self
                 .warmup_set_indices
+                .windows(2)
+                .all(|pair| pair[0] < pair[1])
+            && self
+                .amrap_set_indices
+                .iter()
+                .all(|&index| index < self.reps.len() as u64)
+            && self
+                .amrap_set_indices
                 .windows(2)
                 .all(|pair| pair[0] < pair[1])
             && notes(&self.notes)

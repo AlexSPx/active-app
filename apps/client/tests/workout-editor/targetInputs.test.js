@@ -71,3 +71,26 @@ test('cardio editor maps numeric keypad input to a formatted duration target', a
     renderer.unmount()
   })
 })
+
+test('blank session reps show the standard hint and accept the actual reps', async () => {
+  const onChange = jest.fn()
+  let renderer
+  await act(async () => {
+    renderer = create(
+      React.createElement(StrengthTargetInput, {
+        mode: 'session',
+        index: 0,
+        field: 'reps',
+        value: null,
+        completed: false,
+        isNext: true,
+        onChange,
+      })
+    )
+  })
+  const field = renderer.root.findByType('TextField')
+  expect(field.props).toMatchObject({ placeholder: 'reps', value: '' })
+  await act(async () => field.props.onChangeText('10'))
+  expect(onChange).toHaveBeenCalledWith(10)
+  await act(async () => renderer.unmount())
+})

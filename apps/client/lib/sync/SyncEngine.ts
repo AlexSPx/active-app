@@ -1394,6 +1394,15 @@ export class SyncEngine {
           oldId
         )
       }
+      if (tableName === 'workout_records') {
+        await db.runAsync(
+          `UPDATE workout_records
+           SET local_set_details = COALESCE(local_set_details, (SELECT local_set_details FROM workout_records WHERE id = ?))
+           WHERE id = ?`,
+          oldId,
+          newId
+        )
+      }
       if (oldRow?.is_deleted) {
         await db.runAsync(`UPDATE "${tableName}" SET is_deleted = 1 WHERE id = ?`, newId)
       }

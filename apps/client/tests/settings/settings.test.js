@@ -55,6 +55,7 @@ const {
 } = require('../../features/settings/inputs')
 const BodyScreen = require('../../app/settings/body').default
 const TimerScreen = require('../../app/settings/rest-timer').default
+const WorkoutLoggingScreen = require('../../app/settings/workout-logging').default
 const { Button: UiButton } = require('../../components/ui/Controls')
 
 let settings, update
@@ -65,6 +66,7 @@ beforeEach(() => {
     bodyWeightUnit: 'kg',
     heightUnit: 'cm',
     restTimerEnabled: true,
+    showRir: false,
     restTimerDefaultSeconds: 90,
     timeZone: 'Europe/Sofia',
   }
@@ -74,6 +76,7 @@ beforeEach(() => {
     setBodyWeightUnit: 'bodyWeightUnit',
     setHeightUnit: 'heightUnit',
     setRestTimerEnabled: 'restTimerEnabled',
+    setShowRir: 'showRir',
     setRestTimerDefaultSeconds: 'restTimerDefaultSeconds',
     setTimeZone: 'timeZone',
   })) {
@@ -91,7 +94,7 @@ beforeEach(() => {
     if (localPreferences?.heightUnit) settings.heightUnit = localPreferences.heightUnit
     return { id: 'user' }
   })
-  useSettingsStore.mockImplementation(() => settings)
+  useSettingsStore.mockImplementation((selector) => (selector ? selector(settings) : settings))
   useUpdateUser.mockReturnValue({ updateUserProfile: update, isUpdating: false, error: null })
 })
 
@@ -363,4 +366,16 @@ test('native reminder frequency defaults safely and preserves explicit Off', asy
   expect(view.root.findAll((node) => node.props.accessibilityRole === 'radio')).toHaveLength(0)
   await act(async () => view.unmount())
   Platform.OS = 'android'
+})
+
+test('Workout logging settings can enable the RIR field', async () => {
+  let view
+  await act(async () => {
+    view = create(React.createElement(WorkoutLoggingScreen))
+  })
+  const toggle = () => view.root.findByType('Switch')
+  expect(toggle().props.value).toBe(false)
+  await act(async () => toggle().props.onValueChange(true))
+  expect(settings.setShowRir).toHaveBeenCalledWith(true)
+  await act(async () => view.unmount())
 })

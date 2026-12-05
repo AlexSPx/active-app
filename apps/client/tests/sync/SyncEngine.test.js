@@ -262,6 +262,46 @@ describe('SyncEngine queue remapping', () => {
     engine.destroy()
   })
 
+  it('keeps RIR and AMRAP when acknowledgment replaces an already hydrated record', async () => {
+    const { WorkoutRepository } = require('../../lib/repositories/WorkoutRepository')
+    const exercise = { exerciseId: 'squat', exerciseName: 'Squat', reps: [8, 9], weight: [60, 65] }
+    const serverRecord = {
+      id: 'server-record',
+      workoutId: 'server-workout',
+      workoutTitle: 'Workout',
+      createdAt: '2026-10-11T10:00:00Z',
+      exerciseRecords: [exercise],
+    }
+    const { db, engine } = await runQueue({
+      api: createApi({
+        recordWorkout: jest.fn().mockResolvedValue({ workoutRecord: serverRecord }),
+      }),
+      tables: { workout_records: ['local-record', 'server-record'] },
+      configureDb: (db) => {
+        db.tables.workout_records.get('local-record').local_set_details = JSON.stringify([
+          { ...exercise, rir: [null, 0], amrapSetIndices: [1] },
+        ])
+      },
+      jobs: [
+        makeJob({
+          id: 'record-job',
+          endpoint: 'recordWorkout',
+          payload: { workoutId: 'server-workout', exerciseRecords: [] },
+          localTable: 'workout_records',
+          localId: 'local-record',
+        }),
+      ],
+    })
+
+    expect(await new WorkoutRepository(db).getAllRecords()).toEqual([
+      expect.objectContaining({
+        id: 'server-record',
+        exerciseRecords: [{ ...exercise, rir: [null, 0], amrapSetIndices: [1] }],
+      }),
+    ])
+    engine.destroy()
+  })
+
   it.each(['sync:start', 'sync:complete', 'sync:idle', 'sync:error'])(
     'keeps queue processing and other subscribers intact when a %s listener throws',
     async (event) => {

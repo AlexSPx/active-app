@@ -5,7 +5,7 @@ import { Stack, useRouter, type Href } from 'expo-router'
 import { Button, TextField, UiText } from '../../../components/ui/Controls'
 import { ExerciseEditor } from '../../exercises'
 import { validateWorkoutData } from '../../../utils/workoutUtils'
-import type { WorkoutExercise, WorkoutSet } from '../../../types/workout'
+import type { WorkoutDraftSetType, WorkoutExercise, WorkoutSet } from '../../../types/workout'
 import { BackHeaderButton } from '../../../navigation/BackHeaderButton'
 import { moveWorkoutExercise } from '../workoutDraftUtils'
 
@@ -19,7 +19,7 @@ interface Props {
   exercises: WorkoutExercise[]
   setExercises: (exercises: WorkoutExercise[]) => void
   updateExerciseSets: (id: string, sets: WorkoutSet[]) => void
-  addSetToExercise: (id: string, setType?: WorkoutSet['setType']) => void
+  addSetToExercise: (id: string, setType?: WorkoutDraftSetType) => void
   removeSetFromExercise: (id: string, index: number) => void
   clearExercises: () => void
   saving: boolean

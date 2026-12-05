@@ -11,11 +11,12 @@ interface WorkoutSessionSetRowProps {
   previous?: PreviousStrengthSet
   onCopyPrevious: (values: PreviousStrengthSet) => void
   workingSetNumber: number | null
+  showRir: boolean
   onChangeSetType: (type: NonNullable<Set['setType']>) => void
   index: number
   isNext: boolean
   canDelete: boolean
-  onUpdateSet: (field: 'reps' | 'weight', value: number | null) => void
+  onUpdateSet: (field: 'reps' | 'weight' | 'rir', value: number | null) => void
   onToggleComplete: () => void
   onDelete: () => void
 }
@@ -26,6 +27,7 @@ export const WorkoutSessionSetRow = memo(
     previous,
     onCopyPrevious,
     workingSetNumber,
+    showRir,
     onChangeSetType,
     index,
     isNext,
@@ -48,7 +50,7 @@ export const WorkoutSessionSetRow = memo(
             variant="ghost"
             density="compact"
             className="w-[72px]"
-            accessibilityLabel={`${setName}${isNext ? ', up next' : ''}, change set type`}
+            accessibilityLabel={`${setName}${set.amrap ? ', AMRAP' : ''}${isNext ? ', up next' : ''}, change set type`}
             onPress={() =>
               Alert.alert(
                 'Set type',
@@ -71,8 +73,9 @@ export const WorkoutSessionSetRow = memo(
               if (canDelete && event.nativeEvent.actionName === 'delete') onDelete()
             }}
           >
-            <UiText textRole={warmup ? 'caption' : 'captionEmphasis'}>
+            <UiText textRole={warmup ? 'caption' : 'captionEmphasis'} className="text-center">
               {warmup ? 'Warm-up' : workingSetNumber}
+              {set.amrap && '\nAMRAP'}
             </UiText>
           </Button>
           {previous && !set.completed ? (
@@ -80,8 +83,14 @@ export const WorkoutSessionSetRow = memo(
               variant="ghost"
               density="compact"
               className="min-h-action w-[72px]"
-              accessibilityLabel={`Copy previous result for ${setName}, ${previous.weight} kilograms, ${previous.reps} reps`}
-              onPress={() => onCopyPrevious(previous)}
+              accessibilityLabel={
+                set.amrap
+                  ? `Copy previous weight for ${setName}, ${previous.weight} kilograms`
+                  : `Copy previous result for ${setName}, ${previous.weight} kilograms, ${previous.reps} reps`
+              }
+              onPress={() =>
+                set.amrap ? onUpdateSet('weight', previous.weight) : onCopyPrevious(previous)
+              }
             >
               <UiText textRole="captionEmphasis">
                 {previous.weight} × {previous.reps}
@@ -110,6 +119,17 @@ export const WorkoutSessionSetRow = memo(
             isNext={isNext}
             onChange={(value) => onUpdateSet('reps', value)}
           />
+          {showRir && (
+            <StrengthTargetInput
+              mode="session"
+              field="rir"
+              index={index}
+              value={set.rir}
+              completed={set.completed}
+              isNext={isNext}
+              onChange={(value) => onUpdateSet('rir', value)}
+            />
+          )}
           <SetCompletionButton
             completed={set.completed}
             isNext={isNext}
@@ -128,6 +148,9 @@ export const WorkoutSessionSetRow = memo(
       prevProps.previous?.reps === nextProps.previous?.reps &&
       prevProps.set.weight === nextProps.set.weight &&
       prevProps.set.reps === nextProps.set.reps &&
+      prevProps.showRir === nextProps.showRir &&
+      prevProps.set.rir === nextProps.set.rir &&
+      prevProps.set.amrap === nextProps.set.amrap &&
       prevProps.set.completed === nextProps.set.completed &&
       prevProps.workingSetNumber === nextProps.workingSetNumber &&
       prevProps.index === nextProps.index &&
