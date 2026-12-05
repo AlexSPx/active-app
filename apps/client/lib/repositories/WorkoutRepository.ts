@@ -460,6 +460,9 @@ export class WorkoutRepository extends BaseRepository {
         notes: exercise.notes ?? null,
         reps: exercise.reps || [],
         weight: exercise.weight || [],
+        ...(exercise.warmupSetIndices?.length
+          ? { warmupSetIndices: exercise.warmupSetIndices }
+          : {}),
         durationSeconds: exercise.durationSeconds || null,
         category: details.category,
         primaryMuscles: details.primaryMuscles,

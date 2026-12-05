@@ -13,7 +13,8 @@ import { getProfileScope, isCurrentProfile } from '../../../lib/profileScope'
 import type { FinishedCongratsPayload } from '../../../types/congrats'
 import { haptics } from '../../../utils/haptics'
 
-import { hasSetValues } from '../utils'
+import type { Set } from '../../../types/workout-session'
+import { addSessionSet, hasSetValues } from '../utils'
 
 let recordingAttempt = 0
 
@@ -22,13 +23,7 @@ export interface RunningWorkoutExercise extends ApiExercise {
   coachPrescription?: CoachPrescription
   sets: number
   reps: number
-  sessionSets: Array<{
-    id: string
-    reps: number | null
-    weight: number | null
-    durationSeconds?: number | null
-    completed: boolean
-  }>
+  sessionSets: Set[]
 }
 
 export interface RunningWorkout {
@@ -56,11 +51,12 @@ interface RunningWorkoutStore {
     setId: string,
     reps: number | null,
     weight: number | null,
-    durationSeconds?: number | null
+    durationSeconds?: number | null,
+    setType?: Set['setType']
   ) => void
   completeSet: (exerciseId: string, setId: string) => void
   removeExerciseSet: (exerciseId: string, setIndex: number) => void
-  addExerciseSet: (exerciseId: string) => void
+  addExerciseSet: (exerciseId: string, setType?: Set['setType']) => void
   isWorkoutRunning: () => boolean
   getElapsedTime: () => number
   reset: () => void
@@ -82,6 +78,9 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             ? exercise.sessionSets
             : Array.from({ length: exercise.sets }, (_, index) => ({
                 id: `${exercise.sessionId}-set-${index + 1}`,
+                ...(exercise.sessionSets?.[index]?.setType === 'warmup'
+                  ? { setType: 'warmup' as const }
+                  : {}),
                 reps: null,
                 weight: null,
                 durationSeconds:
@@ -253,7 +252,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
         }
       },
 
-      updateExerciseSet: (exerciseId, setId, reps, weight, durationSeconds) => {
+      updateExerciseSet: (exerciseId, setId, reps, weight, durationSeconds, setType) => {
         const state = get()
         if (state.runningWorkout) {
           const updatedExercises = state.runningWorkout.exercises.map((exercise) => {
@@ -264,6 +263,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
                   if (set.id === setId) {
                     const updatedSet = {
                       ...set,
+                      setType: setType ?? set.setType,
                       reps,
                       weight,
                       durationSeconds:
@@ -359,28 +359,22 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
         }
       },
 
-      addExerciseSet: (exerciseId) => {
+      addExerciseSet: (exerciseId, setType) => {
         const state = get()
         if (state.runningWorkout) {
           const updatedExercises = state.runningWorkout.exercises.map((exercise) => {
             if (exercise.sessionId === exerciseId) {
-              const newSetIndex = exercise.sessionSets.length + 1
+              const timed =
+                exercise.category === 'CARDIO' ||
+                exercise.coachPrescription?.sets[0]?.kind === 'timed'
               return {
                 ...exercise,
-                sessionSets: [
-                  ...exercise.sessionSets,
-                  {
-                    id: `${exercise.sessionId}-set-${newSetIndex}`,
-                    reps: null,
-                    weight: null,
-                    durationSeconds:
-                      exercise.category === 'CARDIO' ||
-                      exercise.coachPrescription?.sets[0]?.kind === 'timed'
-                        ? 0
-                        : undefined,
-                    completed: false,
-                  },
-                ],
+                sessionSets: addSessionSet(
+                  exercise.sessionSets,
+                  exercise.sessionId,
+                  setType,
+                  timed ? 0 : undefined
+                ),
               }
             }
             return exercise

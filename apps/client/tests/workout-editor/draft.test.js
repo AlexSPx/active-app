@@ -102,6 +102,30 @@ test('exercise order controls move workouts in either direction and stay within 
   expect(moveWorkoutExercise(exercises, 1, 1)).toBe(exercises)
 })
 
+test.each([
+  ['create', useWorkoutStore],
+  ['edit', useEditWorkoutStore],
+])('%s preserves a warm-up when saving and reopening a workout', (_name, store) => {
+  store.getState().setExercises([squat])
+  store.getState().addSetToExercise('squat', 'warmup')
+  const [draft] = store.getState().selectedExercises
+  expect(draft.sets[0].setType).toBe('warmup')
+  store
+    .getState()
+    .updateExerciseSets('squat', [{ ...draft.sets[0], reps: 10, weight: 20 }, draft.sets[1]])
+
+  const request = convertToCreateWorkoutRequest('Squat day', store.getState().selectedExercises)
+  const [saved] = request.template.exercises
+  expect(saved).toMatchObject({ reps: [10, 8], weight: [20, 60.5], warmupSetIndices: [0] })
+  const [reopened] = apiWorkoutToEditableExercises({
+    workoutTemplate: { exercises: [{ ...saved, category: 'STRENGTH' }] },
+  })
+  expect(reopened.sets).toEqual([
+    { reps: 10, weight: 20, setType: 'warmup' },
+    { reps: 8, weight: 60.5 },
+  ])
+})
+
 test('duplicate conversion preserves strength and cardio targets in their original order', () => {
   const original = {
     title: 'Upper body',

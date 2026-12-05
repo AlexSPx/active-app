@@ -127,6 +127,7 @@ export interface ApiWorkoutExercise {
   coachPrescription?: CoachPrescription
   reps: number[]
   weight: number[]
+  warmupSetIndices?: number[]
   durationSeconds?: number[] | null
   category: ApiExercise['category']
   primaryMuscles?: string[]
@@ -158,6 +159,7 @@ export interface TemplateExercise {
   reps?: number[]
   weight?: number[]
   // Cardio/Time-based fields
+  warmupSetIndices?: number[]
   durationSeconds?: number[]
   // Common fields
   notes?: string

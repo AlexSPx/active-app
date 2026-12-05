@@ -1,0 +1,24 @@
+import { ActionMenu } from './ActionMenu'
+
+export function AddStrengthSetButton({
+  exerciseName,
+  onAddSet,
+}: {
+  exerciseName: string
+  onAddSet: (setType?: 'warmup') => void
+}) {
+  return (
+    <ActionMenu
+      label={`Choose set type for ${exerciseName}`}
+      primaryAction={{
+        label: '+ Add set',
+        accessibilityLabel: `Add set to ${exerciseName}`,
+        onPress: () => onAddSet(),
+      }}
+      actions={[
+        { label: 'Working set', onPress: () => onAddSet() },
+        { label: 'Warm-up set', onPress: () => onAddSet('warmup') },
+      ]}
+    />
+  )
+}

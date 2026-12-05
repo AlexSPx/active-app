@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { View } from 'react-native'
+import { View, Alert } from 'react-native'
 import { SetCompletionButton } from './SetCompletionButton'
 import { Button, StrengthTargetInput, SwipeToDeleteRow, UiText } from '../../../components/ui'
 import type { Set } from '../../../types/workout-session'
@@ -10,6 +10,8 @@ interface WorkoutSessionSetRowProps {
   set: Set
   previous?: PreviousStrengthSet
   onCopyPrevious: (values: PreviousStrengthSet) => void
+  workingSetNumber: number | null
+  onChangeSetType: (type: NonNullable<Set['setType']>) => void
   index: number
   isNext: boolean
   canDelete: boolean
@@ -23,6 +25,8 @@ export const WorkoutSessionSetRow = memo(
     set,
     previous,
     onCopyPrevious,
+    workingSetNumber,
+    onChangeSetType,
     index,
     isNext,
     canDelete,
@@ -30,34 +34,53 @@ export const WorkoutSessionSetRow = memo(
     onToggleComplete,
     onDelete,
   }: WorkoutSessionSetRowProps) {
+    const warmup = workingSetNumber === null
+    const setName = warmup ? 'Warm-up set' : `Working set ${workingSetNumber}`
     return (
       <SwipeToDeleteRow onDelete={onDelete} canDelete={canDelete}>
         <View
           className={`w-full min-w-0 flex-row items-center gap-compact rounded-control ${isNext ? 'bg-raised' : set.completed ? 'bg-surface' : 'bg-background'}`}
         >
-          <View className="w-7 items-center">
-            <UiText
-              textRole={isNext ? 'captionEmphasis' : 'caption'}
-              accessibilityLabel={`Set ${index + 1}${isNext ? ', up next' : ''}`}
-              accessibilityHint={
-                canDelete
-                  ? 'Swipe left or use the Delete action to remove this set.'
-                  : 'At least one set is required.'
-              }
-              accessibilityActions={canDelete ? [{ name: 'delete', label: 'Delete set' }] : []}
-              onAccessibilityAction={(event) => {
-                if (canDelete && event.nativeEvent.actionName === 'delete') onDelete()
-              }}
-            >
-              {index + 1}
+          {warmup && (
+            <View pointerEvents="none" className="absolute inset-0 rounded-control bg-accent/10" />
+          )}
+          <Button
+            variant="ghost"
+            density="compact"
+            className="w-[72px]"
+            accessibilityLabel={`${setName}${isNext ? ', up next' : ''}, change set type`}
+            onPress={() =>
+              Alert.alert(
+                'Set type',
+                undefined,
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Warm-up', onPress: () => onChangeSetType('warmup') },
+                  { text: 'Working set', onPress: () => onChangeSetType('working') },
+                ],
+                { cancelable: true }
+              )
+            }
+            accessibilityHint={
+              canDelete
+                ? 'Swipe left or use the Delete action to remove this set.'
+                : 'At least one set is required.'
+            }
+            accessibilityActions={canDelete ? [{ name: 'delete', label: 'Delete set' }] : []}
+            onAccessibilityAction={(event) => {
+              if (canDelete && event.nativeEvent.actionName === 'delete') onDelete()
+            }}
+          >
+            <UiText textRole={warmup ? 'caption' : 'captionEmphasis'}>
+              {warmup ? 'Warm-up' : workingSetNumber}
             </UiText>
-          </View>
+          </Button>
           {previous && !set.completed ? (
             <Button
               variant="ghost"
               density="compact"
               className="min-h-action w-[72px]"
-              accessibilityLabel={`Copy previous set ${index + 1}, ${previous.weight} kilograms, ${previous.reps} reps`}
+              accessibilityLabel={`Copy previous result for ${setName}, ${previous.weight} kilograms, ${previous.reps} reps`}
               onPress={() => onCopyPrevious(previous)}
             >
               <UiText textRole="captionEmphasis">
@@ -90,7 +113,7 @@ export const WorkoutSessionSetRow = memo(
           <SetCompletionButton
             completed={set.completed}
             isNext={isNext}
-            label={`Set ${index + 1} completed`}
+            label={`${setName} completed`}
             onPress={onToggleComplete}
           />
         </View>
@@ -106,6 +129,7 @@ export const WorkoutSessionSetRow = memo(
       prevProps.set.weight === nextProps.set.weight &&
       prevProps.set.reps === nextProps.set.reps &&
       prevProps.set.completed === nextProps.set.completed &&
+      prevProps.workingSetNumber === nextProps.workingSetNumber &&
       prevProps.index === nextProps.index &&
       prevProps.isNext === nextProps.isNext &&
       prevProps.canDelete === nextProps.canDelete

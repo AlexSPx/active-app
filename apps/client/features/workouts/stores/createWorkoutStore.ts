@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import type { WorkoutExercise } from '../../../types/workout'
+import type { WorkoutExercise, WorkoutSet } from '../../../types/workout'
+import { appendDraftSet } from '../workoutDraftUtils'
 
 type WorkoutState = {
   selectedExercises: WorkoutExercise[]
@@ -7,11 +8,8 @@ type WorkoutState = {
   addExercise: (e: WorkoutExercise) => void
   removeExercise: (id: string) => void
   clearExercises: () => void
-  updateExerciseSets: (
-    exerciseId: string,
-    sets: { reps: number | null; weight: number | null; durationSeconds?: number | null }[]
-  ) => void
-  addSetToExercise: (exerciseId: string) => void
+  updateExerciseSets: (exerciseId: string, sets: WorkoutSet[]) => void
+  addSetToExercise: (exerciseId: string, setType?: WorkoutSet['setType']) => void
   removeSetFromExercise: (exerciseId: string, setIndex: number) => void
   reset: () => void
 }
@@ -38,20 +36,10 @@ export const useWorkoutStore = create<WorkoutState>((set) => ({
         ex.id === exerciseId ? { ...ex, sets } : ex
       ),
     })),
-  addSetToExercise: (exerciseId) =>
+  addSetToExercise: (exerciseId, setType) =>
     set((state) => ({
       selectedExercises: state.selectedExercises.map((ex) =>
-        ex.id === exerciseId
-          ? {
-              ...ex,
-              sets: [
-                ...ex.sets,
-                ex.category === 'CARDIO'
-                  ? { reps: null, weight: null, durationSeconds: 0 }
-                  : { reps: null, weight: null },
-              ],
-            }
-          : ex
+        ex.id === exerciseId ? { ...ex, sets: appendDraftSet(ex, setType) } : ex
       ),
     })),
   removeSetFromExercise: (exerciseId, setIndex) =>

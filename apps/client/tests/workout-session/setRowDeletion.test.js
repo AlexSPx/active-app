@@ -23,7 +23,20 @@ jest.mock('../../components/ui', () => ({
   UiText: 'Text',
   useCadenceColors: () => ({ onAccent: '#faf5fc' }),
 }))
-jest.mock('../../components/ui/icons', () => ({ Check: 'Check' }))
+jest.mock('../../components/ui/CadenceOverlay', () => {
+  const React = require('react')
+  return {
+    CadenceOverlay: ({ open, onClosed, children }) => {
+      const wasOpen = React.useRef(false)
+      React.useEffect(() => {
+        if (wasOpen.current && !open) onClosed()
+        wasOpen.current = open
+      }, [open, onClosed])
+      return open ? children : null
+    },
+  }
+})
+jest.mock('../../components/ui/icons', () => ({ Check: 'Check', ChevronDown: 'ChevronDown' }))
 
 const React = require('react')
 const { act, create } = require('react-test-renderer')
@@ -54,18 +67,22 @@ function SessionExerciseWithAddSet({ category, previousExercise }) {
       completed: false,
     },
   ])
-  const addSet = React.useCallback(() => {
-    setSets((current) => [
-      ...current,
-      {
-        id: 'set-2',
-        reps: null,
-        weight: null,
-        durationSeconds: category === 'CARDIO' ? 0 : undefined,
-        completed: false,
-      },
-    ])
-  }, [category])
+  const addSet = React.useCallback(
+    (_exerciseId, setType) => {
+      setSets((current) => [
+        ...current,
+        {
+          id: 'set-2',
+          setType,
+          reps: null,
+          weight: null,
+          durationSeconds: category === 'CARDIO' ? 0 : undefined,
+          completed: false,
+        },
+      ])
+    },
+    [category]
+  )
 
   return React.createElement(WorkoutSessionExercise, {
     exercise: {
@@ -88,7 +105,7 @@ function SessionExerciseWithAddSet({ category, previousExercise }) {
 }
 
 test.each([
-  ['STRENGTH', 'Set 1', 'Delete set', 'Add set to Squat'],
+  ['STRENGTH', 'Working set 1, change set type', 'Delete set', 'Add set to Squat'],
   ['CARDIO', 'Interval 1', 'Delete interval', 'Add interval to Run'],
 ])(
   '%s original row enables its delete action after adding a set',
@@ -98,8 +115,7 @@ test.each([
       renderer = create(React.createElement(SessionExerciseWithAddSet, { category }))
     })
 
-    const rowLabel = () =>
-      renderer.root.findAllByType('Text').find((node) => node.props.accessibilityLabel === label)
+    const rowLabel = () => renderer.root.findByProps({ accessibilityLabel: label })
     expect(rowLabel().props.accessibilityActions).toEqual([])
 
     await act(async () => {
@@ -110,6 +126,24 @@ test.each([
     await act(async () => renderer.unmount())
   }
 )
+
+test.each([
+  ['Warm-up set', 'Warm-up set, change set type'],
+  ['Working set', 'Working set 2, change set type'],
+])('choosing %s from the arrow adds the selected set type', async (choice, rowLabel) => {
+  let renderer
+  await act(async () => {
+    renderer = create(React.createElement(SessionExerciseWithAddSet, { category: 'STRENGTH' }))
+  })
+  await act(async () => {
+    renderer.root.findByProps({ accessibilityLabel: 'Choose set type for Squat' }).props.onPress()
+  })
+  await act(async () => {
+    renderer.root.findByProps({ accessibilityLabel: choice }).props.onPress()
+  })
+  expect(renderer.root.findByProps({ accessibilityLabel: rowLabel })).toBeDefined()
+  await act(async () => renderer.unmount())
+})
 
 test('copying a previous result updates both fields without completing the set', async () => {
   let renderer
@@ -124,7 +158,7 @@ test('copying a previous result updates both fields without completing the set',
   await act(async () => {
     renderer.root
       .findByProps({
-        accessibilityLabel: 'Copy previous set 1, 60 kilograms, 7 reps',
+        accessibilityLabel: 'Copy previous result for Working set 1, 60 kilograms, 7 reps',
       })
       .props.onPress()
   })
