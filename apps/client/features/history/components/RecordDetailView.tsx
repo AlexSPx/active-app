@@ -253,6 +253,10 @@ export function RecordDetailView({
                       )}
                       <RecordTableCell column="value">
                         {cardio ? formatSeconds(value) : value}
+                        {!cardio && exercise.amrapSetIndices?.includes(rowIndex) && ' · AMRAP'}
+                        {!cardio &&
+                          exercise.rir?.[rowIndex] != null &&
+                          ` · ${exercise.rir[rowIndex]} RIR`}
                       </RecordTableCell>
                     </View>
                   ))}

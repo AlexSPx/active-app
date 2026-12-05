@@ -1,3 +1,6 @@
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+)
 jest.mock('@shopify/flash-list', () => {
   const React = require('react')
   return {
@@ -165,5 +168,26 @@ test('copying a previous result updates both fields without completing the set',
   expect(updateSet).toHaveBeenCalledTimes(1)
   expect(updateSet).toHaveBeenCalledWith('session-exercise-1', 'set-1', { weight: 60, reps: 7 })
   expect(toggleComplete).not.toHaveBeenCalled()
+  await act(async () => renderer.unmount())
+})
+
+test('the RIR setting shows and hides the column on a running strength session', async () => {
+  const { useSettingsStore } = require('../../features/settings/stores/settingsStore')
+  const { setShowRir } = useSettingsStore.getState()
+  let renderer
+  await act(async () => {
+    renderer = create(React.createElement(SessionExerciseWithAddSet, { category: 'STRENGTH' }))
+  })
+  const rirInputs = () =>
+    renderer.root
+      .findAllByType('StrengthTargetInput')
+      .filter((input) => input.props.field === 'rir')
+  expect(rirInputs()).toHaveLength(0)
+  await act(async () => setShowRir(true))
+  expect(rirInputs()).toHaveLength(1)
+  await act(async () => rirInputs()[0].props.onChange(2))
+  expect(updateSet).toHaveBeenCalledWith('session-exercise-1', 'set-1', { rir: 2 })
+  await act(async () => setShowRir(false))
+  expect(rirInputs()).toHaveLength(0)
   await act(async () => renderer.unmount())
 })

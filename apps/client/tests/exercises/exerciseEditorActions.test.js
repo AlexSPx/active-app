@@ -11,8 +11,13 @@ jest.mock('../../components/ui/Controls', () => {
   }
 })
 jest.mock('../../components/ui/CadenceOverlay', () => ({
-  CadenceOverlay: ({ open, title, children }) => {
+  CadenceOverlay: ({ open, title, children, onClosed }) => {
     const React = require('react')
+    const wasOpen = React.useRef(false)
+    React.useEffect(() => {
+      if (wasOpen.current && !open) onClosed?.()
+      wasOpen.current = open
+    }, [open, onClosed])
     return open
       ? React.createElement(
           'Overlay',
@@ -40,7 +45,14 @@ jest.mock('react-native', () => {
 })
 jest.mock('../../components/ui/icons', () => {
   const Icon = () => null
-  return { ArrowDown: Icon, ArrowUp: Icon, ChevronDown: Icon, MoreHorizontal: Icon, Trash2: Icon }
+  return {
+    ArrowDown: Icon,
+    ArrowUp: Icon,
+    ChevronDown: Icon,
+
+    MoreHorizontal: Icon,
+    Trash2: Icon,
+  }
 })
 jest.mock('../../components/ui/SwipeToDeleteRow', () => ({
   SwipeToDeleteRow: ({ children }) => children,
@@ -103,5 +115,16 @@ test('exercise actions stay behind one menu and expose accessible move and remov
   act(() => button(renderer, 'Actions for Barbell bench press').props.onPress())
   act(() => button(renderer, 'Remove Barbell bench press from workout').props.onPress())
   expect(props.onRemove).toHaveBeenCalledTimes(1)
+  act(() => renderer.unmount())
+})
+
+test('the add-set dropdown adds an AMRAP set to a strength draft', () => {
+  const { renderer, props } = renderEditor()
+  const pressable = (label) =>
+    renderer.root.findAllByType('Pressable').find((item) => item.props.accessibilityLabel === label)
+
+  act(() => pressable('Choose set type for Barbell bench press').props.onPress())
+  act(() => pressable('AMRAP set').props.onPress())
+  expect(props.onAddSet).toHaveBeenCalledWith('bench', 'amrap')
   act(() => renderer.unmount())
 })

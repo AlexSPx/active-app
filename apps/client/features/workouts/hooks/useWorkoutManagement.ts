@@ -78,6 +78,7 @@ export function useWorkoutManagement(): UseWorkoutManagementActions {
             ...(exercise.warmupSetIndices?.includes(setIndex)
               ? { setType: 'warmup' as const }
               : {}),
+            ...(exercise.amrapSetIndices?.includes(setIndex) ? { amrap: true } : {}),
             completed: false,
           })
         ),

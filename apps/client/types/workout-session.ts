@@ -9,6 +9,8 @@ export interface Set {
   reps: number | null
   weight: number | null
   completed: boolean
+  amrap?: boolean
+  rir?: number | null
   setType?: 'warmup' | 'working'
   restTime?: number
   durationSeconds?: number | null // cardio interval

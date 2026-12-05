@@ -489,6 +489,7 @@ export interface components {
                     weight: number[];
                     durationSeconds: number[];
                     warmupSetIndices?: number[];
+                    amrapSetIndices?: number[];
                     category: ("STRENGTH" | "STRETCHING" | "PLYOMETRICS" | "STRONGMAN" | "POWERLIFTING" | "CARDIO" | "OLYMPIC_WEIGHTLIFTING") | null;
                     primaryMuscles: string[];
                     secondaryMuscles: string[];
@@ -512,6 +513,7 @@ export interface components {
                     weight: number[];
                     /** @default [] */
                     durationSeconds: number[];
+                    amrapSetIndices?: number[];
                     warmupSetIndices?: number[];
                     /** @default null */
                     notes: string | null;
@@ -539,6 +541,7 @@ export interface components {
                     weight: number[];
                     durationSeconds: number[];
                     warmupSetIndices?: number[];
+                    amrapSetIndices?: number[];
                     category: ("STRENGTH" | "STRETCHING" | "PLYOMETRICS" | "STRONGMAN" | "POWERLIFTING" | "CARDIO" | "OLYMPIC_WEIGHTLIFTING") | null;
                     primaryMuscles: string[];
                     secondaryMuscles: string[];
@@ -562,6 +565,7 @@ export interface components {
                     weight: number[];
                     /** @default [] */
                     durationSeconds: number[];
+                    amrapSetIndices?: number[];
                     warmupSetIndices?: number[];
                     /** @default null */
                     notes: string | null;
@@ -591,6 +595,7 @@ export interface components {
                     weight: number[];
                     durationSeconds: number[];
                     warmupSetIndices?: number[];
+                    amrapSetIndices?: number[];
                     category: ("STRENGTH" | "STRETCHING" | "PLYOMETRICS" | "STRONGMAN" | "POWERLIFTING" | "CARDIO" | "OLYMPIC_WEIGHTLIFTING") | null;
                     primaryMuscles: string[];
                     secondaryMuscles: string[];

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { WorkoutExercise, WorkoutSet } from '../../../types/workout'
+import type { WorkoutDraftSetType, WorkoutExercise, WorkoutSet } from '../../../types/workout'
 import { appendDraftSet } from '../workoutDraftUtils'
 
 type WorkoutState = {
@@ -9,7 +9,7 @@ type WorkoutState = {
   removeExercise: (id: string) => void
   clearExercises: () => void
   updateExerciseSets: (exerciseId: string, sets: WorkoutSet[]) => void
-  addSetToExercise: (exerciseId: string, setType?: WorkoutSet['setType']) => void
+  addSetToExercise: (exerciseId: string, setType?: WorkoutDraftSetType) => void
   removeSetFromExercise: (exerciseId: string, setIndex: number) => void
   reset: () => void
 }

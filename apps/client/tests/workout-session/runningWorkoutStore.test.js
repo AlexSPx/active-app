@@ -81,6 +81,54 @@ describe('running workout ID remapping', () => {
     )
   })
 
+  it('requires actual AMRAP reps and records AMRAP and RIR at the completed set position', async () => {
+    const recordWorkout = jest
+      .fn()
+      .mockResolvedValue({ kind: 'local', workoutRecord: { id: 'record' } })
+    getDatabase.mockResolvedValue({})
+    WorkoutRepository.mockImplementation(() => ({ recordWorkout }))
+    const store = useRunningWorkoutStore.getState()
+    store.startWorkout({
+      id: 'workout',
+      name: 'Workout',
+      exercises: [
+        {
+          id: 'squat',
+          sessionId: 'squat',
+          category: 'STRENGTH',
+          sets: 3,
+          sessionSets: [{}, {}, { amrap: true }],
+        },
+      ],
+    })
+    store.updateExerciseSet('squat', 'squat-set-1', 8, 60)
+    store.completeSet('squat', 'squat-set-1')
+    store.updateExerciseSet('squat', 'squat-set-3', null, 65, undefined, undefined, 0)
+    store.completeSet('squat', 'squat-set-3')
+    const amrap = useRunningWorkoutStore.getState().runningWorkout.exercises[0].sessionSets[2]
+    expect(amrap).toMatchObject({ amrap: true, reps: null, completed: false, rir: 0 })
+    store.updateExerciseSet('squat', 'squat-set-3', 9, 65)
+    store.completeSet('squat', 'squat-set-3')
+    store.updateExerciseSet('squat', 'squat-set-2', 7, 70, undefined, undefined, 3)
+
+    await store.stopWorkout()
+
+    expect(recordWorkout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        exerciseRecords: [
+          {
+            exerciseId: 'squat',
+            reps: [8, 9],
+            weight: [60, 65],
+            rir: [null, 0],
+            amrapSetIndices: [1],
+          },
+        ],
+      }),
+      'Workout'
+    )
+  })
+
   it('keeps the session and records a retryable error when saving fails', async () => {
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
     const error = new Error('FOREIGN KEY constraint failed')

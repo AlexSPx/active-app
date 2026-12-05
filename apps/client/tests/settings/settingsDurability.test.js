@@ -199,3 +199,17 @@ test('ordinary settings changes during a profile save persist the combined snaps
     theme: 'dark',
   })
 })
+
+test('RIR is off for existing profiles until enabled and stays enabled after reopening', async () => {
+  mockValues.set(SETTINGS_KEY, JSON.stringify({ state: { restTimerEnabled: true }, version: 0 }))
+  const app = boot()
+  await app.hydrateProfileStores(OWNER, OWNER)
+  expect(app.useSettingsStore.getState().showRir).toBe(false)
+
+  app.useSettingsStore.getState().setShowRir(true)
+  await waitForWriteCount(SETTINGS_KEY, 1)
+
+  const reopened = boot()
+  await reopened.hydrateProfileStores(OWNER, OWNER)
+  expect(reopened.useSettingsStore.getState().showRir).toBe(true)
+})

@@ -9,6 +9,7 @@ import type { Exercise, Set } from '../../../types/workout-session'
 import { WorkoutSessionSetRow } from './WorkoutSessionSetRow'
 import { CardioSessionSetRow } from './CardioSessionSetRow'
 
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { hasSetValues } from '../utils'
 
 interface WorkoutSessionExerciseProps {
@@ -35,6 +36,7 @@ export const WorkoutSessionExercise = memo(
     onRemoveSet,
     onStartRestTimer,
   }: WorkoutSessionExerciseProps) {
+    const showRir = useSettingsStore((state) => state.showRir)
     const isCardio =
       exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
     let workingSetCount = 0
@@ -74,6 +76,7 @@ export const WorkoutSessionExercise = memo(
             canDelete={exercise.sets.length > 1}
             previous={previous}
             workingSetNumber={workingSetNumber}
+            showRir={showRir}
             onChangeSetType={(setType) => onUpdateSet(exercise.sessionId, set.id, { setType })}
             onCopyPrevious={(values) => onUpdateSet(exercise.sessionId, set.id, values)}
             onUpdateSet={(field, value) =>
@@ -97,6 +100,7 @@ export const WorkoutSessionExercise = memo(
         exercise.sessionId,
         exercise.sets.length,
         workingSetNumbers,
+        showRir,
         onUpdateSet,
         onToggleSetComplete,
         onStartRestTimer,
@@ -158,6 +162,11 @@ export const WorkoutSessionExercise = memo(
                 Reps
               </UiText>
             )}
+            {!isCardio && showRir && (
+              <UiText textRole="caption" className="flex-1 text-center">
+                RIR
+              </UiText>
+            )}
             <UiText textRole="caption" className="w-action text-center">
               Done
             </UiText>
@@ -209,6 +218,8 @@ export const WorkoutSessionExercise = memo(
           set.reps === nextSet.reps &&
           set.durationSeconds === nextSet.durationSeconds &&
           set.setType === nextSet.setType &&
+          set.rir === nextSet.rir &&
+          set.amrap === nextSet.amrap &&
           set.completed === nextSet.completed
         )
       })

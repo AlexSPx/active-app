@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock3,
   Database,
+  Dumbbell,
   Globe2,
   Library,
   LogOut,
@@ -90,6 +91,13 @@ export default function SettingsMenuScreen() {
               <SettingsRow
                 title="Rest timer"
                 icon={<Clock3 size={22} color={colors.accent} />}
+                trailing={<ChevronRight size={20} color={colors.muted} />}
+              />
+            </Link>
+            <Link href="/settings/workout-logging" asChild>
+              <SettingsRow
+                title="Workout logging"
+                icon={<Dumbbell size={22} color={colors.accent} />}
                 trailing={<ChevronRight size={20} color={colors.muted} />}
               />
             </Link>

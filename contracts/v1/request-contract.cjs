@@ -44,6 +44,7 @@ const aligned = (v) => v.reps.length === v.weight.length
 const templateExercise = obj({
   exerciseId: id,
   ...sets,
+  amrapSetIndices: z.array(z.number().int().nonnegative()).optional(),
   warmupSetIndices: z.array(z.number().int().nonnegative()).optional(),
   notes: notes.optional().default(null),
 }).refine(aligned, 'reps and weight must align').refine(
@@ -51,6 +52,11 @@ const templateExercise = obj({
     (index, position, indices) => index < value.reps.length && (position === 0 || indices[position - 1] < index)
   ),
   'warm-up indices must be unique, ordered, and within the strength sets'
+).refine(
+  (value) => !value.amrapSetIndices || value.amrapSetIndices.every(
+    (index, position, indices) => index < value.reps.length && (position === 0 || indices[position - 1] < index)
+  ),
+  'AMRAP indices must be unique, ordered, and within the strength sets'
 )
 const template = obj({ exercises: z.array(templateExercise) })
 const exerciseRecord = obj({

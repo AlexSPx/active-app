@@ -3,9 +3,11 @@ import { ActionMenu } from './ActionMenu'
 export function AddStrengthSetButton({
   exerciseName,
   onAddSet,
+  onAddAmrapSet,
 }: {
   exerciseName: string
   onAddSet: (setType?: 'warmup') => void
+  onAddAmrapSet?: () => void
 }) {
   return (
     <ActionMenu
@@ -18,6 +20,7 @@ export function AddStrengthSetButton({
       actions={[
         { label: 'Working set', onPress: () => onAddSet() },
         { label: 'Warm-up set', onPress: () => onAddSet('warmup') },
+        ...(onAddAmrapSet ? [{ label: 'AMRAP set', onPress: onAddAmrapSet }] : []),
       ]}
     />
   )

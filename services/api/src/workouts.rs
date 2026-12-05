@@ -242,7 +242,7 @@ async fn replace(
         .await
         .map_err(internal)?;
     for (i, e) in template.exercises.iter().enumerate() {
-        sqlx::query("INSERT INTO workout_exercises(owner_id,workout_id,position,exercise_id,notes,warmup_set_indices) VALUES(?,?,?,?,?,?)").bind(owner).bind(id).bind(i as i64).bind(&e.exercise_id).bind(&e.notes).bind(json!(e.warmup_set_indices).to_string()).execute(&mut **tx).await.map_err(internal)?;
+        sqlx::query("INSERT INTO workout_exercises(owner_id,workout_id,position,exercise_id,notes,warmup_set_indices,amrap_set_indices) VALUES(?,?,?,?,?,?,?)").bind(owner).bind(id).bind(i as i64).bind(&e.exercise_id).bind(&e.notes).bind(json!(e.warmup_set_indices).to_string()).bind(json!(e.amrap_set_indices).to_string()).execute(&mut **tx).await.map_err(internal)?;
         for (j, (&reps, &weight)) in e.reps.iter().zip(&e.weight).enumerate() {
             sqlx::query("INSERT INTO workout_sets VALUES(?,?,?,'WEIGHT',?,?,NULL)")
                 .bind(id)
@@ -275,7 +275,7 @@ async fn read(tx: &mut Transaction<'_, Sqlite>, owner: &str, id: &str) -> Result
         .await
         .map_err(internal)?
         .ok_or_else(ApiError::not_found)?;
-    let entries=sqlx::query("SELECT we.position,we.notes,we.warmup_set_indices,e.id,e.name,e.category FROM workout_exercises we JOIN exercises e ON e.id=we.exercise_id WHERE we.owner_id=? AND we.workout_id=? ORDER BY we.position").bind(owner).bind(id).fetch_all(&mut **tx).await.map_err(internal)?;
+    let entries=sqlx::query("SELECT we.position,we.notes,we.warmup_set_indices,we.amrap_set_indices,e.id,e.name,e.category FROM workout_exercises we JOIN exercises e ON e.id=we.exercise_id WHERE we.owner_id=? AND we.workout_id=? ORDER BY we.position").bind(owner).bind(id).fetch_all(&mut **tx).await.map_err(internal)?;
     let mut exercises = Vec::new();
     for e in entries {
         let exercise_id: String = e.get("id");
@@ -309,7 +309,9 @@ async fn read(tx: &mut Transaction<'_, Sqlite>, owner: &str, id: &str) -> Result
         }
         let warmup_indices: Vec<u64> =
             serde_json::from_str(e.get::<&str, _>("warmup_set_indices")).map_err(internal)?;
-        exercises.push(json!({"exerciseId":exercise_id,"exerciseTitle":e.get::<String,_>("name"),"notes":e.get::<Option<String>,_>("notes"),"category":e.get::<Option<String>,_>("category"),"primaryMuscles":primary,"secondaryMuscles":secondary,"reps":reps,"weight":weights,"durationSeconds":durations,"warmupSetIndices":warmup_indices}));
+        let amrap_indices: Vec<u64> =
+            serde_json::from_str(e.get::<&str, _>("amrap_set_indices")).map_err(internal)?;
+        exercises.push(json!({"exerciseId":exercise_id,"exerciseTitle":e.get::<String,_>("name"),"notes":e.get::<Option<String>,_>("notes"),"category":e.get::<Option<String>,_>("category"),"primaryMuscles":primary,"secondaryMuscles":secondary,"reps":reps,"weight":weights,"durationSeconds":durations,"warmupSetIndices":warmup_indices,"amrapSetIndices":amrap_indices}));
     }
     let created: String = row.get("created_at");
     Ok(
@@ -382,7 +384,7 @@ async fn stored_template(
     owner: &str,
     id: &str,
 ) -> Result<Value, ApiError> {
-    let entries=sqlx::query("SELECT position,exercise_id,notes,warmup_set_indices FROM workout_exercises WHERE owner_id=? AND workout_id=? ORDER BY position").bind(owner).bind(id).fetch_all(&mut **tx).await.map_err(internal)?;
+    let entries=sqlx::query("SELECT position,exercise_id,notes,warmup_set_indices,amrap_set_indices FROM workout_exercises WHERE owner_id=? AND workout_id=? ORDER BY position").bind(owner).bind(id).fetch_all(&mut **tx).await.map_err(internal)?;
     let mut exercises = Vec::new();
     for e in entries {
         let sets=sqlx::query("SELECT kind,reps,weight_kg,duration_seconds FROM workout_sets WHERE workout_id=? AND exercise_position=? ORDER BY position").bind(id).bind(e.get::<i64,_>("position")).fetch_all(&mut **tx).await.map_err(internal)?;
@@ -399,7 +401,9 @@ async fn stored_template(
         }
         let warmup_indices: Vec<u64> =
             serde_json::from_str(e.get::<&str, _>("warmup_set_indices")).map_err(internal)?;
-        exercises.push(json!({"exerciseId":e.get::<String,_>("exercise_id"),"notes":e.get::<Option<String>,_>("notes"),"reps":reps,"weight":weights,"durationSeconds":durations,"warmupSetIndices":warmup_indices}));
+        let amrap_indices: Vec<u64> =
+            serde_json::from_str(e.get::<&str, _>("amrap_set_indices")).map_err(internal)?;
+        exercises.push(json!({"exerciseId":e.get::<String,_>("exercise_id"),"notes":e.get::<Option<String>,_>("notes"),"reps":reps,"weight":weights,"durationSeconds":durations,"warmupSetIndices":warmup_indices,"amrapSetIndices":amrap_indices}));
     }
     Ok(json!({"exercises":exercises}))
 }

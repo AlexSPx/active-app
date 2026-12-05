@@ -464,6 +464,13 @@ class FakeDb {
       return
     }
 
+    if (sql.includes('SET local_set_details = COALESCE(local_set_details,')) {
+      const [oldId, newId] = params
+      const record = this.tables.workout_records.get(newId)
+      record.local_set_details ??= this.tables.workout_records.get(oldId)?.local_set_details ?? null
+      return
+    }
+
     if (sql === 'UPDATE workout_records SET is_deleted = 1 WHERE id = ?') {
       const row = this.tables.workout_records.get(params[0])
       if (row) row.is_deleted = 1
@@ -493,11 +500,20 @@ class FakeDb {
     if (
       sql.includes('INSERT INTO workout_records') &&
       sql.includes(
-        '(id, workout_id, workout_title, notes, created_at, start_time, exercise_records, is_synced)'
+        '(id, workout_id, workout_title, notes, created_at, start_time, exercise_records, is_synced'
       )
     ) {
-      const [id, workoutId, workoutTitle, notes, createdAt, startTime, exerciseRecords, isSynced] =
-        params
+      const [
+        id,
+        workoutId,
+        workoutTitle,
+        notes,
+        createdAt,
+        startTime,
+        exerciseRecords,
+        isSynced,
+        localSetDetails,
+      ] = params
       if (this.foreignKeysEnabled && !this.tables.workouts.has(workoutId)) {
         throw new Error('FOREIGN KEY constraint failed')
       }
@@ -510,6 +526,7 @@ class FakeDb {
         start_time: startTime,
         exercise_records: exerciseRecords,
         is_synced: isSynced,
+        local_set_details: localSetDetails ?? null,
         synced_at: null,
       })
       return

@@ -7,12 +7,12 @@ import { ArrowDown, ArrowUp, MoreHorizontal, Trash2 } from '../../../components/
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { SwipeToDeleteRow } from '../../../components/ui/SwipeToDeleteRow'
 import { DurationTargetInput, StrengthTargetInput } from '../../../components/ui/WorkoutSetFields'
-import type { WorkoutExercise, WorkoutSet } from '../../../types/workout'
+import type { WorkoutDraftSetType, WorkoutExercise, WorkoutSet } from '../../../types/workout'
 
 interface ExerciseEditorProps {
   exercise: WorkoutExercise
   onUpdateSets: (exerciseId: string, sets: WorkoutSet[]) => void
-  onAddSet: (exerciseId: string, setType?: WorkoutSet['setType']) => void
+  onAddSet: (exerciseId: string, setType?: WorkoutDraftSetType) => void
   onRemoveSet: (exerciseId: string, setIndex: number) => void
   onMove?: (direction: -1 | 1) => void
   canMoveUp?: boolean
@@ -37,7 +37,11 @@ export default function ExerciseEditor({
   const colors = useCadenceColors()
   let workingSetNumber = 0
 
-  const updateSet = (setIndex: number, field: keyof WorkoutSet, value: number | null) => {
+  const updateSet = <Field extends 'reps' | 'weight' | 'durationSeconds'>(
+    setIndex: number,
+    field: Field,
+    value: WorkoutSet[Field]
+  ) => {
     onUpdateSets(
       exercise.id,
       exercise.sets.map((set, currentIndex) =>
@@ -140,6 +144,7 @@ export default function ExerciseEditor({
                     className={cardio ? 'w-7 text-center' : 'w-[72px] text-center'}
                   >
                     {label}
+                    {!cardio && set.amrap && '\nAMRAP'}
                   </UiText>
                   {set.coachBodyweight && <UiText textRole="caption">Bodyweight</UiText>}
                   {cardio ? (
@@ -158,13 +163,17 @@ export default function ExerciseEditor({
                         value={set.weight}
                         onChange={(value) => updateSet(setIndex, 'weight', value)}
                       />
-                      <StrengthTargetInput
-                        mode="editor"
-                        field="reps"
-                        index={setIndex}
-                        value={set.reps}
-                        onChange={(value) => updateSet(setIndex, 'reps', value)}
-                      />
+                      {set.amrap ? (
+                        <View className="flex-1" />
+                      ) : (
+                        <StrengthTargetInput
+                          mode="editor"
+                          field="reps"
+                          index={setIndex}
+                          value={set.reps}
+                          onChange={(value) => updateSet(setIndex, 'reps', value)}
+                        />
+                      )}
                     </>
                   )}
                   <Button
@@ -198,6 +207,9 @@ export default function ExerciseEditor({
             <AddStrengthSetButton
               exerciseName={exercise.name}
               onAddSet={(setType) => onAddSet(exercise.id, setType)}
+              onAddAmrapSet={
+                exercise.coachPrescription ? undefined : () => onAddSet(exercise.id, 'amrap')
+              }
             />
           )}
         </View>

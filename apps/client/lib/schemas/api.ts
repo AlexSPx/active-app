@@ -118,6 +118,7 @@ export const muscleGroupSchema = z.string()
 export const workoutExerciseSchema = z.object({
   exerciseId: z.string(),
   exerciseTitle: z.string(),
+  amrapSetIndices: z.array(z.number().int().nonnegative()).optional(),
   notes: z.string().nullable().optional(),
   reps: z
     .array(z.number())
@@ -168,6 +169,8 @@ export const workoutsArraySchema = z.array(workoutSchema)
 // ==========================================
 
 export const workoutRecordExerciseSchema = z.object({
+  rir: z.array(z.number().int().nonnegative().nullable()).optional(),
+  amrapSetIndices: z.array(z.number().int().nonnegative()).optional(),
   exerciseId: z.string().optional(),
   exerciseName: z.string(),
   reps: z.array(z.number()),

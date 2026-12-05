@@ -7,7 +7,7 @@ import type { SQLiteBindValue, SQLiteDatabase } from 'expo-sqlite'
 import type { User } from '../../types/api'
 import { getProfileScope, isCurrentProfile, type ProfileScope } from '../profileScope'
 
-const DATABASE_VERSION = 10
+const DATABASE_VERSION = 12
 const LEGACY_DATABASE_NAME = 'active.db'
 const LEGACY_OWNER_KEY = 'legacy_active_db_owner'
 const LEGACY_IMPORT_KEY = 'legacy_active_db_import_owner'
@@ -305,6 +305,19 @@ async function migrateSchema(db: SQLiteDatabase) {
       `)
       }
 
+      if (currentDbVersion < 11) {
+        await db.execAsync(`
+      ALTER TABLE workout_records ADD COLUMN local_set_rir TEXT;
+      PRAGMA user_version = 11;
+      `)
+      }
+
+      if (currentDbVersion < 12) {
+        await db.execAsync(`
+      ALTER TABLE workout_records RENAME COLUMN local_set_rir TO local_set_details;
+      PRAGMA user_version = 12;
+      `)
+      }
     })
   } finally {
     await db.execAsync('PRAGMA foreign_keys = ON')
