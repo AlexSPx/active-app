@@ -23,7 +23,7 @@ import { emptyTodayPlan, type TodayPlanProps } from './todayPlan'
 
 const TodayPlan = (props: TodayPlanProps, environment: WidgetEnvironment) => {
   'widget'
-  const theme = environment.colorScheme === 'dark' ? 'dark' : 'light'
+  const theme = props.mode ?? (environment.colorScheme === 'dark' ? 'dark' : 'light')
   const colors = props.appearance[theme]
   const isEmpty = props.kind === 'empty'
   const cycle = props.cycle
@@ -73,7 +73,7 @@ const TodayPlan = (props: TodayPlanProps, environment: WidgetEnvironment) => {
               >
                 <Image
                   source={{ uri: isEmpty ? 'widget_plus_icon' : 'widget_chevron_icon' }}
-                  tint={colors.paper}
+                  tint={colors.onAccent ?? colors.paper}
                   contentDescription={null}
                   modifiers={[size(10, 10)]}
                 />

@@ -1,3 +1,4 @@
+import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { Asset } from 'expo-asset'
 import { useEffect, useState } from 'react'
 import { Image, type AssetRegistry } from 'react-native'
@@ -8,6 +9,7 @@ import { UiText } from '../../../components/ui/Controls'
 import type { ApiExercise } from '../../../types/api'
 
 export function ExerciseDemo({ exercise }: { exercise: ApiExercise }) {
+  const { background, foreground } = useCadenceColors()
   const [localUri, setLocalUri] = useState<string | null>()
   const reduceMotion = useReducedMotion()
 
@@ -46,13 +48,13 @@ export function ExerciseDemo({ exercise }: { exercise: ApiExercise }) {
   if (localUri === null) return <UiText accessibilityRole="alert">The demo could not load.</UiText>
   if (!localUri) return <UiText accessibilityLiveRegion="polite">Loading demo…</UiText>
 
-  const demoHash = `mode=app&exercise=${encodeURIComponent(exercise.id)}&still=${Number(reduceMotion)}`
+  const demoHash = `mode=app&exercise=${encodeURIComponent(exercise.id)}&surface=${encodeURIComponent(background)}&ink=${encodeURIComponent(foreground)}&still=${Number(reduceMotion)}`
   return (
     <WebView
       accessibilityLabel={`${exercise.name} movement demonstration`}
       source={{ uri: `${localUri}#${demoHash}` }}
       containerStyle={{ flex: 0, height: 248 }}
-      style={{ backgroundColor: '#e6edf3' }}
+      style={{ backgroundColor: background }}
       allowFileAccess
       allowingReadAccessToURL={localUri}
       originWhitelist={['*']}

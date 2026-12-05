@@ -50,9 +50,14 @@ export function AnimatedTabBar(props: AnimatedTabBarProps) {
 function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: AnimatedTabBarProps) {
   const colors = useCadenceColors()
   const surface = useResolveClassNames('bg-surface')
+  const selection = useResolveClassNames('bg-secondary-container')
 
   return (
-    <Row modifiers={[fillMaxWidth()]} horizontalArrangement={{ spacedBy: 8 }} verticalAlignment="center">
+    <Row
+      modifiers={[fillMaxWidth()]}
+      horizontalArrangement={{ spacedBy: 8 }}
+      verticalAlignment="center"
+    >
       <HorizontalFloatingToolbar
         colors={{
           toolbarContainerColor: surface.backgroundColor,
@@ -60,10 +65,7 @@ function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: An
         }}
         modifiers={[weight(1)]}
       >
-        <Row
-          modifiers={[fillMaxWidth(), selectableGroup()]}
-          verticalAlignment="center"
-        >
+        <Row modifiers={[fillMaxWidth(), selectableGroup()]} verticalAlignment="center">
           {state.routes.map((route, index) => {
             const { options } = descriptors[route.key]
             const label =
@@ -92,7 +94,10 @@ function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: An
                   weight(selected ? 2.5 : 1),
                   defaultMinSize({ minHeight: 48 }),
                   clip(Shapes.RoundedCorner(24)),
-                  background(selected ? colors.accent : 'transparent', { animationSpec: selectionAnimation }),
+                  background(
+                    selected ? (selection.backgroundColor ?? 'transparent') : 'transparent',
+                    { animationSpec: selectionAnimation }
+                  ),
                   selectable(selected, press, 'tab'),
                   ...(!showLabel ? [semantics({ contentDescription: accessibilityLabel })] : []),
                   padding(selected ? 8 : 0, 0, selected ? 8 : 0, 0),
@@ -102,7 +107,7 @@ function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: An
                   <Icon
                     source={icon}
                     size={20}
-                    tint={selected ? colors.onAccent : colors.muted}
+                    tint={selected ? colors.onSecondaryContainer : colors.muted}
                   />
                 )}
                 <AnimatedVisibility
@@ -111,7 +116,7 @@ function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: An
                   exitTransition={labelExit}
                 >
                   <Text
-                    color={selected ? colors.onAccent : colors.muted}
+                    color={selected ? colors.onSecondaryContainer : colors.muted}
                     modifiers={icon === undefined ? undefined : [padding(6, 0, 0, 0)]}
                     style={{ typography: 'labelMedium', textAlign: 'center' }}
                     maxLines={1}

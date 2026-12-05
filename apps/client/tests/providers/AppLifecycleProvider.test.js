@@ -86,6 +86,7 @@ jest.mock('../../services/apiService', () => ({
 jest.mock('../../features/settings', () => ({
   useSettingsStore: require('zustand').create((set) => ({
     theme: 'light',
+    colorScheme: 'cadence',
     setTheme: (theme) => set({ theme }),
   })),
 }))

@@ -1,11 +1,19 @@
 const React = require('react')
 const { act, create } = require('react-test-renderer')
 
-jest.mock('react-native', () => ({ useColorScheme: jest.fn(() => 'light') }))
-jest.mock('uniwind', () => ({ Uniwind: { setTheme: jest.fn() } }))
+jest.mock('react-native', () => ({
+  Appearance: { setColorScheme: jest.fn() },
+  Platform: { OS: 'android' },
+  useColorScheme: jest.fn(() => 'light'),
+}))
+jest.mock('uniwind', () => ({
+  Uniwind: { setTheme: jest.fn(), updateCSSVariables: jest.fn() },
+}))
 jest.mock('../../features/settings', () => ({
   useSettingsStore: require('zustand').create((set) => ({
     theme: 'light',
+    colorScheme: 'cadence',
+    setColorScheme: (colorScheme) => set({ colorScheme }),
     setTheme: (theme) => set({ theme }),
   })),
 }))
@@ -30,7 +38,7 @@ jest.mock('expo-router/react-navigation', () => {
 const { AppThemeProvider } = require('../../providers/AppThemeProvider')
 const { useSettingsStore } = require('../../features/settings')
 const { NavigationContext } = require('expo-router/react-navigation')
-const { useColorScheme } = require('react-native')
+const { Appearance, useColorScheme } = require('react-native')
 const { Uniwind } = require('uniwind')
 
 function ThemeProbe() {
@@ -84,6 +92,31 @@ test('saved and system appearance update navigation and Uniwind themes', async (
   expect(probe()).toMatchObject({ navigationDark: true })
   expect(Uniwind.setTheme).toHaveBeenLastCalledWith('system')
   expect(global.document.body.style.backgroundColor).toBe('#2D2235')
+
+  await act(async () => useSettingsStore.getState().setColorScheme('vibrant'))
+  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('material-dark')
+  expect(probe()).toMatchObject({ navigationDark: true })
+  expect(themeColorMeta.setAttribute).toHaveBeenLastCalledWith('content', '#15121c')
+  expect(Uniwind.updateCSSVariables).toHaveBeenLastCalledWith(
+    'material-dark',
+    expect.objectContaining({ '--color-accent': '#d2bcff' })
+  )
+
+  await act(async () => useSettingsStore.getState().setColorScheme('monochrome'))
+  expect(Uniwind.updateCSSVariables).toHaveBeenLastCalledWith(
+    'material-dark',
+    expect.objectContaining({ '--color-accent': '#ffffff' })
+  )
+
+  await act(async () => useSettingsStore.getState().setColorScheme('vibrant'))
+
+  await act(async () => useSettingsStore.getState().setTheme('light'))
+  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('material-light')
+  expect(Appearance.setColorScheme).toHaveBeenLastCalledWith('light')
+  expect(probe()).toMatchObject({ navigationDark: false })
+
+  await act(async () => useSettingsStore.getState().setColorScheme('cadence'))
+  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('light')
 
   await act(async () => view.unmount())
   global.document = priorDocument

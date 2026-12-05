@@ -35,7 +35,8 @@ import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Button, UiText, TextField, SegmentedSelection } from '../../../components/ui/Controls'
-import { useUniwind } from 'uniwind'
+import { useCSSVariable } from 'uniwind'
+import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { useCoachController } from '../hooks/useCoachController'
 import { exerciseCatalog } from '../../../lib/exercises/catalog'
 import { weekdayLabels } from '../workoutSchedule'
@@ -118,7 +119,7 @@ function SetNumberInput({
 }
 
 function RoutineCycle({ draft }: { draft: Extract<Draft, { kind: 'routine_draft' }> }) {
-  const c = colors(useUniwind().theme === 'dark')
+  const c = useCoachColors()
   if (draft.routine.type === 'WEEKLY_COMPLETION') {
     return (
       <Text
@@ -168,10 +169,10 @@ function RoutineCycle({ draft }: { draft: Extract<Draft, { kind: 'routine_draft'
                 backgroundColor: day.kind === 'rest' ? c.surface : c.featured,
               }}
             >
-              <Text style={{ color: c.quiet, fontSize: 9 }}>{startsOnMonday ? dayLabel.slice(0, 3) : dayLabel}</Text>
+              <Text style={{ color: day.kind === 'rest' ? c.quiet : c.onFeatured, fontSize: 9 }}>{startsOnMonday ? dayLabel.slice(0, 3) : dayLabel}</Text>
               <Text
                 style={{
-                  color: day.kind === 'rest' ? c.quiet : c.plum,
+                  color: day.kind === 'rest' ? c.quiet : c.onFeatured,
                   fontSize: day.kind === 'rest' ? 10 : 12,
                   fontWeight: day.kind === 'rest' ? '400' : '600',
                 }}
@@ -230,7 +231,7 @@ export function Review({
   const [openSection, setOpenSection] = useState<'loads' | 'guidance' | null>(null)
   const [openNotes, setOpenNotes] = useState(false)
   const didScrollToWorkout = useRef(false)
-  const c = colors(useUniwind().theme === 'dark')
+  const c = useCoachColors()
   const workouts = draft.kind === 'workout_draft' ? [draft.workout] : draft.workouts
   const shortfalls = draft.assumptions.filter((item) => item.startsWith('PARTIAL WORKOUT'))
   const notes = draft.assumptions.filter((item) => !item.startsWith('PARTIAL WORKOUT'))
@@ -856,7 +857,7 @@ function Response({
     wasSaving.current = saving
   }, [saving, saved, saveNotice])
   const insets = useSafeAreaInsets()
-  const c = colors(useUniwind().theme === 'dark')
+  const c = useCoachColors()
   if (response.kind === 'progression_review') {
     return (
       <View className="gap-compact">
@@ -992,18 +993,18 @@ function Response({
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Dumbbell size={14} color={c.quiet} />
-            <Text style={{ color: c.quiet, fontSize: 11 }}>
+            <Dumbbell size={14} color={c.onFeatured} />
+            <Text style={{ color: c.onFeatured, fontSize: 11 }}>
               {response.kind === 'workout_draft' ? 'Workout' : 'Routine'}
             </Text>
           </View>
-          <Text style={{ color: c.quiet, fontSize: 11 }}>{saved ? 'Saved' : 'Draft'}</Text>
+          <Text style={{ color: c.onFeatured, fontSize: 11 }}>{saved ? 'Saved' : 'Draft'}</Text>
         </View>
         <Text
           accessible
           accessibilityLabel={`Coach. ${title}`}
           style={{
-            color: c.ink,
+            color: c.onFeatured,
             fontSize: 18,
             lineHeight: 24,
             fontWeight: '600',
@@ -1011,7 +1012,7 @@ function Response({
         >
           {title}
         </Text>
-        <Text style={{ color: c.quiet, fontSize: 12, lineHeight: 18 }}>
+        <Text style={{ color: c.onFeatured, fontSize: 12, lineHeight: 18 }}>
           {response.kind === 'workout_draft'
             ? `${workouts[0].schedule ? `About ${Math.round(workouts[0].schedule.estimatedSeconds / 60)} min · ` : ''}${workouts[0].exercises.length} exercises${equipmentLabel ? ` · ${equipmentLabel}` : ''}`
             : `${workouts.length} workouts${workouts[0].schedule && workouts.every((workout) => workout.schedule?.estimatedSeconds === workouts[0].schedule?.estimatedSeconds) ? ` · About ${Math.round(workouts[0].schedule.estimatedSeconds / 60)} min each` : ''}`}
@@ -1205,36 +1206,31 @@ function Response({
     </View>
   )
 }
-const colors = (dark: boolean) =>
-  dark
-    ? {
-        canvas: '#2d2235',
-        ink: '#faf5fc',
-        quiet: '#c0afcb',
-        surface: '#382b42',
-        raised: '#42314d',
-        line: '#51415d',
-        plum: '#e3d7ee',
-        onPlum: '#2d2235',
-        featured: '#493656',
-        featuredLine: '#796287',
-        card: '#382b42',
-        shadow: '#00000026',
-      }
-    : {
-        canvas: '#faf7fc',
-        ink: '#2d2235',
-        quiet: '#76627e',
-        surface: '#f0e9f5',
-        raised: '#e9dff0',
-        line: '#dcd0e4',
-        plum: '#624572',
-        onPlum: '#faf5fc',
-        featured: '#e3d7ee',
-        featuredLine: '#c6b8d0',
-        card: '#fffcff',
-        shadow: '#62457214',
-      }
+function useCoachColors() {
+  const { background, foreground, muted, divider, accent, onAccent } = useCadenceColors()
+  const [surface, raised, featured, onFeatured, featuredLine] = useCSSVariable([
+    '--color-surface',
+    '--color-raised',
+    '--color-featured',
+    '--color-on-featured',
+    '--color-featured-divider',
+  ])
+  return {
+    canvas: background,
+    ink: foreground,
+    quiet: muted,
+    surface: typeof surface === 'string' ? surface : background,
+    raised,
+    line: divider,
+    plum: accent,
+    onPlum: onAccent,
+    featured,
+    onFeatured,
+    featuredLine,
+    card: surface,
+    shadow: '#00000026',
+  }
+}
 
 const messageTextStyle = { fontSize: 16, lineHeight: 23 }
 const typingBounce = {
@@ -1311,7 +1307,7 @@ function PromptChips({
   disabled?: boolean
   onChoose: (choice: string) => void
 }) {
-  const c = colors(useUniwind().theme === 'dark')
+  const c = useCoachColors()
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {choices.map((choice) => (
@@ -1344,7 +1340,7 @@ export function CoachScreen() {
   const coach = useCoachController()
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const c = colors(useUniwind().theme === 'dark')
+  const c = useCoachColors()
   const [showHistory, setShowHistory] = useState(false)
   const [historySearch, setHistorySearch] = useState('')
   const [headerHeight, setHeaderHeight] = useState(insets.top + 96)
@@ -1465,7 +1461,7 @@ export function CoachScreen() {
                   justifyContent: 'center',
                 }}
               >
-                <Dumbbell color={c.ink} size={26} />
+                <Dumbbell color={c.onFeatured} size={26} />
               </View>
               <Text
                 accessibilityRole="header"
@@ -1630,9 +1626,9 @@ export function CoachScreen() {
                       }}
                     >
                       {entry.artifact ? (
-                        <Dumbbell size={19} color={c.plum} />
+                        <Dumbbell size={19} color={c.onFeatured} />
                       ) : (
-                        <MessageCircle size={19} color={c.plum} />
+                        <MessageCircle size={19} color={c.onFeatured} />
                       )}
                     </View>
                     <Pressable
@@ -1825,7 +1821,7 @@ export function CoachScreen() {
                     accessible
                     accessibilityLabel={`You. ${item.text}`}
                     selectable
-                    style={[messageTextStyle, { color: c.ink, fontFamily: 'DM Sans' }]}
+                    style={[messageTextStyle, { color: c.onFeatured, fontFamily: 'DM Sans' }]}
                   >
                     {item.text}
                   </Text>

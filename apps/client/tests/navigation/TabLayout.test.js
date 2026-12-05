@@ -68,8 +68,11 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 0, left: 0 }),
 }))
 jest.mock('uniwind', () => ({
-  useCSSVariable: () => ['#faf7fc', '#2d2235', '#76627e', '#dcd0e4', '#624572', '#faf5fc'],
-  useResolveClassNames: (className) => className === 'bg-surface' ? { backgroundColor: '#f0e9f5' } : {},
+  useCSSVariable: () => ['#faf7fc', '#2d2235', '#76627e', '#dcd0e4', '#624572', '#faf5fc', '#2d2235', '#38594f'],
+  useResolveClassNames: (className) => ({
+    'bg-surface': { backgroundColor: '#f0e9f5' },
+    'bg-secondary-container': { backgroundColor: '#d3ddf2' },
+  })[className] ?? {},
 }))
 jest.mock('../../components/ui/Controls', () => {
   const React = require('react')
@@ -191,7 +194,7 @@ test('the native toolbar selects the current route and honors tab press listener
     .findAllByType('Row')
     .filter(({ props }) => props.modifiers.some((modifier) => modifier?.role === 'tab'))
   expect(tabs[0].findByType('Icon').props.modifiers).toBeUndefined()
-  expect(tabs[0].findByType('Text').props.children).toBe('Home')
+  expect(tabs[0].findByType('Text').props).toMatchObject({ children: 'Home', color: '#2d2235' })
   expect(tabs.slice(1).flatMap((tab) => tab.findAllByType('Text'))).toHaveLength(0)
   const [home, history] = tabs.map(({ props }) =>
     props.modifiers.find((modifier) => modifier?.role === 'tab')

@@ -47,7 +47,7 @@ function TabBarButton(props: BottomTabBarButtonProps) {
         <View
           pointerEvents="none"
           accessible={false}
-          className="bg-featured"
+          className="bg-secondary-container"
           style={{
             position: 'absolute',
             top: 4,
@@ -156,8 +156,8 @@ export default function TabLayout() {
           }
           safeAreaInsets={{ top: 0, bottom: 0, left: 0, right: 0 }}
           screenOptions={{
-            tabBarActiveTintColor: '#2d2235',
-            tabBarInactiveTintColor: '#76627d',
+            tabBarActiveTintColor: colors.onSecondaryContainer,
+            tabBarInactiveTintColor: colors.muted,
             tabBarLabelPosition: 'below-icon',
             tabBarHideOnKeyboard: true,
             tabBarAllowFontScaling: true,

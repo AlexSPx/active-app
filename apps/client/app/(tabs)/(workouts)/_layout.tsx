@@ -21,12 +21,12 @@ export default function WorkoutsLayout() {
             return (
               <Pressable
                 key={tab.label}
-                className={`min-h-touch flex-1 items-center justify-center rounded-button px-compact py-compact active:opacity-80 ${selected ? 'bg-accent' : ''}`}
+                className={`min-h-touch flex-1 items-center justify-center rounded-button px-compact py-compact active:opacity-80 ${selected ? 'bg-secondary-container' : ''}`}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 onPress={() => router.replace({ pathname: tab.pathname })}
               >
-                <UiText textRole={selected ? 'captionOnAccent' : 'caption'}>{tab.label}</UiText>
+                <UiText textRole={selected ? 'captionOnSecondary' : 'caption'}>{tab.label}</UiText>
               </Pressable>
             )
           })}

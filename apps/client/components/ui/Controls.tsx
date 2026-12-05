@@ -29,6 +29,7 @@ export type TextRole =
   | 'metaPill'
   | 'captionEmphasis'
   | 'captionOnAccent'
+  | 'captionOnSecondary'
   | 'buttonOnAccent'
   | 'captionDestructive'
   | 'bodyDestructive'
@@ -38,7 +39,7 @@ const textClasses: Record<TextRole, string> = {
   featuredTitle: 'text-workout-header font-dm-semibold text-on-featured',
   featuredBody: 'text-body font-dm-regular text-on-featured',
   featuredMeta: 'text-caption font-dm-regular text-featured-muted',
-  featuredButton: 'text-body font-dm-semibold text-on-featured-action',
+  featuredButton: 'text-body font-dm-semibold text-on-accent',
   screenTitle: 'text-screen-title font-dm-semibold text-foreground',
   compactScreenTitle: 'text-screen-title-compact font-dm-semibold text-foreground',
   cardTitle: 'text-card-title font-dm-semibold text-foreground',
@@ -51,6 +52,7 @@ const textClasses: Record<TextRole, string> = {
   metaPill: 'text-meta-pill font-dm-medium text-accent',
   captionEmphasis: 'text-caption font-dm-semibold text-accent',
   captionOnAccent: 'text-caption font-dm-medium text-on-accent',
+  captionOnSecondary: 'text-caption font-dm-medium text-on-secondary-container',
   buttonOnAccent: 'text-button-label font-dm-semibold text-on-accent',
   captionDestructive: 'text-caption font-dm-regular text-destructive',
   bodyDestructive: 'text-body font-dm-semibold text-destructive',
@@ -73,15 +75,15 @@ type ButtonDensity = 'regular' | 'compact' | 'card'
 
 const buttonClasses: Record<ButtonVariant, string> = {
   featured:
-    'min-h-action bg-featured-action items-center justify-center active:opacity-80 focus:border-2 focus:border-on-featured-action',
+    'min-h-action bg-accent items-center justify-center active:opacity-80 focus:border-2 focus:border-on-accent',
   primary:
     'min-h-touch bg-accent items-center justify-center active:opacity-80 focus:border-2 focus:border-foreground',
   surface:
     'min-h-touch border border-divider bg-surface items-center justify-center active:bg-raised focus:border-2 focus:border-accent',
   secondary:
-    'min-h-touch bg-raised items-center justify-center active:opacity-80 focus:border-2 focus:border-accent',
+    'min-h-touch bg-secondary-container items-center justify-center active:opacity-80 focus:border-2 focus:border-accent',
   selected:
-    'min-h-touch border border-accent bg-raised items-center justify-center active:opacity-80 focus:border-2 focus:border-accent',
+    'min-h-touch border border-accent bg-secondary-container items-center justify-center active:opacity-80 focus:border-2 focus:border-accent',
   ghost:
     'min-h-touch items-center justify-center active:bg-raised focus:border-2 focus:border-accent',
 }
@@ -108,11 +110,11 @@ export type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
 }
 
 const buttonTextClasses: Record<ButtonVariant, string> = {
-  featured: 'text-body font-dm-medium text-on-featured-action',
+  featured: 'text-body font-dm-medium text-on-accent',
   primary: 'text-body font-dm-medium text-on-accent',
   surface: 'text-body font-dm-medium text-foreground',
-  secondary: 'text-body font-dm-medium text-foreground',
-  selected: 'text-body font-dm-medium text-foreground',
+  secondary: 'text-body font-dm-medium text-on-secondary-container',
+  selected: 'text-body font-dm-medium text-on-secondary-container',
   ghost: 'text-body font-dm-medium text-foreground',
 }
 
@@ -152,7 +154,7 @@ export const Button = forwardRef<ViewInstance, ButtonProps>(function Button(
         <View className="flex-row items-center gap-compact">
           <ActivityIndicator
             size="small"
-            colorClassName={variant === 'primary' ? 'accent-on-accent' : 'accent-foreground'}
+            colorClassName={variant === 'primary' || variant === 'featured' ? 'accent-on-accent' : 'accent-foreground'}
           />
           {content}
         </View>
@@ -283,7 +285,7 @@ export function SegmentedSelection<T extends string>({
             accessibilityState={{ checked: selected }}
             onPress={() => onValueChange(option.value)}
           >
-            <UiText textRole="bodyEmphasis">{option.label}</UiText>
+            {option.label}
           </Button>
         )
       })}

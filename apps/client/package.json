@@ -23,11 +23,17 @@
   },
   "jest": {
     "preset": "jest-expo",
-    "testPathIgnorePatterns": ["/node_modules/", "<rootDir>/tests/coach/gate.test.cjs"]
+    "testPathIgnorePatterns": ["/node_modules/", "<rootDir>/tests/coach/gate.test.cjs"],
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@material/material-color-utilities))",
+      "/node_modules/react-native-reanimated/plugin/",
+      "/node_modules/@react-native/babel-preset/"
+    ]
   },
   "dependencies": {
     "@expo/ui": "~58.0.23",
     "@hookform/resolvers": "^5.2.2",
+    "@material/material-color-utilities": "0.3.0",
     "@noble/hashes": "1.8.0",
     "@react-buoy/core": "^0.1.12",
     "@react-buoy/network": "^0.1.12",

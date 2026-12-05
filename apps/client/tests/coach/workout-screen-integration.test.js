@@ -4,7 +4,13 @@ jest.mock('react-native-reanimated', () => ({
   default: { View: require('react-native').View },
   useReducedMotion: () => false,
 }))
-jest.mock('uniwind', () => ({ useUniwind: () => ({ theme: 'light' }) }))
+jest.mock('uniwind', () => ({
+  useCSSVariable: (names) => names.map((name) => ({
+    '--color-background': '#faf7fc',
+    '--color-accent': '#624572',
+    '--color-surface': '#f0e9f5',
+  })[name] ?? '#2d2235'),
+}))
 jest.mock('../../stores/authStore', () => { const state = { isProfileTransitioning: false, isDeviceDataErasing: false }; const useAuthStore = selector => selector(state); useAuthStore.getState = () => state; useAuthStore.subscribe = () => () => {}; return { useAuthStore } })
 jest.mock('../../lib/sync', () => ({ syncEngine: { resolveId: (_, id) => id, withIdRemapLock: fn => fn(), enqueue: async () => {}, scheduleQueueProcessing: () => {} } }))
 jest.mock('../../lib/db/connection', () => ({ getDatabase: async () => mockDb }))

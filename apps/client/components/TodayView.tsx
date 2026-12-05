@@ -77,8 +77,8 @@ export function TodayView({
               <Button variant="featured" onPress={onBrowseWorkouts}>
                 <UiText textRole="featuredButton">Browse workouts</UiText>
               </Button>
-              <Button variant="featured" onPress={onManageRoutines}>
-                <UiText textRole="featuredButton">Manage routine</UiText>
+              <Button variant="secondary" onPress={onManageRoutines}>
+                Manage routine
               </Button>
             </View>
           )}
