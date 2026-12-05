@@ -1,4 +1,4 @@
-import type { WorkoutExercise } from '../../types/workout'
+import type { WorkoutExercise, WorkoutSet } from '../../types/workout'
 
 export function moveWorkoutExercise(
   exercises: WorkoutExercise[],
@@ -11,4 +11,19 @@ export function moveWorkoutExercise(
   const moved = [...exercises]
   ;[moved[index], moved[target]] = [moved[target], moved[index]]
   return moved
+}
+
+export function appendDraftSet(exercise: WorkoutExercise, setType?: WorkoutSet['setType']) {
+  const timed =
+    exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
+  const set: WorkoutSet = timed
+    ? { reps: null, weight: null, durationSeconds: 0 }
+    : { reps: null, weight: null, ...(setType ? { setType } : {}) }
+  const firstWorking =
+    set.setType === 'warmup'
+      ? exercise.sets.findIndex((previous) => previous.setType !== 'warmup')
+      : -1
+  return firstWorking < 0
+    ? [...exercise.sets, set]
+    : [...exercise.sets.slice(0, firstWorking), set, ...exercise.sets.slice(firstWorking)]
 }

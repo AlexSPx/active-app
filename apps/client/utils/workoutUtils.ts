@@ -103,10 +103,14 @@ export const convertToTemplateExercise = (exercise: CreateWorkoutExercise): Temp
       notes: exercise.notes,
     } as unknown as TemplateExercise
   }
+  const warmupSetIndices = exercise.sets.flatMap((set, index) =>
+    set.setType === 'warmup' ? [index] : []
+  )
   return {
     exerciseId: exercise.id,
     reps: exercise.sets.map((set) => set.reps).filter((v): v is number => v != null),
     weight: exercise.sets.map((set) => set.weight).filter((v): v is number => v != null),
+    ...(warmupSetIndices.length ? { warmupSetIndices } : {}),
     ...exercise.additionalTemplateSets,
     notes: exercise.notes,
   }
@@ -192,6 +196,7 @@ export const apiWorkoutToEditableExercises = (workout: ApiWorkout): CreateWorkou
         : (ex.reps ?? []).map((reps, i) => ({
             reps,
             weight: ex.weight?.[i] ?? null,
+            ...(ex.warmupSetIndices?.includes(i) ? { setType: 'warmup' as const } : {}),
             ...(ex.coachPrescription?.sets[i]?.kind === 'strength' &&
             ex.coachPrescription.sets[i].load.kind === 'bodyweight'
               ? { coachBodyweight: true }

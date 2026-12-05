@@ -75,6 +75,9 @@ export function useWorkoutManagement(): UseWorkoutManagementActions {
                   ? (exercise.durationSeconds?.[setIndex] ?? 0)
                   : 0
                 : undefined,
+            ...(exercise.warmupSetIndices?.includes(setIndex)
+              ? { setType: 'warmup' as const }
+              : {}),
             completed: false,
           })
         ),

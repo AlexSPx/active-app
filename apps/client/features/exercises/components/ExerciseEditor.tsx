@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Keyboard, Pressable, View } from 'react-native'
+import { AddStrengthSetButton } from '../../../components/ui/AddStrengthSetButton'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
 import { ArrowDown, ArrowUp, MoreHorizontal, Trash2 } from '../../../components/ui/icons'
@@ -11,7 +12,7 @@ import type { WorkoutExercise, WorkoutSet } from '../../../types/workout'
 interface ExerciseEditorProps {
   exercise: WorkoutExercise
   onUpdateSets: (exerciseId: string, sets: WorkoutSet[]) => void
-  onAddSet: (exerciseId: string) => void
+  onAddSet: (exerciseId: string, setType?: WorkoutSet['setType']) => void
   onRemoveSet: (exerciseId: string, setIndex: number) => void
   onMove?: (direction: -1 | 1) => void
   canMoveUp?: boolean
@@ -34,6 +35,7 @@ export default function ExerciseEditor({
   const cardio =
     exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
   const colors = useCadenceColors()
+  let workingSetNumber = 0
 
   const updateSet = (setIndex: number, field: keyof WorkoutSet, value: number | null) => {
     onUpdateSets(
@@ -98,7 +100,7 @@ export default function ExerciseEditor({
             </UiText>
           )}
           <View className="flex-row items-center gap-compact">
-            <UiText textRole="meta" className="w-7 text-center">
+            <UiText textRole="meta" className={cardio ? 'w-7 text-center' : 'w-[72px] text-center'}>
               {cardio ? '#' : 'Set'}
             </UiText>
             <UiText textRole="meta" className="flex-1 text-center">
@@ -113,6 +115,8 @@ export default function ExerciseEditor({
           </View>
 
           {exercise.sets.map((set, setIndex) => {
+            const warmup = !cardio && set.setType === 'warmup'
+            const label = cardio ? setIndex + 1 : warmup ? 'Warm-up' : ++workingSetNumber
             const canDelete = exercise.sets.length > 1
             const deleteSet = () => {
               if (canDelete) onRemoveSet(exercise.id, setIndex)
@@ -124,9 +128,18 @@ export default function ExerciseEditor({
                 canDelete={canDelete}
                 onDelete={deleteSet}
               >
-                <View className="flex-row items-center gap-compact bg-background">
-                  <UiText textRole="meta" className="w-7 text-center">
-                    {setIndex + 1}
+                <View className="flex-row items-center gap-compact rounded-control bg-background">
+                  {warmup && (
+                    <View
+                      pointerEvents="none"
+                      className="absolute inset-0 rounded-control bg-accent/10"
+                    />
+                  )}
+                  <UiText
+                    textRole="meta"
+                    className={cardio ? 'w-7 text-center' : 'w-[72px] text-center'}
+                  >
+                    {label}
                   </UiText>
                   {set.coachBodyweight && <UiText textRole="caption">Bodyweight</UiText>}
                   {cardio ? (
@@ -172,14 +185,21 @@ export default function ExerciseEditor({
             )
           })}
 
-          <Button
-            variant="ghost"
-            className="self-start"
-            onPress={() => onAddSet(exercise.id)}
-            accessibilityLabel={`Add ${cardio ? 'interval' : 'set'} to ${exercise.name}`}
-          >
-            <UiText textRole="bodyEmphasis">+ Add {cardio ? 'interval' : 'set'}</UiText>
-          </Button>
+          {cardio ? (
+            <Button
+              variant="ghost"
+              className="self-start"
+              onPress={() => onAddSet(exercise.id)}
+              accessibilityLabel={`Add interval to ${exercise.name}`}
+            >
+              <UiText textRole="bodyEmphasis">+ Add interval</UiText>
+            </Button>
+          ) : (
+            <AddStrengthSetButton
+              exerciseName={exercise.name}
+              onAddSet={(setType) => onAddSet(exercise.id, setType)}
+            />
+          )}
         </View>
       )}
 

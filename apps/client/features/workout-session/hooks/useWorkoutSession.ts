@@ -11,7 +11,7 @@ import {
 import { queryClient } from '../../../lib/queryClient'
 import { useProfileQueryKeys } from '../../../lib/hooks/useProfileQueryKeys'
 
-import { hasSetValues } from '../utils'
+import { addSessionSet, hasSetValues } from '../utils'
 import { haptics } from '../../../utils/haptics'
 
 export interface UseWorkoutSessionOptions {
@@ -31,10 +31,10 @@ export interface WorkoutSessionActions {
   updateSet: (
     exerciseId: string,
     setId: string,
-    values: Partial<Pick<Set, 'reps' | 'weight' | 'durationSeconds'>>
+    values: Partial<Pick<Set, 'reps' | 'weight' | 'durationSeconds' | 'setType'>>
   ) => void
   toggleSetComplete: (exerciseId: string, setId: string) => void
-  addSet: (exerciseId: string) => void
+  addSet: (exerciseId: string, setType?: Set['setType']) => void
   removeSet: (exerciseId: string, setIndex: number) => void
   startRestTimer: (setId: string) => void
   extendRestTimer: () => void
@@ -97,7 +97,14 @@ export function useWorkoutSession(
           ?.sessionSets.find((set) => set.id === setId)
         if (!currentSet) return
         const next = { ...currentSet, ...values }
-        updateExerciseSet(exerciseId, setId, next.reps, next.weight, next.durationSeconds)
+        updateExerciseSet(
+          exerciseId,
+          setId,
+          next.reps,
+          next.weight,
+          next.durationSeconds,
+          values.setType
+        )
         return
       }
 
@@ -165,11 +172,11 @@ export function useWorkoutSession(
     [completeSet, exercises, runningWorkout, setExercises]
   )
 
-  const addSet = useCallback(
-    (exerciseId: string) => {
+  const addSet = useCallback<WorkoutSessionActions['addSet']>(
+    (exerciseId, setType) => {
       // Update in the store if running workout exists
       if (runningWorkout) {
-        addExerciseSet(exerciseId)
+        addExerciseSet(exerciseId, setType)
       } else {
         // Fallback to local state for non-running workouts
         setExercises((prev) =>
@@ -177,15 +184,7 @@ export function useWorkoutSession(
             exercise.sessionId === exerciseId
               ? {
                   ...exercise,
-                  sets: [
-                    ...exercise.sets,
-                    {
-                      id: `${exercise.sessionId}-set-${exercise.sets.length + 1}`,
-                      reps: null,
-                      weight: null,
-                      completed: false,
-                    },
-                  ],
+                  sets: addSessionSet(exercise.sets, exercise.sessionId, setType),
                 }
               : exercise
           )

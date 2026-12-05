@@ -488,6 +488,7 @@ export interface components {
                     reps: number[];
                     weight: number[];
                     durationSeconds: number[];
+                    warmupSetIndices?: number[];
                     category: ("STRENGTH" | "STRETCHING" | "PLYOMETRICS" | "STRONGMAN" | "POWERLIFTING" | "CARDIO" | "OLYMPIC_WEIGHTLIFTING") | null;
                     primaryMuscles: string[];
                     secondaryMuscles: string[];
@@ -511,6 +512,7 @@ export interface components {
                     weight: number[];
                     /** @default [] */
                     durationSeconds: number[];
+                    warmupSetIndices?: number[];
                     /** @default null */
                     notes: string | null;
                 }[];
@@ -536,6 +538,7 @@ export interface components {
                     reps: number[];
                     weight: number[];
                     durationSeconds: number[];
+                    warmupSetIndices?: number[];
                     category: ("STRENGTH" | "STRETCHING" | "PLYOMETRICS" | "STRONGMAN" | "POWERLIFTING" | "CARDIO" | "OLYMPIC_WEIGHTLIFTING") | null;
                     primaryMuscles: string[];
                     secondaryMuscles: string[];
@@ -559,6 +562,7 @@ export interface components {
                     weight: number[];
                     /** @default [] */
                     durationSeconds: number[];
+                    warmupSetIndices?: number[];
                     /** @default null */
                     notes: string | null;
                 }[];
@@ -586,6 +590,7 @@ export interface components {
                     reps: number[];
                     weight: number[];
                     durationSeconds: number[];
+                    warmupSetIndices?: number[];
                     category: ("STRENGTH" | "STRETCHING" | "PLYOMETRICS" | "STRONGMAN" | "POWERLIFTING" | "CARDIO" | "OLYMPIC_WEIGHTLIFTING") | null;
                     primaryMuscles: string[];
                     secondaryMuscles: string[];

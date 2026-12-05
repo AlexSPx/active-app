@@ -1,3 +1,4 @@
+import { AddStrengthSetButton } from '../../../components/ui/AddStrengthSetButton'
 import { Button, UiText } from '../../../components/ui/Controls'
 import type { WorkoutRecordExercise } from '../../../types/api'
 import type { WorkoutSessionActions } from '../hooks/useWorkoutSession'
@@ -17,7 +18,7 @@ interface WorkoutSessionExerciseProps {
   previousExercise?: WorkoutRecordExercise
   onUpdateSet: WorkoutSessionActions['updateSet']
   onToggleSetComplete: (exerciseId: string, setId: string) => void
-  onAddSet: (exerciseId: string) => void
+  onAddSet: WorkoutSessionActions['addSet']
   onRemoveSet: (exerciseId: string, setIndex: number) => void
   onStartRestTimer: (setId: string) => void
 }
@@ -36,6 +37,10 @@ export const WorkoutSessionExercise = memo(
   }: WorkoutSessionExerciseProps) {
     const isCardio =
       exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
+    let workingSetCount = 0
+    const workingSetNumbers = exercise.sets.map((set) =>
+      set.setType === 'warmup' ? null : ++workingSetCount
+    )
     const renderSetRow = useCallback(
       ({ item: set, index }: { item: Set; index: number }) => {
         if (isCardio) {
@@ -53,8 +58,10 @@ export const WorkoutSessionExercise = memo(
             />
           )
         }
-        const weight = previousExercise?.weight[index]
-        const reps = previousExercise?.reps[index]
+        const workingSetNumber = workingSetNumbers[index]
+        const previousIndex = workingSetNumber === null ? -1 : workingSetNumber - 1
+        const weight = previousExercise?.weight[previousIndex]
+        const reps = previousExercise?.reps[previousIndex]
         const previous =
           weight != null && reps != null && hasSetValues(exercise.category, { weight, reps })
             ? { weight, reps }
@@ -66,6 +73,8 @@ export const WorkoutSessionExercise = memo(
             isNext={set.id === nextSetId}
             canDelete={exercise.sets.length > 1}
             previous={previous}
+            workingSetNumber={workingSetNumber}
+            onChangeSetType={(setType) => onUpdateSet(exercise.sessionId, set.id, { setType })}
             onCopyPrevious={(values) => onUpdateSet(exercise.sessionId, set.id, values)}
             onUpdateSet={(field, value) =>
               onUpdateSet(exercise.sessionId, set.id, { [field]: value })
@@ -87,6 +96,7 @@ export const WorkoutSessionExercise = memo(
         exercise.category,
         exercise.sessionId,
         exercise.sets.length,
+        workingSetNumbers,
         onUpdateSet,
         onToggleSetComplete,
         onStartRestTimer,
@@ -129,7 +139,10 @@ export const WorkoutSessionExercise = memo(
         )}
         <View className="gap-compact">
           <View className="mb-compact w-full min-w-0 flex-row items-center gap-compact">
-            <UiText textRole="caption" className="w-7 text-center">
+            <UiText
+              textRole="caption"
+              className={isCardio ? 'w-7 text-center' : 'w-[72px] text-center'}
+            >
               {isCardio ? '#' : 'Set'}
             </UiText>
             {!isCardio && (
@@ -161,15 +174,21 @@ export const WorkoutSessionExercise = memo(
             />
           </View>
 
-          {/* Add Set Button */}
-          <Button
-            variant="ghost"
-            className="self-start"
-            accessibilityLabel={`Add ${isCardio ? 'interval' : 'set'} to ${exercise.name}`}
-            onPress={() => onAddSet(exercise.sessionId)}
-          >
-            <UiText textRole="captionEmphasis">+ Add {isCardio ? 'interval' : 'set'}</UiText>
-          </Button>
+          {isCardio ? (
+            <Button
+              variant="ghost"
+              className="self-start"
+              accessibilityLabel={`Add interval to ${exercise.name}`}
+              onPress={() => onAddSet(exercise.sessionId)}
+            >
+              <UiText textRole="captionEmphasis">+ Add interval</UiText>
+            </Button>
+          ) : (
+            <AddStrengthSetButton
+              exerciseName={exercise.name}
+              onAddSet={(setType) => onAddSet(exercise.sessionId, setType)}
+            />
+          )}
         </View>
       </View>
     )
@@ -189,6 +208,7 @@ export const WorkoutSessionExercise = memo(
           set.weight === nextSet.weight &&
           set.reps === nextSet.reps &&
           set.durationSeconds === nextSet.durationSeconds &&
+          set.setType === nextSet.setType &&
           set.completed === nextSet.completed
         )
       })

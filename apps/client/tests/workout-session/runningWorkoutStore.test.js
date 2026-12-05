@@ -209,6 +209,18 @@ describe('set completion values', () => {
     })
   })
 
+  it('inserts a warm-up before the next working set and appends a regular set', () => {
+    store().addExerciseSet('exercise', 'warmup')
+    store().addExerciseSet('exercise')
+
+    const sets = store().runningWorkout.exercises[0].sessionSets
+    expect(sets.map(({ id, setType }) => [id, setType])).toEqual([
+      ['exercise-set-2', 'warmup'],
+      ['set', undefined],
+      ['exercise-set-3', undefined],
+    ])
+  })
+
   it.each([
     [null, null],
     [5, null],

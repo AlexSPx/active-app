@@ -1,4 +1,4 @@
-import type { Exercise, Set } from '../../types/workout-session'
+import type { Exercise, Set as SessionSet } from '../../types/workout-session'
 
 export function getRestTimerNextStepText(exercises: Exercise[], activeSetId: string) {
   const sets = exercises.flatMap((exercise) =>
@@ -25,7 +25,7 @@ export function getRestTimerNextStepText(exercises: Exercise[], activeSetId: str
 
 export function hasSetValues(
   category: string | null,
-  set: Pick<Set, 'reps' | 'weight' | 'durationSeconds'>,
+  set: Pick<SessionSet, 'reps' | 'weight' | 'durationSeconds'>,
   timed = false
 ) {
   if (category === 'CARDIO' || timed) {
@@ -41,4 +41,30 @@ export function hasSetValues(
     Number.isFinite(set.weight) &&
     set.weight >= 0
   )
+}
+
+export function addSessionSet(
+  sets: SessionSet[],
+  exerciseId: string,
+  setType?: SessionSet['setType'],
+  durationSeconds?: number
+): SessionSet[] {
+  let number = sets.length + 1
+  const existingIds = new Set(sets.map((set) => set.id))
+  while (existingIds.has(`${exerciseId}-set-${number}`)) number += 1
+
+  const newSet: SessionSet = {
+    id: `${exerciseId}-set-${number}`,
+    reps: null,
+    weight: null,
+    completed: false,
+    setType,
+    durationSeconds,
+  }
+  const nextWorkingSet =
+    setType === 'warmup' ? sets.findIndex((set) => !set.completed && set.setType !== 'warmup') : -1
+
+  return nextWorkingSet < 0
+    ? [...sets, newSet]
+    : [...sets.slice(0, nextWorkingSet), newSet, ...sets.slice(nextWorkingSet)]
 }

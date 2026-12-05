@@ -24,6 +24,7 @@ export interface WorkoutSet {
   completed?: boolean
   restTime?: number
   coachBodyweight?: boolean
+  setType?: 'warmup'
 }
 
 export interface WorkoutExercise extends Exercise {

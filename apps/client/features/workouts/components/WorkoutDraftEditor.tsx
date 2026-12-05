@@ -19,7 +19,7 @@ interface Props {
   exercises: WorkoutExercise[]
   setExercises: (exercises: WorkoutExercise[]) => void
   updateExerciseSets: (id: string, sets: WorkoutSet[]) => void
-  addSetToExercise: (id: string) => void
+  addSetToExercise: (id: string, setType?: WorkoutSet['setType']) => void
   removeSetFromExercise: (id: string, index: number) => void
   clearExercises: () => void
   saving: boolean
