@@ -40,7 +40,7 @@ jest.mock('react-native', () => {
 })
 jest.mock('../../components/ui/icons', () => {
   const Icon = () => null
-  return { ArrowDown: Icon, ArrowUp: Icon, MoreHorizontal: Icon, Trash2: Icon }
+  return { ArrowDown: Icon, ArrowUp: Icon, ChevronDown: Icon, MoreHorizontal: Icon, Trash2: Icon }
 })
 jest.mock('../../components/ui/SwipeToDeleteRow', () => ({
   SwipeToDeleteRow: ({ children }) => children,
