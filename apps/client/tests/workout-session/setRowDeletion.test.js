@@ -34,7 +34,6 @@ const {
 const updateSet = jest.fn()
 const toggleComplete = jest.fn()
 const removeSet = jest.fn()
-const startRestTimer = jest.fn()
 
 beforeAll(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
@@ -83,7 +82,6 @@ function SessionExerciseWithAddSet({ category, previousExercise }) {
     onToggleSetComplete: toggleComplete,
     onAddSet: addSet,
     onRemoveSet: removeSet,
-    onStartRestTimer: startRestTimer,
   })
 }
 

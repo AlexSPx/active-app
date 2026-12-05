@@ -27,6 +27,7 @@ export interface WorkoutSet {
 }
 
 export interface WorkoutExercise extends Exercise {
+  supersetWithNext?: boolean
   sets: WorkoutSet[]
   notes?: string
   coachPrescription?: CoachPrescription

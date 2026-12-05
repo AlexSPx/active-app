@@ -14,6 +14,7 @@ export interface Set {
 }
 
 export interface Exercise extends ApiExercise {
+  supersetWithNext?: boolean
   sessionId: string
   coachPrescription?: CoachPrescription
   sets: Set[]

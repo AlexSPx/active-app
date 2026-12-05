@@ -121,6 +121,7 @@ export type CoachPrescription = {
 }
 
 export interface ApiWorkoutExercise {
+  supersetWithNext?: boolean
   exerciseId: string
   exerciseTitle: string
   notes?: string | null
@@ -153,6 +154,7 @@ export interface ApiWorkout {
 
 // Workout Creation Request Types
 export interface TemplateExercise {
+  supersetWithNext?: boolean
   exerciseId: string
   // Strength training fields
   reps?: number[]
@@ -183,6 +185,7 @@ export interface UpdateWorkoutRequest {
 
 // Workout Record Types (Completed Workouts)
 export interface ExerciseRecord {
+  supersetWithNext?: boolean
   exerciseId: string
   reps: number[]
   weight: number[] // in kg
@@ -199,6 +202,7 @@ export interface WorkoutRecordRequest {
 }
 
 export interface WorkoutRecordExercise {
+  supersetWithNext?: boolean
   exerciseId?: string
   exerciseName: string
   reps: number[]

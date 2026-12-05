@@ -21,6 +21,7 @@ import {
   History as HistoryIcon,
   Home as HomeIcon,
   Library as LibraryIcon,
+  Link2 as Link2Icon,
   Lock as LockIcon,
   LogOut as LogOutIcon,
   MoreHorizontal as MoreHorizontalIcon,
@@ -74,6 +75,7 @@ export const Globe2 = cadenceIcon(Globe2Icon)
 export const History = cadenceIcon(HistoryIcon)
 export const Home = cadenceIcon(HomeIcon)
 export const Library = cadenceIcon(LibraryIcon)
+export const Link2 = cadenceIcon(Link2Icon)
 export const Lock = cadenceIcon(LockIcon)
 export const LogOut = cadenceIcon(LogOutIcon)
 export const MoreHorizontal = cadenceIcon(MoreHorizontalIcon)

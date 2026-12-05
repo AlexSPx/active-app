@@ -1,3 +1,4 @@
+import { removeWorkoutExercise, workoutExerciseGroups } from './workoutSupersets'
 import type { Exercise, WorkoutSet, WorkoutExercise } from '../types/workout'
 import type {
   WorkoutExercise as CreateWorkoutExercise,
@@ -17,10 +18,27 @@ export function summarizeWorkoutExercises(exercises: ApiWorkoutExercise[], restS
       cardioSeconds += exercise.durationSeconds?.reduce((sum, seconds) => sum + seconds, 0) ?? 0
     } else strengthSets += exercise.reps?.length ?? 0
   }
+  const restPeriods = workoutExerciseGroups(exercises).reduce((total, [exercise, partner]) => {
+    if (!partner) {
+      return (
+        total +
+        (exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
+          ? 0
+          : (exercise.reps?.length ?? 0))
+      )
+    }
+    const setCount = (item: ApiWorkoutExercise) =>
+      item.category === 'CARDIO' || item.coachPrescription?.sets[0]?.kind === 'timed'
+        ? (item.durationSeconds?.length ?? 0)
+        : (item.reps?.length ?? 0)
+    return total + Math.max(setCount(exercise), setCount(partner))
+  }, 0)
   return {
     strengthSets,
     intervals,
-    estimatedMinutes: Math.ceil((strengthSets * (90 + restSeconds) + cardioSeconds) / 60),
+    estimatedMinutes: Math.ceil(
+      (strengthSets * 90 + restPeriods * restSeconds + cardioSeconds) / 60
+    ),
   }
 }
 
@@ -98,6 +116,7 @@ export const convertToTemplateExercise = (exercise: CreateWorkoutExercise): Temp
       .filter((v): v is number => v != null)
     return {
       exerciseId: exercise.id,
+      ...(exercise.supersetWithNext ? { supersetWithNext: true } : {}),
       durationSeconds: durations,
       ...exercise.additionalTemplateSets,
       notes: exercise.notes,
@@ -105,6 +124,7 @@ export const convertToTemplateExercise = (exercise: CreateWorkoutExercise): Temp
   }
   return {
     exerciseId: exercise.id,
+    ...(exercise.supersetWithNext ? { supersetWithNext: true } : {}),
     reps: exercise.sets.map((set) => set.reps).filter((v): v is number => v != null),
     weight: exercise.sets.map((set) => set.weight).filter((v): v is number => v != null),
     ...exercise.additionalTemplateSets,
@@ -164,6 +184,7 @@ export const apiWorkoutToEditableExercises = (workout: ApiWorkout): CreateWorkou
       id: ex.exerciseId,
       name: ex.exerciseTitle?.trim() || ex.exerciseId.replace(/_/g, ' '),
       notes: ex.notes ?? undefined,
+      supersetWithNext: ex.supersetWithNext || undefined,
       additionalTemplateSets: isTimed
         ? (ex.reps?.length ?? 0) > 0
           ? { reps: ex.reps, weight: ex.weight }
@@ -255,12 +276,18 @@ export const toggleExerciseSelection = (
   original: WorkoutExercise[]
 ): WorkoutExercise[] => {
   if (pending.some((item) => item.id === exercise.id)) {
-    return pending.filter((item) => item.id !== exercise.id)
+    return removeWorkoutExercise(pending, exercise.id)
   }
   const existing = original.find((item) => item.id === exercise.id)
+  if (existing) {
+    return [
+      ...pending,
+      existing.supersetWithNext ? { ...existing, supersetWithNext: undefined } : existing,
+    ]
+  }
   return [
     ...pending,
-    existing ?? {
+    {
       ...exercise,
       sets: [
         exercise.category === 'CARDIO'

@@ -8,6 +8,7 @@ import { validateWorkoutData } from '../../../utils/workoutUtils'
 import type { WorkoutExercise, WorkoutSet } from '../../../types/workout'
 import { BackHeaderButton } from '../../../navigation/BackHeaderButton'
 import { moveWorkoutExercise } from '../workoutDraftUtils'
+import { removeWorkoutExercise, workoutExerciseGroups } from '../../../utils/workoutSupersets'
 
 interface Props {
   editing?: boolean
@@ -73,6 +74,7 @@ export function WorkoutDraftEditor({
   })
 
   const validation = validateWorkoutData(name, exercises, notes)
+  const groups = workoutExerciseGroups(exercises)
   const canSave = !validation && !saving
   const addExercises = () =>
     router.push({
@@ -176,23 +178,70 @@ export function WorkoutDraftEditor({
                   </UiText>
                 </View>
               ) : (
-                exercises.map((exercise, index) => (
-                  <ExerciseEditor
-                    key={exercise.id}
-                    exercise={exercise}
-                    onUpdateSets={updateExerciseSets}
-                    onAddSet={addSetToExercise}
-                    onRemoveSet={removeSetFromExercise}
-                    onMove={(direction) =>
-                      setExercises(moveWorkoutExercise(exercises, index, direction))
-                    }
-                    canMoveUp={index > 0}
-                    canMoveDown={index < exercises.length - 1}
-                    onRemove={() =>
-                      setExercises(exercises.filter((item) => item.id !== exercise.id))
-                    }
-                  />
-                ))
+                groups.map((group, groupIndex) => {
+                  const [first, partner] = group
+                  const nextGroup = groups[groupIndex + 1]
+                  const nextExercise = nextGroup?.length === 1 ? nextGroup[0] : undefined
+                  const toggleSuperset = () =>
+                    setExercises(
+                      exercises.map((exercise) =>
+                        exercise === first
+                          ? { ...exercise, supersetWithNext: partner ? undefined : true }
+                          : exercise
+                      )
+                    )
+                  return (
+                    <View
+                      key={first.id}
+                      className={
+                        partner ? 'gap-field border-l-2 border-accent pl-field' : 'gap-field'
+                      }
+                    >
+                      {partner && (
+                        <View className="gap-compact">
+                          <UiText textRole="bodyEmphasis" accessibilityRole="header">
+                            Superset
+                          </UiText>
+                          <UiText textRole="caption">
+                            Alternate sets, then rest after each round.
+                          </UiText>
+                        </View>
+                      )}
+                      {group.map((exercise) => (
+                        <ExerciseEditor
+                          key={exercise.id}
+                          exercise={exercise}
+                          onUpdateSets={updateExerciseSets}
+                          onAddSet={addSetToExercise}
+                          onRemoveSet={removeSetFromExercise}
+                          onMove={(direction) =>
+                            setExercises(moveWorkoutExercise(exercises, groupIndex, direction))
+                          }
+                          canMoveUp={groupIndex > 0}
+                          canMoveDown={groupIndex < groups.length - 1}
+                          supersetAction={
+                            partner
+                              ? {
+                                  kind: 'unpair',
+                                  partnerName: exercise === first ? partner.name : first.name,
+                                  onPress: toggleSuperset,
+                                }
+                              : nextExercise
+                                ? {
+                                    kind: 'pair',
+                                    partnerName: nextExercise.name,
+                                    onPress: toggleSuperset,
+                                  }
+                                : undefined
+                          }
+                          onRemove={() =>
+                            setExercises(removeWorkoutExercise(exercises, exercise.id))
+                          }
+                        />
+                      ))}
+                    </View>
+                  )
+                })
               )}
               <Button
                 variant="ghost"

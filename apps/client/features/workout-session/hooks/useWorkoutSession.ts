@@ -11,7 +11,7 @@ import {
 import { queryClient } from '../../../lib/queryClient'
 import { useProfileQueryKeys } from '../../../lib/hooks/useProfileQueryKeys'
 
-import { hasSetValues } from '../utils'
+import { hasSetValues, shouldStartRestAfterSet } from '../utils'
 import { haptics } from '../../../utils/haptics'
 
 export interface UseWorkoutSessionOptions {
@@ -36,7 +36,6 @@ export interface WorkoutSessionActions {
   toggleSetComplete: (exerciseId: string, setId: string) => void
   addSet: (exerciseId: string) => void
   removeSet: (exerciseId: string, setIndex: number) => void
-  startRestTimer: (setId: string) => void
   extendRestTimer: () => void
   skipRestTimer: () => void
   finishWorkout: (notes?: string) => Promise<LocalWorkoutRecordingResult | void>
@@ -58,7 +57,6 @@ export function useWorkoutSession(
   // Active rest timer references a completed set ID while counting down, otherwise null
   const [activeTimer, setActiveTimer] = useState<string | null>(null)
   // Rest timer configuration from settings
-  const restTimerEnabled = useSettingsStore((s) => s.restTimerEnabled)
   const defaultRestSeconds = useSettingsStore((s) => s.restTimerDefaultSeconds)
   const ownerKeys = useProfileQueryKeys()
   const [restTime, setRestTime] = useState<number>(defaultRestSeconds)
@@ -126,43 +124,6 @@ export function useWorkoutSession(
       )
     },
     [runningWorkout, setExercises, updateExerciseSet]
-  )
-
-  const toggleSetComplete = useCallback(
-    (exerciseId: string, setId: string) => {
-      // Update in the store if running workout exists
-      if (runningWorkout) {
-        completeSet(exerciseId, setId)
-      } else {
-        const exercise = exercises.find((exercise) => exercise.sessionId === exerciseId)
-        const targetSet = exercise?.sets.find((set) => set.id === setId)
-        if (!exercise || !targetSet) return
-        if (
-          !targetSet.completed &&
-          !hasSetValues(
-            exercise.category,
-            targetSet,
-            exercise.coachPrescription?.sets[0]?.kind === 'timed'
-          )
-        ) {
-          haptics.error()
-          return
-        }
-        setExercises((prev) =>
-          prev.map((exercise) =>
-            exercise.sessionId === exerciseId
-              ? {
-                  ...exercise,
-                  sets: exercise.sets.map((set) =>
-                    set.id === setId ? { ...set, completed: !set.completed } : set
-                  ),
-                }
-              : exercise
-          )
-        )
-      }
-    },
-    [completeSet, exercises, runningWorkout, setExercises]
   )
 
   const addSet = useCallback(
@@ -246,13 +207,13 @@ export function useWorkoutSession(
 
   const startRestTimer = useCallback(
     (setId: string) => {
+      const { restTimerEnabled, restTimerDefaultSeconds: total } = useSettingsStore.getState()
       if (!restTimerEnabled) return
       // If already running, restart
       clearRestTimer()
       setActiveTimer(setId)
       // sync total with latest default from settings on start
-      setRestTime(defaultRestSeconds)
-      const total = defaultRestSeconds
+      setRestTime(total)
       const deadline = Date.now() + total * 1000
       restDeadlineRef.current = deadline
       // Set initial remaining
@@ -272,7 +233,64 @@ export function useWorkoutSession(
         }
       }, 500)
     },
-    [clearRestTimer, finishRestTimer, restTimerEnabled, defaultRestSeconds]
+    [clearRestTimer, finishRestTimer]
+  )
+
+  const toggleSetComplete = useCallback(
+    (exerciseId: string, setId: string) => {
+      // Update in the store if running workout exists
+      if (runningWorkout) {
+        const current = useRunningWorkoutStore.getState().runningWorkout
+        const currentExercises =
+          current?.exercises.map((exercise) => ({
+            ...exercise,
+            sets: exercise.sessionSets,
+          })) ?? []
+        const exercise = currentExercises.find((item) => item.sessionId === exerciseId)
+        const target = exercise?.sets.find((set) => set.id === setId)
+        completeSet(exerciseId, setId)
+        if (
+          exercise &&
+          target &&
+          hasSetValues(
+            exercise.category,
+            target,
+            exercise.coachPrescription?.sets[0]?.kind === 'timed'
+          ) &&
+          shouldStartRestAfterSet(currentExercises, setId)
+        ) {
+          startRestTimer(setId)
+        }
+      } else {
+        const exercise = exercises.find((exercise) => exercise.sessionId === exerciseId)
+        const targetSet = exercise?.sets.find((set) => set.id === setId)
+        if (!exercise || !targetSet) return
+        if (
+          !targetSet.completed &&
+          !hasSetValues(
+            exercise.category,
+            targetSet,
+            exercise.coachPrescription?.sets[0]?.kind === 'timed'
+          )
+        ) {
+          haptics.error()
+          return
+        }
+        setExercises((prev) =>
+          prev.map((exercise) =>
+            exercise.sessionId === exerciseId
+              ? {
+                  ...exercise,
+                  sets: exercise.sets.map((set) =>
+                    set.id === setId ? { ...set, completed: !set.completed } : set
+                  ),
+                }
+              : exercise
+          )
+        )
+      }
+    },
+    [completeSet, exercises, runningWorkout, startRestTimer]
   )
 
   const extendRestTimer = useCallback(() => {
@@ -337,7 +355,6 @@ export function useWorkoutSession(
     toggleSetComplete,
     addSet,
     removeSet,
-    startRestTimer,
     finishWorkout,
     cancelWorkout,
     // Rest timer controls (potentially used by UI layer)

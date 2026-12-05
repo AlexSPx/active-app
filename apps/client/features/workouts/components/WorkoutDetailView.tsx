@@ -8,6 +8,7 @@ import { StartWorkoutButton } from '../../../components/ui/StartWorkoutButton'
 import { ChevronDown, ChevronRight } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { MuscleHeatMap } from './MuscleHeatMap'
+import { workoutExerciseGroups } from '../../../utils/workoutSupersets'
 import { formatSeconds } from '../../../utils/workoutUtils'
 import type { useWorkoutDetail } from '../hooks/useWorkoutDetail'
 
@@ -142,6 +143,13 @@ export function WorkoutDetailView({
 }: ReturnType<typeof useWorkoutDetail>) {
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
+  const groups = workoutExerciseGroups(
+    exercises.map((exercise, index) => ({
+      exercise,
+      index,
+      supersetWithNext: exercise.supersetWithNext,
+    }))
+  )
   return (
     <View className="flex-1 bg-background">
       {loading && !workout ? (
@@ -204,12 +212,20 @@ export function WorkoutDetailView({
                     In workout order
                   </UiText>
                 </View>
-                {exercises.map((exercise, index) => (
-                  <WorkoutExerciseRow
-                    key={`${exercise.exerciseId}-${index}`}
-                    exercise={exercise}
-                    index={index}
-                  />
+                {groups.map((group) => (
+                  <View
+                    key={group[0].index}
+                    className={group.length === 2 ? 'border-l-2 border-accent pl-field' : ''}
+                  >
+                    {group.length === 2 && (
+                      <UiText textRole="bodyEmphasis" accessibilityRole="header">
+                        Superset
+                      </UiText>
+                    )}
+                    {group.map(({ exercise, index }) => (
+                      <WorkoutExerciseRow key={index} exercise={exercise} index={index} />
+                    ))}
+                  </View>
                 ))}
                 {!exercises.length && (
                   <UiText textRole="bodyMuted">

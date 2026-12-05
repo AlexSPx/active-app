@@ -484,6 +484,7 @@ export interface components {
                 exercises: {
                     exerciseId: string;
                     exerciseTitle: string;
+                    supersetWithNext?: boolean;
                     notes: string | null;
                     reps: number[];
                     weight: number[];
@@ -505,6 +506,7 @@ export interface components {
             template: {
                 exercises: {
                     exerciseId: string;
+                    supersetWithNext?: boolean;
                     /** @default [] */
                     reps: number[];
                     /** @default [] */
@@ -532,6 +534,7 @@ export interface components {
                 exercises: {
                     exerciseId: string;
                     exerciseTitle: string;
+                    supersetWithNext?: boolean;
                     notes: string | null;
                     reps: number[];
                     weight: number[];
@@ -553,6 +556,7 @@ export interface components {
             template?: {
                 exercises: {
                     exerciseId: string;
+                    supersetWithNext?: boolean;
                     /** @default [] */
                     reps: number[];
                     /** @default [] */
@@ -582,6 +586,7 @@ export interface components {
                 exercises: {
                     exerciseId: string;
                     exerciseTitle: string;
+                    supersetWithNext?: boolean;
                     notes: string | null;
                     reps: number[];
                     weight: number[];

@@ -118,6 +118,7 @@ export const muscleGroupSchema = z.string()
 export const workoutExerciseSchema = z.object({
   exerciseId: z.string(),
   exerciseTitle: z.string(),
+  supersetWithNext: z.boolean().optional(),
   notes: z.string().nullable().optional(),
   reps: z
     .array(z.number())
@@ -168,6 +169,7 @@ export const workoutsArraySchema = z.array(workoutSchema)
 // ==========================================
 
 export const workoutRecordExerciseSchema = z.object({
+  supersetWithNext: z.boolean().optional(),
   exerciseId: z.string().optional(),
   exerciseName: z.string(),
   reps: z.array(z.number()),

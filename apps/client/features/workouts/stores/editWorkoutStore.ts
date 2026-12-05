@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import type { WorkoutExercise } from '../../../types/workout'
 
+import { removeWorkoutExercise } from '../../../utils/workoutSupersets'
+
 type EditWorkoutState = {
   selectedExercises: WorkoutExercise[]
   setExercises: (exercises: WorkoutExercise[]) => void
@@ -25,7 +27,7 @@ export const useEditWorkoutStore = create<EditWorkoutState>((set) => ({
     })),
   removeExercise: (id) =>
     set((state) => ({
-      selectedExercises: state.selectedExercises.filter((e) => e.id !== id),
+      selectedExercises: removeWorkoutExercise(state.selectedExercises, id),
     })),
   clearExercises: () => set({ selectedExercises: [] }),
   updateExerciseSets: (exerciseId, sets) =>
