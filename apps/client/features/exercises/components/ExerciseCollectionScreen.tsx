@@ -14,13 +14,7 @@ import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { useTabContentInset } from '../../../navigation/TabContentInset'
 import type { ApiExercise } from '../../../types/api'
-import {
-  collection,
-  equipmentOptions,
-  exerciseLabel,
-  filterCollection,
-  muscleGroups,
-} from '../collection'
+import { equipmentOptions, exerciseLabel, filterCollection, muscleGroups } from '../collection'
 import { ExerciseDemo, preloadExerciseDemo } from './ExerciseDemo'
 import { MuscleAtlas } from './MuscleAtlas'
 
@@ -66,20 +60,6 @@ export function ExerciseCollectionScreen() {
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomInset }}
         ListHeaderComponent={
           <View className="gap-field pb-compact pt-field">
-            <View className="flex-row items-center gap-field rounded-card bg-surface p-card">
-              <View className="min-w-0 flex-1 gap-field">
-                <UiText textRole="compactScreenTitle" accessibilityRole="header">
-                  Explore by muscle.
-                </UiText>
-                <UiText textRole="bodyMuted">
-                  {muscles.muscles.length
-                    ? `${muscles.label} movements`
-                    : `Browse ${collection.length} exercises.`}
-                </UiText>
-              </View>
-              <MuscleAtlas muscles={muscles.muscles} />
-            </View>
-
             <View className="justify-center">
               <TextField
                 value={search}
@@ -162,15 +142,18 @@ export function ExerciseCollectionScreen() {
             </View>
           </View>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <Pressable
             ref={(node) => {
               if (node) rowRefs.current.set(item.id, node)
               else rowRefs.current.delete(item.id)
             }}
             accessibilityRole="button"
-            className="min-h-touch border-b border-divider px-card py-card active:bg-surface focus:border-2 focus:border-accent"
-            accessibilityLabel={`View ${item.name}`}
+            className={`mb-0.5 min-h-16 justify-center border border-transparent bg-surface px-card py-field active:bg-raised focus:border-accent ${index === 0 ? 'rounded-t-3xl' : 'rounded-t-sm'} ${index === results.length - 1 ? 'rounded-b-3xl' : 'rounded-b-sm'}`}
+            accessibilityLabel={[
+              `View ${item.name}`,
+              ...new Set([...item.primaryMuscles, ...item.secondaryMuscles]),
+            ].join(', ')}
             onPress={() => {
               exerciseRef.current = rowRefs.current.get(item.id) ?? null
               Keyboard.dismiss()
@@ -179,15 +162,17 @@ export function ExerciseCollectionScreen() {
             }}
           >
             <View className="w-full flex-row items-center gap-field">
-              <View className="min-w-0 flex-1 gap-compact">
-                <UiText textRole="bodyEmphasis">{item.name}</UiText>
+              <View className="min-w-0 flex-1 gap-0.5">
+                <UiText textRole="cardTitle">{item.name}</UiText>
                 <UiText textRole="caption">
                   {item.primaryMuscles.map(exerciseLabel).join(', ') ||
                     exerciseLabel(item.category)}
                   {item.equipment ? ` / ${exerciseLabel(item.equipment)}` : ''}
                 </UiText>
               </View>
-              <ChevronRight size={18} color={colors.muted} aria-hidden />
+              <View className="h-8 w-8 items-center justify-center rounded-full bg-secondary-container">
+                <ChevronRight size={18} color={colors.onSecondaryContainer} aria-hidden />
+              </View>
             </View>
           </Pressable>
         )}
