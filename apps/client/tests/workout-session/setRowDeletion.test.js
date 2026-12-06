@@ -61,7 +61,14 @@ beforeEach(() => {
   jest.clearAllMocks()
 })
 
-function SessionExerciseWithAddSet({ category, previousExercise }) {
+function SessionExerciseWithAddSet({
+  category,
+  equipment,
+  exerciseName,
+  previousExercise,
+  stagedSet,
+  onPlateKeyboardAction,
+}) {
   const [sets, setSets] = React.useState([
     {
       id: 'set-1',
@@ -69,6 +76,7 @@ function SessionExerciseWithAddSet({ category, previousExercise }) {
       weight: category === 'CARDIO' ? null : 50,
       durationSeconds: category === 'CARDIO' ? 600 : undefined,
       completed: false,
+      stagedSet,
     },
   ])
   const addSet = React.useCallback(
@@ -84,8 +92,9 @@ function SessionExerciseWithAddSet({ category, previousExercise }) {
     exercise: {
       id: 'exercise-1',
       sessionId: 'session-exercise-1',
-      name: category === 'CARDIO' ? 'Run' : 'Squat',
+      name: exerciseName ?? (category === 'CARDIO' ? 'Run' : 'Squat'),
       category,
+      equipment,
       primaryMuscles: [],
       secondaryMuscles: [],
       sets,
@@ -100,6 +109,7 @@ function SessionExerciseWithAddSet({ category, previousExercise }) {
     onAddSet: addSet,
     onRemoveSet: removeSet,
     onStartRestTimer: startRestTimer,
+    onPlateKeyboardAction,
   })
 }
 
@@ -252,4 +262,76 @@ test('a drop set shows editable rows below its parent set', async () => {
   ).toEqual([50, 8])
 
   await act(async () => renderer.unmount())
+})
+
+test('the barbell calculator applies a target or plate total to the selected effort', async () => {
+  const { Button, TextField } = require('../../components/ui/Controls')
+  const AsyncStorage = require('@react-native-async-storage/async-storage')
+  await AsyncStorage.removeItem('plate-calculator:bar:exercise-1')
+  const onPlateKeyboardAction = jest.fn()
+  let renderer
+  await act(async () => {
+    renderer = create(
+      React.createElement(SessionExerciseWithAddSet, {
+        category: 'STRENGTH',
+        equipment: 'OTHER',
+        exerciseName: 'Barbell Bench Press - Medium Grip',
+        onPlateKeyboardAction,
+        stagedSet: { technique: 'drop-set', efforts: [{ weight: 40, reps: 6 }] },
+      })
+    )
+  })
+  const press = async (control) => {
+    await act(async () => control.props.onPress())
+  }
+  const labeled = (label) => renderer.root.findByProps({ accessibilityLabel: label })
+  const button = (label) =>
+    renderer.root.findAllByType(Button).find(({ props }) => props.children === label)
+  const labeledButton = (label) =>
+    renderer.root.findAllByType(Button).find(({ props }) => props.accessibilityLabel === label)
+  const diagram = (label) =>
+    renderer.root.findAllByProps({ accessibilityRole: 'image', accessibilityLabel: label })
+  const openFor = async (fieldLabel) => {
+    const field = labeled(fieldLabel)
+    await act(async () => field.props.onFocus())
+    const [openFromKeyboard] = onPlateKeyboardAction.mock.lastCall
+    await act(async () => field.props.onBlur())
+    expect(onPlateKeyboardAction).toHaveBeenLastCalledWith(null)
+    await act(async () => openFromKeyboard())
+  }
+  try {
+    await openFor('Working set 1 weight in kilograms')
+    await act(async () => renderer.root.findByType(TextField).props.onChangeText('82.6'))
+    expect(button('Use 82.5 kg')).toBeDefined()
+    expect(button('85 kg')).toBeDefined()
+    await press(button('85 kg'))
+    expect(button('Use 85 kg')).toBeDefined()
+    await press(button('82.5 kg'))
+    expect(
+      diagram('20 kg bar with 25 + 5 + 1.25 kg of plates on each side, from the center out').length
+    ).toBeGreaterThan(0)
+    await press(labeledButton('1.25 kg plates available'))
+    expect(button('Use 82.5 kg')).toBeUndefined()
+    expect(button('80 kg')).toBeDefined()
+    await press(labeledButton('1.25 kg plates available'))
+    await press(button('Use 82.5 kg'))
+    expect(updateSet).toHaveBeenLastCalledWith('session-exercise-1', 'set-1', { weight: 82.5 })
+
+    await openFor('Working set 1, drop 1 weight in kilograms')
+    await press(labeledButton('15 kg bar'))
+    await press(labeledButton('From plates'))
+    expect(diagram('15 kg bar with no plates').length).toBeGreaterThan(0)
+    await press(labeledButton('Add 20 kg per side'))
+    expect(
+      diagram('15 kg bar with 20 kg of plates on each side, from the center out').length
+    ).toBeGreaterThan(0)
+    await press(button('Use 55 kg'))
+    expect(updateSet).toHaveBeenLastCalledWith('session-exercise-1', 'set-1', {
+      stagedSet: { technique: 'drop-set', efforts: [{ weight: 55, reps: 6 }] },
+    })
+    await openFor('Working set 1 weight in kilograms')
+    expect(labeledButton('15 kg bar').props.accessibilityState.selected).toBe(true)
+  } finally {
+    await act(async () => renderer.unmount())
+  }
 })

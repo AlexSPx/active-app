@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -9,7 +10,8 @@ import {
 import { Stack } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { FlashList } from '@shopify/flash-list'
-import { ChevronLeft } from '../../components/ui/icons'
+import { Button, UiText } from '../../components/ui/Controls'
+import { ChevronLeft, Weight } from '../../components/ui/icons'
 import { useCadenceColors } from '../../components/ui/useCadenceColors'
 
 import {
@@ -38,6 +40,26 @@ export default function WorkoutSessionScreen() {
   const headerHeight = useHeaderHeight()
   const { accent } = useCadenceColors()
   const [footerHeight, setFooterHeight] = useState(0)
+  const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible())
+  const [plateKeyboardAction, setPlateKeyboardAction] = useState<(() => void) | null>(null)
+  const onPlateKeyboardAction = useCallback((open: (() => void) | null) => {
+    setPlateKeyboardAction(() => open)
+  }, [])
+
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      () => setKeyboardVisible(true)
+    )
+    const hide = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => setKeyboardVisible(false)
+    )
+    return () => {
+      show.remove()
+      hide.remove()
+    }
+  }, [])
   const startTime = useRunningWorkoutStore((state) => state.runningWorkout?.startTime ?? null)
   const {
     // State
@@ -97,12 +119,14 @@ export default function WorkoutSessionScreen() {
         onAddSet={addSet}
         onRemoveSet={removeSet}
         onStartRestTimer={startRestTimer}
+        onPlateKeyboardAction={onPlateKeyboardAction}
       />
     ),
     [
       addSet,
       nextExerciseId,
       nextSetId,
+      onPlateKeyboardAction,
       previousSets,
       removeSet,
       startRestTimer,
@@ -176,11 +200,27 @@ export default function WorkoutSessionScreen() {
           className="bg-transparent"
           onLayout={(event: LayoutChangeEvent) => setFooterHeight(event.nativeEvent.layout.height)}
         >
-          <WorkoutActions
-            onFinishWorkout={finishWorkoutWithFeedback}
-            onCancelWorkout={cancelWorkout}
-            onGoBack={goBack}
-          />
+          {keyboardVisible && plateKeyboardAction ? (
+            <View className="flex-row justify-end border-t border-divider py-compact">
+              <Button
+                variant="secondary"
+                density="compact"
+                accessibilityLabel="Open plate calculator"
+                onPress={plateKeyboardAction}
+              >
+                <View className="flex-row items-center gap-compact">
+                  <Weight size={16} aria-hidden />
+                  <UiText textRole="captionOnSecondary">Plates</UiText>
+                </View>
+              </Button>
+            </View>
+          ) : (
+            <WorkoutActions
+              onFinishWorkout={finishWorkoutWithFeedback}
+              onCancelWorkout={cancelWorkout}
+              onGoBack={goBack}
+            />
+          )}
         </View>
         <RestTimerOverlay
           active={!!activeTimer}
