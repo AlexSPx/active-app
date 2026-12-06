@@ -1,3 +1,4 @@
+import { measureBoneBounds } from './bone-bounds.mjs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -64,7 +65,7 @@ let renderFrame;
 function render() {
   renderFrame ??= requestAnimationFrame(() => {
     renderFrame = undefined;
-    renderer.render(scene, camera);
+    if (mode !== 'app' || status.hidden) renderer.render(scene, camera);
   });
 }
 
@@ -266,35 +267,22 @@ const asset = embeddedBytes
   : await loader.loadAsync(new URL('./anatomy.glb', import.meta.url).href);
 embeddedBytes = undefined;
 scene.add(asset.scene);
-const boneBounds = new Map();
-const point = new THREE.Vector3();
-const skinIndices = new THREE.Vector4();
-const skinWeights = new THREE.Vector4();
+const storedBoneBounds = mode === 'app' && byId('exercise-bone-bounds');
+const boneBounds = storedBoneBounds
+  ? new Map(JSON.parse(storedBoneBounds.textContent).map(([name, min, max]) => [
+    asset.scene.getObjectByName(name),
+    new THREE.Box3(new THREE.Vector3().fromArray(min), new THREE.Vector3().fromArray(max)),
+  ]))
+  : measureBoneBounds(asset.scene);
 asset.scene.traverse((object) => {
   if (!object.isSkinnedMesh) return;
   object.frustumCulled = false;
   materials.set(object.material.name, { material: object.material, gray: object.material.color.clone() });
-  if (object.material.name === 'Other anatomy' || object.material.name === 'Upper back') localizeNeckHighlight(object);
-  const { position, skinIndex, skinWeight } = object.geometry.attributes;
-  const { bones, boneInverses } = object.skeleton;
-  const bindToBone = boneInverses.map((inverse) => inverse.clone().multiply(object.bindMatrix));
-  const boxes = bones.map((bone) => {
-    if (!boneBounds.has(bone)) boneBounds.set(bone, new THREE.Box3());
-    return boneBounds.get(bone);
-  });
-  for (let vertex = 0; vertex < position.count; vertex++) {
-    skinIndices.fromBufferAttribute(skinIndex, vertex);
-    skinWeights.fromBufferAttribute(skinWeight, vertex);
-    for (let i = 0; i < 4; i++) {
-      if (skinWeights.getComponent(i) === 0) continue;
-      const joint = skinIndices.getComponent(i);
-      boxes[joint].expandByPoint(point.fromBufferAttribute(position, vertex).applyMatrix4(bindToBone[joint]));
-    }
+  if ((mode !== 'app' || initialExercise === neckExerciseId)
+    && (object.material.name === 'Other anatomy' || object.material.name === 'Upper back')) {
+    localizeNeckHighlight(object);
   }
 });
-for (const [bone, box] of boneBounds) {
-  if (box.isEmpty()) boneBounds.delete(bone);
-}
 for (const name of [...materials.keys()].sort()) {
   if (name !== 'Skeleton' && name !== 'Other anatomy') picker.add(new Option(name, name));
 }
