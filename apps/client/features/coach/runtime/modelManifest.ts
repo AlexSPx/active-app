@@ -31,7 +31,7 @@ export const coachModels: readonly CoachModelManifest[] = [
   {
     id: 'qwen3-5-2b-workouts-q8-0',
     revision: 'full-20261105T212035Z',
-    url: 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBq12FDIR40QWNPUuw9mgiyoFLRqIOMbSTHGxCz',
+    url: 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBqSBF4JCeUd6Y8bJR9jLz5t2afWrgI4mQwMOkK',
     byteSize: 2076674848,
     sha256: '7b3bd3549302569acdb7fde1c87e60dd620dce63d55132125b84bb7e5bfa12da',
     quantization: 'Q8_0',
