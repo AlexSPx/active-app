@@ -1,5 +1,6 @@
-import { memo } from 'react'
-import { View, Alert } from 'react-native'
+import { memo, useState } from 'react'
+import { View, Alert, Keyboard } from 'react-native'
+import { PlateCalculator } from './PlateCalculator'
 import { SetCompletionButton } from './SetCompletionButton'
 import { Button, StrengthTargetInput, SwipeToDeleteRow, UiText } from '../../../components/ui'
 import type { Set, DropEffort } from '../../../types/workout-session'
@@ -9,6 +10,8 @@ type PreviousStrengthSet = { weight: number; reps: number }
 
 interface WorkoutSessionSetRowProps {
   set: Set
+  barbellExerciseId?: string
+  onPlateKeyboardAction?: (open: (() => void) | null) => void
   previous?: PreviousStrengthSet
   onCopyPrevious: (values: PreviousStrengthSet) => void
   workingSetNumber: number | null
@@ -26,6 +29,8 @@ interface WorkoutSessionSetRowProps {
 export const WorkoutSessionSetRow = memo(
   function WorkoutSessionSetRow({
     set,
+    barbellExerciseId,
+    onPlateKeyboardAction,
     previous,
     onCopyPrevious,
     workingSetNumber,
@@ -39,6 +44,9 @@ export const WorkoutSessionSetRow = memo(
     onToggleComplete,
     onDelete,
   }: WorkoutSessionSetRowProps) {
+    const [calculator, setCalculator] = useState<{ setId: string; effortIndex: number } | null>(
+      null
+    )
     const warmup = workingSetNumber === null
     const setName = warmup ? 'Warm-up set' : `Working set ${workingSetNumber}`
     const stagedSet = set.stagedSet?.technique === 'drop-set' ? set.stagedSet : undefined
@@ -49,7 +57,7 @@ export const WorkoutSessionSetRow = memo(
       : set.completed
         ? 'bg-surface'
         : 'bg-background'
-    const rowClassName = `min-h-action w-full min-w-0 flex-row items-center gap-compact rounded-control ${rowBackground}`
+    const rowClassName = `min-h-action w-full min-w-0 flex-row gap-compact rounded-control items-center ${rowBackground}`
 
     function updateEffort(effortIndex: number, values: Partial<DropEffort>) {
       if (!stagedSet) return
@@ -60,6 +68,36 @@ export const WorkoutSessionSetRow = memo(
         ),
       })
     }
+
+    function renderWeight(
+      effortIndex: number,
+      weight: number | null,
+      label: string,
+      onChange: (value: number | null) => void
+    ) {
+      const openCalculator = () => {
+        Keyboard.dismiss()
+        setCalculator({ setId: set.id, effortIndex })
+      }
+      return (
+        <StrengthTargetInput
+          mode="session"
+          field="weight"
+          index={index}
+          accessibilityLabel={`${label} in kilograms`}
+          value={weight}
+          completed={set.completed}
+          isNext={highlightRow}
+          onChange={onChange}
+          onFocus={barbellExerciseId ? () => onPlateKeyboardAction?.(openCalculator) : undefined}
+          onBlur={barbellExerciseId ? () => onPlateKeyboardAction?.(null) : undefined}
+        />
+      )
+    }
+
+    const activeEffort = calculator?.setId === set.id ? calculator.effortIndex : undefined
+    const activeDrop =
+      activeEffort != null && activeEffort >= 0 ? stagedSet?.efforts[activeEffort] : undefined
 
     return (
       <View className={isDropSet ? 'mb-field gap-compact' : undefined}>
@@ -137,19 +175,15 @@ export const WorkoutSessionSetRow = memo(
                 </UiText>
               </Button>
             ) : (
-              <UiText textRole="caption" className="w-[72px] text-center">
-                {previous ? `${previous.weight} × ${previous.reps}` : '—'}
-              </UiText>
+              <View className="min-h-action w-[72px] justify-center">
+                <UiText textRole="caption" className="text-center">
+                  {previous ? `${previous.weight} × ${previous.reps}` : '—'}
+                </UiText>
+              </View>
             )}
-            <StrengthTargetInput
-              mode="session"
-              field="weight"
-              index={index}
-              value={set.weight}
-              completed={set.completed}
-              isNext={highlightRow}
-              onChange={(value) => onUpdateSet('weight', value)}
-            />
+            {renderWeight(-1, set.weight, `${setName} weight`, (value) =>
+              onUpdateSet('weight', value)
+            )}
             <StrengthTargetInput
               mode="session"
               field="reps"
@@ -190,30 +224,27 @@ export const WorkoutSessionSetRow = memo(
               return (
                 <SwipeToDeleteRow key={effortIndex} onDelete={removeDrop}>
                   <View className={rowClassName}>
-                    <UiText
-                      textRole="captionEmphasis"
-                      className="w-[72px] text-center"
-                      accessibilityHint="Swipe left or use the Delete action to remove this drop."
-                      accessibilityActions={[{ name: 'delete', label: 'Delete drop' }]}
-                      onAccessibilityAction={(event) => {
-                        if (event.nativeEvent.actionName === 'delete') removeDrop()
-                      }}
-                    >
-                      {effortName}
-                    </UiText>
-                    <UiText textRole="caption" className="w-[72px] text-center">
-                      —
-                    </UiText>
-                    <StrengthTargetInput
-                      mode="session"
-                      field="weight"
-                      index={index}
-                      accessibilityLabel={`${effortLabel} weight in kilograms`}
-                      value={effort.weight}
-                      completed={set.completed}
-                      isNext={highlightRow}
-                      onChange={(weight) => updateEffort(effortIndex, { weight })}
-                    />
+                    <View className="min-h-action w-[72px] justify-center">
+                      <UiText
+                        textRole="captionEmphasis"
+                        className="text-center"
+                        accessibilityHint="Swipe left or use the Delete action to remove this drop."
+                        accessibilityActions={[{ name: 'delete', label: 'Delete drop' }]}
+                        onAccessibilityAction={(event) => {
+                          if (event.nativeEvent.actionName === 'delete') removeDrop()
+                        }}
+                      >
+                        {effortName}
+                      </UiText>
+                    </View>
+                    <View className="min-h-action w-[72px] justify-center">
+                      <UiText textRole="caption" className="text-center">
+                        —
+                      </UiText>
+                    </View>
+                    {renderWeight(effortIndex, effort.weight, `${effortLabel} weight`, (weight) =>
+                      updateEffort(effortIndex, { weight })
+                    )}
                     <StrengthTargetInput
                       mode="session"
                       field="reps"
@@ -245,6 +276,26 @@ export const WorkoutSessionSetRow = memo(
             </Button>
           </View>
         )}
+        {barbellExerciseId && activeEffort != null && (activeEffort < 0 || activeDrop) && (
+          <PlateCalculator
+            key={`${set.id}:${activeEffort}`}
+            exerciseId={barbellExerciseId}
+            weight={activeDrop ? activeDrop.weight : set.weight}
+            previousWeight={
+              activeEffort > 0
+                ? (stagedSet?.efforts[activeEffort - 1]?.weight ?? null)
+                : activeEffort === 0
+                  ? set.weight
+                  : null
+            }
+            onClose={() => setCalculator(null)}
+            onApply={(weight) => {
+              if (activeEffort < 0) onUpdateSet('weight', weight)
+              else updateEffort(activeEffort, { weight })
+              setCalculator(null)
+            }}
+          />
+        )}
       </View>
     )
   },
@@ -252,6 +303,8 @@ export const WorkoutSessionSetRow = memo(
     // Only re-render if set data has changed
     return (
       prevProps.set.id === nextProps.set.id &&
+      prevProps.barbellExerciseId === nextProps.barbellExerciseId &&
+      prevProps.onPlateKeyboardAction === nextProps.onPlateKeyboardAction &&
       prevProps.previous?.weight === nextProps.previous?.weight &&
       prevProps.previous?.reps === nextProps.previous?.reps &&
       prevProps.set.weight === nextProps.set.weight &&

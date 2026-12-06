@@ -28,6 +28,8 @@ type StrengthTargetInputProps = {
   field: StrengthField
   value: number | null | undefined
   onChange: (value: number | null) => void
+  onFocus?: () => void
+  onBlur?: () => void
 } & (
   | { mode: 'editor'; completed?: never; isNext?: never }
   | { mode: 'session'; completed: boolean; isNext: boolean }
@@ -51,6 +53,8 @@ export function StrengthTargetInput({
   completed = false,
   isNext = false,
   onChange,
+  onFocus,
+  onBlur,
 }: StrengthTargetInputProps) {
   const [text, setText] = useState(() => strengthInputValue(value))
   const [isFocused, setIsFocused] = useState(false)
@@ -71,8 +75,14 @@ export function StrengthTargetInput({
       accessibilityLabel={accessibilityLabel}
       keyboardType={field === 'weight' ? 'decimal-pad' : 'number-pad'}
       placeholder={isFocused ? '' : { weight: 'kg', reps: 'reps', rir: 'RIR' }[field]}
-      onFocus={() => setIsFocused(true)}
-      onBlur={() => setIsFocused(false)}
+      onFocus={() => {
+        setIsFocused(true)
+        onFocus?.()
+      }}
+      onBlur={() => {
+        setIsFocused(false)
+        onBlur?.()
+      }}
       value={text}
       onChangeText={(next) => {
         setText(next)

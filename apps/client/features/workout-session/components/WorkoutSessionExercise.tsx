@@ -1,5 +1,6 @@
 import { AddStrengthSetButton } from '../../../components/ui/AddStrengthSetButton'
 import { Button, UiText } from '../../../components/ui/Controls'
+import { exerciseCatalog } from '../../../lib/data/exercises'
 import type { WorkoutRecordExercise } from '../../../types/api'
 import type { WorkoutSessionActions } from '../hooks/useWorkoutSession'
 import { View } from 'react-native'
@@ -22,6 +23,7 @@ interface WorkoutSessionExerciseProps {
   onAddSet: WorkoutSessionActions['addSet']
   onRemoveSet: (exerciseId: string, setIndex: number) => void
   onStartRestTimer: (setId: string) => void
+  onPlateKeyboardAction?: (open: (() => void) | null) => void
 }
 
 export const WorkoutSessionExercise = memo(
@@ -35,10 +37,17 @@ export const WorkoutSessionExercise = memo(
     onAddSet,
     onRemoveSet,
     onStartRestTimer,
+    onPlateKeyboardAction,
   }: WorkoutSessionExerciseProps) {
     const showRir = useSettingsStore((state) => state.showRir)
     const isCardio =
       exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
+    const equipment =
+      exercise.equipment && exercise.equipment !== 'OTHER'
+        ? exercise.equipment
+        : (exerciseCatalog.find(({ id }) => id === exercise.id)?.equipment ??
+          exerciseCatalog.find(({ name }) => name === exercise.name)?.equipment)
+    const barbellExerciseId = equipment === 'BARBELL' ? exercise.id : undefined
     let workingSetCount = 0
     const workingSetNumbers = exercise.sets.map((set) =>
       set.setType === 'warmup' ? null : ++workingSetCount
@@ -70,6 +79,8 @@ export const WorkoutSessionExercise = memo(
             : undefined
         return (
           <WorkoutSessionSetRow
+            barbellExerciseId={barbellExerciseId}
+            onPlateKeyboardAction={onPlateKeyboardAction}
             set={set}
             index={index}
             isNext={set.id === nextSetId}
@@ -97,6 +108,7 @@ export const WorkoutSessionExercise = memo(
       },
       [
         isCardio,
+        barbellExerciseId,
         nextSetId,
         previousExercise,
         exercise.category,
@@ -211,8 +223,12 @@ export const WorkoutSessionExercise = memo(
     return (
       prevProps.index === nextProps.index &&
       prevProps.nextSetId === nextProps.nextSetId &&
+      prevProps.onPlateKeyboardAction === nextProps.onPlateKeyboardAction &&
       prevProps.previousExercise === nextProps.previousExercise &&
       prevProps.exercise.sessionId === nextProps.exercise.sessionId &&
+      prevProps.exercise.id === nextProps.exercise.id &&
+      prevProps.exercise.name === nextProps.exercise.name &&
+      prevProps.exercise.equipment === nextProps.exercise.equipment &&
       prevProps.exercise.sets.length === nextProps.exercise.sets.length &&
       prevProps.exercise.sets.every((set, index) => {
         const nextSet = nextProps.exercise.sets[index]
