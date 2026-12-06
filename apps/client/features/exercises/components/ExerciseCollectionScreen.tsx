@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   FlatList,
   Keyboard,
@@ -21,7 +21,7 @@ import {
   filterCollection,
   muscleGroups,
 } from '../collection'
-import { ExerciseDemo } from './ExerciseDemo'
+import { ExerciseDemo, preloadExerciseDemo } from './ExerciseDemo'
 import { MuscleAtlas } from './MuscleAtlas'
 
 export function ExerciseCollectionScreen() {
@@ -41,6 +41,10 @@ export function ExerciseCollectionScreen() {
     () => filterCollection({ search, muscles: muscles.muscles, equipment }),
     [search, muscles, equipment]
   )
+  useEffect(() => {
+    void preloadExerciseDemo()
+  }, [])
+
   const filtering = !!search.trim() || muscles.muscles.length > 0 || equipment !== null
   const reset = () => {
     setSearch('')
@@ -276,7 +280,11 @@ export function ExerciseCollectionScreen() {
                 className="h-[248px] items-stretch justify-center overflow-hidden rounded-card bg-raised"
                 pointerEvents="none"
               >
-                <ExerciseDemo key={selected.id} exercise={selected} />
+                <ExerciseDemo
+                  key={selected.id}
+                  exerciseId={selected.id}
+                  exerciseName={selected.name}
+                />
               </View>
               <View className="flex-row items-center gap-field rounded-card bg-raised p-card">
                 <View className="min-w-0 flex-1 gap-field">
