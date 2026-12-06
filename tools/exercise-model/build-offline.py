@@ -3,7 +3,6 @@
 import argparse
 import base64
 import hashlib
-import json
 import os
 from pathlib import Path
 import re
@@ -28,16 +27,11 @@ html = (root / "index.html").read_text(encoding="utf-8")
 html = re.sub(r'<script type="importmap">.*?</script>\s*', "", html, flags=re.S)
 html = re.sub(r'<link rel="stylesheet" href="https://fonts.googleapis.com/[^"]+">\n', "", html)
 model = base64.b64encode((root / "anatomy.glb").read_bytes()).decode("ascii")
-metadata = json.loads(subprocess.check_output(["node", "build-group-index.mjs"], cwd=root))
-
-def embed_json(script_id, data):
-    serialized = json.dumps(data, separators=(",", ":")).replace("<", r"\u003c")
-    return f'<script id="{script_id}" type="application/json">{serialized}</script>\n'
-
+group_index = subprocess.check_output(["node", "build-group-index.mjs"], cwd=root, text=True)
+group_index = group_index.replace("<", r"\u003c")
 offline = (
     f'<script id="embedded-model" type="application/octet-stream">{model}</script>\n'
-    f'{embed_json("exercise-group-index", metadata["index"])}'
-    f'{embed_json("exercise-bone-bounds", metadata["boneBounds"])}'
+    f'<script id="exercise-group-index" type="application/json">{group_index}</script>\n'
     f'<script type="module">\n{bundle}\n</script>'
 )
 html, replaced = re.subn(r'<script type="module">.*?</script>', lambda _: offline, html, flags=re.S)
