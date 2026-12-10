@@ -49,7 +49,7 @@ export default function ThemeSettingsScreen() {
           ],
         }
       }),
-    [activeMode, colors.accent]
+    [activeMode]
   )
 
   return (

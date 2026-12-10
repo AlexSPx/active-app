@@ -220,3 +220,45 @@ it('keeps web progression on the existing API and query key', async () => {
   )
   expect(localRepo.getAllRecords).not.toHaveBeenCalled()
 })
+
+it('shares one workout_records read across multiple progression hooks in device mode', async () => {
+  Platform.OS = 'android'
+  onlineManager.setOnline(false)
+  const repo = new WorkoutRepository(new FakeDb())
+  const getAllRecordsSpy = jest.spyOn(repo, 'getAllRecords')
+  useWorkoutRepository.mockReturnValue(repo)
+  await repo.hydrateRecords([
+    {
+      id: 'shared-1',
+      workoutId: 'w1',
+      workoutTitle: 'Full Body',
+      createdAt: '2026-10-01T12:00:00Z',
+      exerciseRecords: [
+        { exerciseId: 'ex-1', exerciseName: 'Bench Press', reps: [5], weight: [80] },
+        { exerciseId: 'ex-2', exerciseName: 'Squat', reps: [5], weight: [120] },
+      ],
+    },
+  ])
+
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  clients.push(client)
+  let first
+  let second
+  function DualProbe() {
+    first = useExerciseProgression('ex-1', 'Bench Press')
+    second = useExerciseProgression('ex-2', 'Squat')
+    return null
+  }
+  let renderer
+  act(() => {
+    renderer = create(
+      React.createElement(QueryClientProvider, { client }, React.createElement(DualProbe))
+    )
+  })
+  renderers.push(renderer)
+  await act(settle)
+
+  expect(getAllRecordsSpy).toHaveBeenCalledTimes(1)
+  expect(first.data.personalRecords.maxWeight).toBe(80)
+  expect(second.data.personalRecords.maxWeight).toBe(120)
+})

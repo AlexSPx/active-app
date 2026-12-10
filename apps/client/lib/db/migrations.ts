@@ -7,7 +7,7 @@ import type { SQLiteBindValue, SQLiteDatabase } from 'expo-sqlite'
 import type { User } from '../../types/api'
 import { getProfileScope, isCurrentProfile, type ProfileScope } from '../profileScope'
 
-const DATABASE_VERSION = 12
+const DATABASE_VERSION = 13
 const LEGACY_DATABASE_NAME = 'active.db'
 const LEGACY_OWNER_KEY = 'legacy_active_db_owner'
 const LEGACY_IMPORT_KEY = 'legacy_active_db_import_owner'
@@ -50,7 +50,14 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase, owner: DatabaseOwner
       legacyOwnerId = await getMetadata(legacyDb, LEGACY_OWNER_KEY)
     }
 
-    if (!legacyOwnerId || legacyOwnerId === UNKNOWN_OWNER || legacyOwnerId !== owner.ownerId) return
+    if (!legacyOwnerId || legacyOwnerId === UNKNOWN_OWNER || legacyOwnerId !== owner.ownerId) {
+      await db.runAsync(
+        'INSERT OR IGNORE INTO migration_metadata (key, value) VALUES (?, ?)',
+        LEGACY_IMPORT_KEY,
+        owner.ownerId
+      )
+      return
+    }
     if (db.databasePath === legacyDb.databasePath) {
       throw new Error('Cannot import the legacy database into itself')
     }
@@ -316,6 +323,16 @@ async function migrateSchema(db: SQLiteDatabase) {
         await db.execAsync(`
       ALTER TABLE workout_records RENAME COLUMN local_set_rir TO local_set_details;
       PRAGMA user_version = 12;
+      `)
+      }
+
+      if (currentDbVersion < 13) {
+        await db.execAsync(`
+      CREATE INDEX IF NOT EXISTS idx_workouts_active_created ON workouts (is_deleted, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_workout_records_active_created ON workout_records (is_deleted, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_routines_active ON routines (is_deleted, is_active);
+      CREATE INDEX IF NOT EXISTS idx_sync_queue_pending ON sync_queue (status, next_attempt_at, sequence);
+      PRAGMA user_version = 13;
       `)
       }
     })

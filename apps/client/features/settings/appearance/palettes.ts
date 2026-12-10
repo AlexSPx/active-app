@@ -67,18 +67,30 @@ export function parseColorSchemePreference(value: unknown): ColorSchemePreferenc
   return value === 'device' || isMaterialVariant(value) ? value : 'cadence'
 }
 
+const materialThemeCache = new Map<string, Record<string, string>>()
+
 export function getMaterialThemeColors(
   scheme: Exclude<ColorSchemePreference, 'cadence'>,
   mode: AppearanceMode
-) {
-  const device = scheme === 'device' ? getSystemMaterialColors(mode) : undefined
-  const Scheme = variants[scheme === 'device' ? 'tonal-spot' : scheme].scheme
-  const generated = new Scheme(seed, mode === 'dark', 0)
+): Record<string, string> {
+  if (scheme !== 'device') {
+    const key = `${scheme}:${mode}`
+    const cached = materialThemeCache.get(key)
+    if (cached) return cached
+    const Scheme = variants[scheme].scheme
+    const generated = new Scheme(seed, mode === 'dark', 0)
+    const colors = Object.fromEntries(
+      Object.entries(colorRoles).map(([token, role]) => [token, hexFromArgb(generated[role])])
+    )
+    materialThemeCache.set(key, colors)
+    return colors
+  }
+
+  const device = getSystemMaterialColors(mode)
+  const fallback = getMaterialThemeColors('tonal-spot', mode)
+  if (!device) return fallback
   return Object.fromEntries(
-    Object.entries(colorRoles).map(([token, role]) => [
-      token,
-      device?.[role] ?? hexFromArgb(generated[role]),
-    ])
+    Object.entries(colorRoles).map(([token, role]) => [token, device[role] ?? fallback[token]])
   )
 }
 

@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { StatusBar } from 'expo-status-bar'
 import { Stack } from 'expo-router'
 import { View } from 'react-native'
@@ -5,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useResolveClassNames, useUniwind } from 'uniwind'
 import { useCadenceColors } from './ui/useCadenceColors'
 
-export function RootLayoutNav() {
+export const RootLayoutNav = memo(function RootLayoutNav() {
   const { theme } = useUniwind()
   const colors = useCadenceColors()
   const titleStyles = useResolveClassNames('text-header font-dm-semibold')
@@ -147,4 +148,4 @@ export function RootLayoutNav() {
       </View>
     </SafeAreaView>
   )
-}
+})

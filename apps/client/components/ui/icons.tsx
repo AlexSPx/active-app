@@ -44,12 +44,17 @@ import {
 
 type IconProps = LucideProps
 
+function ThemedIcon({ icon: Icon, ...props }: IconProps & { icon: LucideIcon }) {
+  const foreground = useCSSVariable('--color-foreground')
+  const resolvedColor = typeof foreground === 'string' ? foreground : '#2D2235'
+
+  return <Icon {...props} color={resolvedColor} />
+}
+
 function cadenceIcon(Icon: LucideIcon) {
   return function CadenceIcon({ color, ...props }: IconProps) {
-    const foreground = useCSSVariable('--color-foreground')
-    const resolvedColor = color ?? (typeof foreground === 'string' ? foreground : '#2D2235')
-
-    return <Icon {...props} color={resolvedColor} />
+    if (color != null) return <Icon {...props} color={color} />
+    return <ThemedIcon icon={Icon} {...props} />
   }
 }
 

@@ -232,40 +232,44 @@ export class RoutineRepository extends BaseRepository {
     serverRoutines: Routine[],
     activeRoutineId?: string | null
   ): Promise<void> {
-    for (const r of serverRoutines) {
-      const isActive = activeRoutineId ? (r.id === activeRoutineId ? 1 : 0) : 0
+    if (serverRoutines.length === 0) return
+    const syncedAt = new Date().toISOString()
+    await this.db.withTransactionAsync(async () => {
+      for (const r of serverRoutines) {
+        const isActive = activeRoutineId ? (r.id === activeRoutineId ? 1 : 0) : 0
 
-      await this.run(
-        `INSERT INTO routines (id, name, description, user_id, routine_type, pattern, start_date, created_at, updated_at, is_active, is_synced, synced_at, server_version)
-         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE NOT EXISTS
-           (SELECT 1 FROM routines WHERE id = ? AND is_deleted = 1)
-         ON CONFLICT(id) DO UPDATE SET
-           name = excluded.name,
-           description = excluded.description,
-           user_id = excluded.user_id,
-           routine_type = excluded.routine_type,
-           pattern = excluded.pattern,
-           start_date = excluded.start_date,
-           updated_at = excluded.updated_at,
-           is_active = excluded.is_active,
-           server_version = excluded.server_version,
-           is_synced = 1,
-           synced_at = excluded.synced_at WHERE routines.is_deleted = 0`,
-        r.id,
-        r.name,
-        r.description || null,
-        r.userId || null,
-        r.routineType || 'SEQUENTIAL',
-        JSON.stringify(r.pattern),
-        r.startDate,
-        r.createdAt,
-        r.updatedAt,
-        isActive,
-        new Date().toISOString(),
-        r.version ?? null,
-        r.id
-      )
-    }
+        await this.run(
+          `INSERT INTO routines (id, name, description, user_id, routine_type, pattern, start_date, created_at, updated_at, is_active, is_synced, synced_at, server_version)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE NOT EXISTS
+             (SELECT 1 FROM routines WHERE id = ? AND is_deleted = 1)
+           ON CONFLICT(id) DO UPDATE SET
+             name = excluded.name,
+             description = excluded.description,
+             user_id = excluded.user_id,
+             routine_type = excluded.routine_type,
+             pattern = excluded.pattern,
+             start_date = excluded.start_date,
+             updated_at = excluded.updated_at,
+             is_active = excluded.is_active,
+             server_version = excluded.server_version,
+             is_synced = 1,
+             synced_at = excluded.synced_at WHERE routines.is_deleted = 0`,
+          r.id,
+          r.name,
+          r.description || null,
+          r.userId || null,
+          r.routineType || 'SEQUENTIAL',
+          JSON.stringify(r.pattern),
+          r.startDate,
+          r.createdAt,
+          r.updatedAt,
+          isActive,
+          syncedAt,
+          r.version ?? null,
+          r.id
+        )
+      }
+    })
   }
 
   // -------------------------------------------------------------------------
