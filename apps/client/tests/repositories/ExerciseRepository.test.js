@@ -90,8 +90,31 @@ describe('ExerciseRepository local search', () => {
         level: 'BEGINNER',
       }),
     ])
-    expect(db.getAllAsync).toHaveBeenCalledTimes(2)
+    expect(db.getAllAsync).toHaveBeenCalledTimes(1)
     expect(apiService.searchExercises).not.toHaveBeenCalled()
+  })
+
+  it('invalidates cached workout exercises on database switch and TTL expiry', async () => {
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1_000)
+    try {
+      const dbA = { getAllAsync: jest.fn(async () => []) }
+      const dbB = { getAllAsync: jest.fn(async () => []) }
+      getDatabase.mockResolvedValue(dbA)
+
+      await repository.search('squat')
+      await repository.search('bench')
+      expect(dbA.getAllAsync).toHaveBeenCalledTimes(1)
+
+      nowSpy.mockReturnValue(6_001)
+      await repository.search('deadlift')
+      expect(dbA.getAllAsync).toHaveBeenCalledTimes(2)
+
+      getDatabase.mockResolvedValue(dbB)
+      await repository.search('press')
+      expect(dbB.getAllAsync).toHaveBeenCalledTimes(1)
+    } finally {
+      nowSpy.mockRestore()
+    }
   })
 
   it('keeps backend-enabled exercise search on the API catalog', async () => {

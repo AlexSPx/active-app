@@ -25,6 +25,25 @@ export const equipmentOptions = [
   ...new Set(collection.flatMap((item) => (item.equipment ? [item.equipment] : []))),
 ].sort((a, b) => exerciseLabel(a).localeCompare(exerciseLabel(b)))
 
+let searchableText: string[] | null = null
+
+function getSearchableText(): string[] {
+  if (!searchableText) {
+    searchableText = collection.map((exercise) =>
+      [
+        exercise.name,
+        ...exercise.primaryMuscles,
+        ...exercise.secondaryMuscles,
+        exercise.equipment ? exerciseLabel(exercise.equipment) : '',
+        exerciseLabel(exercise.category),
+      ]
+        .join(' ')
+        .toLowerCase()
+    )
+  }
+  return searchableText
+}
+
 export function filterCollection({
   search,
   muscles,
@@ -35,19 +54,15 @@ export function filterCollection({
   equipment: string | null
 }): ApiExercise[] {
   const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  return collection.filter((exercise) => {
+  if (!terms.length && !equipment && !muscles.length) return collection
+
+  const haystacks = terms.length ? getSearchableText() : null
+  return collection.filter((exercise, index) => {
     if (equipment && exercise.equipment !== equipment) return false
     if (muscles.length && !exercise.primaryMuscles.some((muscle) => muscles.includes(muscle)))
       return false
-    const searchable = [
-      exercise.name,
-      ...exercise.primaryMuscles,
-      ...exercise.secondaryMuscles,
-      exercise.equipment ? exerciseLabel(exercise.equipment) : '',
-      exerciseLabel(exercise.category),
-    ]
-      .join(' ')
-      .toLowerCase()
+    if (!haystacks) return true
+    const searchable = haystacks[index]
     return terms.every((term) => searchable.includes(term))
   })
 }

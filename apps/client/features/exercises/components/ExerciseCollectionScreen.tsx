@@ -1,13 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  FlatList,
-  Keyboard,
-  Linking,
-  Pressable,
-  ScrollView,
-  View,
-  type ViewInstance,
-} from 'react-native'
+import { FlashList, type FlashListRef } from '@shopify/flash-list'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { Keyboard, Linking, Pressable, ScrollView, View, type ViewInstance } from 'react-native'
 import { Button, IconButton, TextField, UiText } from '../../../components/ui/Controls'
 import { Check, ChevronDown, ChevronRight, Search, X } from '../../../components/ui/icons'
 import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
@@ -18,10 +11,62 @@ import { equipmentOptions, exerciseLabel, filterCollection, muscleGroups } from 
 import { ExerciseDemo, preloadExerciseDemo } from './ExerciseDemo'
 import { MuscleAtlas } from './MuscleAtlas'
 
+const ExerciseRow = memo(function ExerciseRow({
+  exercise,
+  isFirst,
+  isLast,
+  chevronColor,
+  onSelect,
+}: {
+  exercise: ApiExercise
+  isFirst: boolean
+  isLast: boolean
+  chevronColor: string
+  onSelect: (exercise: ApiExercise, node: ViewInstance | null) => void
+}) {
+  const rowRef = useRef<ViewInstance>(null)
+  const accessibilityLabel = useMemo(
+    () =>
+      [
+        `View ${exercise.name}`,
+        ...new Set([...exercise.primaryMuscles, ...exercise.secondaryMuscles]),
+      ].join(', '),
+    [exercise]
+  )
+  const subtitle = useMemo(() => {
+    const primary =
+      exercise.primaryMuscles.map(exerciseLabel).join(', ') || exerciseLabel(exercise.category)
+    return exercise.equipment ? `${primary} / ${exerciseLabel(exercise.equipment)}` : primary
+  }, [exercise])
+
+  return (
+    <Pressable
+      ref={rowRef}
+      accessibilityRole="button"
+      className={`mb-0.5 min-h-16 justify-center border border-transparent bg-surface px-card py-field active:bg-raised focus:border-accent ${isFirst ? 'rounded-t-3xl' : 'rounded-t-sm'} ${isLast ? 'rounded-b-3xl' : 'rounded-b-sm'}`}
+      accessibilityLabel={accessibilityLabel}
+      onPress={() => onSelect(exercise, rowRef.current)}
+    >
+      <View className="w-full flex-row items-center gap-field">
+        <View className="min-w-0 flex-1 gap-0.5">
+          <UiText textRole="cardTitle">{exercise.name}</UiText>
+          <UiText textRole="caption">{subtitle}</UiText>
+        </View>
+        <View className="h-8 w-8 items-center justify-center rounded-full bg-secondary-container">
+          <ChevronRight size={18} color={chevronColor} aria-hidden />
+        </View>
+      </View>
+    </Pressable>
+  )
+})
+
+const keyExtractor = (exercise: ApiExercise) => exercise.id
+
 export function ExerciseCollectionScreen() {
   const colors = useCadenceColors()
   const bottomInset = useTabContentInset()
   const [search, setSearch] = useState('')
+  const deferredSearch = useDeferredValue(search)
   const [muscles, setMuscles] = useState(muscleGroups[0])
   const [equipment, setEquipment] = useState<string | null>(null)
   const [filterOpen, setFilterOpen] = useState(false)
@@ -29,165 +74,152 @@ export function ExerciseCollectionScreen() {
   const [detailOpen, setDetailOpen] = useState(false)
   const filterRef = useRef<ViewInstance>(null)
   const exerciseRef = useRef<ViewInstance | null>(null)
-  const rowRefs = useRef(new Map<string, ViewInstance>())
-  const listRef = useRef<FlatList<ApiExercise>>(null)
+  const listRef = useRef<FlashListRef<ApiExercise>>(null)
   const results = useMemo(
-    () => filterCollection({ search, muscles: muscles.muscles, equipment }),
-    [search, muscles, equipment]
+    () => filterCollection({ search: deferredSearch, muscles: muscles.muscles, equipment }),
+    [deferredSearch, muscles, equipment]
   )
   useEffect(() => {
     void preloadExerciseDemo()
   }, [])
 
   const filtering = !!search.trim() || muscles.muscles.length > 0 || equipment !== null
-  const reset = () => {
+  const reset = useCallback(() => {
     setSearch('')
     setMuscles(muscleGroups[0])
     setEquipment(null)
     listRef.current?.scrollToOffset({ offset: 0, animated: false })
-  }
+  }, [])
+
+  const handleSelect = useCallback((item: ApiExercise, node: ViewInstance | null) => {
+    exerciseRef.current = node
+    Keyboard.dismiss()
+    setSelected(item)
+    setDetailOpen(true)
+  }, [])
+
+  const renderItem = useCallback(
+    ({ item, index }: { item: ApiExercise; index: number }) => (
+      <ExerciseRow
+        exercise={item}
+        isFirst={index === 0}
+        isLast={index === results.length - 1}
+        chevronColor={colors.onSecondaryContainer}
+        onSelect={handleSelect}
+      />
+    ),
+    [results.length, colors.onSecondaryContainer, handleSelect]
+  )
 
   return (
     <View className="flex-1 bg-background">
-      <FlatList
-        ref={listRef}
-        className="w-full max-w-3xl flex-1 self-center"
-        data={results}
-        keyExtractor={(exercise) => exercise.id}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomInset }}
-        ListHeaderComponent={
-          <View className="gap-field pb-compact pt-field">
-            <View className="justify-center">
-              <TextField
-                value={search}
-                onChangeText={setSearch}
-                accessibilityLabel="Search exercise collection"
-                placeholder="Search exercises, muscles, equipment"
-                returnKeyType="search"
-                autoCorrect={false}
-                onSubmitEditing={() => Keyboard.dismiss()}
-                className="pl-10 pr-11"
-                backgroundTone="background"
-              />
-              <View pointerEvents="none" className="absolute left-3">
-                <Search size={18} color={colors.muted} aria-hidden />
-              </View>
-              {!!search && (
-                <IconButton
-                  variant="ghost"
-                  className="absolute right-0"
-                  accessibilityLabel="Clear search"
-                  onPress={() => setSearch('')}
-                >
-                  <X size={17} color={colors.muted} />
-                </IconButton>
-              )}
+      <View className="w-full max-w-3xl flex-1 self-center">
+        <View className="gap-field px-page pb-compact pt-field">
+          <View className="justify-center">
+            <TextField
+              value={search}
+              onChangeText={setSearch}
+              accessibilityLabel="Search exercise collection"
+              placeholder="Search exercises, muscles, equipment"
+              returnKeyType="search"
+              autoCorrect={false}
+              onSubmitEditing={() => Keyboard.dismiss()}
+              className="pl-10 pr-11"
+              backgroundTone="background"
+            />
+            <View pointerEvents="none" className="absolute left-3">
+              <Search size={18} color={colors.muted} aria-hidden />
             </View>
-
-            <ScrollView
-              horizontal
-              accessibilityRole="radiogroup"
-              accessibilityLabel="Filter by primary muscle"
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ gap: 8 }}
-            >
-              {muscleGroups.map((group) => {
-                const active = group.label === muscles.label
-                return (
-                  <Pressable
-                    key={group.label}
-                    accessibilityRole="radio"
-                    accessibilityLabel={group.label}
-                    accessibilityState={{ checked: active }}
-                    onPress={() => setMuscles(group)}
-                    className={`min-h-touch items-center justify-center rounded-full px-card active:opacity-80 focus:border-2 focus:border-accent ${active ? 'bg-accent' : 'bg-raised'}`}
-                  >
-                    <UiText textRole={active ? 'buttonOnAccent' : 'bodyEmphasis'}>
-                      {group.label}
-                    </UiText>
-                  </Pressable>
-                )
-              })}
-            </ScrollView>
-
-            <View className="flex-row flex-wrap items-center justify-between gap-compact pt-compact">
-              <View className="flex-1 flex-row flex-wrap items-baseline gap-2">
-                <UiText textRole="bodyEmphasis" accessibilityRole="header">
-                  {filtering ? 'Matching exercises' : 'All exercises'}
-                </UiText>
-                <UiText textRole="caption" accessibilityLiveRegion="polite">
-                  {results.length}
-                </UiText>
-              </View>
-              <Button
-                ref={filterRef}
+            {!!search && (
+              <IconButton
                 variant="ghost"
-                density="compact"
-                onPress={() => {
-                  Keyboard.dismiss()
-                  setFilterOpen(true)
-                }}
-                accessibilityLabel={`Filter equipment: ${equipment ? exerciseLabel(equipment) : 'All equipment'}`}
-                className="flex-row gap-compact"
+                className="absolute right-0"
+                accessibilityLabel="Clear search"
+                onPress={() => setSearch('')}
               >
-                <UiText textRole="captionEmphasis">
-                  {equipment ? exerciseLabel(equipment) : 'Equipment'}
-                </UiText>
-                <ChevronDown size={14} color={colors.accent} aria-hidden />
-              </Button>
-            </View>
+                <X size={17} color={colors.muted} />
+              </IconButton>
+            )}
           </View>
-        }
-        renderItem={({ item, index }) => (
-          <Pressable
-            ref={(node) => {
-              if (node) rowRefs.current.set(item.id, node)
-              else rowRefs.current.delete(item.id)
-            }}
-            accessibilityRole="button"
-            className={`mb-0.5 min-h-16 justify-center border border-transparent bg-surface px-card py-field active:bg-raised focus:border-accent ${index === 0 ? 'rounded-t-3xl' : 'rounded-t-sm'} ${index === results.length - 1 ? 'rounded-b-3xl' : 'rounded-b-sm'}`}
-            accessibilityLabel={[
-              `View ${item.name}`,
-              ...new Set([...item.primaryMuscles, ...item.secondaryMuscles]),
-            ].join(', ')}
-            onPress={() => {
-              exerciseRef.current = rowRefs.current.get(item.id) ?? null
-              Keyboard.dismiss()
-              setSelected(item)
-              setDetailOpen(true)
-            }}
+
+          <ScrollView
+            horizontal
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Filter by primary muscle"
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: 8 }}
           >
-            <View className="w-full flex-row items-center gap-field">
-              <View className="min-w-0 flex-1 gap-0.5">
-                <UiText textRole="cardTitle">{item.name}</UiText>
-                <UiText textRole="caption">
-                  {item.primaryMuscles.map(exerciseLabel).join(', ') ||
-                    exerciseLabel(item.category)}
-                  {item.equipment ? ` / ${exerciseLabel(item.equipment)}` : ''}
-                </UiText>
-              </View>
-              <View className="h-8 w-8 items-center justify-center rounded-full bg-secondary-container">
-                <ChevronRight size={18} color={colors.onSecondaryContainer} aria-hidden />
-              </View>
+            {muscleGroups.map((group) => {
+              const active = group.label === muscles.label
+              return (
+                <Pressable
+                  key={group.label}
+                  accessibilityRole="radio"
+                  accessibilityLabel={group.label}
+                  accessibilityState={{ checked: active }}
+                  onPress={() => setMuscles(group)}
+                  className={`min-h-touch items-center justify-center rounded-full px-card active:opacity-80 focus:border-2 focus:border-accent ${active ? 'bg-accent' : 'bg-raised'}`}
+                >
+                  <UiText textRole={active ? 'buttonOnAccent' : 'bodyEmphasis'}>
+                    {group.label}
+                  </UiText>
+                </Pressable>
+              )
+            })}
+          </ScrollView>
+
+          <View className="flex-row flex-wrap items-center justify-between gap-compact pt-compact">
+            <View className="flex-1 flex-row flex-wrap items-baseline gap-2">
+              <UiText textRole="bodyEmphasis" accessibilityRole="header">
+                {filtering ? 'Matching exercises' : 'All exercises'}
+              </UiText>
+              <UiText textRole="caption" accessibilityLiveRegion="polite">
+                {results.length}
+              </UiText>
             </View>
-          </Pressable>
-        )}
-        ListEmptyComponent={
-          <View className="gap-field py-section">
-            <UiText textRole="cardTitle">No matching movements.</UiText>
-            <UiText textRole="bodyMuted">
-              Try a different name, or clear your filters to explore the collection.
-            </UiText>
-            <Button variant="secondary" className="self-start" onPress={reset}>
-              Clear search and filters
+            <Button
+              ref={filterRef}
+              variant="ghost"
+              density="compact"
+              onPress={() => {
+                Keyboard.dismiss()
+                setFilterOpen(true)
+              }}
+              accessibilityLabel={`Filter equipment: ${equipment ? exerciseLabel(equipment) : 'All equipment'}`}
+              className="flex-row gap-compact"
+            >
+              <UiText textRole="captionEmphasis">
+                {equipment ? exerciseLabel(equipment) : 'Equipment'}
+              </UiText>
+              <ChevronDown size={14} color={colors.accent} aria-hidden />
             </Button>
           </View>
-        }
-      />
+        </View>
+
+        <FlashList
+          ref={listRef}
+          style={{ flex: 1 }}
+          data={results}
+          keyExtractor={keyExtractor}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomInset }}
+          renderItem={renderItem}
+          ListEmptyComponent={
+            <View className="gap-field py-section">
+              <UiText textRole="cardTitle">No matching movements.</UiText>
+              <UiText textRole="bodyMuted">
+                Try a different name, or clear your filters to explore the collection.
+              </UiText>
+              <Button variant="secondary" className="self-start" onPress={reset}>
+                Clear search and filters
+              </Button>
+            </View>
+          }
+        />
+      </View>
 
       <CadenceOverlay
         open={filterOpen}
@@ -265,11 +297,7 @@ export function ExerciseCollectionScreen() {
                 className="h-[248px] items-stretch justify-center overflow-hidden rounded-card bg-raised"
                 pointerEvents="none"
               >
-                <ExerciseDemo
-                  key={selected.id}
-                  exerciseId={selected.id}
-                  exerciseName={selected.name}
-                />
+                <ExerciseDemo exerciseId={selected.id} exerciseName={selected.name} />
               </View>
               <View className="flex-row items-center gap-field rounded-card bg-raised p-card">
                 <View className="min-w-0 flex-1 gap-field">

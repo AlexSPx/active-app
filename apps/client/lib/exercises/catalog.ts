@@ -1,8 +1,4 @@
-import { z } from 'zod'
-import artifact from '../data/exercise-catalog.json'
-import { exerciseSchema } from '../schemas/api'
-
-const catalogSchema = z.array(exerciseSchema.extend({ sourceKey: z.string().min(1) }))
+import { rawExerciseCatalog, type RawCatalogExercise } from '../data/exercises'
 
 // Reviewed against the catalog instructions for the setup-dependent DEV examples.
 const reviewedSetup: Record<string, { anchors?: string[]; supports?: string[]; blocks?: string[]; minimumEquipmentQuantity?: number; fixedLoadsKg?: number[] }> = {
@@ -155,31 +151,70 @@ const floorVariationCues: Record<string, string> = {
   'Push-Ups_-_Close_Triceps_Position': 'Place your hands just inside shoulder width and keep your elbows near your sides. Use your knees if needed to keep your torso steady through the prescribed reps.',
 }
 
-export const exerciseCatalog = catalogSchema.parse(artifact).map((exercise) => {
-  if (exercise.id !== `local:exercise:${exercise.sourceKey}`) {
-    throw new Error(`Exercise catalog ID does not match its source key: ${exercise.sourceKey}`)
-  }
-  const instructions = `${exercise.name} ${exercise.instructions.join(' ')}`
-  const anchors = /(?:fixed post|secure anchor|anchored|attach.{0,40}(?:post|anchor)|stationary post|pull-up bar|chin-up bar)/i.test(instructions) ? ['fixed anchor or bar'] : []
-  const supports = /(?:sturdy support|stable support|sturdy object|secure your feet|feet secured|bench|rack at chest height)/i.test(instructions) ? ['stable support surface'] : []
-  const blocks = /(?:wooden block|\d+[- ]inch block|stand on a block|block under|block beneath)/i.test(instructions) ? ['elevated block'] : []
-  const fixedLoadMatches = [...instructions.matchAll(/(?:fixed|non-adjustable)\s+(?:weight|load)\s+(\d+(?:\.\d+)?)\s*(kg|kgs|lb|lbs|pounds?)/ig)]
-  const fixedLoadsKg = fixedLoadMatches.map((match) => Number(match[1]) * (/^lb/i.test(match[2]) ? 0.45359237 : 1))
-  const minimumEquipmentQuantity = /(?:a dumbbell in each hand|two dumbbells|pair of dumbbells)/i.test(instructions) ? 2 : undefined
+const ANCHOR_RE =
+  /(?:fixed post|secure anchor|anchored|attach.{0,40}(?:post|anchor)|stationary post|pull-up bar|chin-up bar)/i
+const SUPPORT_RE =
+  /(?:sturdy support|stable support|sturdy object|secure your feet|feet secured|bench|rack at chest height)/i
+const BLOCK_RE = /(?:wooden block|\d+[- ]inch block|stand on a block|block under|block beneath)/i
+const FIXED_LOAD_RE =
+  /(?:fixed|non-adjustable)\s+(?:weight|load)\s+(\d+(?:\.\d+)?)\s*(kg|kgs|lb|lbs|pounds?)/gi
+const MIN_QTY_RE = /(?:a dumbbell in each hand|two dumbbells|pair of dumbbells)/i
+
+type SetupRequirements = {
+  anchors: string[]
+  supports: string[]
+  blocks: string[]
+  fixedLoadsKg: number[]
+  minimumEquipmentQuantity?: number
+}
+
+function buildSetupRequirements(exercise: RawCatalogExercise): SetupRequirements {
   const reviewed = reviewedSetup[exercise.sourceKey] ?? {}
   const complete = completeSetup[exercise.sourceKey] ?? {}
-  return {
-    ...exercise,
-    floorVariationCue: floorVariationCues[exercise.sourceKey],
-    equipment: exercise.sourceKey === 'Mountain_Climbers' ? 'BODY_ONLY' as const :
-      exercise.sourceKey === 'Seated_Band_Hamstring_Curl' ? 'BANDS' as const : exercise.equipment,
-    setupReviewStatus: Object.hasOwn(completeSetup, exercise.sourceKey) ? 'reviewed' as const : 'unknown' as const,
-    setupRequirements: {
-      anchors: complete.anchors ?? reviewed.anchors ?? anchors,
-      supports: complete.supports ?? reviewed.supports ?? supports,
-      blocks: complete.blocks ?? reviewed.blocks ?? blocks,
-      fixedLoadsKg: complete.fixedLoadsKg ?? reviewed.fixedLoadsKg ?? fixedLoadsKg,
-      minimumEquipmentQuantity: complete.minimumEquipmentQuantity ?? reviewed.minimumEquipmentQuantity ?? minimumEquipmentQuantity,
-    },
+
+  const anchors = complete.anchors ?? reviewed.anchors
+  const supports = complete.supports ?? reviewed.supports
+  const blocks = complete.blocks ?? reviewed.blocks
+  const fixedLoadsKg = complete.fixedLoadsKg ?? reviewed.fixedLoadsKg
+  const minQty = complete.minimumEquipmentQuantity ?? reviewed.minimumEquipmentQuantity
+
+  if (anchors && supports && blocks && fixedLoadsKg && minQty !== undefined) {
+    return { anchors, supports, blocks, fixedLoadsKg, minimumEquipmentQuantity: minQty }
   }
-})
+
+  const instructions = `${exercise.name} ${exercise.instructions.join(' ')}`
+  return {
+    anchors: anchors ?? (ANCHOR_RE.test(instructions) ? ['fixed anchor or bar'] : []),
+    supports: supports ?? (SUPPORT_RE.test(instructions) ? ['stable support surface'] : []),
+    blocks: blocks ?? (BLOCK_RE.test(instructions) ? ['elevated block'] : []),
+    fixedLoadsKg:
+      fixedLoadsKg ??
+      [...instructions.matchAll(FIXED_LOAD_RE)].map(
+        (match) => Number(match[1]) * (/^lb/i.test(match[2]) ? 0.45359237 : 1)
+      ),
+    minimumEquipmentQuantity: minQty ?? (MIN_QTY_RE.test(instructions) ? 2 : undefined),
+  }
+}
+
+export const exerciseCatalog = rawExerciseCatalog.map((exercise) => ({
+  ...exercise,
+  floorVariationCue: floorVariationCues[exercise.sourceKey],
+  equipment:
+    exercise.sourceKey === 'Mountain_Climbers'
+      ? ('BODY_ONLY' as const)
+      : exercise.sourceKey === 'Seated_Band_Hamstring_Curl'
+        ? ('BANDS' as const)
+        : exercise.equipment,
+  setupReviewStatus: Object.hasOwn(completeSetup, exercise.sourceKey)
+    ? ('reviewed' as const)
+    : ('unknown' as const),
+  get setupRequirements(): SetupRequirements {
+    const value = buildSetupRequirements(exercise)
+    Object.defineProperty(this, 'setupRequirements', {
+      value,
+      enumerable: true,
+      configurable: true,
+    })
+    return value
+  },
+}))
