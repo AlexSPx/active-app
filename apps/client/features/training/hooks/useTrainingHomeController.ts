@@ -11,6 +11,13 @@ import {
   startOfWeek,
 } from '../../../utils/date'
 
+const shortWeekdayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
+const todayLabelFormatter = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+})
+
 type WeekDayBase = {
   date: Date
   weekday: string
@@ -144,7 +151,7 @@ function getWeekPlan(input: {
     date.setDate(monday.getDate() + index)
     const base = {
       date,
-      weekday: date.toLocaleDateString('en-US', { weekday: 'short' }),
+      weekday: shortWeekdayFormatter.format(date),
       isToday: sameDay(date, today),
       isSelected: sameDay(date, selectedDate),
     }
@@ -176,7 +183,7 @@ function getSetupWeekDays(today: Date, selectedDate: Date): TrainingHomeWeekDay[
     date.setDate(monday.getDate() + index)
     return {
       date,
-      weekday: date.toLocaleDateString('en-US', { weekday: 'short' }),
+      weekday: shortWeekdayFormatter.format(date),
       isToday: sameDay(date, today),
       isSelected: sameDay(date, selectedDate),
       kind: 'setup' as const,
@@ -312,11 +319,7 @@ export function useTrainingHomeController() {
 
   return {
     state,
-    todayLabel: today.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-    }),
+    todayLabel: todayLabelFormatter.format(today),
     selectedDate,
     selectDate: setSelectedDate,
     retry,

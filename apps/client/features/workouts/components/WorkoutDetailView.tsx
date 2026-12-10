@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, UiText } from '../../../components/ui/Controls'
@@ -144,6 +144,14 @@ export function WorkoutDetailView({
 }: ReturnType<typeof useWorkoutDetail>) {
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
+  const primaryMuscles = useMemo(
+    () => exercises.flatMap((exercise) => exercise.primaryMuscles ?? []),
+    [exercises]
+  )
+  const secondaryMuscles = useMemo(
+    () => exercises.flatMap((exercise) => exercise.secondaryMuscles ?? []),
+    [exercises]
+  )
   return (
     <View className="flex-1 bg-background">
       {loading && !workout ? (
@@ -191,10 +199,8 @@ export function WorkoutDetailView({
                   Muscle groups
                 </UiText>
                 <MuscleHeatMap
-                  primaryMuscles={exercises.flatMap((exercise) => exercise.primaryMuscles ?? [])}
-                  secondaryMuscles={exercises.flatMap(
-                    (exercise) => exercise.secondaryMuscles ?? []
-                  )}
+                  primaryMuscles={primaryMuscles}
+                  secondaryMuscles={secondaryMuscles}
                 />
               </View>
               <View className="gap-field">
