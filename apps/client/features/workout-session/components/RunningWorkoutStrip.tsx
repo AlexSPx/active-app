@@ -13,9 +13,26 @@ type RunningWorkoutStripProps = {
 export default function RunningWorkoutStrip({ onHeightChange }: RunningWorkoutStripProps) {
   const router = useRouter()
   const colors = useCadenceColors()
-  const { runningWorkout, isWorkoutRunning, getElapsedTime } = useRunningWorkoutStore()
+  const workoutName = useRunningWorkoutStore((state) => state.runningWorkout?.name ?? null)
+  const workoutRunning = useRunningWorkoutStore((state) => state.runningWorkout !== null)
+  const getElapsedTime = useRunningWorkoutStore((state) => state.getElapsedTime)
+  const completedSets = useRunningWorkoutStore((state) =>
+    state.runningWorkout
+      ? state.runningWorkout.exercises.reduce(
+          (total, exercise) => total + exercise.sessionSets.filter((set) => set.completed).length,
+          0
+        )
+      : 0
+  )
+  const totalSets = useRunningWorkoutStore((state) =>
+    state.runningWorkout
+      ? state.runningWorkout.exercises.reduce(
+          (total, exercise) => total + exercise.sessionSets.length,
+          0
+        )
+      : 0
+  )
   const [elapsedTime, setElapsedTime] = useState(0)
-  const workoutRunning = isWorkoutRunning()
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | null = null
@@ -42,24 +59,16 @@ export default function RunningWorkoutStrip({ onHeightChange }: RunningWorkoutSt
   }
 
   const handlePress = () => {
-    if (runningWorkout) {
+    if (workoutRunning) {
       router.push('/workouts/session')
     }
   }
 
   // Don't render if no workout is running.
-  if (!workoutRunning || !runningWorkout) {
+  if (!workoutRunning || workoutName === null) {
     return null
   }
 
-  const completedSets = runningWorkout.exercises.reduce(
-    (total, exercise) => total + exercise.sessionSets.filter((set) => set.completed).length,
-    0
-  )
-  const totalSets = runningWorkout.exercises.reduce(
-    (total, exercise) => total + exercise.sessionSets.length,
-    0
-  )
   const formattedElapsedTime = formatElapsedTime(elapsedTime)
 
   return (
@@ -67,7 +76,7 @@ export default function RunningWorkoutStrip({ onHeightChange }: RunningWorkoutSt
       onLayout={(event: LayoutChangeEvent) => onHeightChange?.(event.nativeEvent.layout.height)}
       className="min-h-touch flex-row items-center gap-compact rounded-full bg-surface px-field py-2 hover:opacity-90 active:bg-raised focus:border-2 focus:border-accent"
       accessibilityRole="button"
-      accessibilityLabel={`Resume ${runningWorkout.name}, workout in progress`}
+      accessibilityLabel={`Resume ${workoutName}, workout in progress`}
       accessibilityHint="Opens the running workout session"
       accessibilityValue={{
         text: `${completedSets} of ${totalSets} sets complete. ${formattedElapsedTime} elapsed.`,
@@ -79,7 +88,7 @@ export default function RunningWorkoutStrip({ onHeightChange }: RunningWorkoutSt
         className="min-w-0 flex-1"
         numberOfLines={1}
       >
-        {runningWorkout.name}
+        {workoutName}
       </UiText>
       <View className="shrink-0 flex-row items-center gap-compact">
         <Clock size={12} color={colors.muted} aria-hidden />

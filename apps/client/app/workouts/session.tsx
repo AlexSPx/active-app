@@ -73,12 +73,13 @@ export default function WorkoutSessionScreen() {
     startRestTimer,
     extendRestTimer,
     skipRestTimer,
+    finishRestTimer,
     finishWorkout,
     cancelWorkout,
     // Timer state
     activeTimer,
     restTime,
-    remainingRest,
+    restDeadlineMs,
   } = useWorkoutSession()
 
   const finishWorkoutWithFeedback = useWorkoutCompletion(finishWorkout)
@@ -224,11 +225,12 @@ export default function WorkoutSessionScreen() {
         </View>
         <RestTimerOverlay
           active={!!activeTimer}
-          remaining={remainingRest}
+          deadlineMs={restDeadlineMs}
           total={restTime}
           nextStepText={nextStepText}
           onExtend={extendRestTimer}
           onSkip={skipRestTimer}
+          onFinish={finishRestTimer}
           bottomOffset={footerHeight}
         />
       </View>

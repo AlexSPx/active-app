@@ -22,7 +22,10 @@ import { readLegacyTrainingProfile } from '../lib/legacyTrainingProfile'
 import { isMissingLocalUserProfile, UserRepository } from '../lib/repositories/UserRepository'
 import { useNetworkStore } from '../stores/networkStore'
 import { apiService } from '../services/apiService'
-import { remapRunningWorkoutId } from '../features/workout-session/stores/runningWorkoutStore'
+import {
+  flushRunningWorkoutPersistence,
+  remapRunningWorkoutId,
+} from '../features/workout-session/stores/runningWorkoutStore'
 import { launchFacade } from '../features/launch/launchFacade'
 import {
   databaseNameForProfile,
@@ -718,6 +721,15 @@ export function AppLifecycleProvider({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     initNotifications().catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background' || state === 'inactive') {
+        void flushRunningWorkoutPersistence()
+      }
+    })
+    return () => subscription.remove()
   }, [])
 
   const content =

@@ -15,6 +15,7 @@ const { syncEngine } = require('../../lib/sync')
 const {
   useRunningWorkoutStore,
   remapRunningWorkoutId,
+  flushRunningWorkoutPersistence,
 } = require('../../features/workout-session/stores/runningWorkoutStore')
 
 describe('running workout ID remapping', () => {
@@ -419,7 +420,7 @@ test('a timed static prescription completes and records duration without changin
     sessionSets: [{ completed: true }],
   })
   await useRunningWorkoutStore.getState().stopWorkout()
-  expect(recordWorkout).toHaveBeenCalledWith(
+    expect(recordWorkout).toHaveBeenCalledWith(
     expect.objectContaining({
       exerciseRecords: [
         expect.objectContaining({
@@ -432,4 +433,43 @@ test('a timed static prescription completes and records duration without changin
     }),
     'Static'
   )
+})
+
+test('debounces rapid set edits into a single AsyncStorage write and flushes on demand', async () => {
+  await flushRunningWorkoutPersistence()
+  useRunningWorkoutStore.setState({
+    runningWorkout: {
+      id: 'debounce-workout',
+      name: 'Debounce',
+      startTime: '2026-09-26T10:00:00.000Z',
+      exercises: [
+        {
+          id: 'squat',
+          sessionId: 'squat-session',
+          category: 'STRENGTH',
+          sessionSets: [{ id: 'set-1', reps: null, weight: null, completed: false }],
+        },
+      ],
+      currentExerciseIndex: 0,
+      completedExercises: 0,
+    },
+    isRecording: false,
+    recordingError: null,
+  })
+  await flushRunningWorkoutPersistence()
+  AsyncStorage.setItem.mockClear()
+
+  const store = useRunningWorkoutStore.getState()
+  store.updateExerciseSet('squat-session', 'set-1', 5, 100)
+  store.updateExerciseSet('squat-session', 'set-1', 6, 100)
+  store.updateExerciseSet('squat-session', 'set-1', 8, 105)
+
+  expect(AsyncStorage.setItem).not.toHaveBeenCalled()
+  await flushRunningWorkoutPersistence()
+  expect(AsyncStorage.setItem).toHaveBeenCalledTimes(1)
+  const persisted = JSON.parse(AsyncStorage.setItem.mock.calls[0][1])
+  expect(persisted.state.runningWorkout.exercises[0].sessionSets[0]).toMatchObject({
+    reps: 8,
+    weight: 105,
+  })
 })

@@ -6,7 +6,13 @@ import {
   settingsProfileStorage,
   useSettingsStore,
 } from '../features/settings/stores/settingsStore'
-import { useRunningWorkoutStore } from '../features/workout-session/stores/runningWorkoutStore'
+import {
+  flushRunningWorkoutPersistence,
+  pauseRunningWorkoutPersistence,
+  resumeRunningWorkoutPersistence,
+  runningWorkoutProfileStorage,
+  useRunningWorkoutStore,
+} from '../features/workout-session/stores/runningWorkoutStore'
 import { useWidgetStore } from '../stores/widgetStore'
 import { setActiveProfileOwner } from './profileScope'
 
@@ -77,6 +83,7 @@ async function hydrate(ownerId: string, legacyOwnerId: string | null): Promise<v
   setActiveProfileOwner(ownerId)
   await migrateLegacyStorage(ownerId, legacyOwnerId)
 
+  await flushRunningWorkoutPersistence()
   // Clear the prior profile's in-memory values without persisting them into the next profile.
   useSettingsStore.persist.setOptions({ storage: pausedStorage })
   useRunningWorkoutStore.persist.setOptions({ storage: pausedStorage })
@@ -91,7 +98,7 @@ async function hydrate(ownerId: string, legacyOwnerId: string | null): Promise<v
   })
   useRunningWorkoutStore.persist.setOptions({
     name: storageKey('running-workout-storage', ownerId),
-    storage: profileStorage,
+    storage: runningWorkoutProfileStorage,
   })
   useWidgetStore.persist.setOptions({
     name: storageKey('widget-storage', ownerId),
@@ -100,6 +107,7 @@ async function hydrate(ownerId: string, legacyOwnerId: string | null): Promise<v
 
   profilePersistencePaused = false
   resumeSettingsProfilePersistence()
+  resumeRunningWorkoutPersistence()
   await Promise.all([
     useSettingsStore.persist.rehydrate(),
     useRunningWorkoutStore.persist.rehydrate(),
@@ -127,7 +135,7 @@ export function hydrateProfileStores(ownerId: string, legacyOwnerId: string | nu
 export async function suspendProfileStoresForDeviceErase(ownerId: string): Promise<void> {
   await transition
   profilePersistencePaused = true
-  await pauseSettingsProfilePersistence()
+  await Promise.all([pauseSettingsProfilePersistence(), pauseRunningWorkoutPersistence()])
   useSettingsStore.persist.setOptions({ storage: pausedStorage })
   useRunningWorkoutStore.persist.setOptions({ storage: pausedStorage })
   useWidgetStore.persist.setOptions({ storage: pausedStorage })
@@ -140,5 +148,5 @@ export async function suspendProfileStoresForDeviceErase(ownerId: string): Promi
 }
 
 export async function flushProfileStoragePersistence(): Promise<void> {
-  await profilePersistenceOperations
+  await Promise.all([profilePersistenceOperations, flushRunningWorkoutPersistence()])
 }

@@ -6,7 +6,6 @@ export type { RunningWorkout, RunningWorkoutExercise } from './stores/runningWor
 // Hooks
 export { useWorkoutSession } from './hooks/useWorkoutSession'
 export { useWorkoutRecording, convertRunningWorkoutToRecord } from './hooks/useWorkoutRecording'
-export { useOptimizedTimer, useElapsedTimeFormatter } from './hooks/useOptimizedTimer'
 
 // Components
 export { default as RunningWorkoutStrip } from './components/RunningWorkoutStrip'

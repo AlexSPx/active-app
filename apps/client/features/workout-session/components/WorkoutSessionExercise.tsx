@@ -4,14 +4,16 @@ import { exerciseCatalog } from '../../../lib/data/exercises'
 import type { WorkoutRecordExercise } from '../../../types/api'
 import type { WorkoutSessionActions } from '../hooks/useWorkoutSession'
 import { View } from 'react-native'
-import { FlashList } from '@shopify/flash-list'
-import { useCallback, memo } from 'react'
-import type { Exercise, Set } from '../../../types/workout-session'
+import { useMemo, memo } from 'react'
+import type { Exercise } from '../../../types/workout-session'
 import { WorkoutSessionSetRow } from './WorkoutSessionSetRow'
 import { CardioSessionSetRow } from './CardioSessionSetRow'
 
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { hasSetValues } from '../utils'
+
+const equipmentById = new Map(exerciseCatalog.map((item) => [item.id, item.equipment]))
+const equipmentByName = new Map(exerciseCatalog.map((item) => [item.name, item.equipment]))
 
 interface WorkoutSessionExerciseProps {
   exercise: Exercise
@@ -45,83 +47,12 @@ export const WorkoutSessionExercise = memo(
     const equipment =
       exercise.equipment && exercise.equipment !== 'OTHER'
         ? exercise.equipment
-        : (exerciseCatalog.find(({ id }) => id === exercise.id)?.equipment ??
-          exerciseCatalog.find(({ name }) => name === exercise.name)?.equipment)
+        : (equipmentById.get(exercise.id) ?? equipmentByName.get(exercise.name))
     const barbellExerciseId = equipment === 'BARBELL' ? exercise.id : undefined
-    let workingSetCount = 0
-    const workingSetNumbers = exercise.sets.map((set) =>
-      set.setType === 'warmup' ? null : ++workingSetCount
-    )
-    const renderSetRow = useCallback(
-      ({ item: set, index }: { item: Set; index: number }) => {
-        if (isCardio) {
-          return (
-            <CardioSessionSetRow
-              set={set}
-              index={index}
-              isNext={set.id === nextSetId}
-              canDelete={exercise.sets.length > 1}
-              onUpdateDuration={(secs) =>
-                onUpdateSet(exercise.sessionId, set.id, { durationSeconds: secs })
-              }
-              onToggleComplete={() => onToggleSetComplete(exercise.sessionId, set.id)}
-              onDelete={() => onRemoveSet(exercise.sessionId, index)}
-            />
-          )
-        }
-        const workingSetNumber = workingSetNumbers[index]
-        const previousIndex = workingSetNumber === null ? -1 : workingSetNumber - 1
-        const weight = previousExercise?.weight[previousIndex]
-        const reps = previousExercise?.reps[previousIndex]
-        const previous =
-          weight != null && reps != null && hasSetValues(exercise.category, { weight, reps })
-            ? { weight, reps }
-            : undefined
-        return (
-          <WorkoutSessionSetRow
-            barbellExerciseId={barbellExerciseId}
-            onPlateKeyboardAction={onPlateKeyboardAction}
-            set={set}
-            index={index}
-            isNext={set.id === nextSetId}
-            canDelete={exercise.sets.length > 1}
-            previous={previous}
-            workingSetNumber={workingSetNumber}
-            showRir={showRir}
-            onChangeSetType={(setType) => onUpdateSet(exercise.sessionId, set.id, { setType })}
-            onChangeStagedSet={(stagedSet) =>
-              onUpdateSet(exercise.sessionId, set.id, { stagedSet })
-            }
-            onCopyPrevious={(values) => onUpdateSet(exercise.sessionId, set.id, values)}
-            onUpdateSet={(field, value) =>
-              onUpdateSet(exercise.sessionId, set.id, { [field]: value })
-            }
-            onToggleComplete={() => {
-              onToggleSetComplete(exercise.sessionId, set.id)
-              if (!set.completed && hasSetValues(exercise.category, set)) {
-                onStartRestTimer(set.id)
-              }
-            }}
-            onDelete={() => onRemoveSet(exercise.sessionId, index)}
-          />
-        )
-      },
-      [
-        isCardio,
-        barbellExerciseId,
-        nextSetId,
-        previousExercise,
-        exercise.category,
-        exercise.sessionId,
-        exercise.sets.length,
-        workingSetNumbers,
-        showRir,
-        onUpdateSet,
-        onToggleSetComplete,
-        onStartRestTimer,
-        onRemoveSet,
-      ]
-    )
+    const workingSetNumbers = useMemo(() => {
+      let workingSetCount = 0
+      return exercise.sets.map((set) => (set.setType === 'warmup' ? null : ++workingSetCount))
+    }, [exercise.sets])
 
     return (
       <View className="w-full gap-field">
@@ -189,13 +120,63 @@ export const WorkoutSessionExercise = memo(
 
           {/* Sets */}
           <View>
-            <FlashList
-              data={exercise.sets}
-              renderItem={renderSetRow}
-              keyExtractor={(item) => item.id}
-              showsVerticalScrollIndicator={false}
-              scrollEnabled={false}
-            />
+            {exercise.sets.map((set, setIndex) => {
+              if (isCardio) {
+                return (
+                  <CardioSessionSetRow
+                    key={set.id}
+                    set={set}
+                    index={setIndex}
+                    isNext={set.id === nextSetId}
+                    canDelete={exercise.sets.length > 1}
+                    onUpdateDuration={(secs) =>
+                      onUpdateSet(exercise.sessionId, set.id, { durationSeconds: secs })
+                    }
+                    onToggleComplete={() => onToggleSetComplete(exercise.sessionId, set.id)}
+                    onDelete={() => onRemoveSet(exercise.sessionId, setIndex)}
+                  />
+                )
+              }
+              const workingSetNumber = workingSetNumbers[setIndex]
+              const previousIndex = workingSetNumber === null ? -1 : workingSetNumber - 1
+              const weight = previousExercise?.weight[previousIndex]
+              const reps = previousExercise?.reps[previousIndex]
+              const previous =
+                weight != null && reps != null && hasSetValues(exercise.category, { weight, reps })
+                  ? { weight, reps }
+                  : undefined
+              return (
+                <WorkoutSessionSetRow
+                  key={set.id}
+                  barbellExerciseId={barbellExerciseId}
+                  onPlateKeyboardAction={onPlateKeyboardAction}
+                  set={set}
+                  index={setIndex}
+                  isNext={set.id === nextSetId}
+                  canDelete={exercise.sets.length > 1}
+                  previous={previous}
+                  workingSetNumber={workingSetNumber}
+                  showRir={showRir}
+                  onChangeSetType={(setType) =>
+                    onUpdateSet(exercise.sessionId, set.id, { setType })
+                  }
+                  onChangeStagedSet={(stagedSet) =>
+                    onUpdateSet(exercise.sessionId, set.id, { stagedSet })
+                  }
+                  onCopyPrevious={(values) => onUpdateSet(exercise.sessionId, set.id, values)}
+                  onUpdateSet={(field, value) =>
+                    onUpdateSet(exercise.sessionId, set.id, { [field]: value })
+                  }
+                  onToggleComplete={() => {
+                    onToggleSetComplete(exercise.sessionId, set.id)
+                    if (!set.completed && hasSetValues(exercise.category, set)) {
+                      onStartRestTimer(set.id)
+                    }
+                  }}
+                  onDelete={() => onRemoveSet(exercise.sessionId, setIndex)}
+                />
+              )
+            })}
           </View>
 
           {isCardio ? (

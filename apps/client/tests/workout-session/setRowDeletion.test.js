@@ -267,7 +267,7 @@ test('a drop set shows editable rows below its parent set', async () => {
 test('the barbell calculator applies a target or plate total to the selected effort', async () => {
   const { Button, TextField } = require('../../components/ui/Controls')
   const AsyncStorage = require('@react-native-async-storage/async-storage')
-  await AsyncStorage.removeItem('plate-calculator:bar:exercise-1')
+  await AsyncStorage.clear()
   const onPlateKeyboardAction = jest.fn()
   let renderer
   await act(async () => {
