@@ -20,6 +20,10 @@ export interface RoutineListProps {
   disableActions?: boolean
 }
 
+function RoutineListSeparator() {
+  return <View className="h-field" />
+}
+
 export const RoutineList = memo(function RoutineList({
   routines,
   activeRoutineId,
@@ -71,7 +75,7 @@ export const RoutineList = memo(function RoutineList({
             <UiText textRole="caption">Bring your workouts together into a routine.</UiText>
           </View>
         }
-        ItemSeparatorComponent={() => <View className="h-field" />}
+        ItemSeparatorComponent={RoutineListSeparator}
         showsVerticalScrollIndicator={false}
       />
     </View>

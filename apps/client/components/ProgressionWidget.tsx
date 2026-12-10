@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'expo-router'
 import { ActivityIndicator, I18nManager, Pressable, useWindowDimensions, View } from 'react-native'
 import { LineChart, yAxisSides } from 'react-native-gifted-charts'
@@ -36,13 +36,158 @@ function showYearWidth(firstDate?: string, lastDate?: string) {
   return firstDate && lastDate && firstDate.slice(0, 4) !== lastDate.slice(0, 4) ? 100 : 65
 }
 
+const progressionDateFormatter = new Intl.DateTimeFormat('en-US', {
+  day: 'numeric',
+  month: 'short',
+})
+const progressionDateWithYearFormatter = new Intl.DateTimeFormat('en-US', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
+const compactIntFormatter = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 0,
+})
+const compactDecimalFormatter = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
+
 function formatProgressionDate(date: string, year = false): string {
-  return new Date(`${date}T12:00:00`).toLocaleDateString('en-US', {
-    day: 'numeric',
-    month: 'short',
-    ...(year ? { year: 'numeric' } : {}),
-  })
+  const parsed = new Date(`${date}T12:00:00`)
+  return (year ? progressionDateWithYearFormatter : progressionDateFormatter).format(parsed)
 }
+
+type ChartPoint = { value: number; label: string; spacing?: number }
+type DateTick = { date: string; x: number }
+
+const yAxisLabelContainerStyle = {
+  justifyContent: 'flex-end' as const,
+  alignItems: 'center' as const,
+  paddingRight: PLOT_INSET,
+}
+
+const ProgressionChart = memo(function ProgressionChart({
+  chartData,
+  dateTicks,
+  chartWidth,
+  chartScale,
+  detail,
+  preview,
+  reduceMotion,
+  accentColor,
+  dividerColor,
+  mutedColor,
+  yAxisLabelWidth,
+  sections,
+  axisStart,
+  axisStep,
+  hasDecimalValues,
+  initialSpacing,
+  onPlotWidth,
+}: {
+  chartData: ChartPoint[]
+  dateTicks: DateTick[]
+  chartWidth: number
+  chartScale: number
+  detail: boolean
+  preview: boolean
+  reduceMotion: boolean
+  accentColor: string
+  dividerColor: string
+  mutedColor: string
+  yAxisLabelWidth: number
+  sections: number
+  axisStart: number
+  axisStep: number
+  hasDecimalValues: boolean
+  initialSpacing: number
+  onPlotWidth: (width: number) => void
+}) {
+  const yAxisTextStyle = useMemo(
+    () => ({
+      color: mutedColor,
+      fontSize: 10,
+      lineHeight: 14,
+      width: '100%' as const,
+      textAlign: 'right' as const,
+      includeFontPadding: false,
+      fontVariant: ['tabular-nums' as const],
+    }),
+    [mutedColor]
+  )
+  const formatYLabel = useCallback(
+    (label: string) =>
+      (hasDecimalValues ? compactDecimalFormatter : compactIntFormatter).format(Number(label)),
+    [hasDecimalValues]
+  )
+
+  return (
+    <View className="w-full" onLayout={(event) => onPlotWidth(event.nativeEvent.layout.width)}>
+      {detail && dateTicks.length > 0 && (
+        <Svg
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 10, left: 0 }}
+          width={chartWidth}
+          height={160 * chartScale}
+        >
+          {dateTicks.map((tick) => (
+            <Line
+              key={tick.date}
+              x1={tick.x}
+              x2={tick.x}
+              y1={0}
+              y2={160 * chartScale}
+              stroke={dividerColor}
+              strokeWidth={1}
+              strokeDasharray="2,4"
+            />
+          ))}
+        </Svg>
+      )}
+      {chartWidth > 0 && (
+        <LineChart
+          data={chartData}
+          isAnimated={!preview && !reduceMotion}
+          animationDuration={650}
+          width={chartWidth}
+          height={(detail ? 160 : 48) * chartScale}
+          color={accentColor}
+          thickness={2}
+          dataPointsColor={accentColor}
+          dataPointsRadius={3}
+          spacing={
+            chartData.length > 1
+              ? Math.max(0, chartWidth - PLOT_INSET * 2) / (chartData.length - 1)
+              : 0
+          }
+          yAxisSide={yAxisSides.RIGHT}
+          yAxisLabelWidth={yAxisLabelWidth}
+          yAxisLabelContainerStyle={yAxisLabelContainerStyle}
+          yAxisThickness={0}
+          noOfSections={sections}
+          yAxisOffset={axisStart}
+          stepValue={axisStep}
+          maxValue={axisStep * sections}
+          showFractionalValues={hasDecimalValues}
+          roundToDigits={hasDecimalValues ? 1 : 0}
+          yAxisTextStyle={yAxisTextStyle}
+          formatYLabel={formatYLabel}
+          rulesColor={dividerColor}
+          rulesLength={chartWidth}
+          xAxisLength={chartWidth}
+          disableScroll
+          xAxisColor={dividerColor}
+          yAxisColor="transparent"
+          backgroundColor="transparent"
+          initialSpacing={initialSpacing}
+          endSpacing={PLOT_INSET}
+        />
+      )}
+    </View>
+  )
+})
 
 export function ProgressionWidget({
   config,
@@ -89,21 +234,103 @@ export function ProgressionWidget({
       : config.metric === 'volume'
         ? data?.volumeProgression
         : data?.maxWeightProgression
-  const domain = progressionDomain(points ?? [], range)
-  const visiblePoints = detail ? filterProgression(points ?? [], range) : (points ?? [])
-  const chartData = visiblePoints.map((point, index) => ({
-    value: point.value,
-    label: '',
-    ...(detail && index < visiblePoints.length - 1 ? { spacing: 0 } : {}),
-  }))
-  const hasDecimalValues = chartData.some((point) => !Number.isInteger(point.value))
+  const chartWidth = Math.max(0, width - yAxisLabelWidth - PLOT_INSET)
   const sections = detail ? 4 : 2
-  const axisUnit = 5
-  const minimum = chartData.length ? Math.min(...chartData.map((point) => point.value)) : 0
-  const maximum = chartData.length ? Math.max(...chartData.map((point) => point.value)) : 0
-  const padding = Math.max((maximum - minimum) * 0.1, maximum * 0.05, axisUnit)
-  const axisStart = Math.max(0, Math.floor((minimum - padding) / axisUnit) * axisUnit)
-  const axisStep = Math.ceil((maximum + padding - axisStart) / sections / axisUnit) * axisUnit
+  const {
+    visiblePoints,
+    chartData,
+    hasDecimalValues,
+    axisStart,
+    axisStep,
+    firstDate,
+    lastDate,
+    dateTicks,
+    showYear,
+    initialSpacing,
+    dateRangeLabel,
+  } = useMemo(() => {
+    const source = points ?? []
+    const domain = progressionDomain(source, range)
+    const filtered = detail ? filterProgression(source, range) : source
+    const computedData: ChartPoint[] = filtered.map((point, index) => ({
+      value: point.value,
+      label: '',
+      ...(detail && index < filtered.length - 1 ? { spacing: 0 } : {}),
+    }))
+    const decimals = computedData.some((point) => !Number.isInteger(point.value))
+    const axisUnit = 5
+    const minimum = computedData.length ? Math.min(...computedData.map((point) => point.value)) : 0
+    const maximum = computedData.length ? Math.max(...computedData.map((point) => point.value)) : 0
+    const padding = Math.max((maximum - minimum) * 0.1, maximum * 0.05, axisUnit)
+    const start = Math.max(0, Math.floor((minimum - padding) / axisUnit) * axisUnit)
+    const step = Math.ceil((maximum + padding - start) / sections / axisUnit) * axisUnit
+    const startDate = detail ? domain.start : filtered[0]?.date
+    const endDate = detail ? domain.end : filtered[filtered.length - 1]?.date
+    const dayCount =
+      startDate && endDate
+        ? Math.max(1, (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000)
+        : 1
+    const tickCount =
+      startDate === endDate
+        ? 1
+        : Math.min(
+            dayCount + 1,
+            5,
+            Math.max(2, Math.floor(chartWidth / (showYearWidth(startDate, endDate) * chartScale)))
+          )
+    const ticks: DateTick[] =
+      detail && startDate && endDate && chartWidth > 0
+        ? Array.from({ length: tickCount }, (_, index) => {
+            const day = startDate === endDate ? 0 : Math.round((dayCount * index) / (tickCount - 1))
+            return {
+              date: new Date(Date.parse(startDate) + day * 86_400_000).toISOString().slice(0, 10),
+              x:
+                startDate === endDate
+                  ? chartWidth / 2
+                  : PLOT_INSET + (day / dayCount) * Math.max(0, chartWidth - PLOT_INSET * 2),
+            }
+          })
+        : []
+    const includeYear = !!startDate && !!endDate && startDate.slice(0, 4) !== endDate.slice(0, 4)
+    if (detail && computedData.length > 1 && startDate && endDate) {
+      const span = Date.parse(endDate) - Date.parse(startDate)
+      computedData.forEach((point, index) => {
+        if (index < computedData.length - 1)
+          point.spacing = span
+            ? ((Date.parse(filtered[index + 1].date) - Date.parse(filtered[index].date)) / span) *
+              Math.max(0, chartWidth - PLOT_INSET * 2)
+            : 0
+      })
+    }
+    const initSpacing =
+      detail && startDate && endDate && filtered[0]
+        ? PLOT_INSET +
+          (Date.parse(startDate) === Date.parse(endDate)
+            ? 0.5
+            : (Date.parse(filtered[0].date) - Date.parse(startDate)) /
+              (Date.parse(endDate) - Date.parse(startDate))) *
+            Math.max(0, chartWidth - PLOT_INSET * 2)
+        : computedData.length === 1
+          ? chartWidth / 2
+          : PLOT_INSET
+    const rangeLabel =
+      startDate && endDate
+        ? `Trend from ${formatProgressionDate(startDate, includeYear)} to ${formatProgressionDate(endDate, includeYear)}`
+        : undefined
+    return {
+      visiblePoints: filtered,
+      chartData: computedData,
+      hasDecimalValues: decimals,
+      axisStart: start,
+      axisStep: step,
+      firstDate: startDate,
+      lastDate: endDate,
+      dateTicks: ticks,
+      showYear: includeYear,
+      initialSpacing: initSpacing,
+      dateRangeLabel: rangeLabel,
+    }
+  }, [points, detail, range, sections, chartWidth, chartScale])
   const value =
     detail && visiblePoints.length
       ? Math.max(...visiblePoints.map((point) => point.value))
@@ -111,61 +338,6 @@ export function ProgressionWidget({
         ? undefined
         : data?.personalRecords[config.metric]
   const noHistory = error === 'No exercise data available'
-  const chartWidth = Math.max(0, width - yAxisLabelWidth - PLOT_INSET)
-  const firstDate = detail ? domain.start : visiblePoints[0]?.date
-  const lastDate = detail ? domain.end : visiblePoints[visiblePoints.length - 1]?.date
-  const dayCount =
-    firstDate && lastDate
-      ? Math.max(1, (Date.parse(lastDate) - Date.parse(firstDate)) / 86_400_000)
-      : 1
-  const tickCount =
-    firstDate === lastDate
-      ? 1
-      : Math.min(
-          dayCount + 1,
-          5,
-          Math.max(2, Math.floor(chartWidth / (showYearWidth(firstDate, lastDate) * chartScale)))
-        )
-  const dateTicks =
-    detail && firstDate && lastDate && chartWidth > 0
-      ? Array.from({ length: tickCount }, (_, index) => {
-          const day = firstDate === lastDate ? 0 : Math.round((dayCount * index) / (tickCount - 1))
-          return {
-            date: new Date(Date.parse(firstDate) + day * 86_400_000).toISOString().slice(0, 10),
-            x:
-              firstDate === lastDate
-                ? chartWidth / 2
-                : PLOT_INSET + (day / dayCount) * Math.max(0, chartWidth - PLOT_INSET * 2),
-          }
-        })
-      : []
-  const showYear = !!firstDate && !!lastDate && firstDate.slice(0, 4) !== lastDate.slice(0, 4)
-  if (detail && chartData.length > 1 && firstDate && lastDate) {
-    const span = Date.parse(lastDate) - Date.parse(firstDate)
-    chartData.forEach((point, index) => {
-      if (index < chartData.length - 1)
-        point.spacing = span
-          ? ((Date.parse(visiblePoints[index + 1].date) - Date.parse(visiblePoints[index].date)) /
-              span) *
-            Math.max(0, chartWidth - PLOT_INSET * 2)
-          : 0
-    })
-  }
-  const initialSpacing =
-    detail && firstDate && lastDate && visiblePoints[0]
-      ? PLOT_INSET +
-        (Date.parse(firstDate) === Date.parse(lastDate)
-          ? 0.5
-          : (Date.parse(visiblePoints[0].date) - Date.parse(firstDate)) /
-            (Date.parse(lastDate) - Date.parse(firstDate))) *
-          Math.max(0, chartWidth - PLOT_INSET * 2)
-      : chartData.length === 1
-        ? chartWidth / 2
-        : PLOT_INSET
-  const dateRangeLabel =
-    firstDate && lastDate
-      ? `Trend from ${formatProgressionDate(firstDate, showYear)} to ${formatProgressionDate(lastDate, showYear)}`
-      : undefined
 
   return (
     <View className="w-full gap-field">
@@ -282,85 +454,25 @@ export function ProgressionWidget({
             onPressIn={() => setPressed(true)}
             onPressOut={() => setPressed(false)}
           >
-            <View className="w-full" onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-              {detail && dateTicks.length > 0 && (
-                <Svg
-                  pointerEvents="none"
-                  style={{ position: 'absolute', top: 10, left: 0 }}
-                  width={chartWidth}
-                  height={160 * chartScale}
-                >
-                  {dateTicks.map((tick) => (
-                    <Line
-                      key={tick.date}
-                      x1={tick.x}
-                      x2={tick.x}
-                      y1={0}
-                      y2={160 * chartScale}
-                      stroke={colors.divider}
-                      strokeWidth={1}
-                      strokeDasharray="2,4"
-                    />
-                  ))}
-                </Svg>
-              )}
-              {chartWidth > 0 && (
-                <LineChart
-                  data={chartData}
-                  isAnimated={!preview && !reduceMotion}
-                  animationDuration={650}
-                  width={chartWidth}
-                  height={(detail ? 160 : 48) * chartScale}
-                  color={colors.accent}
-                  thickness={2}
-                  dataPointsColor={colors.accent}
-                  dataPointsRadius={3}
-                  spacing={
-                    chartData.length > 1
-                      ? Math.max(0, chartWidth - PLOT_INSET * 2) / (chartData.length - 1)
-                      : 0
-                  }
-                  yAxisSide={yAxisSides.RIGHT}
-                  yAxisLabelWidth={yAxisLabelWidth}
-                  yAxisLabelContainerStyle={{
-                    justifyContent: 'flex-end',
-                    alignItems: 'center',
-                    paddingRight: PLOT_INSET,
-                  }}
-                  yAxisThickness={0}
-                  noOfSections={sections}
-                  yAxisOffset={axisStart}
-                  stepValue={axisStep}
-                  maxValue={axisStep * sections}
-                  showFractionalValues={hasDecimalValues}
-                  roundToDigits={hasDecimalValues ? 1 : 0}
-                  yAxisTextStyle={{
-                    color: colors.muted,
-                    fontSize: 10,
-                    lineHeight: 14,
-                    width: '100%',
-                    textAlign: 'right',
-                    includeFontPadding: false,
-                    fontVariant: ['tabular-nums'],
-                  }}
-                  formatYLabel={(label) =>
-                    Number(label).toLocaleString('en-US', {
-                      notation: 'compact',
-                      maximumFractionDigits: hasDecimalValues ? 1 : 0,
-                    })
-                  }
-                  rulesColor={colors.divider}
-                  rulesLength={chartWidth}
-                  xAxisLength={chartWidth}
-                  disableScroll
-                  xAxisColor={colors.divider}
-                  yAxisColor="transparent"
-                  backgroundColor="transparent"
-                  initialSpacing={initialSpacing}
-                  endSpacing={PLOT_INSET}
-                />
-              )}
-            </View>
+            <ProgressionChart
+              chartData={chartData}
+              dateTicks={dateTicks}
+              chartWidth={chartWidth}
+              chartScale={chartScale}
+              detail={detail}
+              preview={preview}
+              reduceMotion={!!reduceMotion}
+              accentColor={colors.accent}
+              dividerColor={colors.divider}
+              mutedColor={colors.muted}
+              yAxisLabelWidth={yAxisLabelWidth}
+              sections={sections}
+              axisStart={axisStart}
+              axisStep={axisStep}
+              hasDecimalValues={hasDecimalValues}
+              initialSpacing={initialSpacing}
+              onPlotWidth={setWidth}
+            />
             {detail && dateTicks.length > 0 ? (
               <View style={{ width: chartWidth, height: 20 }}>
                 {dateTicks.map((tick) => {

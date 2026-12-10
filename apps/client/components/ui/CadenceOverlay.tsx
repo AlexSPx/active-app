@@ -49,7 +49,9 @@ export function CadenceOverlay({
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
   const [availableHeight, setAvailableHeight] = useState(height)
-  const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible())
+  const [keyboardVisible, setKeyboardVisible] = useState(() =>
+    open ? Keyboard.isVisible() : false
+  )
   const points = snapPoints?.length ? snapPoints : undefined
   const [localPosition, setLocalPosition] = useState(0)
   const requestedPosition = position ?? localPosition
@@ -59,7 +61,10 @@ export function CadenceOverlay({
       : 0
   const maxPoint = points?.[0] ?? 90
   const activePoint = points?.[activePosition] ?? maxPoint
-  const [mounted, setMounted] = useState(open)
+  const [phase, setPhase] = useState<'closed' | 'visible' | 'dismissing'>(
+    open ? 'visible' : 'closed'
+  )
+  const mounted = open || phase === 'visible'
   const translateY = useRef(new Animated.Value(open ? 0 : height)).current
   const opacity = useRef(new Animated.Value(open ? 1 : 0)).current
   const titleRef = useRef<TextInstance>(null)
@@ -171,20 +176,21 @@ export function CadenceOverlay({
   )
 
   useEffect(() => {
-    if (Platform.OS !== 'android') return
+    if (Platform.OS !== 'android' || !mounted) return
+    setKeyboardVisible(Keyboard.isVisible())
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true))
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false))
     return () => {
       show.remove()
       hide.remove()
     }
-  }, [])
+  }, [mounted])
 
   useEffect(() => {
     let effectIsActive = true
 
     if (open) {
-      setMounted(true)
+      setPhase('visible')
       translateY.stopAnimation()
       opacity.stopAnimation()
       translateY.setValue(height)
@@ -200,7 +206,7 @@ export function CadenceOverlay({
         if (!finished || !effectIsActive) return
         focus(titleRef.current ? titleRef : handleRef)
       })
-    } else if (mounted) {
+    } else if (phase === 'visible') {
       Keyboard.dismiss()
       Animated.parallel([
         Animated.timing(translateY, {
@@ -215,11 +221,12 @@ export function CadenceOverlay({
           if (!effectIsActive || current.current.open || closeCompletion.current !== completeClose)
             return
           closeCompletion.current = null
+          setPhase('closed')
           if (current.current.returnFocusRef) focus(current.current.returnFocusRef)
           current.current.onClosed?.()
         }
         closeCompletion.current = completeClose
-        setMounted(false)
+        setPhase('dismissing')
         if (Platform.OS !== 'ios') requestAnimationFrame(completeClose)
       })
     }
@@ -232,6 +239,8 @@ export function CadenceOverlay({
     }
   }, [open])
 
+  if (!mounted && phase === 'closed') return null
+
   return (
     <Modal
       visible={mounted}
@@ -242,73 +251,75 @@ export function CadenceOverlay({
       onRequestClose={requestClose}
       onDismiss={() => closeCompletion.current?.()}
     >
-      <KeyboardAvoidingView
-        className="flex-1 justify-end"
-        behavior="padding"
-        enabled={Platform.OS !== 'android' || keyboardVisible}
-      >
-        <View
+      {mounted && (
+        <KeyboardAvoidingView
           className="flex-1 justify-end"
-          onLayout={(event) => {
-            const nextHeight = event.nativeEvent.layout.height
-            setAvailableHeight((previous) =>
-              Math.abs(previous - nextHeight) > 1 ? nextHeight : previous
-            )
-          }}
+          behavior="padding"
+          enabled={Platform.OS !== 'android' || keyboardVisible}
         >
-          <Animated.View className="absolute inset-0" style={{ opacity }}>
-            <Pressable
-              className="flex-1 bg-black/50"
-              accessibilityRole={dismissible ? 'button' : undefined}
-              accessibilityLabel={dismissible ? `Dismiss ${title ?? 'sheet'}` : undefined}
-              onPress={requestClose}
-              disabled={!dismissible}
-            />
-          </Animated.View>
-          <Animated.View
-            className="rounded-t-3xl border-t border-divider bg-surface"
-            style={{
-              height: points ? (availableHeight * activePoint) / 100 : undefined,
-              maxHeight: points ? undefined : availableHeight * 0.9,
-              transform: [{ translateY }],
+          <View
+            className="flex-1 justify-end"
+            onLayout={(event) => {
+              const nextHeight = event.nativeEvent.layout.height
+              setAvailableHeight((previous) =>
+                Math.abs(previous - nextHeight) > 1 ? nextHeight : previous
+              )
             }}
-            accessibilityViewIsModal
-            importantForAccessibility="yes"
           >
-            <View {...panResponder.panHandlers}>
+            <Animated.View className="absolute inset-0" style={{ opacity }}>
               <Pressable
-                ref={handleRef}
-                className="h-touch items-center justify-center"
+                className="flex-1 bg-black/50"
                 accessibilityRole={dismissible ? 'button' : undefined}
                 accessibilityLabel={dismissible ? `Dismiss ${title ?? 'sheet'}` : undefined}
-                accessibilityState={{ expanded: open }}
                 onPress={requestClose}
                 disabled={!dismissible}
-              >
-                <View className="h-1 w-10 rounded-full bg-muted" />
-              </Pressable>
-            </View>
-            <View
-              className={`px-page ${points ? 'flex-1' : ''}`}
+              />
+            </Animated.View>
+            <Animated.View
+              className="rounded-t-3xl border-t border-divider bg-surface"
               style={{
-                paddingBottom: insets.bottom + 20,
-                paddingTop: activePoint === 100 ? insets.top : 0,
+                height: points ? (availableHeight * activePoint) / 100 : undefined,
+                maxHeight: points ? undefined : availableHeight * 0.9,
+                transform: [{ translateY }],
               }}
+              accessibilityViewIsModal
+              importantForAccessibility="yes"
             >
-              {title && (
-                <Text
-                  ref={titleRef}
-                  accessibilityRole="header"
-                  className="mb-field text-header font-dm-semibold text-foreground"
+              <View {...panResponder.panHandlers}>
+                <Pressable
+                  ref={handleRef}
+                  className="h-touch items-center justify-center"
+                  accessibilityRole={dismissible ? 'button' : undefined}
+                  accessibilityLabel={dismissible ? `Dismiss ${title ?? 'sheet'}` : undefined}
+                  accessibilityState={{ expanded: open }}
+                  onPress={requestClose}
+                  disabled={!dismissible}
                 >
-                  {title}
-                </Text>
-              )}
-              <View className={points ? 'flex-1 gap-field' : 'gap-field'}>{children}</View>
-            </View>
-          </Animated.View>
-        </View>
-      </KeyboardAvoidingView>
+                  <View className="h-1 w-10 rounded-full bg-muted" />
+                </Pressable>
+              </View>
+              <View
+                className={`px-page ${points ? 'flex-1' : ''}`}
+                style={{
+                  paddingBottom: insets.bottom + 20,
+                  paddingTop: activePoint === 100 ? insets.top : 0,
+                }}
+              >
+                {title && (
+                  <Text
+                    ref={titleRef}
+                    accessibilityRole="header"
+                    className="mb-field text-header font-dm-semibold text-foreground"
+                  >
+                    {title}
+                  </Text>
+                )}
+                <View className={points ? 'flex-1 gap-field' : 'gap-field'}>{children}</View>
+              </View>
+            </Animated.View>
+          </View>
+        </KeyboardAvoidingView>
+      )}
     </Modal>
   )
 }

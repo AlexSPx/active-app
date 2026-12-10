@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, ScrollView, View } from 'react-native'
 import { ArrowDown, ArrowUp, Check, Plus, Search, X } from 'lucide-react-native'
 import { CadenceOverlay } from './ui/CadenceOverlay'
@@ -36,27 +36,41 @@ export function WidgetManager({ isVisible, mode, onModeChange, onClose }: Widget
     clearSearch,
   } = useExerciseSearch()
   const { workouts } = useWorkouts()
-  const { widgets, addWidget, removeWidget, reorderWidgets } = useWidgetStore()
+  const widgets = useWidgetStore((state) => state.widgets)
+  const addWidget = useWidgetStore((state) => state.addWidget)
+  const removeWidget = useWidgetStore((state) => state.removeWidget)
+  const reorderWidgets = useWidgetStore((state) => state.reorderWidgets)
   const colors = useCadenceColors()
+  const deferredSearchQuery = useDeferredValue(searchQuery)
+  const lastSearchedRef = useRef('')
+
   const resetDraft = useCallback(() => {
+    lastSearchedRef.current = ''
     setSelectedExercise(null)
     setSearchQuery('')
     setSelectedMetric('maxWeight')
     clearSearch()
   }, [clearSearch])
-  const sortedWidgets = [...widgets].sort((a, b) => a.position - b.position)
-  const savedExercises = [
-    ...new Map(
-      workouts
-        .flatMap((workout) => workout.workoutTemplate.exercises)
-        .filter((exercise) => exercise.category !== 'CARDIO')
-        .map((exercise) => [
-          exercise.exerciseId,
-          { id: exercise.exerciseId, name: exercise.exerciseTitle },
-        ])
-    ).values(),
-  ]
-  const results = searchQuery.trim() ? exercises : savedExercises
+
+  const sortedWidgets = useMemo(
+    () => [...widgets].sort((a, b) => a.position - b.position),
+    [widgets]
+  )
+  const savedExercises = useMemo(
+    () => [
+      ...new Map(
+        workouts
+          .flatMap((workout) => workout.workoutTemplate.exercises)
+          .filter((exercise) => exercise.category !== 'CARDIO')
+          .map((exercise) => [
+            exercise.exerciseId,
+            { id: exercise.exerciseId, name: exercise.exerciseTitle },
+          ])
+      ).values(),
+    ],
+    [workouts]
+  )
+  const results = deferredSearchQuery.trim() ? exercises : savedExercises
   const duplicate =
     selectedExercise &&
     widgets.some(
@@ -66,6 +80,14 @@ export function WidgetManager({ isVisible, mode, onModeChange, onClose }: Widget
   useEffect(() => {
     resetDraft()
   }, [isVisible, mode, resetDraft])
+
+  useEffect(() => {
+    const trimmed = deferredSearchQuery.trim()
+    if (trimmed === lastSearchedRef.current) return
+    lastSearchedRef.current = trimmed
+    if (trimmed) void searchExercises(deferredSearchQuery)
+    else clearSearch()
+  }, [deferredSearchQuery, searchExercises, clearSearch])
 
   const closeManager = () => {
     Keyboard.dismiss()
@@ -198,11 +220,7 @@ export function WidgetManager({ isVisible, mode, onModeChange, onClose }: Widget
                   placeholder="Search exercises"
                   returnKeyType="done"
                   onSubmitEditing={Keyboard.dismiss}
-                  onChangeText={(value) => {
-                    setSearchQuery(value)
-                    if (value.trim()) void searchExercises(value)
-                    else clearSearch()
-                  }}
+                  onChangeText={setSearchQuery}
                 />
               </View>
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'expo-router'
 import { View } from 'react-native'
 import { Button, UiText } from '../../../components/ui/Controls'
@@ -11,8 +11,12 @@ import { useWidgetStore } from '../../../stores/widgetStore'
 export function TrainingWidgets() {
   const router = useRouter()
   const colors = useCadenceColors()
-  const { widgets, removeWidget } = useWidgetStore()
-  const sortedWidgets = [...widgets].sort((a, b) => a.position - b.position)
+  const widgets = useWidgetStore((state) => state.widgets)
+  const removeWidget = useWidgetStore((state) => state.removeWidget)
+  const sortedWidgets = useMemo(
+    () => [...widgets].sort((a, b) => a.position - b.position),
+    [widgets]
+  )
   const [widgetMode, setWidgetMode] = useState<'add' | 'manage' | null>(null)
 
   return (
@@ -64,12 +68,14 @@ export function TrainingWidgets() {
         )}
       </View>
 
-      <WidgetManager
-        isVisible={widgetMode !== null}
-        mode={widgetMode ?? 'add'}
-        onModeChange={setWidgetMode}
-        onClose={() => setWidgetMode(null)}
-      />
+      {widgetMode !== null && (
+        <WidgetManager
+          isVisible
+          mode={widgetMode}
+          onModeChange={setWidgetMode}
+          onClose={() => setWidgetMode(null)}
+        />
+      )}
     </>
   )
 }
