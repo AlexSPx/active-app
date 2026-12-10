@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../../../lib/queryKeys'
@@ -91,7 +91,9 @@ export function useCoachController() {
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const offsets = useRef(new Map<string, number>())
   const itemsRef = useRef(items)
-  itemsRef.current = items
+  useEffect(() => {
+    itemsRef.current = items
+  }, [items])
   const [scrollOffset, setScrollOffset] = useState(0)
   const epoch = useRef(0)
   const abort = useRef<AbortController | null>(null)
@@ -112,15 +114,21 @@ export function useCoachController() {
 
   const [history, setHistory] = useState<ConversationSummary[]>([])
   const conversationId = useRef<string | null>(null)
+  const [currentConversationId, setCurrentConversationId] = useState<string | null>(null)
+  const setActiveConversationId = useCallback((id: string | null) => {
+    conversationId.current = id
+    setCurrentConversationId(id)
+  }, [])
   const historyEpoch = useRef(0)
   const generatingConversation = useRef<string | null>(null)
   const writes = useRef<Promise<void>>(Promise.resolve())
   const reviewSaves = useRef(new Set<Promise<unknown>>())
+  const conversationRepository = useMemo(() => new CoachConversationRepository(db), [db])
   const refreshHistory = useCallback(async () => {
     const owner = scope.current
-    const list = await new CoachConversationRepository(db).list()
+    const list = await conversationRepository.list()
     if (isCurrentProfile(owner)) setHistory(list)
-  }, [db])
+  }, [conversationRepository])
   const persist = useCallback(
     (id: string, next: Item[], input = draftRef.current, offset = offsets.current.get(id) ?? 0) => {
       const owner = scope.current
@@ -128,7 +136,7 @@ export function useCoachController() {
         .catch(() => {})
         .then(async () => {
           if (!isCurrentProfile(owner)) return
-          await new CoachConversationRepository(db).save(id, next, input, offset)
+          await conversationRepository.save(id, next, input, offset)
           if (isCurrentProfile(owner)) await refreshHistory()
         })
         .catch(() => {
@@ -137,7 +145,7 @@ export function useCoachController() {
         })
       track(writes.current)
     },
-    [db, refreshHistory, track]
+    [conversationRepository, refreshHistory, track]
   )
 
   const clear = useCallback(() => {
@@ -268,7 +276,7 @@ export function useCoachController() {
       if (state.isProfileTransitioning || state.isDeviceDataErasing) {
         clear()
         saver.current = null
-        conversationId.current = null
+        setActiveConversationId(null)
         setHistory([])
         setItems([])
         setDraft('')
@@ -310,7 +318,7 @@ export function useCoachController() {
       unsubscribe()
       clear()
     }
-  }, [clear, prepare, transitioning, db, track, refreshHistory, persist])
+  }, [clear, prepare, transitioning, db, track, refreshHistory, persist, setActiveConversationId])
 
   const send = useCallback(
     async (choice?: string) => {
@@ -330,7 +338,7 @@ export function useCoachController() {
       setDraft('')
       draftRef.current = ''
       const conversation = conversationId.current ?? newReviewId()
-      conversationId.current = conversation
+      setActiveConversationId(conversation)
       generatingConversation.current = conversation
       const withUser: Item[] = [...items, { kind: 'user', text: message }]
       itemsRef.current = withUser
@@ -448,11 +456,10 @@ export function useCoachController() {
           }
           await writes.current
           if (!current()) return
-          const repository = new CoachConversationRepository(db)
-          const latest = await repository.load(conversation)
+          const latest = await conversationRepository.load(conversation)
           if (!latest || !current()) return
-          const input = await repository.loadDraft(conversation)
-          const offset = await repository.loadScrollOffset(conversation)
+          const input = await conversationRepository.loadDraft(conversation)
+          const offset = await conversationRepository.loadScrollOffset(conversation)
           if (!current()) return
           const next = [...latest, reply]
           if (conversationId.current === conversation) {
@@ -491,7 +498,7 @@ export function useCoachController() {
         }
       }
     },
-    [clear, db, draft, items, status, track, persist, prepare]
+    [clear, conversationRepository, db, draft, items, status, track, persist, prepare, setActiveConversationId]
   )
   const cancel = useCallback(() => {
     clear()
@@ -510,14 +517,14 @@ export function useCoachController() {
       if (conversationId.current) persist(conversationId.current, items, draftRef.current)
     }
     draftTimer.current = null
-    conversationId.current = null
+    setActiveConversationId(null)
     draftRef.current = ''
     setScrollOffset(0)
     setItems([])
     setDraft('')
     setSaveNotice('')
     if (!generatingConversation.current) void prepare()
-  }, [prepare, persist, items])
+  }, [prepare, persist, items, setActiveConversationId])
   const openConversation = useCallback(
     async (id: string) => {
       if (scrollTimer.current) {
@@ -535,10 +542,9 @@ export function useCoachController() {
       const historyRequest = ++historyEpoch.current
       try {
         await writes.current
-        const repository = new CoachConversationRepository(db)
-        const loaded = await repository.load(id)
-        const input = await repository.loadDraft(id)
-        const offset = await repository.loadScrollOffset(id)
+        const loaded = await conversationRepository.load(id)
+        const input = await conversationRepository.loadDraft(id)
+        const offset = await conversationRepository.loadScrollOffset(id)
         if (
           !loaded ||
           requestEpoch !== epoch.current ||
@@ -546,7 +552,7 @@ export function useCoachController() {
           !isCurrentProfile(owner)
         )
           return
-        conversationId.current = id
+        setActiveConversationId(id)
         offsets.current.set(id, offset)
         setScrollOffset(offset)
         setItems(loaded)
@@ -558,7 +564,7 @@ export function useCoachController() {
         if (isCurrentProfile(owner)) setNotice('Could not open conversation.')
       }
     },
-    [db, prepare, persist, items]
+    [conversationRepository, prepare, persist, items, setActiveConversationId]
   )
   const deleteConversation = useCallback(
     async (id: string) => {
@@ -576,7 +582,7 @@ export function useCoachController() {
         .then(async () => {
           await Promise.allSettled(pendingSaves)
           if (!isCurrentProfile(owner)) return
-          await new CoachConversationRepository(db).delete(id)
+          await conversationRepository.delete(id)
           await refreshHistory()
         })
       writes.current = deletion.catch(() => {
@@ -584,7 +590,7 @@ export function useCoachController() {
       })
       await track(writes.current)
     },
-    [clear, db, newConversation, prepare, refreshHistory, track]
+    [clear, conversationRepository, newConversation, prepare, refreshHistory, track]
   )
   const updateReview = useCallback(
     (reviewId: string, response: CoachResponse) => {
@@ -631,16 +637,13 @@ export function useCoachController() {
       const save = saver.current
       const owner = scope.current
       const saveEpoch = epoch.current
-      if (
-        !save ||
-        savingEpoch.current !== null ||
-        !reviewOwnerIsCurrent(
+      const isCurrentOwner = () =>
+        reviewOwnerIsCurrent(
           owner,
           useAuthStore.getState().isProfileTransitioning ||
             useAuthStore.getState().isDeviceDataErasing
         )
-      )
-        return
+      if (!save || savingEpoch.current !== null || !isCurrentOwner()) return
       savingEpoch.current = saveEpoch
       setSaving(true)
       setSaveNotice('')
@@ -652,29 +655,13 @@ export function useCoachController() {
           () => reviewSaves.current.delete(pending)
         )
         await pending
-        if (
-          saveEpoch !== epoch.current ||
-          !reviewOwnerIsCurrent(
-            owner,
-            useAuthStore.getState().isProfileTransitioning ||
-              useAuthStore.getState().isDeviceDataErasing
-          )
-        )
-          return
+        if (saveEpoch !== epoch.current || !isCurrentOwner()) return
         const keys = queryKeys.forOwner(owner.ownerId)
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: keys.workouts.all }),
           queryClient.invalidateQueries({ queryKey: keys.routines.all }),
         ])
-        if (
-          saveEpoch !== epoch.current ||
-          !reviewOwnerIsCurrent(
-            owner,
-            useAuthStore.getState().isProfileTransitioning ||
-              useAuthStore.getState().isDeviceDataErasing
-          )
-        )
-          return
+        if (saveEpoch !== epoch.current || !isCurrentOwner()) return
         const conversation = conversationId.current
         if (conversation)
           setItems((current) => {
@@ -687,14 +674,7 @@ export function useCoachController() {
             return next
           })
       } catch (error) {
-        if (
-          saveEpoch === epoch.current &&
-          reviewOwnerIsCurrent(
-            owner,
-            useAuthStore.getState().isProfileTransitioning ||
-              useAuthStore.getState().isDeviceDataErasing
-          )
-        )
+        if (saveEpoch === epoch.current && isCurrentOwner())
           setSaveNotice(error instanceof Error ? error.message : 'Could not save the draft.')
       } finally {
         savingEpoch.current = null
@@ -717,13 +697,13 @@ export function useCoachController() {
     setDraft: (value: string) => {
       draftRef.current = value
       setDraft(value)
-      if (!conversationId.current && value) conversationId.current = newReviewId()
+      if (!conversationId.current && value) setActiveConversationId(newReviewId())
       if (draftTimer.current) clearTimeout(draftTimer.current)
       const id = conversationId.current
       if (id)
         draftTimer.current = setTimeout(() => {
           draftTimer.current = null
-          persist(id, items, value)
+          persist(id, itemsRef.current, value)
         }, 300)
     },
     send,
@@ -733,7 +713,7 @@ export function useCoachController() {
     openConversation,
     deleteConversation,
     history,
-    currentConversationId: conversationId.current,
+    currentConversationId,
     scrollOffset,
     setScrollOffset: (offset: number) => {
       const id = conversationId.current

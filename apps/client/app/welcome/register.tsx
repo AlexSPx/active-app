@@ -42,6 +42,8 @@ const HEIGHT_UNIT_OPTIONS: readonly SegmentedOption<RegistrationFormData['height
   { value: 'in', label: 'in' },
 ]
 
+const STEPS = ['Account', 'Personal', 'Body', 'Time Zone', 'Notifications'] as const
+
 const RegisterPage = () =>
   launchFacade.auth.getStartupPlan().kind === 'local-profile' ? (
     <LocalProfileRegistration />
@@ -50,10 +52,6 @@ const RegisterPage = () =>
   )
 
 const AccountRegisterPage = () => {
-  const localProfile = launchFacade.auth.getStartupPlan().kind === 'local-profile'
-  const STEPS = localProfile
-    ? ['Account', 'Personal', 'Body', 'Notifications']
-    : ['Account', 'Personal', 'Body', 'Time Zone', 'Notifications']
   const router = useRouter()
   const toast = useFeedback()
   const colors = useCadenceColors()
@@ -184,16 +182,6 @@ const AccountRegisterPage = () => {
     [step, firstName, lastName, username, weight, heightVal]
   )
 
-  const handleNext = useCallback(() => {
-    if (step < STEPS.length - 1) {
-      setDirection(1)
-      setStep(step + 1)
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-    } else {
-      handleRegister()
-    }
-  }, [step])
-
   const backAction = launchFacade.onboarding.backAction({ step, isWorkOSAuth })
   const handleBack = useCallback(async () => {
     switch (backAction) {
@@ -274,6 +262,16 @@ const AccountRegisterPage = () => {
       setIsLoading(false)
     }
   }, [getValues, user, updateUserProfile, router, toast])
+
+  const handleNext = useCallback(() => {
+    if (step < STEPS.length - 1) {
+      setDirection(1)
+      setStep(step + 1)
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    } else {
+      handleRegister()
+    }
+  }, [step, handleRegister])
 
   // --- Render Components ---
   const renderStepContent = () => {

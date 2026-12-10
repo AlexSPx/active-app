@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Keyboard, Pressable, View } from 'react-native'
 import { AddStrengthSetButton } from '../../../components/ui/AddStrengthSetButton'
 import { Button, UiText } from '../../../components/ui/Controls'
@@ -32,6 +32,8 @@ export default function ExerciseEditor({
 }: ExerciseEditorProps) {
   const [expanded, setExpanded] = useState(true)
   const [actionsOpen, setActionsOpen] = useState(false)
+  const [dropKeysBySet, setDropKeysBySet] = useState<Record<number, string[]>>({})
+  const nextDropKey = useRef(0)
   const cardio =
     exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
   const colors = useCadenceColors()
@@ -123,7 +125,17 @@ export default function ExerciseEditor({
             const label = cardio ? setIndex + 1 : warmup ? 'Warm-up' : ++workingSetNumber
             const canDelete = exercise.sets.length > 1
             const deleteSet = () => {
-              if (canDelete) onRemoveSet(exercise.id, setIndex)
+              if (!canDelete) return
+              setDropKeysBySet((current) => {
+                const next: Record<number, string[]> = {}
+                for (const [k, v] of Object.entries(current)) {
+                  const idx = Number(k)
+                  if (idx < setIndex) next[idx] = v
+                  else if (idx > setIndex) next[idx - 1] = v
+                }
+                return next
+              })
+              onRemoveSet(exercise.id, setIndex)
             }
 
             const drops = cardio ? undefined : set.dropEfforts
@@ -215,14 +227,28 @@ export default function ExerciseEditor({
                         position === index ? { ...effort, [field]: value } : effort
                       )
                     )
-                  const removeDrop = () =>
+                  const dropKey = dropKeysBySet[setIndex]?.[index] ?? `init-${index}`
+                  const removeDrop = () => {
+                    setDropKeysBySet((current) => {
+                      if (drops.length === 1) {
+                        const { [setIndex]: _, ...rest } = current
+                        return rest
+                      }
+                      return {
+                        ...current,
+                        [setIndex]: drops
+                          .map((_, i) => current[setIndex]?.[i] ?? `init-${i}`)
+                          .filter((_, position) => position !== index),
+                      }
+                    })
                     updateDrops(
                       drops.length === 1
                         ? undefined
                         : drops.filter((_, position) => position !== index)
                     )
+                  }
                   return (
-                    <SwipeToDeleteRow key={index} onDelete={removeDrop}>
+                    <SwipeToDeleteRow key={dropKey} onDelete={removeDrop}>
                       <View className="min-h-action flex-row items-center gap-compact rounded-control bg-background">
                         <UiText textRole="meta" className="w-[72px] text-center">
                           {dropName}
@@ -262,7 +288,17 @@ export default function ExerciseEditor({
                     density="compact"
                     className="self-start"
                     accessibilityLabel={`Add drop to set ${label}`}
-                    onPress={() => updateDrops([...drops, { weight: null, reps: null }])}
+                    onPress={() => {
+                      const nextKey = `drop-${++nextDropKey.current}`
+                      setDropKeysBySet((current) => ({
+                        ...current,
+                        [setIndex]: [
+                          ...drops.map((_, i) => current[setIndex]?.[i] ?? `init-${i}`),
+                          nextKey,
+                        ],
+                      }))
+                      updateDrops([...drops, { weight: null, reps: null }])
+                    }}
                   >
                     <UiText textRole="captionEmphasis">+ Add drop</UiText>
                   </Button>
