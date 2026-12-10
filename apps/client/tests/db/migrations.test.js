@@ -210,6 +210,22 @@ describe('migrateDbIfNeeded', () => {
     expect(mockLegacyDb.metadata.get('legacy_active_db_owner')).toBe('unknown')
   })
 
+  it('records completion when legacy db is empty or owned by another user so future starts skip opening active.db', async () => {
+    mockLegacyDb = new FakeDb('active.db')
+    const freshTarget = new FakeDb('profile-local%3Adevice.db')
+
+    await migrateDbIfNeeded(freshTarget, { ownerId: 'local:device', legacyOwnerId: null })
+    expect(freshTarget.metadata.get('legacy_active_db_import_owner')).toBe('local:device')
+    expect(openDatabaseAsync).toHaveBeenCalledTimes(1)
+
+    await migrateDbIfNeeded(freshTarget, { ownerId: 'local:device', legacyOwnerId: null })
+    expect(openDatabaseAsync).toHaveBeenCalledTimes(1)
+
+    await expect(
+      migrateDbIfNeeded(freshTarget, { ownerId: 'account:other', legacyOwnerId: null })
+    ).rejects.toThrow('Database import belongs to local:device, not account:other')
+  })
+
   it('rolls back a failed copy while retaining the owner claim for retry', async () => {
     const target = new FakeDb('profile-account%3Aalice.db')
     target.failCopyTable = 'routines'
@@ -249,7 +265,10 @@ test('upgrading v11 preserves saved RIR in the set details column', async () => 
   try {
     await db.execAsync(`
       CREATE TABLE migration_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-      CREATE TABLE workout_records (id TEXT PRIMARY KEY, local_set_rir TEXT);
+      CREATE TABLE workouts (id TEXT PRIMARY KEY, created_at DATETIME, is_deleted INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE workout_records (id TEXT PRIMARY KEY, created_at DATETIME, is_deleted INTEGER NOT NULL DEFAULT 0, local_set_rir TEXT);
+      CREATE TABLE routines (id TEXT PRIMARY KEY, is_active INTEGER DEFAULT 0, is_deleted INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE sync_queue (sequence INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT DEFAULT 'pending', next_attempt_at INTEGER NOT NULL DEFAULT 0);
       PRAGMA user_version = 11;
     `)
     await db.runAsync(
@@ -258,7 +277,11 @@ test('upgrading v11 preserves saved RIR in the set details column', async () => 
       owner.ownerId
     )
     const details = JSON.stringify([{ exerciseId: 'squat', reps: [8], weight: [70], rir: [0] }])
-    await db.runAsync('INSERT INTO workout_records VALUES (?, ?)', 'record', details)
+    await db.runAsync(
+      'INSERT INTO workout_records (id, local_set_rir) VALUES (?, ?)',
+      'record',
+      details
+    )
 
     await migrateDbIfNeeded(db, owner)
 
@@ -275,8 +298,11 @@ test('upgrading a v8 profile creates usable Coach conversation and review tables
   try {
     await db.execAsync(`
       CREATE TABLE migration_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-      CREATE TABLE workout_records (id TEXT PRIMARY KEY, exercise_records TEXT);
-      INSERT INTO workout_records VALUES ('record', '[]');
+      CREATE TABLE workouts (id TEXT PRIMARY KEY, created_at DATETIME, is_deleted INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE workout_records (id TEXT PRIMARY KEY, created_at DATETIME, is_deleted INTEGER NOT NULL DEFAULT 0, exercise_records TEXT);
+      CREATE TABLE routines (id TEXT PRIMARY KEY, is_active INTEGER DEFAULT 0, is_deleted INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE sync_queue (sequence INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT DEFAULT 'pending', next_attempt_at INTEGER NOT NULL DEFAULT 0);
+      INSERT INTO workout_records (id, exercise_records) VALUES ('record', '[]');
       PRAGMA user_version = 8;
     `)
     await db.runAsync(
@@ -428,7 +454,7 @@ describe('durable queue schema on real SQLite', () => {
     expect(await target.getAllAsync('SELECT * FROM id_remaps')).toEqual([
       { table_name: 'workouts', old_id: 'local', new_id: 'server' },
     ])
-    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 12 })
+    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 13 })
     await migrateDbIfNeeded(target, owner)
     expect(await target.getAllAsync('SELECT * FROM sync_queue ORDER BY sequence')).toEqual(rows)
     await target.runAsync('DELETE FROM sync_queue WHERE id = ?', 'legacy-second')
@@ -464,7 +490,7 @@ describe('durable queue schema on real SQLite', () => {
       idempotency_key: 'new-key',
       request_payload: null,
     })
-    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 12 })
+    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 13 })
   })
 
   it('rolls back the queue rebuild and schema version if copying existing rows fails', async () => {
@@ -491,7 +517,7 @@ describe('durable queue schema on real SQLite', () => {
     ).toBeNull()
     target.execAsync = originalExec
     await migrateDbIfNeeded(target, owner)
-    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 12 })
+    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 13 })
   })
 })
 
@@ -510,7 +536,7 @@ describe('local user profile schema on real SQLite', () => {
   it('creates the single-row user profile table and upgrades the schema version', async () => {
     await migrateDbIfNeeded(target, owner)
 
-    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 12 })
+    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 13 })
     expect(
       await target.getFirstAsync(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
@@ -573,7 +599,7 @@ describe('deletion history schema on real SQLite', () => {
     )
     await migrateDbIfNeeded(target, owner)
 
-    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 12 })
+    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 13 })
     expect(await target.getFirstAsync('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
     expect(await target.getAllAsync('PRAGMA foreign_key_check')).toEqual([])
     expect(
@@ -649,12 +675,21 @@ describe('deletion history schema on real SQLite', () => {
     expect(await target.getFirstAsync('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 })
     target.execAsync = originalExec
     await migrateDbIfNeeded(target, owner)
-    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 12 })
+    expect(await target.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 13 })
 
     const fresh = new SqliteDb(':memory:')
     mockLegacyDb = new SqliteDb('')
     await migrateDbIfNeeded(fresh, owner)
-    expect(await fresh.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 12 })
+    expect(await fresh.getFirstAsync('PRAGMA user_version')).toEqual({ user_version: 13 })
+    const indexes = await fresh.getAllAsync(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%' ORDER BY name"
+    )
+    expect(indexes.map((row) => row.name)).toEqual([
+      'idx_routines_active',
+      'idx_sync_queue_pending',
+      'idx_workout_records_active_created',
+      'idx_workouts_active_created',
+    ])
     expect(await fresh.getAllAsync('PRAGMA foreign_key_list(workout_records)')).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ on_delete: 'SET NULL', on_update: 'CASCADE' }),

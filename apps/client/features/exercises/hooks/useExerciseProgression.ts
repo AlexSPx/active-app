@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useExerciseRepository, useWorkoutRepository } from '../../../lib/hooks/useRepository'
 import { useProfileQueryKeys } from '../../../lib/hooks/useProfileQueryKeys'
@@ -174,28 +175,40 @@ export function useExerciseProgression(exerciseId: string | null, exerciseName: 
   const ownerKeys = useProfileQueryKeys()
   const local = launchFacade.api.backendMode() === 'device'
 
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: local
-      ? [...ownerKeys.records.all, 'exercise-progression', exerciseId, exerciseName]
-      : ownerKeys.exercises.logs(exerciseId || ''),
-    networkMode: local ? 'always' : 'online',
+  const localQuery = useQuery({
+    queryKey: ownerKeys.records.list(),
+    networkMode: 'always',
+    queryFn: () => workoutRepo.getAllRecords(),
+    enabled: local && !!exerciseId,
+    staleTime: 1000 * 60 * 5,
+  })
+
+  const remoteQuery = useQuery({
+    queryKey: ownerKeys.exercises.logs(exerciseId || ''),
+    networkMode: 'online',
     queryFn: async () => {
       if (!exerciseId) throw new Error('No exercise ID provided')
-      const logs = local
-        ? localExerciseLogs(await workoutRepo.getAllRecords(), exerciseId, exerciseName)
-        : await repo.getLogs(exerciseId)
-      return processExerciseLogs(logs)
+      return processExerciseLogs(await repo.getLogs(exerciseId))
     },
-    enabled: !!exerciseId,
+    enabled: !local && !!exerciseId,
     staleTime: 1000 * 60 * 60 * 3, // 3 hours
   })
 
+  const localResult = useMemo(() => {
+    if (!local || !exerciseId || !localQuery.data) return { data: null, error: null }
+    const logs = localExerciseLogs(localQuery.data, exerciseId, exerciseName)
+    if (logs.length === 0) return { data: null, error: 'No exercise data available' }
+    return { data: processExerciseLogs(logs), error: null }
+  }, [local, exerciseId, exerciseName, localQuery.data])
+
   return {
-    data: data ?? null,
-    isLoading,
-    error: error?.message ?? null,
+    data: local ? localResult.data : (remoteQuery.data ?? null),
+    isLoading: local ? localQuery.isLoading : remoteQuery.isLoading,
+    error: local
+      ? (localQuery.error?.message ?? localResult.error)
+      : (remoteQuery.error?.message ?? null),
     refetch: async () => {
-      await refetch()
+      await (local ? localQuery : remoteQuery).refetch()
     },
   }
 }

@@ -1,6 +1,8 @@
 // Jest's native export conditions select Lucide's ESM build; exercise its real CommonJS build.
 jest.mock('lucide-react-native', () =>
-  jest.requireActual(require.resolve('lucide-react-native').replace(/dist\/.*$/, 'dist/cjs/lucide-react-native.js'))
+  jest.requireActual(
+    require.resolve('lucide-react-native').replace(/dist\/.*$/, 'dist/cjs/lucide-react-native.js')
+  )
 )
 jest.mock('uniwind', () => ({ useCSSVariable: jest.fn(() => '#2D2235') }))
 
@@ -29,11 +31,13 @@ test('uses the Cadence foreground fallback and preserves SVG sizing', () => {
   expect(svg.strokeWidth).toBe(3)
 })
 
-test('preserves explicit SVG props and numeric size', () => {
+test('preserves explicit SVG props and numeric size without subscribing to CSS variables', () => {
+  useCSSVariable.mockClear()
   const svg = renderIcon(Play, { color: '#123456', size: 19, accessibilityLabel: 'Start' })
   expect(svg.stroke).toBe('#123456')
   expect(svg.width).toBe(19)
   expect(svg.accessibilityLabel).toBe('Start')
+  expect(useCSSVariable).not.toHaveBeenCalled()
 })
 
 test('uses the active CSS theme foreground when no color is supplied', () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import type { SQLiteDatabase } from 'expo-sqlite'
 import { ProfileSQLiteProvider, useProfileDatabase } from '../lib/db/ProfileSQLiteProvider'
@@ -44,6 +44,36 @@ function loadExpoNetwork(): typeof import('expo-network') | null {
   }
 }
 
+function isNetworkOnlineReady(network: {
+  isReady: boolean
+  restoreError: unknown
+  manualOffline: boolean
+}) {
+  return network.isReady && !network.restoreError && !network.manualOffline
+}
+
+function isOwnerAuthReady(
+  auth: {
+    isStartupReady: boolean
+    startupError: unknown
+    isProfileTransitioning: boolean
+    isAuthenticated: boolean
+    profileOwnerId: string
+    user: { id?: string } | null
+  },
+  ownerId: string,
+  expectedUserId?: string
+) {
+  return (
+    auth.isStartupReady &&
+    !auth.startupError &&
+    !auth.isProfileTransitioning &&
+    auth.isAuthenticated &&
+    auth.profileOwnerId === ownerId &&
+    (expectedUserId ? auth.user?.id === expectedUserId : !!auth.user?.id)
+  )
+}
+
 function SyncEngineBootstrap({
   children,
   ownerId,
@@ -66,7 +96,20 @@ function SyncEngineBootstrap({
   const networkPreferenceReady = useNetworkStore((state) => state.isReady)
   const networkPreferenceError = useNetworkStore((state) => state.restoreError)
 
-  setSharedDatabase(db)
+  const isNetworkReady = networkPreferenceReady && !networkPreferenceError && !manualOffline
+  const isAuthReady =
+    isStartupReady &&
+    !startupError &&
+    !isProfileTransitioning &&
+    isAuthenticated &&
+    !!userId &&
+    profileOwnerId === ownerId
+  const isSyncReady =
+    isAuthReady && isNetworkReady && serverSession === 'valid' && apiReadyOwner === ownerId
+
+  useLayoutEffect(() => {
+    setSharedDatabase(db)
+  }, [db])
 
   useEffect(() => {
     let active = true
@@ -122,34 +165,8 @@ function SyncEngineBootstrap({
   }, [db, ownerId, profileOwnerId])
 
   useEffect(() => {
-    syncEngine.setUploadsEnabled(
-      isStartupReady &&
-        !startupError &&
-        !isProfileTransitioning &&
-        isAuthenticated &&
-        !!userId &&
-        profileOwnerId === ownerId &&
-        serverSession === 'valid' &&
-        networkPreferenceReady &&
-        !networkPreferenceError &&
-        !manualOffline &&
-        apiReadyOwnerRef.current === ownerId &&
-        apiReadyOwner === ownerId
-    )
-  }, [
-    apiReadyOwner,
-    isAuthenticated,
-    isProfileTransitioning,
-    isStartupReady,
-    manualOffline,
-    networkPreferenceError,
-    networkPreferenceReady,
-    ownerId,
-    profileOwnerId,
-    serverSession,
-    startupError,
-    userId,
-  ])
+    syncEngine.setUploadsEnabled(isSyncReady && apiReadyOwnerRef.current === ownerId)
+  }, [isSyncReady, ownerId])
 
   useEffect(() => {
     if (launchFacade.api.backendMode() === 'device') {
@@ -162,19 +179,7 @@ function SyncEngineBootstrap({
     apiReadyOwnerRef.current = null
     setApiReadyOwner(null)
     syncEngine.setUploadsEnabled(false)
-    if (
-      readyDb !== db ||
-      !networkPreferenceReady ||
-      networkPreferenceError ||
-      manualOffline ||
-      !isStartupReady ||
-      startupError ||
-      isProfileTransitioning ||
-      !isAuthenticated ||
-      !userId ||
-      ownerId === LOCAL_PROFILE_OWNER ||
-      profileOwnerId !== ownerId
-    ) {
+    if (readyDb !== db || !isAuthReady || !isNetworkReady || ownerId === LOCAL_PROFILE_OWNER) {
       return
     }
 
@@ -243,15 +248,12 @@ function SyncEngineBootstrap({
           if ((error as Error).message === 'Network unavailable') throw error
         }
         await apiService.probeAvailability()
-        const networkPreference = useNetworkStore.getState()
         if (
           !active ||
           !appIsActive ||
           epoch !== validationEpoch ||
           !isCurrentProfile(scope) ||
-          !networkPreference.isReady ||
-          networkPreference.restoreError ||
-          networkPreference.manualOffline
+          !isNetworkOnlineReady(useNetworkStore.getState())
         ) {
           return
         }
@@ -310,13 +312,7 @@ function SyncEngineBootstrap({
       void run()
     })
     const authSubscription = useAuthStore.subscribe((state, previous) => {
-      const eligible =
-        state.isStartupReady &&
-        !state.startupError &&
-        !state.isProfileTransitioning &&
-        state.isAuthenticated &&
-        state.profileOwnerId === ownerId &&
-        state.user?.id === userId
+      const eligible = isOwnerAuthReady(state, ownerId, userId)
       if (!eligible || state.serverSession === 'invalid') {
         closeGate()
       }
@@ -341,38 +337,12 @@ function SyncEngineBootstrap({
       networkSubscription?.remove()
       authSubscription()
     }
-  }, [
-    db,
-    isAuthenticated,
-    isProfileTransitioning,
-    isStartupReady,
-    manualOffline,
-    networkPreferenceError,
-    networkPreferenceReady,
-    ownerId,
-    profileOwnerId,
-    readyDb,
-    startupError,
-    userId,
-  ])
+  }, [db, isAuthReady, isNetworkReady, ownerId, readyDb, userId])
 
   useEffect(() => {
     if (launchFacade.api.backendMode() === 'device') return
 
-    if (
-      readyDb !== db ||
-      !isStartupReady ||
-      startupError ||
-      isProfileTransitioning ||
-      profileOwnerId !== ownerId ||
-      !isAuthenticated ||
-      !userId ||
-      serverSession !== 'valid' ||
-      !networkPreferenceReady ||
-      networkPreferenceError ||
-      manualOffline ||
-      apiReadyOwner !== ownerId
-    ) {
+    if (readyDb !== db || !isSyncReady) {
       return
     }
 
@@ -390,16 +360,13 @@ function SyncEngineBootstrap({
     let unsubscribeSync: (() => void) | undefined
 
     const scheduleHydrationRetry = () => {
-      const networkPreference = useNetworkStore.getState()
       if (
         !active ||
         !appIsActive ||
         hydrationRetryTimer ||
         hydrationComplete ||
         apiReadyOwnerRef.current !== ownerId ||
-        !networkPreference.isReady ||
-        networkPreference.restoreError ||
-        networkPreference.manualOffline
+        !isNetworkOnlineReady(useNetworkStore.getState())
       ) {
         return
       }
@@ -413,20 +380,12 @@ function SyncEngineBootstrap({
     const hydrateWhenQueueIsClear = async () => {
       if (!active || hydrationInProgress) return
       const state = useAuthStore.getState()
-      const networkPreference = useNetworkStore.getState()
       if (
         AppState.currentState === 'background' ||
         AppState.currentState === 'inactive' ||
         apiReadyOwnerRef.current !== ownerId ||
-        !networkPreference.isReady ||
-        networkPreference.restoreError ||
-        networkPreference.manualOffline ||
-        !state.isStartupReady ||
-        state.startupError ||
-        state.isProfileTransitioning ||
-        state.profileOwnerId !== ownerId ||
-        !state.isAuthenticated ||
-        state.user?.id !== userId ||
+        !isNetworkOnlineReady(useNetworkStore.getState()) ||
+        !isOwnerAuthReady(state, ownerId, userId) ||
         state.serverSession !== 'valid' ||
         !isCurrentProfile(scope)
       ) {
@@ -438,14 +397,11 @@ function SyncEngineBootstrap({
         const queuedMutation = await db.getFirstAsync<{ id: string }>(
           'SELECT id FROM sync_queue LIMIT 1'
         )
-        const currentNetworkPreference = useNetworkStore.getState()
         if (
           !active ||
           !appIsActive ||
           apiReadyOwnerRef.current !== ownerId ||
-          !currentNetworkPreference.isReady ||
-          currentNetworkPreference.restoreError ||
-          currentNetworkPreference.manualOffline ||
+          !isNetworkOnlineReady(useNetworkStore.getState()) ||
           !isCurrentProfile(scope)
         ) {
           return
@@ -535,22 +491,7 @@ function SyncEngineBootstrap({
       appStateSubscription.remove()
       unsubscribeSync?.()
     }
-  }, [
-    db,
-    apiReadyOwner,
-    manualOffline,
-    networkPreferenceError,
-    networkPreferenceReady,
-    isAuthenticated,
-    isProfileTransitioning,
-    isStartupReady,
-    ownerId,
-    profileOwnerId,
-    readyDb,
-    serverSession,
-    startupError,
-    userId,
-  ])
+  }, [db, isSyncReady, ownerId, readyDb, userId])
 
   return <>{children}</>
 }
