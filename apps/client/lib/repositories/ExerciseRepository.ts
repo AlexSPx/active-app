@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { launchFacade } from '../../features/launch/launchFacade'
 import { exerciseCatalog as localExercises } from '../data/exercises'
 import { resolveExerciseIdentities } from '../data/catalogIdentity'
@@ -12,32 +11,67 @@ import {
 import type { ApiExercise, ExerciseLogResponse } from '../../types/api'
 
 const LOCAL_EXERCISE_ID_PREFIX = 'local:exercise:'
+const CACHE_TTL_MS = 5_000
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const VALID_CATEGORIES = new Set<NonNullable<ApiExercise['category']>>(
+  exerciseCategorySchema.options
+)
 
-const cachedWorkoutExerciseSchema = z.object({
-  exerciseId: z.string(),
-  exerciseTitle: z.string().nullable().optional(),
-  category: z.string().nullable().optional(),
-  primaryMuscles: z.array(z.string()).nullable().optional(),
-  secondaryMuscles: z.array(z.string()).nullable().optional(),
-})
-const cachedWorkoutTemplateSchema = z.object({
-  exercises: z.array(cachedWorkoutExerciseSchema).optional().default([]),
-})
+interface CachedExerciseEntry {
+  exercise: ApiExercise
+  nameLower: string
+}
 
-type CachedWorkoutExercise = z.infer<typeof cachedWorkoutExerciseSchema> & { name: string }
 interface WorkoutTemplateRow {
   workout_template: string | null
 }
 
-async function loadCachedWorkoutExercises(): Promise<CachedWorkoutExercise[]> {
+// ponytail: 5s per-db cache avoids re-querying SQLite on every search keystroke; add explicit invalidation if instant post-save search visibility is needed.
+let cachedWorkoutExercises: {
+  db: Awaited<ReturnType<typeof getDatabase>>
+  expiresAt: number
+  entries: CachedExerciseEntry[]
+} | null = null
+
+let localExerciseNamesLower: string[] | null = null
+
+function getLocalExerciseNamesLower(): string[] {
+  if (!localExerciseNamesLower) {
+    localExerciseNamesLower = localExercises.map((exercise) => exercise.name.toLowerCase())
+  }
+  return localExerciseNamesLower
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.every((item) => typeof item === 'string') ? value : []
+}
+
+function parseCategory(value: unknown): NonNullable<ApiExercise['category']> {
+  return typeof value === 'string' &&
+    VALID_CATEGORIES.has(value as NonNullable<ApiExercise['category']>)
+    ? (value as NonNullable<ApiExercise['category']>)
+    : 'STRENGTH'
+}
+
+async function loadCachedWorkoutExercises(): Promise<CachedExerciseEntry[]> {
   const db = await getDatabase()
+  const now = Date.now()
+  if (
+    cachedWorkoutExercises &&
+    cachedWorkoutExercises.db === db &&
+    now < cachedWorkoutExercises.expiresAt
+  ) {
+    return cachedWorkoutExercises.entries
+  }
+
   const rows = await db.getAllAsync<WorkoutTemplateRow>(`
     SELECT workout_template
     FROM workouts
     WHERE is_deleted = 0 AND workout_template IS NOT NULL
     ORDER BY COALESCE(updated_at, created_at) DESC, created_at DESC, id DESC
   `)
-  const exercises: CachedWorkoutExercise[] = []
+  const entries: CachedExerciseEntry[] = []
   const seenExerciseIds = new Set<string>()
 
   for (const row of rows) {
@@ -50,51 +84,37 @@ async function loadCachedWorkoutExercises(): Promise<CachedWorkoutExercise[]> {
       continue
     }
 
-    const template = cachedWorkoutTemplateSchema.safeParse(templateJson)
-    if (!template.success) continue
+    if (!templateJson || typeof templateJson !== 'object') continue
+    const exercises = (templateJson as { exercises?: unknown }).exercises
+    if (!Array.isArray(exercises)) continue
 
-    for (const exercise of template.data.exercises) {
-      if (!z.string().uuid().safeParse(exercise.exerciseId).success) continue
-      if (seenExerciseIds.has(exercise.exerciseId)) continue
+    for (const raw of exercises) {
+      if (!raw || typeof raw !== 'object') continue
+      const item = raw as Record<string, unknown>
+      if (typeof item.exerciseId !== 'string' || !UUID_RE.test(item.exerciseId)) continue
+      if (seenExerciseIds.has(item.exerciseId)) continue
 
-      const name = exercise.exerciseTitle?.trim()
+      const name = typeof item.exerciseTitle === 'string' ? item.exerciseTitle.trim() : ''
       if (!name) continue
 
-      seenExerciseIds.add(exercise.exerciseId)
-      exercises.push({ ...exercise, name })
+      seenExerciseIds.add(item.exerciseId)
+      entries.push({
+        nameLower: name.toLowerCase(),
+        exercise: {
+          id: item.exerciseId,
+          name,
+          level: 'BEGINNER',
+          primaryMuscles: asStringArray(item.primaryMuscles),
+          secondaryMuscles: asStringArray(item.secondaryMuscles),
+          instructions: [],
+          category: parseCategory(item.category),
+        },
+      })
     }
   }
 
-  return exercises
-}
-
-function overlayCachedExercise(
-  exercise: ApiExercise | undefined,
-  cached: CachedWorkoutExercise
-): ApiExercise {
-  const parsedCategory = exerciseCategorySchema.safeParse(cached.category)
-  const category = parsedCategory.success ? parsedCategory.data : (exercise?.category ?? 'STRENGTH')
-
-  if (exercise) {
-    return {
-      ...exercise,
-      id: cached.exerciseId,
-      name: cached.name,
-      category,
-      primaryMuscles: cached.primaryMuscles ?? exercise.primaryMuscles,
-      secondaryMuscles: cached.secondaryMuscles ?? exercise.secondaryMuscles,
-    }
-  }
-
-  return {
-    id: cached.exerciseId,
-    name: cached.name,
-    level: 'BEGINNER',
-    primaryMuscles: cached.primaryMuscles ?? [],
-    secondaryMuscles: cached.secondaryMuscles ?? [],
-    instructions: [],
-    category,
-  }
+  cachedWorkoutExercises = { db, expiresAt: now + CACHE_TTL_MS, entries }
+  return entries
 }
 
 export class ExerciseRepository {
@@ -112,13 +132,17 @@ export class ExerciseRepository {
     }
 
     const cachedExercises = await loadCachedWorkoutExercises()
-    const results = localExercises.filter((exercise) =>
-      exercise.name.toLowerCase().includes(normalizedQuery)
-    )
+    const namesLower = getLocalExerciseNamesLower()
+    const results: ApiExercise[] = []
+    for (let i = 0; i < localExercises.length; i++) {
+      if (namesLower[i].includes(normalizedQuery)) {
+        results.push(localExercises[i])
+      }
+    }
 
     for (const cached of cachedExercises) {
-      if (cached.name.toLowerCase().includes(normalizedQuery)) {
-        results.push(overlayCachedExercise(undefined, cached))
+      if (cached.nameLower.includes(normalizedQuery)) {
+        results.push(cached.exercise)
       }
     }
 

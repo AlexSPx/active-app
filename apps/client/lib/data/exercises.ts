@@ -1,14 +1,14 @@
-import { z } from 'zod'
 import artifact from './exercise-catalog.json'
-import { exerciseSchema } from '../schemas/api'
-import type { ApiExercise } from '../../types/api'
+import type { Exercise as ApiExercise } from '../schemas/api'
 
-export const exerciseCatalog: ApiExercise[] = z
-  .array(exerciseSchema.extend({ sourceKey: z.string() }))
-  .parse(artifact)
-  .map(({ sourceKey, ...exercise }) => {
-    if (exercise.id !== `local:exercise:${sourceKey}`) {
-      throw new Error(`Exercise catalog ID does not match its source key: ${sourceKey}`)
-    }
-    return exercise
-  })
+export type RawCatalogExercise = ApiExercise & { sourceKey: string }
+
+export const rawExerciseCatalog = artifact as RawCatalogExercise[]
+
+export const exerciseCatalog: ApiExercise[] = rawExerciseCatalog.map(
+  ({ sourceKey: _sourceKey, ...exercise }) => exercise
+)
+
+export const exerciseCatalogById: ReadonlyMap<string, ApiExercise> = new Map(
+  exerciseCatalog.map((exercise) => [exercise.id, exercise])
+)

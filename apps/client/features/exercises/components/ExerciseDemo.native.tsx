@@ -1,6 +1,6 @@
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { Asset } from 'expo-asset'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, type AssetRegistry } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import { WebView } from 'react-native-webview'
@@ -41,10 +41,22 @@ export function preloadExerciseDemo() {
   return demoAssetPromise
 }
 
+type DemoState = {
+  exerciseId: string
+  reduceMotion: boolean
+  hash: string
+}
+
 export function ExerciseDemo({ exerciseId, exerciseName, height = 248 }: ExerciseDemoProps) {
   const { background, foreground } = useCadenceColors()
   const [localUri, setLocalUri] = useState<string | null | undefined>(cachedDemoUri)
   const reduceMotion = useReducedMotion()
+  const webViewRef = useRef<WebView<{}>>(null)
+  const loadedRef = useRef(false)
+  const appliedRef = useRef<DemoState | null>(null)
+  const demoHash = `mode=app&exercise=${encodeURIComponent(exerciseId)}&surface=${encodeURIComponent(background)}&ink=${encodeURIComponent(foreground)}&still=${Number(reduceMotion)}`
+  const desiredRef = useRef<DemoState>({ exerciseId, reduceMotion, hash: demoHash })
+  desiredRef.current = { exerciseId, reduceMotion, hash: demoHash }
 
   useEffect(() => {
     if (cachedDemoUri) {
@@ -62,15 +74,63 @@ export function ExerciseDemo({ exerciseId, exerciseName, height = 248 }: Exercis
     }
   }, [])
 
-  if (localUri === null) return <UiText accessibilityRole="alert">The demo could not load.</UiText>
-  if (!localUri) return <UiText accessibilityLiveRegion="polite">Loading demo…</UiText>
+  const initialSource = useMemo(() => {
+    loadedRef.current = false
+    if (!localUri) {
+      appliedRef.current = null
+      return null
+    }
+    const current = desiredRef.current
+    appliedRef.current = { ...current }
+    return { uri: `${localUri}#${current.hash}` }
+  }, [localUri])
 
-  const demoHash = `mode=app&exercise=${encodeURIComponent(exerciseId)}&surface=${encodeURIComponent(background)}&ink=${encodeURIComponent(foreground)}&still=${Number(reduceMotion)}`
+  const syncDemo = useCallback(() => {
+    if (!loadedRef.current || !appliedRef.current) return
+    const next = desiredRef.current
+    const prev = appliedRef.current
+    if (prev.hash === next.hash) return
+
+    const needsReload =
+      prev.exerciseId !== next.exerciseId || prev.reduceMotion !== next.reduceMotion
+    appliedRef.current = { ...next }
+    const hashLiteral = JSON.stringify(`#${next.hash}`)
+    if (needsReload) {
+      // ponytail: exercise-animations.html only listens to hashchange for surface/ink colors and
+      // parses exercise/still once at module init; drop reload() if viewer.mjs adds hashchange support.
+      loadedRef.current = false
+      webViewRef.current?.injectJavaScript(
+        `window.location.hash = ${hashLiteral}; window.location.reload(); true;`
+      )
+      return
+    }
+    webViewRef.current?.injectJavaScript(`window.location.hash = ${hashLiteral}; true;`)
+  }, [])
+
+  useEffect(() => {
+    syncDemo()
+  }, [demoHash, syncDemo])
+
+  const handleLoadEnd = useCallback(() => {
+    loadedRef.current = true
+    syncDemo()
+  }, [syncDemo])
+
+  const handleFailure = useCallback(() => {
+    loadedRef.current = false
+    appliedRef.current = null
+    setLocalUri(null)
+  }, [])
+
+  if (localUri === null) return <UiText accessibilityRole="alert">The demo could not load.</UiText>
+  if (!localUri || !initialSource)
+    return <UiText accessibilityLiveRegion="polite">Loading demo…</UiText>
+
   return (
     <WebView
-      key={exerciseId}
+      ref={webViewRef}
       accessibilityLabel={`${exerciseName} movement demonstration`}
-      source={{ uri: `${localUri}#${demoHash}` }}
+      source={initialSource}
       containerStyle={{ flex: 0, height }}
       style={{ backgroundColor: background }}
       allowFileAccess
@@ -79,9 +139,10 @@ export function ExerciseDemo({ exerciseId, exerciseName, height = 248 }: Exercis
       onShouldStartLoadWithRequest={({ url }) => url.split('#')[0] === localUri}
       setSupportMultipleWindows={false}
       scrollEnabled={false}
-      onError={() => setLocalUri(null)}
-      onRenderProcessGone={() => setLocalUri(null)}
-      onContentProcessDidTerminate={() => setLocalUri(null)}
+      onLoadEnd={handleLoadEnd}
+      onError={handleFailure}
+      onRenderProcessGone={handleFailure}
+      onContentProcessDidTerminate={handleFailure}
     />
   )
 }
