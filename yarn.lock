@@ -2460,33 +2460,6 @@
   resolved "https://registry.yarnpkg.com/@radix-ui/react-use-layout-effect/-/react-use-layout-effect-1.1.1.tgz#0c4230a9eed49d4589c967e2d9c0d9d60a23971e"
   integrity sha512-RbJRS4UWQFkzHTTwVymMTUv8EqYhOp8dOOviLj2ugtTiXRaRQS7GLGxZTLL1jWhMeoSCf5zmcZkqTl9IiYfXcQ==
 
-"@react-buoy/core@^0.1.12":
-  version "0.1.34"
-  resolved "https://registry.yarnpkg.com/@react-buoy/core/-/core-0.1.34.tgz#8a938710700fe2f7820b505de06468d7592c20c7"
-  integrity sha512-u6r7wWRBtFuY0FAqu5AhU6NGdQ4QXYTREX60cVvkpW7bQeCTYcvS3bF5sNZ6mCwhZnfAQS2pLEBXylGRCqQ+Kg==
-  dependencies:
-    "@react-buoy/shared-ui" "0.1.34"
-
-"@react-buoy/network@^0.1.12":
-  version "0.1.34"
-  resolved "https://registry.yarnpkg.com/@react-buoy/network/-/network-0.1.34.tgz#c78efdc44719042b5f06e6b50fab17f0b977262d"
-  integrity sha512-eXfpPGrlA86ayoPdfFQ741tCH1YHQby1IZdAt42moOgulGD4vyEjFsQryKBgaljULYfZ0czhOQY41s/JoNBPTQ==
-  dependencies:
-    "@react-buoy/react-query" "0.1.34"
-    "@react-buoy/shared-ui" "0.1.34"
-
-"@react-buoy/react-query@0.1.34":
-  version "0.1.34"
-  resolved "https://registry.yarnpkg.com/@react-buoy/react-query/-/react-query-0.1.34.tgz#7baf1f322f16827707376f91adf81a21a6986f85"
-  integrity sha512-Xv6SxCcic1x9G+uiulOs2TSk2Qz77e32Pg30qmGc0y0Vg+ipt3A4goJaPVHzwFezyVCawH4gE1J4W1ebTHgtag==
-  dependencies:
-    "@react-buoy/shared-ui" "0.1.34"
-
-"@react-buoy/shared-ui@0.1.34":
-  version "0.1.34"
-  resolved "https://registry.yarnpkg.com/@react-buoy/shared-ui/-/shared-ui-0.1.34.tgz#1cf811f6304b127fc76d032749492ef520714be5"
-  integrity sha512-f1DkyRjPRQt0m+3CPrMVP755i1w9rpGu+2cwC5acJbxiciL35+Lg7S3uJyvqXnayyyb21j7hURSn18b1m0mvBw==
-
 "@react-native-async-storage/async-storage@2.2.0":
   version "2.2.0"
   resolved "https://registry.yarnpkg.com/@react-native-async-storage/async-storage/-/async-storage-2.2.0.tgz#a3aa565253e46286655560172f4e366e8969f5ad"
@@ -2501,20 +2474,10 @@
   dependencies:
     invariant "^2.2.4"
 
-"@react-native-google-signin/google-signin@^16.0.0":
-  version "16.1.2"
-  resolved "https://registry.yarnpkg.com/@react-native-google-signin/google-signin/-/google-signin-16.1.2.tgz#fe22dd4672f6fd1559e6a3fc27811ab5359de2ba"
-  integrity sha512-1hf4pRmpnS5t0dHtqU72Q1FmWzsCZR2Sm3uVQbbfMKeNPl5TKjpAsP6F8QTZ9L+Q6Cnn9tL9BXpDCb1nyutdCQ==
-
 "@react-native-masked-view/masked-view@^0.3.2":
   version "0.3.2"
   resolved "https://registry.yarnpkg.com/@react-native-masked-view/masked-view/-/masked-view-0.3.2.tgz#7064533a573e3539ec912f59c1f457371bf49dd9"
   integrity sha512-XwuQoW7/GEgWRMovOQtX3A4PrXhyaZm0lVUiY8qJDvdngjLms9Cpdck6SmGAUNqQwcj2EadHC1HwL0bEyoa/SQ==
-
-"@react-native-picker/picker@2.11.4":
-  version "2.11.4"
-  resolved "https://registry.yarnpkg.com/@react-native-picker/picker/-/picker-2.11.4.tgz#7fb09506ee00a82989125cc03e8495204c8afc01"
-  integrity sha512-Kf8h1AMnBo54b1fdiVylP2P/iFcZqzpMYcglC28EEFB1DEnOjsNr6Ucqc+3R9e91vHxEDnhZFbYDmAe79P2gjA==
 
 "@react-native/asset-utils@0.88.0":
   version "0.88.0"
@@ -4192,14 +4155,6 @@ buffer-from@^1.0.0:
   version "1.1.2"
   resolved "https://registry.yarnpkg.com/buffer-from/-/buffer-from-1.1.2.tgz#2b146a6fd72e80b4f55d255f35ed59a3a9a41bd5"
   integrity sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ==
-
-burnt@^0.12.2:
-  version "0.12.2"
-  resolved "https://registry.yarnpkg.com/burnt/-/burnt-0.12.2.tgz#827dfb8fe2b5844d52060d9aa61dd9a683902d52"
-  integrity sha512-bbZjGN4Om7dykr8ZcLb0tTO5L2becMR+HIez1ySUGgG/rvK+ePgBEuBA6lMOZqOTsUXhIKFUBH0sCXQ25fq5SA==
-  dependencies:
-    sf-symbols-typescript "^1.0.0"
-    sonner "^0.3.5"
 
 bytes@3.1.2:
   version "3.1.2"
@@ -7982,11 +7937,6 @@ setprototypeof@~1.2.0:
   resolved "https://registry.yarnpkg.com/setprototypeof/-/setprototypeof-1.2.0.tgz#66c9a24a73f9fc28cbe66b09fed3d33dcaf1b424"
   integrity sha512-E5LDX7Wrp85Kil5bhZv46j8jOeboKq5JMmYM3gVGdGH8xFpPWXUMsNrlODCrkoxMEeNi/XZIwuRvY4XNwYMJpw==
 
-sf-symbols-typescript@^1.0.0:
-  version "1.0.0"
-  resolved "https://registry.yarnpkg.com/sf-symbols-typescript/-/sf-symbols-typescript-1.0.0.tgz#94e9210bf27e7583f9749a0d07bd4f4937ea488f"
-  integrity sha512-DkS7q3nN68dEMb4E18HFPDAvyrjDZK9YAQQF2QxeFu9gp2xRDXFMF8qLJ1EmQ/qeEGQmop4lmMM1WtYJTIcCMw==
-
 sf-symbols-typescript@^2.1.0, sf-symbols-typescript@^2.2.0:
   version "2.2.0"
   resolved "https://registry.yarnpkg.com/sf-symbols-typescript/-/sf-symbols-typescript-2.2.0.tgz#926d6e0715e3d8784cadf7658431e36581254208"
@@ -8062,11 +8012,6 @@ snake-case@^3.0.4:
   dependencies:
     dot-case "^3.0.4"
     tslib "^2.0.3"
-
-sonner@^0.3.5:
-  version "0.3.5"
-  resolved "https://registry.yarnpkg.com/sonner/-/sonner-0.3.5.tgz#5ef175732cb7b637c6460620ab01a0fba0e6a36b"
-  integrity sha512-yIwaQ4dftMvFApuruto2t7wGyyaPRpj5qYBWYJIz4Z7uGcVn0IfqI/hWN0JyJN4izNbZFuCYZISf3fOGnvSlNQ==
 
 source-map-js@^1.2.1:
   version "1.2.1"
