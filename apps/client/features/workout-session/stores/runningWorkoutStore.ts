@@ -17,6 +17,80 @@ import type { Set } from '../../../types/workout-session'
 import { addSessionSet, hasSetValues, isCompleteDrop, type NewSessionSetKind } from '../utils'
 
 let recordingAttempt = 0
+const PERSIST_DEBOUNCE_MS = 400
+let persistencePaused = false
+let persistenceOperations: Promise<unknown> = Promise.resolve()
+let pendingWrite: { name: string; value: string } | null = null
+let pendingTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearPendingTimer() {
+  if (pendingTimer !== null) {
+    clearTimeout(pendingTimer)
+    pendingTimer = null
+  }
+}
+
+function enqueuePersistence<T>(operation: () => Promise<T>): Promise<T> {
+  const next = persistenceOperations.then(operation, operation)
+  persistenceOperations = next.catch(() => {})
+  return next
+}
+
+export async function flushRunningWorkoutPersistence(): Promise<void> {
+  clearPendingTimer()
+  if (pendingWrite && !persistencePaused) {
+    const write = pendingWrite
+    pendingWrite = null
+    await enqueuePersistence(async () => {
+      if (!persistencePaused) await AsyncStorage.setItem(write.name, write.value)
+    })
+    return
+  }
+  if (persistencePaused) pendingWrite = null
+  await persistenceOperations
+}
+
+export async function pauseRunningWorkoutPersistence(): Promise<void> {
+  persistencePaused = true
+  clearPendingTimer()
+  pendingWrite = null
+  await persistenceOperations
+}
+
+export function resumeRunningWorkoutPersistence(): void {
+  persistencePaused = false
+}
+
+export const runningWorkoutProfileStorage = createJSONStorage(() => ({
+  getItem: async (name) => {
+    if (pendingWrite?.name === name) await flushRunningWorkoutPersistence()
+    return AsyncStorage.getItem(name)
+  },
+  setItem: (name, value) => {
+    if (persistencePaused) return Promise.resolve()
+    if (pendingWrite && pendingWrite.name !== name) {
+      void flushRunningWorkoutPersistence()
+    }
+    clearPendingTimer()
+    pendingWrite = { name, value }
+    pendingTimer = setTimeout(() => {
+      pendingTimer = null
+      void flushRunningWorkoutPersistence()
+    }, PERSIST_DEBOUNCE_MS)
+    ;(pendingTimer as { unref?: () => void }).unref?.()
+    return Promise.resolve()
+  },
+  removeItem: (name) => {
+    if (pendingWrite?.name === name) {
+      clearPendingTimer()
+      pendingWrite = null
+    }
+    if (persistencePaused) return Promise.resolve()
+    return enqueuePersistence(async () => {
+      if (!persistencePaused) await AsyncStorage.removeItem(name)
+    })
+  },
+}))
 
 export interface RunningWorkoutExercise extends ApiExercise {
   sessionId: string
@@ -110,6 +184,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           isRecording: false,
           recordingError: null,
         })
+        void flushRunningWorkoutPersistence()
       },
 
       stopWorkout: async (notes?: string) => {
@@ -209,6 +284,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
 
           // Clear the running workout after successful local save
           set({ runningWorkout: null, isRecording: false })
+          await flushRunningWorkoutPersistence()
           haptics.success()
 
           return result
@@ -234,6 +310,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
       cancelWorkout: () => {
         recordingAttempt += 1
         set({ runningWorkout: null, isRecording: false, recordingError: null })
+        void flushRunningWorkoutPersistence()
       },
 
       updateCurrentExercise: (index) => {
@@ -434,11 +511,12 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           isRecording: false,
           recordingError: null,
         })
+        void flushRunningWorkoutPersistence()
       },
     }),
     {
       name: 'running-workout-storage',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: runningWorkoutProfileStorage,
       skipHydration: true,
       merge: (persistedState, currentState) => ({
         ...currentState,

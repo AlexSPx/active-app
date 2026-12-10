@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useRunningWorkoutStore } from '../../workout-session'
 import { useAppNavigation } from '../../../navigation/useAppNavigation'
 import type { Set } from '../../../types/workout-session'
@@ -14,19 +15,16 @@ export interface UseWorkoutManagementActions {
 }
 
 export function useWorkoutManagement(): UseWorkoutManagementActions {
-  const {
-    startWorkout: startWorkoutInStore,
-    stopWorkout: stopWorkoutInStore,
-    isWorkoutRunning,
-    isRecording,
-    recordingError,
-  } = useRunningWorkoutStore()
+  const running = useRunningWorkoutStore((state) => state.runningWorkout !== null)
+  const isRecording = useRunningWorkoutStore((state) => state.isRecording)
+  const recordingError = useRunningWorkoutStore((state) => state.recordingError)
+  const isWorkoutRunning = useCallback(() => running, [running])
   const { navigateToWorkoutSession } = useAppNavigation()
   const ownerKeys = useProfileQueryKeys()
 
   const startWorkout = (workout: ApiWorkout) => {
     // Start the workout in the store
-    startWorkoutInStore({
+    useRunningWorkoutStore.getState().startWorkout({
       id: workout.id,
       name: workout.title || 'Untitled Workout',
       exercises: workout.workoutTemplate.exercises.map((exercise, index) => ({
@@ -37,7 +35,7 @@ export function useWorkoutManagement(): UseWorkoutManagementActions {
         level: 'INTERMEDIATE' as const,
         force: 'PUSH' as const,
         mechanic: 'COMPOUND' as const,
-        equipment: 'OTHER' as const,
+        equipment: exercise.equipment ?? ('OTHER' as const),
         primaryMuscles: exercise.primaryMuscles || [],
         secondaryMuscles: exercise.secondaryMuscles || [],
         instructions: [],
@@ -100,7 +98,7 @@ export function useWorkoutManagement(): UseWorkoutManagementActions {
   }
 
   const stopWorkout = async (notes?: string) => {
-    await stopWorkoutInStore(notes)
+    await useRunningWorkoutStore.getState().stopWorkout(notes)
     // After a workout is stopped/saved, invalidate dependent queries
     queryClient.invalidateQueries({ queryKey: ownerKeys.workouts.all })
     queryClient.invalidateQueries({ queryKey: ownerKeys.records.all })

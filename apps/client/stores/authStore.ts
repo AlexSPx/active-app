@@ -899,6 +899,7 @@ const ERASED_ASYNC_STORAGE_PREFIXES = [
   'running-workout-storage:',
   'widget-storage:',
   'training-profile-storage:',
+  'plate-calculator:bar:',
 ]
 let deviceEraseOperation: Promise<void> | null = null
 

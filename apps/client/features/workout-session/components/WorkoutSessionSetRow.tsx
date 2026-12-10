@@ -1,4 +1,4 @@
-import { memo, useState } from 'react'
+import { memo, useRef, useState } from 'react'
 import { View, Alert, Keyboard } from 'react-native'
 import { PlateCalculator } from './PlateCalculator'
 import { SetCompletionButton } from './SetCompletionButton'
@@ -47,9 +47,18 @@ export const WorkoutSessionSetRow = memo(
     const [calculator, setCalculator] = useState<{ setId: string; effortIndex: number } | null>(
       null
     )
+    const dropKeySeq = useRef(0)
+    const dropKeysRef = useRef<string[]>([])
     const warmup = workingSetNumber === null
     const setName = warmup ? 'Warm-up set' : `Working set ${workingSetNumber}`
     const stagedSet = set.stagedSet?.technique === 'drop-set' ? set.stagedSet : undefined
+    const effortCount = stagedSet?.efforts.length ?? 0
+    while (dropKeysRef.current.length < effortCount) {
+      dropKeysRef.current.push(`${set.id}-drop-${dropKeySeq.current++}`)
+    }
+    if (dropKeysRef.current.length > effortCount) {
+      dropKeysRef.current.length = effortCount
+    }
     const isDropSet = Boolean(stagedSet)
     const highlightRow = isNext && !isDropSet
     const rowBackground = highlightRow
@@ -218,11 +227,12 @@ export const WorkoutSessionSetRow = memo(
               const effortName = `Drop ${effortIndex + 1}`
               const effortLabel = `${setName}, ${effortName.toLowerCase()}`
               const removeDrop = () => {
+                dropKeysRef.current.splice(effortIndex, 1)
                 const efforts = stagedSet.efforts.filter((_, index) => index !== effortIndex)
                 onChangeStagedSet(efforts.length ? { ...stagedSet, efforts } : null)
               }
               return (
-                <SwipeToDeleteRow key={effortIndex} onDelete={removeDrop}>
+                <SwipeToDeleteRow key={dropKeysRef.current[effortIndex]} onDelete={removeDrop}>
                   <View className={rowClassName}>
                     <View className="min-h-action w-[72px] justify-center">
                       <UiText
@@ -297,27 +307,6 @@ export const WorkoutSessionSetRow = memo(
           />
         )}
       </View>
-    )
-  },
-  (prevProps, nextProps) => {
-    // Only re-render if set data has changed
-    return (
-      prevProps.set.id === nextProps.set.id &&
-      prevProps.barbellExerciseId === nextProps.barbellExerciseId &&
-      prevProps.onPlateKeyboardAction === nextProps.onPlateKeyboardAction &&
-      prevProps.previous?.weight === nextProps.previous?.weight &&
-      prevProps.previous?.reps === nextProps.previous?.reps &&
-      prevProps.set.weight === nextProps.set.weight &&
-      prevProps.set.reps === nextProps.set.reps &&
-      prevProps.showRir === nextProps.showRir &&
-      prevProps.set.rir === nextProps.set.rir &&
-      prevProps.set.stagedSet === nextProps.set.stagedSet &&
-      prevProps.set.amrap === nextProps.set.amrap &&
-      prevProps.set.completed === nextProps.set.completed &&
-      prevProps.workingSetNumber === nextProps.workingSetNumber &&
-      prevProps.index === nextProps.index &&
-      prevProps.isNext === nextProps.isNext &&
-      prevProps.canDelete === nextProps.canDelete
     )
   }
 )

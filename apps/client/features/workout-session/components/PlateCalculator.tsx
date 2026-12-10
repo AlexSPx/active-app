@@ -5,6 +5,7 @@ import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
 import { useCadenceColors } from '../../../components/ui'
 import { Button, TextField, UiText } from '../../../components/ui/Controls'
 import { Check } from '../../../components/ui/icons'
+import { getProfileScope } from '../../../lib/profileScope'
 import { BAR_WEIGHTS, calculatePlateLoads, MAX_WEIGHT, PLATE_WEIGHTS } from '../plateCalculator'
 
 interface PlateCalculatorProps {
@@ -104,7 +105,7 @@ export function PlateCalculator({
   onClose,
 }: PlateCalculatorProps) {
   const { onSecondaryContainer } = useCadenceColors()
-  const storageKey = `plate-calculator:bar:${exerciseId}`
+  const storageKey = `plate-calculator:bar:${encodeURIComponent(getProfileScope().ownerId)}:${exerciseId}`
   const [bar, setBar] = useState(BAR_WEIGHTS[0])
   const [barReady, setBarReady] = useState(false)
   const [mode, setMode] = useState<'target' | 'plates'>('target')

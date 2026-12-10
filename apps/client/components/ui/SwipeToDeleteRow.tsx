@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, {
   runOnJS,
@@ -6,7 +6,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated'
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { UiText } from './Controls'
 
 const DELETE_DISTANCE = 80
@@ -22,18 +22,26 @@ export function SwipeToDeleteRow({
   canDelete?: boolean
 }) {
   const translateX = useSharedValue(0)
-  const gesture = Gesture.Pan()
-    .enabled(canDelete)
-    .activeOffsetX(-GESTURE_SLOP)
-    .failOffsetY([-GESTURE_SLOP, GESTURE_SLOP])
-    .onUpdate((event) => {
-      translateX.value = Math.min(0, event.translationX)
-    })
-    .onEnd(() => {
-      const shouldDelete = canDelete && translateX.value < -DELETE_DISTANCE
-      translateX.value = withSpring(0)
-      if (shouldDelete) runOnJS(onDelete)()
-    })
+  const onDeleteRef = useRef(onDelete)
+  onDeleteRef.current = onDelete
+  const handleDelete = useCallback(() => onDeleteRef.current(), [])
+
+  const gesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(canDelete)
+        .activeOffsetX(-GESTURE_SLOP)
+        .failOffsetY([-GESTURE_SLOP, GESTURE_SLOP])
+        .onUpdate((event) => {
+          translateX.value = Math.min(0, event.translationX)
+        })
+        .onEnd(() => {
+          const shouldDelete = canDelete && translateX.value < -DELETE_DISTANCE
+          translateX.value = withSpring(0)
+          if (shouldDelete) runOnJS(handleDelete)()
+        }),
+    [canDelete, handleDelete, translateX]
+  )
 
   const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: translateX.value }] }))
   const deleteStyle = useAnimatedStyle(() => ({
@@ -41,26 +49,20 @@ export function SwipeToDeleteRow({
   }))
 
   return (
-    <GestureHandlerRootView style={styles.root}>
-      <View className="mb-compact overflow-hidden rounded-control">
-        <Animated.View
-          className="absolute inset-0 items-end justify-center rounded-control bg-destructive px-field"
-          style={[StyleSheet.absoluteFill, deleteStyle]}
-          pointerEvents="none"
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <UiText textRole="buttonOnAccent">Delete</UiText>
-        </Animated.View>
-        <GestureDetector gesture={gesture}>
-          <Animated.View style={rowStyle}>{children}</Animated.View>
-        </GestureDetector>
-      </View>
-    </GestureHandlerRootView>
+    <View className="mb-compact overflow-hidden rounded-control">
+      <Animated.View
+        className="absolute inset-0 items-end justify-center rounded-control bg-destructive px-field"
+        style={[StyleSheet.absoluteFill, deleteStyle]}
+        pointerEvents="none"
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <UiText textRole="buttonOnAccent">Delete</UiText>
+      </Animated.View>
+      <GestureDetector gesture={gesture}>
+        <Animated.View style={rowStyle}>{children}</Animated.View>
+      </GestureDetector>
+    </View>
   )
 }
-
-const styles = StyleSheet.create({
-  root: { width: '100%' },
-})

@@ -1,26 +1,54 @@
-import { View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { AppState, View } from 'react-native'
 import { Button, UiText } from '../../../components/ui/Controls'
 
 interface RestTimerOverlayProps {
   active: boolean
-  remaining: number
+  deadlineMs: number | null
   total: number
   onExtend: () => void
   onSkip: () => void
+  onFinish: () => void
   nextStepText: string
   bottomOffset?: number
+}
+
+function getRemainingSeconds(deadlineMs: number | null): number {
+  if (deadlineMs == null) return 0
+  return Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000))
 }
 
 // A floating overlay shown when a rest timer is active.
 export function RestTimerOverlay({
   active,
-  remaining,
+  deadlineMs,
   total,
   onExtend,
   onSkip,
+  onFinish,
   nextStepText,
   bottomOffset = 0,
 }: RestTimerOverlayProps) {
+  const [remaining, setRemaining] = useState(() => getRemainingSeconds(deadlineMs))
+
+  useEffect(() => {
+    if (!active || deadlineMs == null) return
+    const sync = () => {
+      const remain = getRemainingSeconds(deadlineMs)
+      setRemaining(remain)
+      if (remain <= 0) onFinish()
+    }
+    sync()
+    const interval = setInterval(sync, 500)
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') sync()
+    })
+    return () => {
+      clearInterval(interval)
+      subscription.remove()
+    }
+  }, [active, deadlineMs, onFinish])
+
   if (!active) return null
 
   const progress = total <= 0 ? 0 : Math.max(0, Math.min(1, 1 - remaining / total))
