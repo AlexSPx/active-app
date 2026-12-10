@@ -29,6 +29,30 @@ jest.mock('../../features/settings', () => ({
   }),
 }))
 
+jest.mock('@shopify/flash-list', () => {
+  const React = require('react')
+  return {
+    FlashList: ({ data = [], renderItem, keyExtractor, ListEmptyComponent }) =>
+      React.createElement(
+        'FlashList',
+        null,
+        data.length
+          ? data.map((item, index) =>
+              React.createElement(
+                React.Fragment,
+                { key: keyExtractor ? keyExtractor(item, index) : index },
+                renderItem({ item, index })
+              )
+            )
+          : ListEmptyComponent
+            ? typeof ListEmptyComponent === 'function'
+              ? React.createElement(ListEmptyComponent)
+              : ListEmptyComponent
+            : null
+      ),
+  }
+})
+
 jest.mock('../../components/NotificationPermissions', () => ({
   __esModule: true,
   default: () => null,
