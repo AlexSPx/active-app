@@ -240,6 +240,7 @@ jest.mock('../../lib/sync/hydrate', () => ({ hydrateFromServer: jest.fn() }))
 jest.mock('../../lib/db/connection', () => ({ setSharedDatabase: jest.fn() }))
 jest.mock('../../features/workout-session/stores/runningWorkoutStore', () => ({
   remapRunningWorkoutId: jest.fn(),
+  flushRunningWorkoutPersistence: jest.fn(() => Promise.resolve()),
 }))
 
 const { AppLifecycleProvider } = require('../../providers/AppLifecycleProvider')
