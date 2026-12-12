@@ -1,3 +1,4 @@
+import { toISODate } from '../../../utils/date'
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useExerciseRepository, useWorkoutRepository } from '../../../lib/hooks/useRepository'
@@ -29,6 +30,10 @@ export interface ExerciseProgressionData {
 
 type ProgressionLog = ExerciseLogResponse & { workoutRecord?: { id: string; name: string } }
 
+function positiveMetric(value?: number) {
+  return value !== undefined && Number.isFinite(value) && value > 0 ? value : undefined
+}
+
 function processExerciseLogs(logs: ProgressionLog[]): ExerciseProgressionData {
   if (logs.length === 0) {
     throw new Error('No exercise data available')
@@ -52,31 +57,34 @@ function processExerciseLogs(logs: ProgressionLog[]): ExerciseProgressionData {
   let maxWeight = 0
 
   sortedLogs.forEach((log) => {
-    const date = new Date(log.createdAt).toISOString().split('T')[0] // YYYY-MM-DD format
+    const date = toISODate(new Date(log.createdAt))
+    let best = 0
+    let volume = 0
+    let sessionMaxWeight = 0
 
-    // Calculate estimated 1RM if not provided
-    let estimatedOneRm = log.achievedOneRmValue || 0
-    if (!estimatedOneRm && log.weight.length > 0 && log.reps.length > 0) {
-      // Use Epley formula: 1RM = weight * (1 + reps/30)
-      const maxWeightInSession = Math.max(...log.weight.filter((w) => w > 0))
-      const repsAtMaxWeight = log.reps[log.weight.findIndex((w) => w === maxWeightInSession)]
-      if (maxWeightInSession > 0 && repsAtMaxWeight > 0) {
-        estimatedOneRm = maxWeightInSession * (1 + repsAtMaxWeight / 30)
-      }
-    }
+    // History stores completed sets in kg. Working, AMRAP, warm-up (no saved
+    // distinction) and drop-set base rows qualify. Timed and unloaded rows do not.
+    log.weight.forEach((weight, index) => {
+      const reps = log.reps[index]
+      if (
+        !Number.isFinite(weight) ||
+        weight <= 0 ||
+        !Number.isInteger(reps) ||
+        reps <= 0 ||
+        (log.durationSeconds?.[index] ?? 0) > 0
+      )
+        return
 
-    // Calculate total volume
-    let totalVolume = log.achievedTotalVolumeValue || 0
-    if (!totalVolume && log.weight.length > 0 && log.reps.length > 0) {
-      totalVolume = log.weight.reduce((sum, weight, index) => {
-        const reps = log.reps[index] || 0
-        return sum + weight * reps
-      }, 0)
-    }
+      sessionMaxWeight = Math.max(sessionMaxWeight, weight)
+      volume += weight * reps
+      // Singles are measured loads. Limit Epley estimates to 2–10 reps.
+      if (reps <= 10) best = Math.max(best, reps === 1 ? weight : weight * (1 + reps / 30))
+    })
 
-    // Find max weight in session
-    const sessionMaxWeight =
-      log.weight.length > 0 ? Math.max(...log.weight.filter((w) => w > 0)) : 0
+    // Imported PRs are authoritative. Device saves only contain raw sets.
+    // Compare at chart precision so displayed ties cannot earn another PR.
+    const estimatedOneRm = Math.round((positiveMetric(log.achievedOneRmValue) ?? best) * 10) / 10
+    const totalVolume = Math.round(positiveMetric(log.achievedTotalVolumeValue) ?? volume)
 
     // Track if this is a personal record
     const isOneRmPR = estimatedOneRm > maxOneRm
@@ -92,8 +100,8 @@ function processExerciseLogs(logs: ProgressionLog[]): ExerciseProgressionData {
     if (estimatedOneRm > 0) {
       oneRmProgression.push({
         date,
-        value: Math.round(estimatedOneRm * 10) / 10,
-        label: `${Math.round(estimatedOneRm * 10) / 10}kg`,
+        value: estimatedOneRm,
+        label: `${estimatedOneRm}kg`,
         isPersonalRecord: isOneRmPR,
         workoutRecord: log.workoutRecord,
       })
@@ -102,8 +110,8 @@ function processExerciseLogs(logs: ProgressionLog[]): ExerciseProgressionData {
     if (totalVolume > 0) {
       volumeProgression.push({
         date,
-        value: Math.round(totalVolume),
-        label: `${Math.round(totalVolume)}kg`,
+        value: totalVolume,
+        label: `${totalVolume}kg`,
         isPersonalRecord: isVolumePR,
         workoutRecord: log.workoutRecord,
       })
@@ -128,8 +136,8 @@ function processExerciseLogs(logs: ProgressionLog[]): ExerciseProgressionData {
     maxWeightProgression,
     lastWorkout: sortedLogs[sortedLogs.length - 1],
     personalRecords: {
-      oneRm: maxOneRm > 0 ? Math.round(maxOneRm * 10) / 10 : undefined,
-      volume: maxVolume > 0 ? Math.round(maxVolume) : undefined,
+      oneRm: maxOneRm > 0 ? maxOneRm : undefined,
+      volume: maxVolume > 0 ? maxVolume : undefined,
       maxWeight: maxWeight > 0 ? maxWeight : undefined,
     },
   }

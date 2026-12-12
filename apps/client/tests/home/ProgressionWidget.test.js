@@ -422,3 +422,9 @@ test('positions a single point in each calendar domain and opens its actual reco
   expect(renderer.root.findAllByType('SvgLine')).toHaveLength(3)
   jest.useRealTimers()
 })
+
+it.each([0, 23])('filters by local day at hour %i', (hour) => {
+  const { filterProgression } = require('../../components/ProgressionWidget')
+  const points = [{ date: '2026-09-01' }, { date: '2026-09-02' }]
+  expect(filterProgression(points, '1M', new Date(2026, 8, 1, hour, 15))).toEqual([points[0]])
+})
