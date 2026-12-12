@@ -125,7 +125,8 @@ describe('running workout ID remapping', () => {
           },
         ],
       }),
-      'Workout'
+      'Workout',
+      expect.stringMatching(/^local_/)
     )
   })
 
@@ -142,7 +143,8 @@ describe('running workout ID remapping', () => {
 
     expect(recordWorkout).toHaveBeenCalledWith(
       expect.objectContaining({ workoutId: 'server_workout_active' }),
-      'Workout'
+      'Workout',
+      expect.stringMatching(/^local_/)
     )
   })
 
@@ -190,7 +192,8 @@ describe('running workout ID remapping', () => {
           },
         ],
       }),
-      'Workout'
+      'Workout',
+      expect.stringMatching(/^local_/)
     )
   })
 
@@ -292,6 +295,8 @@ describe('running workout ID remapping', () => {
     await useRunningWorkoutStore.persist.rehydrate()
     const restoredWorkout = useRunningWorkoutStore.getState().runningWorkout
     expect(restoredWorkout.id).toBe('local_workout_active')
+    expect(restoredWorkout.rest).toBeNull()
+    expect(restoredWorkout.recordId).toBe(`local_session_${Date.parse(workout.startTime)}`)
 
     const resolvedId = syncEngine.resolveId('workouts', restoredWorkout.id)
     if (resolvedId !== restoredWorkout.id) {
@@ -431,7 +436,8 @@ test('a timed static prescription completes and records duration without changin
         }),
       ],
     }),
-    'Static'
+    'Static',
+    expect.stringMatching(/^local_/)
   )
 })
 
