@@ -1,3 +1,4 @@
+jest.mock('../../lib/backupPreferences', () => ({ recoverPreferences: jest.fn() }))
 const React = require('react')
 const { act, create } = require('react-test-renderer')
 const mockSQLiteDatabase = { current: null }
