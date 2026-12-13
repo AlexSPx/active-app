@@ -66,15 +66,16 @@ function SessionExerciseWithAddSet({
   equipment,
   exerciseName,
   previousExercise,
+  empty = false,
   stagedSet,
   onPlateKeyboardAction,
 }) {
   const [sets, setSets] = React.useState([
     {
       id: 'set-1',
-      reps: category === 'CARDIO' ? null : 8,
-      weight: category === 'CARDIO' ? null : 50,
-      durationSeconds: category === 'CARDIO' ? 600 : undefined,
+      reps: category === 'CARDIO' || empty ? null : 8,
+      weight: category === 'CARDIO' || empty ? null : 50,
+      durationSeconds: category === 'CARDIO' ? (empty ? 0 : 600) : undefined,
       completed: false,
       stagedSet,
     },
@@ -161,6 +162,7 @@ test('copying a previous result updates both fields without completing the set',
     renderer = create(
       React.createElement(SessionExerciseWithAddSet, {
         category: 'STRENGTH',
+        empty: true,
         previousExercise: { weight: [60], reps: [7] },
       })
     )
@@ -333,5 +335,97 @@ test('the barbell calculator applies a target or plate total to the selected eff
     expect(labeledButton('15 kg bar').props.accessibilityState.selected).toBe(true)
   } finally {
     await act(async () => renderer.unmount())
+  }
+})
+
+test('copy keeps typed weight and fills reps without touching drop efforts', async () => {
+  let renderer
+  await act(async () => {
+    renderer = create(
+      React.createElement(SessionExerciseWithAddSet, {
+        category: 'STRENGTH',
+        empty: true,
+        previousExercise: {
+          weight: [60],
+          reps: [7],
+          stagedSets: [{ setIndex: 0, technique: 'drop-set', efforts: [{ weight: 40, reps: 9 }] }],
+        },
+        stagedSet: { technique: 'drop-set', efforts: [{ weight: null, reps: null }] },
+      })
+    )
+  })
+  const weights = renderer.root.findAllByProps({ field: 'weight' })
+  await act(async () => weights[0].props.onChange(55))
+  await act(async () =>
+    renderer.root
+      .findByProps({
+        accessibilityLabel: 'Copy previous result for Working set 1, 60 kilograms, 7 reps',
+      })
+      .props.onPress()
+  )
+  expect(updateSet).toHaveBeenLastCalledWith('session-exercise-1', 'set-1', { reps: 7 })
+  await act(async () => weights[1].props.onChange(35))
+  await act(async () =>
+    renderer.root
+      .findByProps({
+        accessibilityLabel: 'Copy previous result for Working set 1, drop 1, 40 kilograms, 9 reps',
+      })
+      .props.onPress()
+  )
+  expect(updateSet.mock.lastCall[2].stagedSet.efforts).toEqual([{ weight: 35, reps: 9 }])
+  await act(async () => renderer.unmount())
+})
+
+test('previous interval copies seconds and protects subsequent manual entry', async () => {
+  let renderer
+  await act(async () => {
+    renderer = create(
+      React.createElement(SessionExerciseWithAddSet, {
+        category: 'CARDIO',
+        empty: true,
+        previousExercise: { weight: [], reps: [], durationSeconds: [95] },
+      })
+    )
+  })
+  const label = { accessibilityLabel: 'Copy previous interval 1, 95 seconds' }
+  await act(async () => renderer.root.findByProps(label).props.onPress())
+  expect(updateSet.mock.lastCall[2]).toEqual({ durationSeconds: 95 })
+  await act(async () => renderer.root.findByType('DurationTargetInput').props.onChange(120))
+  expect(renderer.root.findAllByProps(label)).toHaveLength(0)
+  await act(async () => renderer.unmount())
+})
+
+test('pound display preserves exact previous kilograms and converts manual loads once', async () => {
+  const { useSettingsStore } = require('../../features/settings/stores/settingsStore')
+  const { setBodyWeightUnit } = useSettingsStore.getState()
+  let renderer
+  try {
+    setBodyWeightUnit('lb')
+    await act(async () => {
+      renderer = create(
+        React.createElement(SessionExerciseWithAddSet, {
+          category: 'STRENGTH',
+          empty: true,
+          previousExercise: { weight: [50], reps: [5] },
+        })
+      )
+    })
+    await act(async () =>
+      renderer.root
+        .findByProps({
+          accessibilityLabel: 'Copy previous result for Working set 1, 110.23 pounds, 5 reps',
+        })
+        .props.onPress()
+    )
+    expect(updateSet.mock.lastCall[2]).toEqual({ weight: 50, reps: 5 })
+    const input = renderer.root.findByProps({
+      accessibilityLabel: 'Working set 1 weight in pounds',
+    })
+    expect(input.props.value).toBe(110.23)
+    await act(async () => input.props.onChange(100))
+    expect(updateSet.mock.lastCall[2].weight).toBeCloseTo(45.359237)
+  } finally {
+    await act(async () => renderer?.unmount())
+    setBodyWeightUnit('kg')
   }
 })

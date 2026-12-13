@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { View, type TextInputProps } from 'react-native'
+import { View, type TextInputInstance, type TextInputProps } from 'react-native'
 import { TextField } from './Controls'
 
 function SetValueInput({
   completed,
   isNext,
+  inputRef,
   ...props
-}: TextInputProps & { completed: boolean; isNext: boolean }) {
+}: TextInputProps & { inputRef?: React.Ref<TextInputInstance> } & {
+  completed: boolean
+  isNext: boolean
+}) {
   return (
     <View className="min-w-0 flex-1 items-center justify-center">
       {!completed && (
@@ -15,7 +19,7 @@ function SetValueInput({
           className={`absolute h-7 w-[90%] max-w-[64px] rounded-md ${isNext ? 'bg-background' : 'bg-surface'}`}
         />
       )}
-      <TextField {...props} appearance="compactSet" />
+      <TextField ref={inputRef} {...props} appearance="compactSet" />
     </View>
   )
 }
@@ -24,7 +28,9 @@ type StrengthField = 'weight' | 'reps' | 'rir'
 
 type StrengthTargetInputProps = {
   index: number
+  inputRef?: React.Ref<TextInputInstance>
   accessibilityLabel?: string
+  weightUnit?: 'kg' | 'lb'
   field: StrengthField
   value: number | null | undefined
   onChange: (value: number | null) => void
@@ -47,6 +53,8 @@ function strengthInputValue(value: number | null | undefined) {
 export function StrengthTargetInput({
   index,
   field,
+  inputRef,
+  weightUnit = 'kg',
   accessibilityLabel = strengthLabel(field, index),
   value,
   mode,
@@ -70,11 +78,12 @@ export function StrengthTargetInput({
 
   return (
     <SetValueInput
+      inputRef={inputRef}
       completed={completed}
       isNext={isNext}
       accessibilityLabel={accessibilityLabel}
       keyboardType={field === 'weight' ? 'decimal-pad' : 'number-pad'}
-      placeholder={isFocused ? '' : { weight: 'kg', reps: 'reps', rir: 'RIR' }[field]}
+      placeholder={isFocused ? '' : { weight: weightUnit, reps: 'reps', rir: 'RIR' }[field]}
       onFocus={() => {
         setIsFocused(true)
         onFocus?.()
@@ -118,6 +127,7 @@ export function StrengthTargetInput({
 
 type DurationTargetInputProps = {
   index: number
+  inputRef?: React.Ref<TextInputInstance>
   accessibilityLabel?: string
 } & (
   | {
@@ -173,6 +183,7 @@ export function DurationTargetInput(props: DurationTargetInputProps) {
   return (
     <SetValueInput
       completed={completed}
+      inputRef={props.inputRef}
       isNext={props.mode === 'session' && props.isNext}
       accessibilityLabel={
         props.accessibilityLabel ?? `Interval ${index + 1} duration in minutes and seconds`

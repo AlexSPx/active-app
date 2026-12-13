@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { View } from 'react-native'
+import { Alert, View } from 'react-native'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { Plus } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
@@ -72,8 +72,23 @@ export function WorkoutActions({
             accessibilityLabel="Cancel workout"
             disabled={isFinishing}
             onPress={() => {
-              onCancelWorkout()
-              onGoBack()
+              Alert.alert(
+                'Discard workout?',
+                'All sets in this workout will be lost.',
+                [
+                  { text: 'Keep training', style: 'cancel' },
+                  {
+                    text: 'Discard workout',
+                    style: 'destructive',
+                    onPress: () => {
+                      if (finishingRef.current) return
+                      onCancelWorkout()
+                      onGoBack()
+                    },
+                  },
+                ],
+                { cancelable: true }
+              )
             }}
           >
             <UiText textRole="captionDestructive">Cancel</UiText>
