@@ -161,3 +161,7 @@ export class ExerciseRepository {
     return exerciseLogsArraySchema.parse(response)
   }
 }
+
+export function clearWorkoutExerciseCache() {
+  cachedWorkoutExercises = null
+}
