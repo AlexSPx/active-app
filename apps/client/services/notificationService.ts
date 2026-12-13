@@ -1,3 +1,4 @@
+import { onProfileOwnerChange } from '../lib/profileScope'
 import { Platform } from 'react-native'
 import type {
   NotificationHandler,
@@ -8,9 +9,17 @@ import type {
 
 let Notifications: typeof import('expo-notifications') | null = null
 let initialized = false
-let scheduledId: string | null = null
+const restId = 'active-rest-timer'
 let scheduleGeneration = 0
-const pendingSchedules = new Set<Promise<void>>()
+let queue = Promise.resolve()
+
+function enqueue(operation: () => Promise<void>) {
+  const result = queue.then(operation)
+  queue = result.catch(() => {})
+  return result
+}
+
+onProfileOwnerChange(() => void cancelRestNotification())
 
 /**
  * Lazily loads the expo-notifications module.
@@ -33,6 +42,7 @@ async function loadModule(): Promise<typeof import('expo-notifications') | null>
  */
 export async function initNotifications(): Promise<void> {
   if (initialized) return
+  if (scheduleGeneration === 0) await cancelRestNotification()
   const mod = await loadModule()
 
   if (!mod) {
@@ -71,37 +81,34 @@ export async function initNotifications(): Promise<void> {
   }
 }
 
-/**
- * Schedules a notification for the end of a rest period.
- * Cancels any existing 'rest' notification.
- */
-export async function scheduleRestNotification(deadlineMs: number): Promise<void> {
-  const operation = scheduleRestNotificationInternal(deadlineMs, scheduleGeneration)
-  pendingSchedules.add(operation)
-  try {
-    await operation
-  } finally {
-    pendingSchedules.delete(operation)
-  }
-}
-
-async function scheduleRestNotificationInternal(
-  deadlineMs: number,
-  generation: number
-): Promise<void> {
-  const mod = await loadModule()
-  if (!mod) return
-
-  try {
-    await cancelRestNotification()
-
+// A native schedule may complete after a new intent. Serialize native mutations
+// and invalidate obsolete work immediately, even while the queue is blocked.
+function replaceRestNotification(deadlineMs?: number): Promise<void> {
+  const generation = ++scheduleGeneration
+  return enqueue(async () => {
     if (generation !== scheduleGeneration) return
-    const now = Date.now()
-    let delayInSeconds = Math.ceil((deadlineMs - now) / 1000)
+    const mod = await loadModule()
+    if (!mod) return
+
+    const requests = await mod.getAllScheduledNotificationsAsync()
+    for (const { identifier, content } of requests) {
+      // Older versions used generated IDs and no data marker.
+      if (
+        identifier === restId ||
+        (content.title === 'Rest complete' && content.body === 'Time to start your next set.')
+      ) {
+        await mod.cancelScheduledNotificationAsync(identifier)
+      }
+    }
+
+    if (deadlineMs == null || generation !== scheduleGeneration) return
+    const { granted } = await mod.getPermissionsAsync()
+    const seconds = Math.ceil((deadlineMs - Date.now()) / 1000)
+    if (!granted || generation !== scheduleGeneration || !(seconds > 0)) return
 
     const trigger: NotificationTriggerInput = {
       type: mod.SchedulableTriggerInputTypes.TIME_INTERVAL,
-      seconds: delayInSeconds,
+      seconds,
       channelId: 'rest-timer',
     }
 
@@ -115,43 +122,31 @@ async function scheduleRestNotificationInternal(
     }
 
     const id = await mod.scheduleNotificationAsync({
-      content: content,
-      trigger: trigger,
+      identifier: restId,
+      content,
+      trigger,
     })
     if (generation !== scheduleGeneration) {
       await mod.cancelScheduledNotificationAsync(id)
-    } else {
-      scheduledId = id
     }
-  } catch (error: unknown) {
-    console.error('Failed to schedule notification:', error)
-  }
+  }).catch((error) => console.error('Failed to update rest notification:', error))
 }
 
-/**
- * Cancels the currently scheduled rest notification, if one exists.
- */
-export async function cancelRestNotification(): Promise<void> {
-  const mod = await loadModule()
-  if (!mod) return
+export function scheduleRestNotification(deadlineMs: number): Promise<void> {
+  return replaceRestNotification(deadlineMs)
+}
 
-  try {
-    if (scheduledId) {
-      await mod.cancelScheduledNotificationAsync(scheduledId)
-      scheduledId = null
-    }
-  } catch (error: unknown) {
-    console.error('Failed to cancel notification:', error)
-  }
+export function cancelRestNotification(): Promise<void> {
+  return replaceRestNotification()
 }
 
 /** Cancels every scheduled local notification as part of on-device data erasure. */
-export async function cancelAllScheduledNotifications(): Promise<void> {
+export function cancelAllScheduledNotifications(): Promise<void> {
   scheduleGeneration += 1
-  await Promise.all(pendingSchedules)
-  const mod = await loadModule()
-  if (!mod)
-    throw new Error('Notifications are unavailable, so scheduled alerts could not be cleared.')
-  await mod.cancelAllScheduledNotificationsAsync()
-  scheduledId = null
+  return enqueue(async () => {
+    const mod = await loadModule()
+    if (!mod)
+      throw new Error('Notifications are unavailable, so scheduled alerts could not be cleared.')
+    await mod.cancelAllScheduledNotificationsAsync()
+  })
 }

@@ -1,3 +1,4 @@
+import { cancelRestNotification } from '../../../services/notificationService'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -319,6 +320,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             return result
           }
 
+          void cancelRestNotification()
           // Clear the running workout after successful local save
           set({ runningWorkout: null, isRecording: false })
           await flushRunningWorkoutPersistence()
@@ -345,6 +347,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
 
       // Discard the current running workout without recording
       cancelWorkout: () => {
+        void cancelRestNotification()
         recordingAttempt += 1
         set({ runningWorkout: null, isRecording: false, recordingError: null })
         void flushRunningWorkoutPersistence()
