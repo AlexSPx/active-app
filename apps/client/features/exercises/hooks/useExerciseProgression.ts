@@ -148,33 +148,54 @@ function localExerciseLogs(
   exerciseId: string,
   exerciseName: string
 ): ProgressionLog[] {
-  return records.flatMap((record) =>
-    record.exerciseRecords.flatMap((exercise, index) => {
-      const wanted = exerciseName.trim().toLowerCase()
-      const matches = exercise.exerciseId
-        ? exercise.exerciseId === exerciseId
-        : exercise.exerciseName === exerciseId ||
-          (wanted !== '' && exercise.exerciseName.trim().toLowerCase() === wanted)
-      if (!matches || !Number.isFinite(Date.parse(record.createdAt))) return []
+  return records
+    .filter(
+      (record) =>
+        Array.isArray(record.exerciseRecords) && Number.isFinite(Date.parse(record.createdAt))
+    )
+    .flatMap((record) =>
+      record.exerciseRecords.flatMap((exercise, index) => {
+        if (
+          !exercise ||
+          (!exercise.exerciseId && typeof exercise.exerciseName !== 'string') ||
+          !Array.isArray(exercise.weight) ||
+          !Array.isArray(exercise.reps)
+        )
+          return []
+        const wanted = exerciseName.trim().toLowerCase()
+        const matches = exercise.exerciseId
+          ? exercise.exerciseId === exerciseId
+          : exercise.exerciseName === exerciseId ||
+            (wanted !== '' && exercise.exerciseName.trim().toLowerCase() === wanted)
+        if (!matches) return []
 
-      return [
-        {
-          exerciseRecordId: `${record.id}:${index}`,
-          workoutRecord: record.id ? { id: record.id, name: record.workoutTitle } : undefined,
-          exerciseId,
-          exerciseName,
-          createdAt: record.createdAt,
-          reps: exercise.reps,
-          weight: exercise.weight,
-          durationSeconds: exercise.durationSeconds ?? undefined,
-          notes: exercise.notes ?? undefined,
-          achievedOneRmValue: exercise.achievedOneRmValue ?? undefined,
-          achievedOneRmSetIndex: exercise.achievedOneRmSetIndex ?? undefined,
-          achievedTotalVolumeValue: exercise.achievedTotalVolumeValue ?? undefined,
-        },
-      ]
-    })
-  )
+        return [
+          {
+            exerciseRecordId: `${record.id}:${index}`,
+            workoutRecord: record.id ? { id: record.id, name: record.workoutTitle } : undefined,
+            exerciseId,
+            exerciseName,
+            createdAt: record.createdAt,
+            reps: exercise.reps,
+            weight: exercise.weight,
+            durationSeconds: exercise.durationSeconds ?? undefined,
+            notes: exercise.notes ?? undefined,
+            achievedOneRmValue: exercise.achievedOneRmValue ?? undefined,
+            achievedOneRmSetIndex: exercise.achievedOneRmSetIndex ?? undefined,
+            achievedTotalVolumeValue: exercise.achievedTotalVolumeValue ?? undefined,
+          },
+        ]
+      })
+    )
+}
+
+export function localProgression(
+  records: WorkoutRecord[],
+  exerciseId: string,
+  exerciseName: string
+) {
+  const logs = localExerciseLogs(records, exerciseId, exerciseName)
+  return logs.length ? processExerciseLogs(logs) : null
 }
 
 export function useExerciseProgression(exerciseId: string | null, exerciseName: string) {
