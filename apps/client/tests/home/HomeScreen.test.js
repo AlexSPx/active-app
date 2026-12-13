@@ -553,3 +553,24 @@ describe('Flexible Home', () => {
     expect(useWorkoutRecords().refetch).toHaveBeenCalledTimes(1)
   })
 })
+
+it('counts distinct training days against the same elapsed part of last week', () => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 5, 10, 12))
+  try {
+    setHomeData()
+    expect(visibleText(renderHome())).toContain('No workouts logged yet.')
+    const records = [8, 8, 10, 11, 1, 4].map((day, index) => ({
+      id: String(index),
+      createdAt: new Date(2026, 5, day, 9).toISOString(),
+      exerciseRecords: [{ reps: [5], weight: [0] }],
+    }))
+    setHomeData({
+      records: [...records, { createdAt: new Date(2026, 5, 9).toISOString(), exerciseRecords: [] }],
+    })
+    expect(visibleText(renderHome())).toEqual(
+      expect.arrayContaining(['2 training days this week', '1 day by this time last week'])
+    )
+  } finally {
+    jest.useRealTimers()
+  }
+})

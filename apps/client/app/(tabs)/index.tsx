@@ -89,7 +89,7 @@ export default function HomeScreen() {
           </View>
         )}
 
-        <TrainingWidgets />
+        <TrainingWidgets frequency={home.frequency} />
       </View>
     </ScrollView>
   )

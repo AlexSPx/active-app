@@ -8,6 +8,10 @@
   const viewerMode = viewerSettings.get('mode');
   if (viewerMode === 'app' || viewerMode === 'record') document.documentElement.dataset.viewer = viewerMode;
   if (viewerMode === 'app') {
+    const reportFailure = () => window.ReactNativeWebView?.postMessage('demo-error');
+    addEventListener('error', reportFailure);
+    addEventListener('unhandledrejection', reportFailure);
+    document.addEventListener('webglcontextlost', reportFailure, true);
     function applyAppColors() {
       const settings = new URLSearchParams(location.hash.slice(1));
       for (const role of ['surface', 'ink']) {

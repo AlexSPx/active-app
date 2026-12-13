@@ -411,8 +411,8 @@ export function ProgressionWidget({
             ))}
           </View>
         )}
-        {detail && value !== undefined && (
-          <UiText textRole="caption">Best in selected period</UiText>
+        {value !== undefined && (
+          <UiText textRole="caption">{detail ? 'Best in selected period' : 'All-time best'}</UiText>
         )}
         {value !== undefined && (
           <View className="flex-row items-baseline gap-compact">

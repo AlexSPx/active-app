@@ -299,9 +299,9 @@ for (const name of [...materials.keys()].sort()) {
   if (name !== 'Skeleton' && name !== 'Other anatomy') picker.add(new Option(name, name));
 }
 const groupIndex = mode === 'app' && byId('exercise-group-index');
-const selectedGroup = groupIndex
-  ? JSON.parse(groupIndex.textContent).find(([, ids]) => ids.includes(initialExercise))?.[0] ?? null
-  : undefined;
+const appGroups = groupIndex ? JSON.parse(groupIndex.textContent) : [];
+const groupFor = id => appGroups.find(([, ids]) => ids.includes(id))?.[0] ?? null;
+const selectedGroup = groupIndex ? groupFor(initialExercise) : undefined;
 const groups = createExerciseGroups(asset, selectedGroup, selectedGroup ? initialExercise : undefined);
 const entries = Object.assign({}, ...groups.map(([, entries]) => entries));
 const [left, right] = attachDumbbells(asset.scene, createDumbbell);
@@ -585,8 +585,32 @@ function start() {
   frame = requestAnimationFrame(tick);
 }
 
-function startAppDemo() {
-  if (params.get('still') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+let appExercise = initialExercise;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function syncAppDemo() {
+  const current = new URLSearchParams(location.hash.slice(1));
+  const id = current.get('exercise') ?? initialExercise;
+  if (id !== appExercise) {
+    stop();
+    if (!Object.hasOwn(entries, id)) {
+      const group = groupFor(id);
+      if (group) {
+        const clips = createExerciseGroups(asset, group, id);
+        Object.assign(entries, ...clips.map(([, items]) => items));
+      }
+    }
+    const available = Object.hasOwn(entries, id);
+    renderer.domElement.hidden = !available;
+    status.hidden = available;
+    if (available) selectExercise(id);
+    else status.textContent = 'A 3D demo is unavailable for this exercise.';
+    appExercise = id;
+  }
+  if (document.hidden || current.get('still') === '1' || reducedMotion.matches) {
+    stop();
+    return;
+  }
+  if (frame || !Object.hasOwn(entries, id)) return;
 
   // Give one-shot actions a beat at the finish before returning to the start pose.
   const cycle = clip.duration + (stopAtFinish ? .65 : 0);
@@ -637,9 +661,15 @@ if (Object.hasOwn(entries, initialExercise)) {
   selectExercise(initialExercise);
   exercisePicker.disabled = timeline.disabled = play.disabled = false;
   status.hidden = true;
-  if (mode === 'app') startAppDemo();
 } else {
   status.textContent = 'A 3D demo is unavailable for this exercise.';
+}
+
+if (mode === 'app') {
+  addEventListener('hashchange', syncAppDemo);
+  document.addEventListener('visibilitychange', syncAppDemo);
+  reducedMotion.addEventListener('change', syncAppDemo);
+  syncAppDemo();
 }
 
 if (mode === 'record') {

@@ -25,6 +25,8 @@ jest.mock('react-native-reanimated', () => ({
 }))
 
 jest.mock('react-native', () => ({
+  Pressable: 'Pressable',
+  AppState: { currentState: 'active', addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
   Image: {
     resolveAssetSource: jest.fn(() => ({ uri: 'https://example.test/exercise-animations.html' })),
   },
@@ -61,7 +63,7 @@ describe('ExerciseDemo native WebView reuse', () => {
     mockReducedMotion = false
   })
 
-  it('keeps source stable and updates theme in-place via hashchange without reload, reloading only when exercise or motion changes', async () => {
+  it('keeps source stable and updates theme in-place via hashchange without reload, including exercise and motion changes', async () => {
     let tree
     await renderer.act(async () => {
       tree = renderer.create(
@@ -102,7 +104,7 @@ describe('ExerciseDemo native WebView reuse', () => {
     expect(mockInjectJavaScript.mock.calls[0][0]).toContain('surface=%23101010')
     expect(mockInjectJavaScript.mock.calls[0][0]).not.toContain('reload()')
 
-    // Exercise switch keeps the same WebView instance, updates hash, and triggers reload for the new clip.
+    // Exercise switch keeps the same WebView instance, updates hash, and selects the new clip.
     await renderer.act(async () => {
       tree.update(
         React.createElement(ExerciseDemo, {
@@ -115,10 +117,42 @@ describe('ExerciseDemo native WebView reuse', () => {
     expect(tree.root.findByType('WebView').props.source.uri).toBe(initialUri)
     expect(mockInjectJavaScript).toHaveBeenCalledTimes(2)
     expect(mockInjectJavaScript.mock.calls[1][0]).toContain('exercise=local%3Aexercise%3APushups')
-    expect(mockInjectJavaScript.mock.calls[1][0]).toContain('window.location.reload()')
+    expect(mockInjectJavaScript.mock.calls[1][0]).not.toContain('reload()')
+
+    mockReducedMotion = true
+    await renderer.act(async () =>
+      tree.update(
+        React.createElement(ExerciseDemo, {
+          exerciseId: 'squat',
+          exerciseName: 'Squat',
+        })
+      )
+    )
+    expect(mockInjectJavaScript.mock.calls.at(-1)[0]).toContain('still=1')
 
     await renderer.act(async () => {
       tree.unmount()
     })
   })
+})
+
+it('pauses while hidden and retries the latest selection after a renderer failure', async () => {
+  mockReducedMotion = false
+  let tree
+  const demo = (exerciseId, visible) =>
+    React.createElement(ExerciseDemo, { exerciseId, exerciseName: exerciseId, visible })
+  await renderer.act(async () => {
+    tree = renderer.create(demo('a', true))
+  })
+  const view = tree.root.findByType('WebView')
+  await renderer.act(async () => tree.update(demo('b', true)))
+  await renderer.act(async () => tree.update(demo('c', false)))
+  await renderer.act(async () => view.props.onLoadEnd())
+  expect(mockInjectJavaScript.mock.calls.at(-1)[0]).toMatch(/exercise=c&.*still=1/)
+  await renderer.act(async () => view.props.onRenderProcessGone())
+  await renderer.act(async () =>
+    tree.root.findByProps({ accessibilityRole: 'button' }).props.onPress()
+  )
+  expect(tree.root.findByType('WebView').props.source.uri).toContain('exercise=c&')
+  await renderer.act(async () => tree.unmount())
 })

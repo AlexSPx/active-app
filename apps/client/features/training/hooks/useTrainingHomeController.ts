@@ -9,6 +9,7 @@ import {
   routinePatternIndex,
   sameDay,
   startOfWeek,
+  toISODate,
 } from '../../../utils/date'
 
 const shortWeekdayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
@@ -211,6 +212,34 @@ function getSelectedSession(day: TrainingHomeWeekDay | undefined): TrainingHomeS
   }
 }
 
+function weeklyFrequency(records: WorkoutRecord[], now: Date) {
+  const monday = startOfWeek(now)
+  const previousMonday = new Date(monday)
+  previousMonday.setDate(monday.getDate() - 7)
+  const previousCutoff = new Date(now)
+  previousCutoff.setDate(now.getDate() - 7)
+  const current = new Set<string>()
+  const previous = new Set<string>()
+  let hasHistory = false
+  for (const record of records) {
+    if (!Number.isFinite(Date.parse(record.createdAt))) continue
+    const date = parseServerUtcDate(record.createdAt)
+    if (!Number.isFinite(date.getTime()) || date > now) continue
+    if (
+      !record.exerciseRecords?.some(
+        (row) =>
+          row.reps.some((reps) => Number.isInteger(reps) && reps > 0) ||
+          row.durationSeconds?.some((seconds) => Number.isFinite(seconds) && seconds > 0)
+      )
+    )
+      continue
+    hasHistory = true
+    if (date >= monday) current.add(toISODate(date))
+    else if (date >= previousMonday && date <= previousCutoff) previous.add(toISODate(date))
+  }
+  return { current: current.size, previous: previous.size, hasHistory }
+}
+
 export function useTrainingHomeController() {
   const router = useRouter()
   const {
@@ -319,6 +348,7 @@ export function useTrainingHomeController() {
 
   return {
     state,
+    frequency: recordsLoading || recordsError ? null : weeklyFrequency(workoutRecords, today),
     todayLabel: todayLabelFormatter.format(today),
     selectedDate,
     selectDate: setSelectedDate,

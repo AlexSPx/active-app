@@ -155,7 +155,7 @@ function localExerciseLogs(
         ? exercise.exerciseId === exerciseId
         : exercise.exerciseName === exerciseId ||
           (wanted !== '' && exercise.exerciseName.trim().toLowerCase() === wanted)
-      if (!matches) return []
+      if (!matches || !Number.isFinite(Date.parse(record.createdAt))) return []
 
       return [
         {

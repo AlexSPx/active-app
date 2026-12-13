@@ -8,7 +8,11 @@ import { ProgressionWidget } from '../../../components/ProgressionWidget'
 import { WidgetManager } from '../../../components/WidgetManager'
 import { useWidgetStore } from '../../../stores/widgetStore'
 
-export function TrainingWidgets() {
+export function TrainingWidgets({
+  frequency,
+}: {
+  frequency: { current: number; previous: number; hasHistory: boolean } | null
+}) {
   const router = useRouter()
   const colors = useCadenceColors()
   const widgets = useWidgetStore((state) => state.widgets)
@@ -37,6 +41,21 @@ export function TrainingWidgets() {
             <UiText textRole="captionEmphasis">Add</UiText>
           </Button>
         </View>
+
+        {frequency &&
+          (frequency.hasHistory ? (
+            <View className="gap-compact">
+              <UiText textRole="bodyEmphasis">
+                {frequency.current} training {frequency.current === 1 ? 'day' : 'days'} this week
+              </UiText>
+              <UiText textRole="caption">
+                {frequency.previous} {frequency.previous === 1 ? 'day' : 'days'} by this time last
+                week
+              </UiText>
+            </View>
+          ) : (
+            <UiText textRole="caption">No workouts logged yet.</UiText>
+          ))}
 
         {sortedWidgets.length > 0 ? (
           <View className="gap-field">

@@ -267,6 +267,7 @@ it('charts the best completed weighted set and preserves imported PRs offline', 
   onlineManager.setOnline(false)
   const { parseMeasurement } = require('../../features/settings/inputs')
   const rows = [
+    { createdAt: 'invalid', weight: [999], reps: [1] },
     { weight: [100, 95], reps: [2, 8] },
     { weight: [100, 100], reps: [2, 8] },
     { weight: [], reps: [10] },
@@ -282,7 +283,7 @@ it('charts the best completed weighted set and preserves imported PRs offline', 
       rows.map((row, i) => ({
         id: String(i),
         workoutTitle: 'Upper',
-        createdAt: new Date(created.getTime() + i * 1000).toISOString(),
+        createdAt: row.createdAt ?? new Date(created.getTime() + i * 1000).toISOString(),
         exerciseRecords: [{ exerciseId, exerciseName, ...row }],
       })),
   })

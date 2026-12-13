@@ -297,7 +297,11 @@ export function ExerciseCollectionScreen() {
                 className="h-[248px] items-stretch justify-center overflow-hidden rounded-card bg-raised"
                 pointerEvents="none"
               >
-                <ExerciseDemo exerciseId={selected.id} exerciseName={selected.name} />
+                <ExerciseDemo
+                  visible={detailOpen}
+                  exerciseId={selected.id}
+                  exerciseName={selected.name}
+                />
               </View>
               <View className="flex-row items-center gap-field rounded-card bg-raised p-card">
                 <View className="min-w-0 flex-1 gap-field">
