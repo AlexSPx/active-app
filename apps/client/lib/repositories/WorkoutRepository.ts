@@ -260,9 +260,19 @@ export class WorkoutRepository extends BaseRepository {
    */
   async recordWorkout(
     request: WorkoutRecordRequest,
-    workoutTitle: string
+    workoutTitle: string,
+    recordId?: string
   ): Promise<LocalWorkoutRecordingResult> {
     return this.commitMutation(async (tx) => {
+      if (recordId) {
+        const existing = await tx.getFirstAsync<WorkoutRecordRow>(
+          'SELECT * FROM workout_records WHERE id = ?',
+          syncEngine.resolveId('workout_records', recordId)
+        )
+        if (existing) {
+          return { value: { kind: 'local', workoutRecord: this.rowToRecord(existing) }, job: null }
+        }
+      }
       const recordRequest = {
         ...request,
         exerciseRecords: request.exerciseRecords.map(
@@ -281,7 +291,7 @@ export class WorkoutRepository extends BaseRepository {
       } catch {
         // Legacy records can have malformed templates; the exercise ID remains a useful label.
       }
-      const localId = this.generateLocalId()
+      const localId = recordId ?? this.generateLocalId()
       const now = new Date().toISOString()
       const parsedStartTime = recordRequest.startTime ? new Date(recordRequest.startTime) : null
       const localStartTime =

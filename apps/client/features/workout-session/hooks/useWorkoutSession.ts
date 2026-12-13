@@ -71,13 +71,14 @@ export function useWorkoutSession(
     () => options.fallbackExercises ?? []
   )
   // Active rest timer references a completed set ID while counting down, otherwise null
-  const [activeTimer, setActiveTimer] = useState<string | null>(null)
+  const rest = runningWorkout?.rest
+  const activeTimer = rest?.setId ?? null
   // Rest timer configuration from settings
   const restTimerEnabled = useSettingsStore((s) => s.restTimerEnabled)
   const defaultRestSeconds = useSettingsStore((s) => s.restTimerDefaultSeconds)
   const ownerKeys = useProfileQueryKeys()
-  const [restTime, setRestTime] = useState<number>(defaultRestSeconds)
-  const [restDeadlineMs, setRestDeadlineMs] = useState<number | null>(null)
+  const restTime = rest?.durationSeconds ?? defaultRestSeconds
+  const restDeadlineMs = rest?.deadlineMs ?? null
 
   const workoutName = runningWorkout?.name || 'No Workout'
   const workoutTag = 'In Progress'
@@ -210,36 +211,36 @@ export function useWorkoutSession(
   }, [])
 
   const finishRestTimer = useCallback(() => {
-    setActiveTimer(null)
-    setRestDeadlineMs(null)
+    const store = useRunningWorkoutStore.getState()
+    if (!rest || store.runningWorkout?.rest !== rest || rest.deadlineMs > Date.now()) return
+    store.setRest(null)
     vibrateRestDone()
-  }, [])
+  }, [rest])
 
   const startRestTimer = useCallback(
     (setId: string) => {
       if (!restTimerEnabled) return
-      const total = defaultRestSeconds
-      const deadline = Date.now() + total * 1000
-      setActiveTimer(setId)
-      setRestTime(total)
-      setRestDeadlineMs(deadline)
-      scheduleRestNotification(deadline).catch(() => {})
+      const deadlineMs = Date.now() + defaultRestSeconds * 1000
+      const next = { setId, deadlineMs, durationSeconds: defaultRestSeconds }
+      useRunningWorkoutStore.getState().setRest(next)
+      if (useRunningWorkoutStore.getState().runningWorkout?.rest === next) {
+        scheduleRestNotification(deadlineMs).catch(() => {})
+      }
     },
     [restTimerEnabled, defaultRestSeconds]
   )
 
   const extendRestTimer = useCallback(() => {
-    setRestDeadlineMs((current) => {
-      if (current == null) return current
-      const next = current + 15 * 1000
-      scheduleRestNotification(next).catch(() => {})
-      return next
-    })
+    const store = useRunningWorkoutStore.getState()
+    const current = store.runningWorkout?.rest
+    if (!current || current.deadlineMs <= Date.now()) return
+    const deadlineMs = current.deadlineMs + 15000
+    store.setRest({ ...current, deadlineMs, durationSeconds: current.durationSeconds + 15 })
+    scheduleRestNotification(deadlineMs).catch(() => {})
   }, [])
 
   const skipRestTimer = useCallback(() => {
-    setActiveTimer(null)
-    setRestDeadlineMs(null)
+    useRunningWorkoutStore.getState().setRest(null)
     cancelRestNotification().catch(() => {})
   }, [])
 

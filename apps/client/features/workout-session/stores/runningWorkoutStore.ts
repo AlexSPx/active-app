@@ -64,6 +64,7 @@ export function resumeRunningWorkoutPersistence(): void {
 export const runningWorkoutProfileStorage = createJSONStorage(() => ({
   getItem: async (name) => {
     if (pendingWrite?.name === name) await flushRunningWorkoutPersistence()
+    await persistenceOperations
     return AsyncStorage.getItem(name)
   },
   setItem: (name, value) => {
@@ -100,7 +101,15 @@ export interface RunningWorkoutExercise extends ApiExercise {
   sessionSets: Set[]
 }
 
+interface SessionRest {
+  setId: string
+  deadlineMs: number
+  durationSeconds: number
+}
+
 export interface RunningWorkout {
+  recordId?: string
+  rest?: SessionRest | null
   id: string
   name: string
   startTime: string // Store as ISO string instead of Date object
@@ -109,7 +118,24 @@ export interface RunningWorkout {
   completedExercises: number
 }
 
+function validRest(workout: RunningWorkout, rest = workout.rest): SessionRest | null {
+  if (
+    !rest ||
+    !Number.isFinite(rest.deadlineMs) ||
+    rest.deadlineMs <= Date.now() ||
+    !Number.isFinite(rest.durationSeconds) ||
+    rest.durationSeconds <= 0
+  )
+    return null
+  return workout.exercises.some((exercise) =>
+    exercise.sessionSets.some((set) => set.id === rest.setId && set.completed)
+  )
+    ? rest
+    : null
+}
+
 interface RunningWorkoutStore {
+  setRest: (rest: SessionRest | null) => void
   runningWorkout: RunningWorkout | null
   isRecording: boolean
   recordingError: string | null
@@ -145,6 +171,13 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
       isRecording: false,
       recordingError: null,
 
+      setRest: (rest) => {
+        const workout = get().runningWorkout
+        if (!workout) return
+        set({ runningWorkout: { ...workout, rest: validRest(workout, rest) } })
+        void flushRunningWorkoutPersistence()
+      },
+
       startWorkout: (workout) => {
         recordingAttempt += 1
         // Convert exercises to include session sets
@@ -176,6 +209,8 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
         set({
           runningWorkout: {
             ...workout,
+            recordId: `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`,
+            rest: null,
             exercises: exercisesWithSets,
             startTime: new Date().toISOString(),
             currentExerciseIndex: 0,
@@ -196,6 +231,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
 
         try {
           set({ isRecording: true, recordingError: null })
+          void flushRunningWorkoutPersistence()
 
           // Convert running workout to workout record format (strength + cardio)
           const rawRecords = runningWorkout.exercises.map<ExerciseRecord | null>((exercise) => {
@@ -270,7 +306,8 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           const workoutRepo = new WorkoutRepository(db)
           const result = await workoutRepo.recordWorkout(
             { ...workoutRecord, workoutId: currentWorkout.id },
-            runningWorkout.name || 'Workout'
+            runningWorkout.name || 'Workout',
+            runningWorkout.recordId ?? `local_session_${Date.parse(runningWorkout.startTime)}`
           )
           if (attempt !== recordingAttempt) return
           if (!isCurrentProfile(scope)) {
@@ -302,7 +339,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           console.error('Failed to record workout:', error)
           const errorMessage = error instanceof Error ? error.message : 'Failed to record workout'
           set({ recordingError: errorMessage, isRecording: false })
-          // Do NOT clear runningWorkout on failure — user can retry
+          await flushRunningWorkoutPersistence()
         }
       },
 
@@ -394,6 +431,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             runningWorkout: {
               ...state.runningWorkout,
               exercises: updatedExercises,
+              rest: validRest({ ...state.runningWorkout, exercises: updatedExercises }),
             },
           })
         }
@@ -436,6 +474,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             runningWorkout: {
               ...state.runningWorkout,
               exercises: updatedExercises,
+              rest: validRest({ ...state.runningWorkout, exercises: updatedExercises }),
             },
           })
         }
@@ -457,6 +496,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             runningWorkout: {
               ...state.runningWorkout,
               exercises: updatedExercises,
+              rest: validRest({ ...state.runningWorkout, exercises: updatedExercises }),
             },
           })
         }
@@ -518,13 +558,24 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
       name: 'running-workout-storage',
       storage: runningWorkoutProfileStorage,
       skipHydration: true,
-      merge: (persistedState, currentState) => ({
-        ...currentState,
-        runningWorkout: null,
-        isRecording: false,
-        recordingError: null,
-        ...(persistedState as Partial<RunningWorkoutStore> | undefined),
-      }),
+      merge: (persistedState, currentState) => {
+        // Older snapshots have no rest or record ID. Keep their sets and derive
+        // a repeatable ID even if the process exits before the next write.
+        const saved = persistedState as Partial<RunningWorkoutStore> | undefined
+        const workout = saved?.runningWorkout
+        return {
+          ...currentState,
+          runningWorkout: workout
+            ? {
+                ...workout,
+                rest: validRest(workout),
+                recordId: workout.recordId ?? `local_session_${Date.parse(workout.startTime)}`,
+              }
+            : null,
+          isRecording: false,
+          recordingError: saved?.recordingError ?? null,
+        }
+      },
       partialize: (state) => ({
         runningWorkout: state.runningWorkout,
         recordingError: state.recordingError,

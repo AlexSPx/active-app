@@ -375,3 +375,34 @@ test('resetAllStores clears transient user and editor state but preserves profil
   expect(app.running.getState().runningWorkout).toMatchObject({ id: `${ALICE}-workout` })
   expect(profileKeys.map((key) => mockStorageData.get(key))).toEqual(storedBeforeReset)
 })
+
+test('device rest survives process restart, stays scoped and expires without losing sets', async () => {
+  const app = boot()
+  await app.hydrateProfileStores(LOCAL, LOCAL)
+  const store = app.running.getState()
+  store.startWorkout({
+    id: 'legs',
+    name: 'Legs',
+    exercises: [{ id: 'squat', sessionId: 's', sets: 1 }],
+  })
+  store.updateExerciseSet('s', 's-set-1', 8, 80)
+  store.completeSet('s', 's-set-1')
+  const rest = { setId: 's-set-1', deadlineMs: Date.now() + 60000, durationSeconds: 60 }
+  store.setRest(rest)
+  const snapshot = app.running.getState().runningWorkout
+  await require('../../features/workout-session/stores/runningWorkoutStore').flushRunningWorkoutPersistence()
+
+  const restarted = boot()
+  await restarted.hydrateProfileStores(LOCAL, LOCAL)
+  expect(restarted.running.getState().runningWorkout).toEqual(snapshot)
+  expect(snapshot.rest).toEqual(rest)
+  await restarted.hydrateProfileStores(BOB, LOCAL)
+  expect(restarted.running.getState().runningWorkout).toBeNull()
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(rest.deadlineMs)
+  try {
+    await restarted.hydrateProfileStores(LOCAL, LOCAL)
+    expect(restarted.running.getState().runningWorkout).toEqual({ ...snapshot, rest: null })
+  } finally {
+    clock.mockRestore()
+  }
+})
