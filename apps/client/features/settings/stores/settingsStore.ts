@@ -5,6 +5,11 @@ import { parseColorSchemePreference, type ColorSchemePreference } from '../appea
 import { isCurrentProfile, type ProfileScope } from '../../../lib/profileScope'
 
 interface SettingsState {
+  recentExercises: string[]
+  favoriteExercises: string[]
+  rememberExercises: (ids: string[]) => void
+  toggleFavorite: (id: string) => void
+
   // Rest timer settings
   restTimerEnabled: boolean
   restTimerDefaultSeconds: number
@@ -95,6 +100,8 @@ export const settingsProfileStorage = createJSONStorage(() => ({
 }))
 
 const defaultSettings = () => ({
+  recentExercises: [] as string[],
+  favoriteExercises: [] as string[],
   restTimerEnabled: true,
   restTimerDefaultSeconds: 90,
   showRir: false,
@@ -112,6 +119,16 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       ...defaultSettings(),
 
+      rememberExercises: (ids) =>
+        set((state) => ({
+          recentExercises: [...new Set([...ids, ...state.recentExercises])].slice(0, 20),
+        })),
+      toggleFavorite: (id) =>
+        set(({ favoriteExercises }) => ({
+          favoriteExercises: favoriteExercises.includes(id)
+            ? favoriteExercises.filter((item) => item !== id)
+            : [...favoriteExercises, id],
+        })),
       setShowRir: (showRir) => set({ showRir }),
       setRestTimerEnabled: (enabled) => set({ restTimerEnabled: enabled }),
       setRestTimerDefaultSeconds: (seconds) =>
@@ -141,6 +158,8 @@ export const useSettingsStore = create<SettingsState>()(
         }
       },
       partialize: (state) => ({
+        recentExercises: state.recentExercises,
+        favoriteExercises: state.favoriteExercises,
         showRir: state.showRir,
         restTimerEnabled: state.restTimerEnabled,
         restTimerDefaultSeconds: state.restTimerDefaultSeconds,

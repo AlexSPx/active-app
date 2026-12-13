@@ -1,3 +1,10 @@
+import { exerciseCatalogById } from '../../lib/data/exercises'
+import { useSettingsStore } from '../../features/settings/stores/settingsStore'
+import {
+  ExerciseShortcuts,
+  scopedExercises,
+  type ExerciseScope,
+} from '../../features/exercises/components/ExerciseShortcuts'
 import { useState, useEffect, useMemo } from 'react'
 import { View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
@@ -21,6 +28,10 @@ const categoryOptions: { value: CategoryFilter; label: string }[] = [
 ]
 
 export default function SearchExerciseScreen() {
+  const [scope, setScope] = useState<ExerciseScope>('All')
+  const recent = useSettingsStore((s) => s.recentExercises)
+  const favorites = useSettingsStore((s) => s.favoriteExercises)
+  const remember = useSettingsStore((s) => s.rememberExercises)
   const router = useRouter()
   const colors = useCadenceColors()
   const { ctx, workoutName } = useLocalSearchParams<{ ctx?: string; workoutName?: string }>()
@@ -34,7 +45,7 @@ export default function SearchExerciseScreen() {
   const queryClient = useQueryClient()
   const ownerKeys = useProfileQueryKeys()
   const { exercises, loading, error, hasSearched, searchExercises, clearSearch } =
-    useExerciseSearch()
+    useExerciseSearch(recent)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -45,16 +56,18 @@ export default function SearchExerciseScreen() {
   }, [search, searchExercises, clearSearch])
 
   const selectedIds = useMemo(() => new Set(pending.map((exercise) => exercise.id)), [pending])
-  const results = useMemo(
-    () =>
-      (hasSearched ? exercises : pending)
-        .filter(
-          (exercise) =>
-            category === 'All' || (category === 'Cardio') === (exercise.category === 'CARDIO')
-        )
-        .sort((a, b) => Number(selectedIds.has(b.id)) - Number(selectedIds.has(a.id))),
-    [exercises, pending, hasSearched, category, selectedIds]
-  )
+  const results = useMemo(() => {
+    const ids = scope === 'Recent' ? recent : favorites
+    const source = hasSearched
+      ? exercises
+      : scope === 'All'
+        ? pending
+        : ids.flatMap((id) => exerciseCatalogById.get(id) ?? [])
+    return scopedExercises(source, scope, recent, favorites, hasSearched).filter(
+      (exercise) =>
+        category === 'All' || (category === 'Cardio') === (exercise.category === 'CARDIO')
+    )
+  }, [exercises, pending, hasSearched, category, scope, recent, favorites])
   const select = (exercise: Exercise) =>
     setPending((current) => toggleExerciseSelection(current, exercise, original))
 
@@ -98,6 +111,7 @@ export default function SearchExerciseScreen() {
           </View>
         </View>
 
+        <ExerciseShortcuts value={scope} onChange={setScope} />
         <SegmentedSelection<CategoryFilter>
           value={category}
           options={categoryOptions}
@@ -131,9 +145,13 @@ export default function SearchExerciseScreen() {
             queryClient.invalidateQueries({ queryKey: ownerKeys.exercises.search(search.trim()) })
           }
           emptyMessage={
-            hasSearched
-              ? 'No exercises found. Try another name or category.'
-              : 'Search by name to find exercises. Your selections stay selected across searches.'
+            scope === 'Favorites'
+              ? 'Mark favorites in the exercise collection or change your filters.'
+              : scope === 'Recent'
+                ? 'No recent exercises match these filters.'
+                : hasSearched
+                  ? 'No exercises found. Try another name or category.'
+                  : 'Search by name to find exercises. Your selections stay selected across searches.'
           }
         />
       </View>
@@ -146,6 +164,11 @@ export default function SearchExerciseScreen() {
           <Button
             accessibilityLabel={`Done, ${pending.length} selected`}
             onPress={() => {
+              const added = pending.filter(
+                (item) =>
+                  exerciseCatalogById.has(item.id) && !original.some((old) => old.id === item.id)
+              )
+              if (added.length) remember(added.map((item) => item.id).reverse())
               store.setExercises(pending)
               router.back()
             }}
