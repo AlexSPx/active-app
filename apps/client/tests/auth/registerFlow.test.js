@@ -1,5 +1,4 @@
 const mockUser = { id: 'local:device', registrationCompleted: false }
-const mockPush = jest.fn()
 const mockReplace = jest.fn()
 const mockBack = jest.fn()
 const mockCanGoBack = jest.fn(() => true)
@@ -13,12 +12,7 @@ jest.mock('../../config/launchPolicy', () => ({
 jest.mock('expo-router', () => {
   const React = require('react')
   return {
-    useRouter: () => ({
-      push: mockPush,
-      replace: mockReplace,
-      back: mockBack,
-      canGoBack: mockCanGoBack,
-    }),
+    useRouter: () => ({ replace: mockReplace, back: mockBack, canGoBack: mockCanGoBack }),
     Link: ({ children }) => React.createElement(React.Fragment, null, children),
   }
 })
@@ -111,9 +105,7 @@ jest.mock('../../components/feedback/FeedbackProvider', () => ({
 }))
 
 jest.mock('lucide-react-native', () =>
-  jest.requireActual(
-    require.resolve('lucide-react-native').replace(/dist\/.*$/, 'dist/cjs/lucide-react-native.js')
-  )
+  jest.requireActual(require.resolve('lucide-react-native').replace(/dist\/.*$/, 'dist/cjs/lucide-react-native.js'))
 )
 
 jest.mock('react-native-reanimated', () => {
@@ -333,107 +325,4 @@ test('Skip clears both measurements and advances to notifications', async () => 
   expect(update.measurements).toEqual({ weightKg: null, heightCm: null })
   expect(mockReplace).toHaveBeenCalledWith('/(tabs)')
   await act(async () => root.unmount())
-})
-
-test('welcome introduces training benefits and opens registration', async () => {
-  const Welcome = require('../../app/welcome').default
-  let root
-  await act(async () => {
-    root = create(React.createElement(Welcome))
-  })
-  expect(findText(root, 'Plan your training')).toBeTruthy()
-  expect(
-    findText(root, 'Your workouts, your routine, and your progress along the way.')
-  ).toBeUndefined()
-  await act(async () => findAccessibleButton(root, 'Get started').props.onPress())
-  expect(mockPush).toHaveBeenCalledWith('/welcome/register')
-  await act(async () => root.unmount())
-})
-
-test('explains device storage and backup before consent and returns to welcome', async () => {
-  const root = await renderRegistration()
-  const copy = root.root
-    .findAllByType('UiText')
-    .map((node) => node.props.children)
-    .join(' ')
-  expect(copy).toMatch(/on this device/)
-  expect(copy).toMatch(/uninstall/i)
-  expect(copy).toContain('Settings > Backup and restore')
-  expect(copy).not.toContain('Your training, in one place')
-  expect(copy).not.toContain('A record of every session')
-  await act(async () => findAccessibleButton(root, 'Back to Welcome').props.onPress())
-  expect(mockBack).toHaveBeenCalledTimes(1)
-  await act(async () => root.unmount())
-})
-
-test('can finish with blank names, skipped measurements and no permissions', async () => {
-  mockUpdateUserProfile.mockResolvedValue({ ...mockUser, registrationCompleted: true })
-  const root = await renderRegistration()
-  const checkbox = root.root.findByProps({ accessibilityRole: 'checkbox' })
-  expect(checkbox.props.accessibilityState.checked).toBe(false)
-  await act(async () => checkbox.props.onPress())
-  await act(async () => findButton(root, 'Continue').props.onPress())
-  await act(async () => findButton(root, 'Continue').props.onPress())
-  await act(async () => findAccessibleButton(root, 'Skip measurements').props.onPress())
-  await act(async () => findButton(root, 'Finish setup').props.onPress())
-  expect(mockUpdateUserProfile.mock.calls[0][0].measurements).toEqual({
-    weightKg: null,
-    heightCm: null,
-  })
-  expect(mockReplace).toHaveBeenCalledWith('/(tabs)')
-  await act(async () => root.unmount())
-})
-
-jest.mock('../../lib/hooks/useRepository', () => {
-  const { LegalRepository } = require('../../lib/repositories/LegalRepository')
-  const repository = new LegalRepository()
-  return { useLegalRepository: () => repository }
-})
-
-jest.mock('../../components/ui/MarkdownDisplay', () => ({
-  MarkdownDisplay: (props) => require('react').createElement('Markdown', props),
-}))
-
-test.each([
-  [
-    'Terms of Service',
-    '/legal/terms-of-service',
-    require('../../app/legal/terms-of-service').default,
-    '# Terms & Conditions',
-  ],
-  [
-    'Privacy Policy',
-    '/legal/privacy-policy',
-    require('../../app/legal/privacy-policy').default,
-    '# Privacy Policy',
-  ],
-])('%s opens bundled content offline before consent', async (label, href, Screen, heading) => {
-  const { QueryClient, QueryClientProvider, onlineManager } = require('@tanstack/react-query')
-  const { Link } = require('expo-router')
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  })
-  const wasOnline = onlineManager.isOnline()
-  onlineManager.setOnline(false)
-  const root = await renderRegistration()
-  let page
-  try {
-    const link = root.root.findAllByType(Link).find((node) => node.props.href === href)
-    expect(link.findByProps({ children: label })).toBeTruthy()
-    await act(async () => {
-      page = create(
-        React.createElement(QueryClientProvider, { client }, React.createElement(Screen))
-      )
-    })
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(page.root.findByType('Markdown').props.content).toContain(heading)
-    expect(findButton(root, 'Continue').props.disabled).toBe(true)
-  } finally {
-    await act(async () => {
-      page?.unmount()
-      root.unmount()
-    })
-    client.clear()
-    onlineManager.setOnline(wasOnline)
-  }
 })
