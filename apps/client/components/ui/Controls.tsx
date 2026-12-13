@@ -154,7 +154,11 @@ export const Button = forwardRef<ViewInstance, ButtonProps>(function Button(
         <View className="flex-row items-center gap-compact">
           <ActivityIndicator
             size="small"
-            colorClassName={variant === 'primary' || variant === 'featured' ? 'accent-on-accent' : 'accent-foreground'}
+            colorClassName={
+              variant === 'primary' || variant === 'featured'
+                ? 'accent-on-accent'
+                : 'accent-foreground'
+            }
           />
           {content}
         </View>
@@ -308,6 +312,7 @@ export function TextField({
   id?: string
   invalid?: boolean
   backgroundTone?: 'raised' | 'background'
+  ref?: React.Ref<import('react-native').TextInputInstance>
   appearance?: 'standard' | 'measurement' | 'compactSet'
 }) {
   const isCompactSet = appearance === 'compactSet'
@@ -317,7 +322,7 @@ export function TextField({
       : 'h-action px-field text-body font-dm-regular'
 
   const fieldClasses = isCompactSet
-    ? 'h-action w-full p-0 text-center font-dm-medium text-body text-foreground focus:text-accent'
+    ? 'min-h-action w-full p-0 text-center font-dm-medium text-body text-foreground focus:text-accent'
     : `rounded-control border ${invalid ? 'border-destructive' : 'border-divider'} ${backgroundTone === 'background' ? 'bg-background' : 'bg-raised'} ${appearanceClasses} text-foreground focus:border-accent`
 
   return (

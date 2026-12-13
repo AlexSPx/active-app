@@ -15,21 +15,23 @@ jest.mock('../../components/feedback/FeedbackProvider', () => ({
 jest.mock('@shopify/flash-list', () => {
   const React = require('react')
   return {
-    FlashList: ({ ListHeaderComponent, ListFooterComponent }) =>
+    FlashList: ({ ListHeaderComponent, ListFooterComponent, data, renderItem }) =>
       React.createElement(
         'FlashList',
         null,
         React.isValidElement(ListHeaderComponent)
           ? ListHeaderComponent
           : React.createElement(ListHeaderComponent),
-        ListFooterComponent ? React.createElement(ListFooterComponent) : null
+        ListFooterComponent ? React.createElement(ListFooterComponent) : null,
+        data.length ? renderItem({ item: data[0], index: 0 }) : null
       ),
   }
 })
 jest.mock('../../features/workout-session', () => {
   const React = require('react')
   return {
-    WorkoutSessionExercise: () => null,
+    WorkoutSessionExercise: (props) =>
+      React.createElement('Exercise', { ...props, ref: props.nextInput }),
     WorkoutSessionHeader: () => null,
     WorkoutActions: ({ onFinishWorkout }) => {
       mockFinishHandler = onFinishWorkout
@@ -311,3 +313,55 @@ describe('workout session completion', () => {
     act(() => renderer.unmount())
   })
 })
+
+test.each([true, false])(
+  'advances focus after completion unless already editing (%s), and undo clears rest',
+  async (editing) => {
+    const { TextInput } = require('react-native')
+    const focused = jest
+      .spyOn(TextInput.State, 'currentlyFocusedInput')
+      .mockReturnValue(editing ? {} : null)
+    const focus = jest.fn()
+    const exercise = {
+      sessionId: 'a',
+      id: 's',
+      name: 'Squat',
+      sets: [
+        { id: 'one', weight: 55, reps: 8, completed: false },
+        { id: 'two', completed: false },
+      ],
+    }
+    mockSession.exercises = [exercise]
+    let renderer
+    try {
+      await act(async () => {
+        renderer = create(React.createElement(WorkoutSessionScreen), {
+          createNodeMock: ({ type }) => (type === 'Exercise' ? { focus } : null),
+        })
+      })
+      expect(focus).not.toHaveBeenCalled()
+      await act(async () => {
+        renderer.root.findByType('Exercise').props.onToggleSetComplete('a', 'one')
+        mockSession.exercises = [
+          { ...exercise, sets: [{ id: 'one', completed: true }, exercise.sets[1]] },
+        ]
+        mockSession.activeTimer = 'one'
+        renderer.update(React.createElement(WorkoutSessionScreen))
+      })
+      expect(focus).toHaveBeenCalledTimes(editing ? 0 : 1)
+      expect(renderer.root.findByType('Exercise').props.nextSetId).toBe('two')
+      await act(async () =>
+        renderer.root
+          .findByProps({ accessibilityLabel: 'Undo completion of Squat, set 1' })
+          .props.onPress()
+      )
+      expect(mockSession.skipRestTimer).toHaveBeenCalled()
+      expect(mockSession.toggleSetComplete).toHaveBeenLastCalledWith('a', 'one')
+    } finally {
+      focused.mockRestore()
+      mockSession.exercises = []
+      mockSession.activeTimer = null
+      await act(async () => renderer?.unmount())
+    }
+  }
+)
