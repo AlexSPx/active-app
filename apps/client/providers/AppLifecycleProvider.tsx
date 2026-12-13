@@ -14,6 +14,7 @@ import { queryKeys } from '../lib/queryKeys'
 import { syncEngine } from '../lib/sync'
 import { replaceQueuedIdReferences } from '../lib/sync/queuePayloadRemap'
 import { hydrateFromServer } from '../lib/sync/hydrate'
+import { recoverPreferences } from '../lib/backupPreferences'
 import { setSharedDatabase } from '../lib/db/connection'
 import { finishProfileDatabase } from '../lib/db/profileDatabaseTransition'
 import { useAuthStore } from '../stores/authStore'
@@ -541,6 +542,7 @@ export function AppLifecycleProvider({ children }: { children: React.ReactNode }
 
       try {
         await migrateDbIfNeeded(db, { ownerId: profileOwnerId, legacyOwnerId })
+        await recoverPreferences(db, scope)
         if (!isCurrentProfile(scope) || useAuthStore.getState().profileOwnerId !== profileOwnerId) {
           return
         }

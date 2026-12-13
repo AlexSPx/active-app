@@ -581,7 +581,7 @@ export function progressionDomain(
   range: ProgressionRange,
   now = new Date()
 ) {
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  const end = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
   const key = (date: Date) => date.toISOString().slice(0, 10)
   if (range === 'All') return { start: points[0]?.date, end: points[points.length - 1]?.date }
   const months = range === '1M' ? 1 : range === '3M' ? 3 : 6

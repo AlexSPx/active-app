@@ -1,3 +1,5 @@
+jest.mock('../../services/notificationService', () => ({ cancelRestNotification: jest.fn() }))
+const { cancelRestNotification } = require('../../services/notificationService')
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 )
@@ -37,6 +39,11 @@ describe('running workout ID remapping', () => {
       isRecording: false,
       recordingError: null,
     })
+  })
+
+  it('clears the rest alert on discard', () => {
+    useRunningWorkoutStore.getState().cancelWorkout()
+    expect(cancelRestNotification).toHaveBeenCalledTimes(1)
   })
 
   it('keeps at least one set in each active exercise', () => {
@@ -113,6 +120,7 @@ describe('running workout ID remapping', () => {
     await useRunningWorkoutStore.persist.rehydrate()
     store.completeSet('squat-session', 'set')
     await store.stopWorkout()
+    expect(cancelRestNotification).toHaveBeenCalledTimes(1)
 
     expect(recordWorkout).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -125,7 +133,8 @@ describe('running workout ID remapping', () => {
           },
         ],
       }),
-      'Workout'
+      'Workout',
+      expect.stringMatching(/^local_/)
     )
   })
 
@@ -142,7 +151,8 @@ describe('running workout ID remapping', () => {
 
     expect(recordWorkout).toHaveBeenCalledWith(
       expect.objectContaining({ workoutId: 'server_workout_active' }),
-      'Workout'
+      'Workout',
+      expect.stringMatching(/^local_/)
     )
   })
 
@@ -190,7 +200,8 @@ describe('running workout ID remapping', () => {
           },
         ],
       }),
-      'Workout'
+      'Workout',
+      expect.stringMatching(/^local_/)
     )
   })
 
@@ -206,6 +217,7 @@ describe('running workout ID remapping', () => {
       await useRunningWorkoutStore.getState().stopWorkout()
 
       expect(useRunningWorkoutStore.getState().runningWorkout.id).toBe('local_workout_active')
+      expect(cancelRestNotification).not.toHaveBeenCalled()
       expect(useRunningWorkoutStore.getState().recordingError).toBe(error.message)
       expect(useRunningWorkoutStore.getState().isRecording).toBe(false)
     } finally {
@@ -292,6 +304,8 @@ describe('running workout ID remapping', () => {
     await useRunningWorkoutStore.persist.rehydrate()
     const restoredWorkout = useRunningWorkoutStore.getState().runningWorkout
     expect(restoredWorkout.id).toBe('local_workout_active')
+    expect(restoredWorkout.rest).toBeNull()
+    expect(restoredWorkout.recordId).toBe(`local_session_${Date.parse(workout.startTime)}`)
 
     const resolvedId = syncEngine.resolveId('workouts', restoredWorkout.id)
     if (resolvedId !== restoredWorkout.id) {
@@ -420,7 +434,7 @@ test('a timed static prescription completes and records duration without changin
     sessionSets: [{ completed: true }],
   })
   await useRunningWorkoutStore.getState().stopWorkout()
-    expect(recordWorkout).toHaveBeenCalledWith(
+  expect(recordWorkout).toHaveBeenCalledWith(
     expect.objectContaining({
       exerciseRecords: [
         expect.objectContaining({
@@ -431,7 +445,8 @@ test('a timed static prescription completes and records duration without changin
         }),
       ],
     }),
-    'Static'
+    'Static',
+    expect.stringMatching(/^local_/)
   )
 })
 

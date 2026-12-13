@@ -105,6 +105,13 @@ export default function SettingsMenuScreen() {
 
           {localProfile && (
             <SettingsGroup title="Data">
+              <Link href="/settings/backup" asChild>
+                <SettingsRow
+                  title="Backup and restore"
+                  icon={<Database size={22} color={colors.accent} />}
+                  trailing={<ChevronRight size={20} color={colors.muted} />}
+                />
+              </Link>
               <Link href="/settings/data" asChild>
                 <SettingsRow
                   title="Data on this device"

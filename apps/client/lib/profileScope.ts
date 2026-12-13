@@ -6,6 +6,13 @@ export interface ProfileScope {
   generation: number
 }
 
+const ownerChangeListeners = new Set<() => void>()
+
+export function onProfileOwnerChange(listener: () => void) {
+  ownerChangeListeners.add(listener)
+  return () => ownerChangeListeners.delete(listener)
+}
+
 let activeOwnerId = LOCAL_PROFILE_OWNER
 let generation = 0
 let profileVersion: number | null = null
@@ -37,6 +44,7 @@ export function setActiveProfileOwner(ownerId: string): ProfileScope {
     activeOwnerId = ownerId
     generation += 1
     profileVersion = null
+    ownerChangeListeners.forEach((listener) => listener())
   }
   return getProfileScope()
 }
