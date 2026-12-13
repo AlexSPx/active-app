@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Keyboard,
-  TextInput,
-  type TextInputInstance,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,7 +9,7 @@ import {
 } from 'react-native'
 import { Stack } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
-import { FlashList, type FlashListRef } from '@shopify/flash-list'
+import { FlashList } from '@shopify/flash-list'
 import { Button, UiText } from '../../components/ui/Controls'
 import { ChevronLeft, Weight } from '../../components/ui/icons'
 import { useCadenceColors } from '../../components/ui/useCadenceColors'
@@ -90,8 +88,6 @@ export default function WorkoutSessionScreen() {
   const nextExerciseId = nextExercise?.sessionId
   const nextSetId = nextExercise?.sets.find((set) => !set.completed)?.id
 
-  const listRef = useRef<FlashListRef<Exercise>>(null)
-  const nextInput = useRef<TextInputInstance>(null)
   const [lastCompletion, setLastCompletion] = useState<{
     exerciseId: string
     setId: string
@@ -113,33 +109,13 @@ export default function WorkoutSessionScreen() {
       if (set.completed) setLastCompletion(null)
       else if (
         hasSetValues(exercise.category, set, exercise.coachPrescription?.sets[0]?.kind === 'timed')
-      )
+      ) {
+        Keyboard.dismiss()
         setLastCompletion({ exerciseId, setId })
+      }
     },
     [activeTimer, exercises, skipRestTimer, toggleSetComplete]
   )
-
-  const previousCount = useRef(completed)
-  useEffect(() => {
-    const advanced = completed > previousCount.current
-    previousCount.current = completed
-    if (!advanced || !lastCompletion || !nextExercise || TextInput.State.currentlyFocusedInput())
-      return
-    const index = exercises.indexOf(nextExercise)
-    let cancelled = false
-    async function advance() {
-      if (!nextInput.current)
-        await listRef.current?.scrollToIndex({
-          index,
-          animated: false,
-        })
-      if (!cancelled && !TextInput.State.currentlyFocusedInput()) nextInput.current?.focus()
-    }
-    void advance()
-    return () => {
-      cancelled = true
-    }
-  }, [completed, exercises, lastCompletion, nextExercise])
 
   const { workoutRecords } = useWorkoutRecords()
   const previousSets = useMemo(() => {
@@ -163,7 +139,6 @@ export default function WorkoutSessionScreen() {
       <WorkoutSessionExercise
         exercise={exercise}
         index={index}
-        nextInput={nextInput}
         nextSetId={exercise.sessionId === nextExerciseId ? nextSetId : undefined}
         previousExercise={
           previousSets.byId.get(exercise.id) ??
@@ -198,7 +173,6 @@ export default function WorkoutSessionScreen() {
   const sessionList = useMemo(
     () => (
       <FlashList
-        ref={listRef}
         style={{ flex: 1 }}
         data={exercises}
         renderItem={renderExercise}

@@ -30,8 +30,7 @@ jest.mock('@shopify/flash-list', () => {
 jest.mock('../../features/workout-session', () => {
   const React = require('react')
   return {
-    WorkoutSessionExercise: (props) =>
-      React.createElement('Exercise', { ...props, ref: props.nextInput }),
+    WorkoutSessionExercise: (props) => React.createElement('Exercise', props),
     WorkoutSessionHeader: () => null,
     WorkoutActions: ({ onFinishWorkout }) => {
       mockFinishHandler = onFinishWorkout
@@ -314,14 +313,10 @@ describe('workout session completion', () => {
   })
 })
 
-test.each([true, false])(
-  'advances focus after completion unless already editing (%s), and undo clears rest',
-  async (editing) => {
-    const { TextInput } = require('react-native')
-    const focused = jest
-      .spyOn(TextInput.State, 'currentlyFocusedInput')
-      .mockReturnValue(editing ? {} : null)
-    const focus = jest.fn()
+test(
+  'dismisses keyboard after completing a set and undo clears rest',
+  async () => {
+    const dismiss = jest.spyOn(require('react-native').Keyboard, 'dismiss')
     const exercise = {
       sessionId: 'a',
       id: 's',
@@ -335,11 +330,8 @@ test.each([true, false])(
     let renderer
     try {
       await act(async () => {
-        renderer = create(React.createElement(WorkoutSessionScreen), {
-          createNodeMock: ({ type }) => (type === 'Exercise' ? { focus } : null),
-        })
+        renderer = create(React.createElement(WorkoutSessionScreen))
       })
-      expect(focus).not.toHaveBeenCalled()
       await act(async () => {
         renderer.root.findByType('Exercise').props.onToggleSetComplete('a', 'one')
         mockSession.exercises = [
@@ -348,7 +340,7 @@ test.each([true, false])(
         mockSession.activeTimer = 'one'
         renderer.update(React.createElement(WorkoutSessionScreen))
       })
-      expect(focus).toHaveBeenCalledTimes(editing ? 0 : 1)
+      expect(dismiss).toHaveBeenCalledTimes(1)
       expect(renderer.root.findByType('Exercise').props.nextSetId).toBe('two')
       await act(async () =>
         renderer.root
@@ -358,7 +350,7 @@ test.each([true, false])(
       expect(mockSession.skipRestTimer).toHaveBeenCalled()
       expect(mockSession.toggleSetComplete).toHaveBeenLastCalledWith('a', 'one')
     } finally {
-      focused.mockRestore()
+      dismiss.mockRestore()
       mockSession.exercises = []
       mockSession.activeTimer = null
       await act(async () => renderer?.unmount())

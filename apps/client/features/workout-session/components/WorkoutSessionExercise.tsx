@@ -17,7 +17,6 @@ const equipmentByName = new Map(exerciseCatalog.map((item) => [item.name, item.e
 
 interface WorkoutSessionExerciseProps {
   exercise: Exercise
-  nextInput?: React.Ref<import('react-native').TextInputInstance>
   nextSetId: string | undefined
   index: number
   previousExercise?: WorkoutRecordExercise
@@ -33,7 +32,6 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
   exercise,
   index,
   nextSetId,
-  nextInput,
   previousExercise,
   onUpdateSet,
   onToggleSetComplete,
@@ -129,7 +127,6 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
                   index={setIndex}
                   isNext={set.id === nextSetId}
                   canDelete={exercise.sets.length > 1}
-                  inputRef={set.id === nextSetId ? nextInput : undefined}
                   previous={previousExercise?.durationSeconds?.[setIndex]}
                   onUpdateDuration={(secs) =>
                     onUpdateSet(exercise.sessionId, set.id, { durationSeconds: secs })
@@ -153,7 +150,6 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
                 index={setIndex}
                 isNext={set.id === nextSetId}
                 canDelete={exercise.sets.length > 1}
-                inputRef={set.id === nextSetId ? nextInput : undefined}
                 unit={unit}
                 previousDrops={
                   previousExercise?.stagedSets?.find((drop) => drop.setIndex === previousIndex)
