@@ -1,3 +1,6 @@
+import { useRouter } from 'expo-router'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
+import { ExerciseShortcuts, scopedExercises, type ExerciseScope } from './ExerciseShortcuts'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, Linking, Pressable, ScrollView, View, type ViewInstance } from 'react-native'
@@ -63,6 +66,12 @@ const ExerciseRow = memo(function ExerciseRow({
 const keyExtractor = (exercise: ApiExercise) => exercise.id
 
 export function ExerciseCollectionScreen() {
+  const router = useRouter()
+  const [scope, setScope] = useState<ExerciseScope>('All')
+  const recent = useSettingsStore((s) => s.recentExercises)
+  const favorites = useSettingsStore((s) => s.favoriteExercises)
+  const toggleFavorite = useSettingsStore((s) => s.toggleFavorite)
+  const remember = useSettingsStore((s) => s.rememberExercises)
   const colors = useCadenceColors()
   const bottomInset = useTabContentInset()
   const [search, setSearch] = useState('')
@@ -76,15 +85,24 @@ export function ExerciseCollectionScreen() {
   const exerciseRef = useRef<ViewInstance | null>(null)
   const listRef = useRef<FlashListRef<ApiExercise>>(null)
   const results = useMemo(
-    () => filterCollection({ search: deferredSearch, muscles: muscles.muscles, equipment }),
-    [deferredSearch, muscles, equipment]
+    () =>
+      scopedExercises(
+        filterCollection({ search: deferredSearch, muscles: muscles.muscles, equipment, recent }),
+        scope,
+        recent,
+        favorites,
+        !!deferredSearch.trim()
+      ),
+    [deferredSearch, muscles, equipment, recent, favorites, scope]
   )
   useEffect(() => {
     void preloadExerciseDemo()
   }, [])
 
-  const filtering = !!search.trim() || muscles.muscles.length > 0 || equipment !== null
+  const filtering =
+    scope !== 'All' || !!search.trim() || muscles.muscles.length > 0 || equipment !== null
   const reset = useCallback(() => {
+    setScope('All')
     setSearch('')
     setMuscles(muscleGroups[0])
     setEquipment(null)
@@ -142,6 +160,7 @@ export function ExerciseCollectionScreen() {
             )}
           </View>
 
+          <ExerciseShortcuts value={scope} onChange={setScope} />
           <ScrollView
             horizontal
             accessibilityRole="radiogroup"
@@ -211,7 +230,11 @@ export function ExerciseCollectionScreen() {
             <View className="gap-field py-section">
               <UiText textRole="cardTitle">No matching movements.</UiText>
               <UiText textRole="bodyMuted">
-                Try a different name, or clear your filters to explore the collection.
+                {scope === 'Favorites'
+                  ? 'Mark favorites in exercise details, or clear filters.'
+                  : scope === 'Recent'
+                    ? 'Exercises added to a workout draft appear here. Try clearing filters.'
+                    : 'Try a different name, or clear your filters to explore the collection.'}
               </UiText>
               <Button variant="secondary" className="self-start" onPress={reset}>
                 Clear search and filters
@@ -282,6 +305,22 @@ export function ExerciseCollectionScreen() {
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ gap: 24, paddingBottom: 16 }}
             >
+              <View className="flex-row flex-wrap gap-2">
+                <Button
+                  onPress={() => {
+                    remember([selected.id])
+                    setDetailOpen(false)
+                    router.push({ pathname: '/workouts/new', params: { exerciseId: selected.id } })
+                  }}
+                >
+                  <UiText textRole="buttonOnAccent">Add to new workout</UiText>
+                </Button>
+                <Button variant="secondary" onPress={() => toggleFavorite(selected.id)}>
+                  <UiText textRole="bodyEmphasis">
+                    {favorites.includes(selected.id) ? 'Remove favorite' : 'Favorite'}
+                  </UiText>
+                </Button>
+              </View>
               <View className="flex-row flex-wrap gap-2">
                 {[
                   exerciseLabel(selected.level),

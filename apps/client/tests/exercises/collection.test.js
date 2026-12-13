@@ -40,3 +40,33 @@ test('validates the bundled exercise catalog schema and exposes O(1) ID lookup',
     expect(exerciseCatalogById.get(item.id)).not.toHaveProperty('sourceKey')
   }
 })
+
+const find = (search, recent = []) =>
+  filterCollection({ search, recent, muscles: [], equipment: null })
+
+test('exact names beat recent variants and name matches beat equipment matches', () => {
+  const matches = find('barbell squat')
+  expect(matches[0].name).toBe('Barbell Squat')
+  expect(matches[1].name).toBe('Barbell Squat To A Bench')
+  const variant = matches.find((x) => !x.name.toLowerCase().includes('barbell'))
+  const ranked = find('Barbell-Squat', [variant.id])
+  expect(ranked[0].name).toBe('Barbell Squat')
+  expect(ranked.indexOf(variant)).toBeGreaterThan(
+    ranked.findIndex((x) => x.name === 'Barbell Full Squat')
+  )
+})
+
+test('aliases expose variations, with recency breaking ties only within a rank', () => {
+  expect(find('RDL').map((x) => x.name)).toEqual([
+    'Romanian Deadlift',
+    'Romanian Deadlift from Deficit',
+  ])
+  expect(find('ohp').map((x) => x.name)).toContain('Standing Military Press')
+  const presses = find('db press')
+  expect(presses.map((x) => x.name)).toEqual(
+    expect.arrayContaining(['Dumbbell Bench Press', 'Dumbbell Shoulder Press'])
+  )
+  const shoulder = presses.find((x) => x.name === 'Dumbbell Shoulder Press')
+  expect(find('db press', [shoulder.id])[0]).toBe(shoulder)
+  expect(filterCollection({ search: 'db press', equipment: 'BARBELL', muscles: [] })).toEqual([])
+})

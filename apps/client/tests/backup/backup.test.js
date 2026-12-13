@@ -231,6 +231,10 @@ test('startup retries a failed scoped write without applying it to an account', 
     'settings-storage:local%3Adevice',
     'widget-storage:local%3Adevice',
   ])
-  expect(useSettingsStore.setState).toHaveBeenCalledWith(data.preferences.settings)
+  expect(useSettingsStore.setState).toHaveBeenCalledWith({
+    recentExercises: [],
+    favoriteExercises: [],
+    ...data.preferences.settings,
+  })
   expect(useWidgetStore.setState).toHaveBeenCalledWith({ widgets: data.preferences.widgets })
 })

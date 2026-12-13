@@ -44,6 +44,8 @@ const record = z.strictObject({
 })
 const preferences = z.strictObject({
   settings: z.strictObject({
+    recentExercises: z.array(z.string()).max(20).optional(),
+    favoriteExercises: z.array(z.string()).optional(),
     showRir: z.boolean(),
     restTimerEnabled: z.boolean(),
     restTimerDefaultSeconds: z.number().int().nonnegative(),
