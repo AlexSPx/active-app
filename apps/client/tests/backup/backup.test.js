@@ -106,6 +106,7 @@ function database() {
  CREATE TABLE workout_records(id TEXT PRIMARY KEY,workout_id TEXT REFERENCES workouts(id),workout_title,notes,start_time,created_at,exercise_records,local_set_details,is_deleted);
  CREATE TABLE user_profile(id INTEGER PRIMARY KEY,user_json);
  CREATE TABLE migration_metadata(key TEXT PRIMARY KEY,value);`)
+  sql.exec(require('../../lib/db/historyIndex').historyMigration)
   const db = {
     getFirstAsync: async (query, ...args) => sql.prepare(query).get(...args),
     getAllAsync: async (query) => sql.prepare(query).all(),
@@ -129,6 +130,9 @@ test('round trip and repeated replacement preserve records, notes, units and lin
   const db = database()
   for (let n = 0; n < 2; n++) {
     await replace(db, await decodeBackup(await encodeBackup(data)), () => {})
+    expect(await db.getAllAsync('SELECT * FROM history_exercises')).toEqual([
+      { record_id: 'a', exercise_id: 'press' },
+    ])
     const apply = jest.fn()
     await finishRestore(db, apply)
     await finishRestore(db, apply)

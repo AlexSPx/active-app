@@ -166,6 +166,7 @@ class FakeDb {
     }
 
     if (
+      sql.includes('FROM history_exercises') ||
       sql === 'SELECT * FROM workout_records WHERE is_deleted = 0 ORDER BY created_at DESC' ||
       sql === 'SELECT * FROM workout_records ORDER BY created_at DESC'
     ) {

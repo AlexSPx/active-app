@@ -1,3 +1,4 @@
+import { historySql } from '../db/historyIndex'
 import { z } from 'zod'
 
 export const coachHistoryExercisesSchema = z.array(
@@ -52,7 +53,7 @@ function absoluteTimestamp(value: string | null) {
 }
 
 export class CoachHistoryRepository {
-  constructor(private readonly db: { getAllAsync(sql: string): Promise<RecordRow[]> }) {}
+  constructor(private readonly db: { getAllAsync(sql: string, ...params: number[]): Promise<RecordRow[]> }) {}
 
   async readHistory({
     interval,
@@ -66,9 +67,7 @@ export class CoachHistoryRepository {
     if (!(start < end) || end - start > 366 * 86400000) {
       throw new Error('Invalid history interval.')
     }
-    const rows = await this.db.getAllAsync(
-      'SELECT id, start_time, created_at, exercise_records FROM workout_records WHERE is_deleted = 0 ORDER BY id'
-    )
+    const rows = await this.db.getAllAsync(historySql, start, end)
     const records: HistoryRecord[] = []
     const matchingIds = new Set<string>()
     const suggestedNames = new Set<string>()

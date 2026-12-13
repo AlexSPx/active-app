@@ -1,3 +1,4 @@
+import { progressionSql } from '../db/historyIndex'
 import type { WorkoutExercise } from '../../types/workout'
 /**
  * WorkoutRepository - Centralized data access for workouts & workout records.
@@ -242,6 +243,11 @@ export class WorkoutRepository extends BaseRepository {
   // -------------------------------------------------------------------------
   // Workout Records — Reads
   // -------------------------------------------------------------------------
+
+  async getProgressionRecords(exerciseId: string): Promise<WorkoutRecord[]> {
+    const rows = await this.queryAll<WorkoutRecordRow>(progressionSql, exerciseId)
+    return rows.map(this.rowToRecord)
+  }
 
   async getAllRecords(): Promise<WorkoutRecord[]> {
     const rows = await this.queryAll<WorkoutRecordRow>(
