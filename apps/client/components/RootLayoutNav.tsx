@@ -1,3 +1,4 @@
+import RunningWorkoutStrip from '../features/workout-session/components/RunningWorkoutStrip'
 import { memo } from 'react'
 import { StatusBar } from 'expo-status-bar'
 import { Stack } from 'expo-router'
@@ -145,6 +146,7 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
             }}
           />
         </Stack>
+        <RunningWorkoutStrip placement="stack" />
       </View>
     </SafeAreaView>
   )
