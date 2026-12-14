@@ -1,5 +1,5 @@
 import { launchFacade } from '../../features/launch/launchFacade'
-import { exerciseCatalog as localExercises } from '../data/exercises'
+import { filterCollection } from '../../features/exercises/collection'
 import { resolveExerciseIdentities } from '../data/catalogIdentity'
 import { apiService } from '../../services/apiService'
 import { getDatabase } from '../db/connection'
@@ -17,11 +17,6 @@ const VALID_CATEGORIES = new Set<NonNullable<ApiExercise['category']>>(
   exerciseCategorySchema.options
 )
 
-interface CachedExerciseEntry {
-  exercise: ApiExercise
-  nameLower: string
-}
-
 interface WorkoutTemplateRow {
   workout_template: string | null
 }
@@ -30,17 +25,8 @@ interface WorkoutTemplateRow {
 let cachedWorkoutExercises: {
   db: Awaited<ReturnType<typeof getDatabase>>
   expiresAt: number
-  entries: CachedExerciseEntry[]
+  entries: ApiExercise[]
 } | null = null
-
-let localExerciseNamesLower: string[] | null = null
-
-function getLocalExerciseNamesLower(): string[] {
-  if (!localExerciseNamesLower) {
-    localExerciseNamesLower = localExercises.map((exercise) => exercise.name.toLowerCase())
-  }
-  return localExerciseNamesLower
-}
 
 function asStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return []
@@ -54,7 +40,7 @@ function parseCategory(value: unknown): NonNullable<ApiExercise['category']> {
     : 'STRENGTH'
 }
 
-async function loadCachedWorkoutExercises(): Promise<CachedExerciseEntry[]> {
+async function loadCachedWorkoutExercises(): Promise<ApiExercise[]> {
   const db = await getDatabase()
   const now = Date.now()
   if (
@@ -71,7 +57,7 @@ async function loadCachedWorkoutExercises(): Promise<CachedExerciseEntry[]> {
     WHERE is_deleted = 0 AND workout_template IS NOT NULL
     ORDER BY COALESCE(updated_at, created_at) DESC, created_at DESC, id DESC
   `)
-  const entries: CachedExerciseEntry[] = []
+  const entries: ApiExercise[] = []
   const seenExerciseIds = new Set<string>()
 
   for (const row of rows) {
@@ -99,16 +85,13 @@ async function loadCachedWorkoutExercises(): Promise<CachedExerciseEntry[]> {
 
       seenExerciseIds.add(item.exerciseId)
       entries.push({
-        nameLower: name.toLowerCase(),
-        exercise: {
-          id: item.exerciseId,
-          name,
-          level: 'BEGINNER',
-          primaryMuscles: asStringArray(item.primaryMuscles),
-          secondaryMuscles: asStringArray(item.secondaryMuscles),
-          instructions: [],
-          category: parseCategory(item.category),
-        },
+        id: item.exerciseId,
+        name,
+        level: 'BEGINNER',
+        primaryMuscles: asStringArray(item.primaryMuscles),
+        secondaryMuscles: asStringArray(item.secondaryMuscles),
+        instructions: [],
+        category: parseCategory(item.category),
       })
     }
   }
@@ -122,7 +105,7 @@ export class ExerciseRepository {
     return launchFacade.api.backendMode() === 'remote' ? 'online' : 'always'
   }
 
-  async search(query: string): Promise<ApiExercise[]> {
+  async search(query: string, recent: readonly string[] = []): Promise<ApiExercise[]> {
     const normalizedQuery = query.trim().toLowerCase()
     if (!normalizedQuery) return []
 
@@ -131,22 +114,13 @@ export class ExerciseRepository {
       return exercisesArraySchema.parse(response)
     }
 
-    const cachedExercises = await loadCachedWorkoutExercises()
-    const namesLower = getLocalExerciseNamesLower()
-    const results: ApiExercise[] = []
-    for (let i = 0; i < localExercises.length; i++) {
-      if (namesLower[i].includes(normalizedQuery)) {
-        results.push(localExercises[i])
-      }
-    }
-
-    for (const cached of cachedExercises) {
-      if (cached.nameLower.includes(normalizedQuery)) {
-        results.push(cached.exercise)
-      }
-    }
-
-    return results
+    return filterCollection({
+      search: query,
+      muscles: [],
+      equipment: null,
+      recent,
+      additional: await loadCachedWorkoutExercises(),
+    })
   }
 
   async resolveIdentities(ids: string[]) {

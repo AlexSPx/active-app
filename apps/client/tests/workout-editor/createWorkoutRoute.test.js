@@ -94,6 +94,7 @@ beforeEach(() => {
   mockEditorLifecycle.unmounts = 0
   delete mockParams.duplicateId
   delete mockParams.returnTo
+  delete mockParams.exerciseId
   jest.clearAllMocks()
   mockResolveId.mockImplementation((_table, id) => mockIdMap.get(id) ?? id)
 })
@@ -318,3 +319,21 @@ test('a source ID remap keeps an edited duplicate draft and reloads by duplicate
   await act(async () => renderer.unmount())
   expect(mockEditorLifecycle.unmounts).toBe(1)
 })
+
+test.each(['Dumbbell Shoulder Press', 'DB Press'])(
+  'direct add resolves only explicit catalog IDs for %s',
+  async (name) => {
+    const selected = require('../../lib/data/exercises').exerciseCatalog.find(
+      (item) => item.name === name
+    )
+    mockParams.exerciseId = selected?.id ?? name
+    let renderer
+    await act(async () => {
+      renderer = create(mockReact.createElement(NewWorkoutScreen))
+    })
+    expect(useWorkoutStore.getState().selectedExercises).toEqual(
+      selected ? [{ ...selected, sets: [{ weight: null, reps: null }] }] : []
+    )
+    await act(async () => renderer.unmount())
+  }
+)

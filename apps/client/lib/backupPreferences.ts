@@ -20,7 +20,7 @@ export async function recoverPreferences(db: SQLiteDatabase, scope: ProfileScope
       ['widget-storage:' + suffix, JSON.stringify({ state: { widgets }, version: 0 })],
     ])
     if (!isCurrentProfile(scope)) throw Error('Profile changed')
-    useSettingsStore.setState(settings)
+    useSettingsStore.setState({ recentExercises: [], favoriteExercises: [], ...settings })
     useWidgetStore.setState({ widgets })
   })
 }
