@@ -73,6 +73,9 @@ test('rest follows the clock across navigation, lock, failed finish and restart'
       screen = create(React.createElement(Screen))
     })
     expect(screen.root.findAllByType('Button')).toHaveLength(0)
+    expect(
+      screen.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue.now
+    ).toBe(33)
     const toggle = () => screen.root.findByType('Pressable')
     act(() => toggle().props.onPress())
     expect(screen.root.findAllByType('Button')).toHaveLength(2)
@@ -113,7 +116,11 @@ jest.mock('expo-router', () => ({
   useSegments: () => mockSegments,
   useRouter: () => ({ push: mockPush }),
 }))
-jest.mock('../../components/ui/icons', () => ({ Clock: 'Clock' }))
+jest.mock('../../components/ui/icons', () => ({
+  Clock: 'Clock',
+  ChevronDown: 'ChevronDown',
+  ChevronRight: 'ChevronRight',
+}))
 jest.mock('../../components/ui/useCadenceColors', () => ({ useCadenceColors: () => ({}) }))
 const Strip = require('../../features/workout-session/components/RunningWorkoutStrip').default
 const mockPush = jest.fn()

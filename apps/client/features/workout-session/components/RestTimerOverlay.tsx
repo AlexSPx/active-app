@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Button, UiText } from '../../../components/ui/Controls'
+import { ChevronDown, ChevronRight } from '../../../components/ui/icons'
+import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { formatSeconds, remainingSeconds, useSessionClock } from '../hooks/useSessionClock'
 
 interface RestTimerOverlayProps {
@@ -28,6 +30,8 @@ function ActiveRest({
   bottomOffset = 0,
 }: RestTimerOverlayProps) {
   const [expanded, setExpanded] = useState(false)
+  const colors = useCadenceColors()
+  const Chevron = expanded ? ChevronDown : ChevronRight
   const remaining = remainingSeconds(deadlineMs, useSessionClock())
   useEffect(() => {
     if (remaining === 0) onFinish()
@@ -42,7 +46,7 @@ function ActiveRest({
       className="absolute left-0 right-0 px-page pb-section"
       style={{ bottom: bottomOffset }}
     >
-      <View className="rounded-card border border-divider bg-surface px-card shadow-lg">
+      <View className="rounded-card border border-accent bg-raised px-card pb-field shadow-lg">
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded }}
@@ -51,21 +55,18 @@ function ActiveRest({
           onPress={() => setExpanded((value) => !value)}
         >
           <UiText textRole="bodyEmphasis">Rest {formatted}</UiText>
-          <UiText textRole="captionEmphasis">{expanded ? 'Collapse' : 'Expand'}</UiText>
+          <Chevron size={22} color={colors.accent} aria-hidden />
         </Pressable>
+        <View
+          accessibilityRole="progressbar"
+          accessibilityLabel="Rest timer progress"
+          accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+          className="h-1.5 overflow-hidden rounded-full bg-divider"
+        >
+          <View className="h-full rounded-full bg-accent" style={{ width: `${progress * 100}%` }} />
+        </View>
         {expanded && (
-          <View className="gap-field pb-card">
-            <View
-              accessibilityRole="progressbar"
-              accessibilityLabel="Rest timer progress"
-              accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
-              className="h-2 overflow-hidden rounded-full bg-raised"
-            >
-              <View
-                className="h-full rounded-full bg-accent"
-                style={{ width: `${progress * 100}%` }}
-              />
-            </View>
+          <View className="gap-field pt-field">
             <View className="flex-row gap-field">
               <Button
                 variant="surface"
