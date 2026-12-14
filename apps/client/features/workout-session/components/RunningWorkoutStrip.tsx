@@ -1,75 +1,57 @@
-import { useEffect, useState } from 'react'
 import { Pressable, View, type LayoutChangeEvent } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useRouter, useSegments } from 'expo-router'
 import { UiText } from '../../../components/ui/Controls'
 import { Clock } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
-import { useRunningWorkoutStore } from '../stores/runningWorkoutStore'
+import { formatSeconds, remainingSeconds, useSessionClock } from '../hooks/useSessionClock'
+import { useRunningWorkoutStore, type RunningWorkout } from '../stores/runningWorkoutStore'
 
 type RunningWorkoutStripProps = {
+  placement?: 'tabs' | 'stack'
   onHeightChange?: (height: number) => void
 }
 
-export default function RunningWorkoutStrip({ onHeightChange }: RunningWorkoutStripProps) {
+export default function RunningWorkoutStrip({
+  placement = 'tabs',
+  ...props
+}: RunningWorkoutStripProps) {
+  const segments = useSegments()
+  const section = segments[0]
+  const workout = useRunningWorkoutStore((state) => state.runningWorkout)
+  // Tabs reserve their own measured space. They can stay mounted under the stack.
+  if (
+    (section === '(tabs)') !== (placement === 'tabs') ||
+    section === 'welcome' ||
+    section === 'auth' ||
+    segments.join('/') === 'workouts/session'
+  )
+    return null
+  return workout ? <ActiveStrip {...props} workout={workout} /> : null
+}
+
+function ActiveStrip({
+  workout,
+  onHeightChange,
+}: RunningWorkoutStripProps & { workout: RunningWorkout }) {
   const router = useRouter()
   const colors = useCadenceColors()
-  const workoutName = useRunningWorkoutStore((state) => state.runningWorkout?.name ?? null)
-  const workoutRunning = useRunningWorkoutStore((state) => state.runningWorkout !== null)
+  const now = useSessionClock()
   const getElapsedTime = useRunningWorkoutStore((state) => state.getElapsedTime)
-  const completedSets = useRunningWorkoutStore((state) =>
-    state.runningWorkout
-      ? state.runningWorkout.exercises.reduce(
-          (total, exercise) => total + exercise.sessionSets.filter((set) => set.completed).length,
-          0
-        )
-      : 0
-  )
-  const totalSets = useRunningWorkoutStore((state) =>
-    state.runningWorkout
-      ? state.runningWorkout.exercises.reduce(
-          (total, exercise) => total + exercise.sessionSets.length,
-          0
-        )
-      : 0
-  )
-  const [elapsedTime, setElapsedTime] = useState(0)
-
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | null = null
-
-    if (workoutRunning) {
-      setElapsedTime(getElapsedTime())
-      interval = setInterval(() => {
-        setElapsedTime(getElapsedTime())
-      }, 1000)
-    } else {
-      setElapsedTime(0)
-    }
-
-    return () => {
-      if (interval) clearInterval(interval)
-    }
-  }, [workoutRunning, getElapsedTime])
-
-  const formatElapsedTime = (milliseconds: number) => {
-    const seconds = Math.floor(milliseconds / 1000)
-    const minutes = Math.floor(seconds / 60)
-    const remainingSeconds = seconds % 60
-    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`
-  }
-
-  const handlePress = () => {
-    if (workoutRunning) {
-      router.push('/workouts/session')
-    }
-  }
-
-  // Don't render if no workout is running.
-  if (!workoutRunning || workoutName === null) {
-    return null
-  }
-
-  const formattedElapsedTime = formatElapsedTime(elapsedTime)
+  const formattedElapsedTime = formatSeconds(Math.max(0, Math.floor(getElapsedTime() / 1000)))
+  const { name: workoutName, exercises, rest } = workout
+  const remaining = remainingSeconds(rest?.deadlineMs, now)
+  const restingExercise =
+    remaining > 0 &&
+    exercises.find((exercise) => exercise.sessionSets.some((set) => set.id === rest?.setId))
+  const exerciseName =
+    (
+      restingExercise ||
+      exercises.find((exercise) => exercise.sessionSets.some((set) => !set.completed)) ||
+      exercises[workout.currentExerciseIndex]
+    )?.name ?? workoutName
+  const sets = exercises.flatMap((exercise) => exercise.sessionSets)
+  const completedSets = sets.filter((set) => set.completed).length
+  const restText = remaining > 0 ? `Rest ${formatSeconds(remaining)}` : ''
 
   return (
     <Pressable
@@ -79,16 +61,12 @@ export default function RunningWorkoutStrip({ onHeightChange }: RunningWorkoutSt
       accessibilityLabel={`Resume ${workoutName}, workout in progress`}
       accessibilityHint="Opens the running workout session"
       accessibilityValue={{
-        text: `${completedSets} of ${totalSets} sets complete. ${formattedElapsedTime} elapsed.`,
+        text: `${completedSets} of ${sets.length} sets complete. ${exerciseName}. ${formattedElapsedTime} elapsed. ${restText}`,
       }}
-      onPress={handlePress}
+      onPress={() => router.push('/workouts/session')}
     >
-      <UiText
-        textRole="bodyEmphasis"
-        className="min-w-0 flex-1"
-        numberOfLines={1}
-      >
-        {workoutName}
+      <UiText textRole="bodyEmphasis" className="min-w-0 flex-1" numberOfLines={1}>
+        Resume · {exerciseName}
       </UiText>
       <View className="shrink-0 flex-row items-center gap-compact">
         <Clock size={12} color={colors.muted} aria-hidden />
@@ -97,7 +75,7 @@ export default function RunningWorkoutStrip({ onHeightChange }: RunningWorkoutSt
         </UiText>
       </View>
       <UiText textRole="meta" className="shrink-0 text-muted">
-        {completedSets}/{totalSets} sets
+        {restText || `${completedSets}/${sets.length} sets`}
       </UiText>
     </Pressable>
   )

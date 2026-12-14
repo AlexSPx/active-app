@@ -10,6 +10,7 @@ jest.mock('../../utils/haptics', () => ({ haptics: { success: jest.fn(), error: 
 jest.mock('react-native', () => ({
   AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
   View: 'View',
+  Pressable: 'Pressable',
   Vibration: { vibrate: jest.fn() },
 }))
 jest.mock('../../components/ui/Controls', () => ({ Button: 'Button', UiText: 'UiText' }))
@@ -71,12 +72,25 @@ test('rest follows the clock across navigation, lock, failed finish and restart'
     act(() => {
       screen = create(React.createElement(Screen))
     })
-    expect(screen.root.findByProps({ textRole: 'screenTitle' }).children).toEqual(['0:50'])
+    expect(screen.root.findAllByType('Button')).toHaveLength(0)
+    expect(
+      screen.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue.now
+    ).toBe(33)
+    const toggle = () =>
+      screen.root.findAllByType('Pressable').find((node) =>
+        node.props.accessibilityLabel?.startsWith('Rest ')
+      )
+    expect(screen.root.findByProps({ accessibilityLabel: 'Skip rest timer' })).toBeTruthy()
+    act(() => toggle().props.onPress())
+    expect(screen.root.findAllByType('Button')).toHaveLength(2)
+    expect(toggle().props.accessibilityLabel).toContain('0:50')
+    act(() => toggle().props.onPress())
+    expect(screen.root.findAllByType('Button')).toHaveLength(0)
     const change = AppState.addEventListener.mock.calls.at(-1)[1]
     act(() => change('background'))
     now.mockReturnValue(165000)
     act(() => change('active'))
-    expect(screen.root.findByProps({ textRole: 'screenTitle' }).children).toEqual(['0:10'])
+    expect(toggle().props.accessibilityLabel).toContain('0:10')
     jest.spyOn(console, 'error').mockImplementation(() => {})
     await act(async () => {
       await session.finishWorkout()
@@ -101,3 +115,88 @@ test('rest follows the clock across navigation, lock, failed finish and restart'
     jest.restoreAllMocks()
   }
 })
+
+jest.mock('expo-router', () => ({
+  useSegments: () => mockSegments,
+  useRouter: () => ({ push: mockPush }),
+}))
+jest.mock('../../components/ui/icons', () => ({
+  Clock: 'Clock',
+  ChevronDown: 'ChevronDown',
+  ChevronRight: 'ChevronRight',
+}))
+jest.mock('../../components/ui/useCadenceColors', () => ({ useCadenceColors: () => ({}) }))
+const Strip = require('../../features/workout-session/components/RunningWorkoutStrip').default
+const mockPush = jest.fn()
+let mockSegments
+
+test.each(['stopWorkout', 'cancelWorkout'])(
+  'one resume bar follows tabs and deep links until %s',
+  async (end) => {
+    jest.useFakeTimers()
+    WorkoutRepository.mockImplementation(() => ({
+      recordWorkout: async () => ({ kind: 'local', workoutRecord: { id: 'saved' } }),
+    }))
+    let view
+    const visit = (...segments) => {
+      mockSegments = segments
+      const tree = React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(Strip),
+        React.createElement(Strip, { placement: 'stack' })
+      )
+      act(() => {
+        if (view) view.update(tree)
+        else view = create(tree)
+      })
+    }
+    const bar = () => view.root.findByType('Pressable')
+    try {
+      store.getState().startWorkout({
+        id: 'legs',
+        name: 'Legs',
+        exercises: [
+          { id: 'squat', name: 'Squat', sessionId: 's', sets: 1 },
+          { id: 'lunge', name: 'Lunge', sessionId: 'l', sets: 1 },
+        ],
+      })
+      store.getState().updateExerciseSet('s', 's-set-1', 8, 80)
+      store.getState().completeSet('s', 's-set-1')
+      store
+        .getState()
+        .setRest({ setId: 's-set-1', deadlineMs: Date.now() + 60000, durationSeconds: 60 })
+      visit('(tabs)', 'index')
+      expect(bar().props.accessibilityValue.text).toContain('Squat. 0:00 elapsed. Rest 1:00')
+      act(() => jest.advanceTimersByTime(12000))
+      visit('(tabs)', 'exercises')
+      expect(bar().props.accessibilityValue.text).toContain('Rest 0:48')
+      visit('workouts', 'session')
+      expect(view.toJSON()).toBeNull()
+      visit('settings', 'theme')
+      expect(bar().props.accessibilityValue.text).toContain('Squat. 0:12 elapsed. Rest 0:48')
+      act(() => bar().props.onPress())
+      expect(mockPush).toHaveBeenCalledWith('/workouts/session')
+      act(() => jest.advanceTimersByTime(48000))
+      expect(bar().props.accessibilityValue.text).toContain('Lunge. 1:00 elapsed.')
+      expect(bar().props.accessibilityValue.text).not.toContain('Rest')
+      act(() =>
+        store.getState().setRest({
+          setId: 's-set-1',
+          deadlineMs: Date.now() + 15000,
+          durationSeconds: 15,
+        })
+      )
+      expect(bar().props.accessibilityValue.text).toContain('Rest 0:15')
+      await act(async () => {
+        await store.getState()[end]()
+      })
+      expect(view.toJSON()).toBeNull()
+      visit('(tabs)', 'index')
+      expect(view.toJSON()).toBeNull()
+    } finally {
+      act(() => view?.unmount())
+      jest.useRealTimers()
+    }
+  }
+)
