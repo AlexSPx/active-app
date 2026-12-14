@@ -1,5 +1,4 @@
 import { toISODate } from '../../../utils/date'
-import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useExerciseRepository, useWorkoutRepository } from '../../../lib/hooks/useRepository'
 import { useProfileQueryKeys } from '../../../lib/hooks/useProfileQueryKeys'
@@ -148,33 +147,54 @@ function localExerciseLogs(
   exerciseId: string,
   exerciseName: string
 ): ProgressionLog[] {
-  return records.flatMap((record) =>
-    record.exerciseRecords.flatMap((exercise, index) => {
-      const wanted = exerciseName.trim().toLowerCase()
-      const matches = exercise.exerciseId
-        ? exercise.exerciseId === exerciseId
-        : exercise.exerciseName === exerciseId ||
-          (wanted !== '' && exercise.exerciseName.trim().toLowerCase() === wanted)
-      if (!matches) return []
+  return records
+    .filter(
+      (record) =>
+        Array.isArray(record.exerciseRecords) && Number.isFinite(Date.parse(record.createdAt))
+    )
+    .flatMap((record) =>
+      record.exerciseRecords.flatMap((exercise, index) => {
+        if (
+          !exercise ||
+          (!exercise.exerciseId && typeof exercise.exerciseName !== 'string') ||
+          !Array.isArray(exercise.weight) ||
+          !Array.isArray(exercise.reps)
+        )
+          return []
+        const wanted = exerciseName.trim().toLowerCase()
+        const matches = exercise.exerciseId
+          ? exercise.exerciseId === exerciseId
+          : exercise.exerciseName === exerciseId ||
+            (wanted !== '' && exercise.exerciseName.trim().toLowerCase() === wanted)
+        if (!matches) return []
 
-      return [
-        {
-          exerciseRecordId: `${record.id}:${index}`,
-          workoutRecord: record.id ? { id: record.id, name: record.workoutTitle } : undefined,
-          exerciseId,
-          exerciseName,
-          createdAt: record.createdAt,
-          reps: exercise.reps,
-          weight: exercise.weight,
-          durationSeconds: exercise.durationSeconds ?? undefined,
-          notes: exercise.notes ?? undefined,
-          achievedOneRmValue: exercise.achievedOneRmValue ?? undefined,
-          achievedOneRmSetIndex: exercise.achievedOneRmSetIndex ?? undefined,
-          achievedTotalVolumeValue: exercise.achievedTotalVolumeValue ?? undefined,
-        },
-      ]
-    })
-  )
+        return [
+          {
+            exerciseRecordId: `${record.id}:${index}`,
+            workoutRecord: record.id ? { id: record.id, name: record.workoutTitle } : undefined,
+            exerciseId,
+            exerciseName,
+            createdAt: record.createdAt,
+            reps: exercise.reps,
+            weight: exercise.weight,
+            durationSeconds: exercise.durationSeconds ?? undefined,
+            notes: exercise.notes ?? undefined,
+            achievedOneRmValue: exercise.achievedOneRmValue ?? undefined,
+            achievedOneRmSetIndex: exercise.achievedOneRmSetIndex ?? undefined,
+            achievedTotalVolumeValue: exercise.achievedTotalVolumeValue ?? undefined,
+          },
+        ]
+      })
+    )
+}
+
+export function localProgression(
+  records: WorkoutRecord[],
+  exerciseId: string,
+  exerciseName: string
+) {
+  const logs = localExerciseLogs(records, exerciseId, exerciseName)
+  return logs.length ? processExerciseLogs(logs) : null
 }
 
 export function useExerciseProgression(exerciseId: string | null, exerciseName: string) {
@@ -184,9 +204,13 @@ export function useExerciseProgression(exerciseId: string | null, exerciseName: 
   const local = launchFacade.api.backendMode() === 'device'
 
   const localQuery = useQuery({
-    queryKey: ownerKeys.records.list(),
+    queryKey: [...ownerKeys.records.all, 'progression', exerciseId, exerciseName],
     networkMode: 'always',
-    queryFn: () => workoutRepo.getAllRecords(),
+    queryFn: async () => {
+      if (!exerciseId) throw new Error('No exercise ID provided')
+      const records = await workoutRepo.getProgressionRecords(exerciseId)
+      return localProgression(records, exerciseId, exerciseName)
+    },
     enabled: local && !!exerciseId,
     staleTime: 1000 * 60 * 5,
   })
@@ -202,18 +226,12 @@ export function useExerciseProgression(exerciseId: string | null, exerciseName: 
     staleTime: 1000 * 60 * 60 * 3, // 3 hours
   })
 
-  const localResult = useMemo(() => {
-    if (!local || !exerciseId || !localQuery.data) return { data: null, error: null }
-    const logs = localExerciseLogs(localQuery.data, exerciseId, exerciseName)
-    if (logs.length === 0) return { data: null, error: 'No exercise data available' }
-    return { data: processExerciseLogs(logs), error: null }
-  }, [local, exerciseId, exerciseName, localQuery.data])
-
   return {
-    data: local ? localResult.data : (remoteQuery.data ?? null),
+    data: local ? (localQuery.data ?? null) : (remoteQuery.data ?? null),
     isLoading: local ? localQuery.isLoading : remoteQuery.isLoading,
     error: local
-      ? (localQuery.error?.message ?? localResult.error)
+      ? (localQuery.error?.message ??
+        (localQuery.data === null ? 'No exercise data available' : null))
       : (remoteQuery.error?.message ?? null),
     refetch: async () => {
       await (local ? localQuery : remoteQuery).refetch()

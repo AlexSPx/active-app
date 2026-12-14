@@ -221,11 +221,11 @@ it('keeps web progression on the existing API and query key', async () => {
   expect(localRepo.getAllRecords).not.toHaveBeenCalled()
 })
 
-it('shares one workout_records read across multiple progression hooks in device mode', async () => {
+it('shares one scoped aggregate across identical progression hooks in device mode', async () => {
   Platform.OS = 'android'
   onlineManager.setOnline(false)
   const repo = new WorkoutRepository(new FakeDb())
-  const getAllRecordsSpy = jest.spyOn(repo, 'getAllRecords')
+  const scoped = jest.spyOn(repo, 'getProgressionRecords')
   useWorkoutRepository.mockReturnValue(repo)
   await repo.hydrateRecords([
     {
@@ -244,9 +244,11 @@ it('shares one workout_records read across multiple progression hooks in device 
   clients.push(client)
   let first
   let second
+  let squat
   function DualProbe() {
     first = useExerciseProgression('ex-1', 'Bench Press')
-    second = useExerciseProgression('ex-2', 'Squat')
+    second = useExerciseProgression('ex-1', 'Bench Press')
+    squat = useExerciseProgression('ex-2', 'Squat')
     return null
   }
   let renderer
@@ -258,9 +260,10 @@ it('shares one workout_records read across multiple progression hooks in device 
   renderers.push(renderer)
   await act(settle)
 
-  expect(getAllRecordsSpy).toHaveBeenCalledTimes(1)
+  expect(scoped).toHaveBeenCalledTimes(2)
+  expect(first.data).toBe(second.data)
   expect(first.data.personalRecords.maxWeight).toBe(80)
-  expect(second.data.personalRecords.maxWeight).toBe(120)
+  expect(squat.data.personalRecords.maxWeight).toBe(120)
 })
 
 it('charts the best completed weighted set and preserves imported PRs offline', async () => {
@@ -278,7 +281,7 @@ it('charts the best completed weighted set and preserves imported PRs offline', 
   ]
   const created = new Date(2026, 8, 1, 0, 15)
   useWorkoutRepository.mockReturnValue({
-    getAllRecords: async () =>
+    getProgressionRecords: async () =>
       rows.map((row, i) => ({
         id: String(i),
         workoutTitle: 'Upper',

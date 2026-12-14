@@ -6,8 +6,9 @@ import * as SQLite from 'expo-sqlite'
 import type { SQLiteBindValue, SQLiteDatabase } from 'expo-sqlite'
 import type { User } from '../../types/api'
 import { getProfileScope, isCurrentProfile, type ProfileScope } from '../profileScope'
+import { historyMigration } from './historyIndex'
 
-const DATABASE_VERSION = 13
+const DATABASE_VERSION = 14
 const LEGACY_DATABASE_NAME = 'active.db'
 const LEGACY_OWNER_KEY = 'legacy_active_db_owner'
 const LEGACY_IMPORT_KEY = 'legacy_active_db_import_owner'
@@ -335,6 +336,7 @@ async function migrateSchema(db: SQLiteDatabase) {
       PRAGMA user_version = 13;
       `)
       }
+      if (currentDbVersion < 14) await db.execAsync(historyMigration)
     })
   } finally {
     await db.execAsync('PRAGMA foreign_keys = ON')
