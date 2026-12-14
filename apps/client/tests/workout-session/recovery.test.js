@@ -76,7 +76,11 @@ test('rest follows the clock across navigation, lock, failed finish and restart'
     expect(
       screen.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue.now
     ).toBe(33)
-    const toggle = () => screen.root.findByType('Pressable')
+    const toggle = () =>
+      screen.root.findAllByType('Pressable').find((node) =>
+        node.props.accessibilityLabel?.startsWith('Rest ')
+      )
+    expect(screen.root.findByProps({ accessibilityLabel: 'Skip rest timer' })).toBeTruthy()
     act(() => toggle().props.onPress())
     expect(screen.root.findAllByType('Button')).toHaveLength(2)
     expect(toggle().props.accessibilityLabel).toContain('0:50')
