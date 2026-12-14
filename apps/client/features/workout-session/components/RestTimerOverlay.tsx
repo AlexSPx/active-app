@@ -46,27 +46,50 @@ function ActiveRest({
       className="absolute left-0 right-0 px-page pb-section"
       style={{ bottom: bottomOffset }}
     >
-      <View className="rounded-card border border-accent bg-raised px-card pb-field shadow-lg">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          accessibilityLabel={`Rest ${formatted}, ${expanded ? 'collapse' : 'expand'} controls`}
-          className="min-h-touch flex-row items-center justify-between gap-field"
-          onPress={() => setExpanded((value) => !value)}
-        >
-          <UiText textRole="bodyEmphasis">Rest {formatted}</UiText>
-          <Chevron size={22} color={colors.accent} aria-hidden />
-        </Pressable>
-        <View
-          accessibilityRole="progressbar"
-          accessibilityLabel="Rest timer progress"
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
-          className="h-1.5 overflow-hidden rounded-full bg-divider"
-        >
-          <View className="h-full rounded-full bg-accent" style={{ width: `${progress * 100}%` }} />
+      <View className="rounded-card border border-accent bg-raised px-card shadow-lg">
+        <View className="min-h-touch flex-row items-center gap-field">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            accessibilityLabel={`Rest ${formatted}, ${expanded ? 'collapse' : 'expand'} controls`}
+            className="min-h-touch flex-1 flex-row items-center gap-field"
+            onPress={() => setExpanded((value) => !value)}
+          >
+            <UiText textRole="bodyEmphasis">{formatted}</UiText>
+            <View
+              accessibilityRole="progressbar"
+              accessibilityLabel="Rest timer progress"
+              accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+              className="h-1.5 flex-1 overflow-hidden rounded-full bg-divider"
+            >
+              <View
+                className="h-full rounded-full bg-accent"
+                style={{ width: `${progress * 100}%` }}
+              />
+            </View>
+          </Pressable>
+          {!expanded && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Skip rest timer"
+              className="min-h-touch justify-center px-compact"
+              onPress={onSkip}
+            >
+              <UiText textRole="captionEmphasis">Skip</UiText>
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={expanded ? 'Collapse rest controls' : 'Expand rest controls'}
+            accessibilityState={{ expanded }}
+            className="min-h-touch justify-center"
+            onPress={() => setExpanded((value) => !value)}
+          >
+            <Chevron size={22} color={colors.accent} aria-hidden />
+          </Pressable>
         </View>
         {expanded && (
-          <View className="gap-field pt-field">
+          <View className="gap-field pb-card">
             <View className="flex-row gap-field">
               <Button
                 variant="surface"
