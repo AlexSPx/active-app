@@ -58,7 +58,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   }
 
   function add(id, name, primary, supporting, pose, cues, {
-    equipment = 'dumbbells', duration = 3,
+    equipment = 'dumbbells', duration = 3, benchTransform, backLean = 0,
     phases = [[0, 'Setup'], [.2, 'Lift'], [1.25, 'Pause'], [1.65, 'Lower'], [2.8, 'Reset']],
   } = {}) {
     if (onlyExercises && !onlyExercises.includes(id)) return;
@@ -67,17 +67,17 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     const positions = [];
     for (const time of times) {
       const a = pulse(time, .2, 1.25, 1.65, 2.8);
-      const { arms, hip = 0, head = 0, y = .889, z = .015, stance = .15, toes = 0, heel = 0, lift = 0 } = pose(a, time);
+      const { arms, hip = 0, head = 0, y = .889, z = .015, stance = .15, footZ = restAnkle.z, toes = 0, heel = 0, lift = 0 } = pose(a, time);
       const hipTurn = pitch(hip);
       const shift = heelShift(heel);
       shift.y += lift;
       const pelvis = v(0, y + shift.y, z + shift.z);
       positions.push(...pelvis.toArray());
       values.Pelvis.push(...hipTurn.toArray());
-      values.Head.push(...pitch(head - hip).toArray());
+      values.Head.push(...pitch(head - hip - backLean).toArray());
       for (const [index, [side, sign]] of sides.entries()) {
         const [upper, lower, palm, shaft] = arms(sign).map((direction) =>
-          direction.applyAxisAngle(pitchAxis, -hip));
+          direction.applyAxisAngle(pitchAxis, -hip - backLean));
         const elbow = bone('Forearm' + side).position;
         const wrist = bone('Hand' + side).position;
         const upperTurn = orient(elbow, upper, forward, lower);
@@ -93,7 +93,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
         const knee = forward.clone().applyQuaternion(yaw);
         const across = pitchAxis.clone().applyQuaternion(yaw);
         const hipPoint = bone('Thigh' + side).position.clone().applyQuaternion(hipTurn).add(pelvis);
-        const ankle = v(sign * stance, restAnkle.y, restAnkle.z).add(shift.clone().applyQuaternion(yaw));
+        const ankle = v(sign * stance, restAnkle.y, footZ).add(shift.clone().applyQuaternion(yaw));
         const [upperLeg, lowerLeg] = segments(ankle.sub(hipPoint), knee, legLengths);
         const thighTurn = orient(bone('Shin' + side).position, upperLeg, pitchAxis, across);
         const shinTurn = orient(bone('Foot' + side).position, lowerLeg, pitchAxis, across);
@@ -104,10 +104,11 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       }
     }
     const tracks = joints.map((joint) => new THREE.QuaternionKeyframeTrack(joint + '.quaternion', times, values[joint]));
+    if (backLean) tracks.push(new THREE.QuaternionKeyframeTrack('Lumbar.quaternion', [0], pitch(backLean).toArray()));
     tracks.push(new THREE.VectorKeyframeTrack('Pelvis.position', times, positions),
-      ...grip.filter((track) => equipment === 'dumbbells' || track.name.endsWith('L.quaternion')));
+      ...grip.filter((track) => equipment !== 'dumbbell-left' || track.name.endsWith('L.quaternion')));
     entries['local:exercise:' + id] = {
-      name, primary, supporting, equipment, phases, cues, clip: new THREE.AnimationClip(name, duration, tracks),
+      name, primary, supporting, equipment, phases, cues, ...(benchTransform && { benchTransform }), clip: new THREE.AnimationClip(name, duration, tracks),
     };
   }
 
@@ -161,7 +162,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     shoulders, triceps, (a) => ({
       stance: .17,
       arms: (sign) => sign === 1
-        ? reach(sign, v(lerp(.075, .272, a), lerp(.497, .212, a), lerp(.10, .16, a)),
+        ? reach(sign, v(lerp(.062, .272, a), lerp(.511, .212, a), lerp(.065, .090, a)),
           v(1, -.55, -.14), inward(sign))
         : [v(-.36, -1, .10), v(-.15, -1, .16), inward(sign)],
     }), [[0, 'Start overhead with your palm facing in', 'Plant both feet and brace your torso.'],
@@ -174,17 +175,18 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     const turn = pulse(t, .2, .94, 2.12, 2.8);
     const lift = pulse(t, .68, 1.4, 1.65, 2.46);
     return {
-      stance: .17,
+      hip: -.45, y: .575, z: .084, stance: .225, footZ: .41,
       arms: (sign) => {
         const wrist = v(sign * lerp(.047 + .22 * turn, .068, lift),
-          lerp(.081 + .145 * turn, .50, lift), lerp(.288 - .13 * turn, .10, lift));
+          lerp(.081 + .145 * turn, .513, lift), lerp(.288 - .13 * turn, .045, lift));
         const pole = v(sign * lerp(.05, 1, turn), -1, -.16);
         const palm = v(-sign * Math.sin(Math.PI * turn), 0, -Math.cos(Math.PI * turn));
         return reach(sign, wrist, pole, palm);
       },
     };
-  }, [[0, 'Hold the weights near your upper chest', 'Start with your elbows forward and palms facing you.'],
+  }, [[0, 'Hold the weights near your upper chest', 'Sit against the backrest with your elbows forward and palms facing you.'],
     [.2, 'Open your elbows as you press', 'Turn your palms forward on the way up and reverse the turn on the way down.']], {
+    equipment: 'incline-bench-dumbbells', backLean: -.15, benchTransform: { angle: Math.PI / 3, yaw: Math.PI },
     phases: [[0, 'Setup'], [.2, 'Turn outward'], [.68, 'Press'], [1.4, 'Pause'], [1.65, 'Lower'], [2.12, 'Turn inward'], [2.8, 'Reset']],
   });
 

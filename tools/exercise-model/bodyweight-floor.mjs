@@ -62,7 +62,7 @@ export function createEntries({ scene, onlyExercises }) {
     world(third, handRotation);
   }
 
-  const flatHand = (sign) => supportHand(sign, v(-sign * .10, 0, 1), v(0, 1, 0));
+  const flatHand = (sign, splay = -.10) => supportHand(sign, v(sign * splay, 0, 1), v(0, 1, 0));
   const arms = (side, end, pole, rotation, facing = v(0, 0, 1), fitPalm = false) =>
     limb(['Arm', 'Forearm', 'Hand'].map((name) => name + side), end, pole, facing, facing, rotation, fitPalm);
   const legs = (side, end, pole, rotation, facing = pole) =>
@@ -104,7 +104,7 @@ export function createEntries({ scene, onlyExercises }) {
   const back = ['Upper back'];
   const posterior = ['Glutes', 'Hamstrings'];
 
-  function prone(width, angleFromFloor, plank = false) {
+  function prone(width, angleFromFloor, plank = false, splay) {
     const ankle = .207;
     const angle = flat - angleFromFloor;
     const body = pitch(angle);
@@ -114,18 +114,18 @@ export function createEntries({ scene, onlyExercises }) {
       legs(side, v(s * .078, ankle, -.824), v(0, -1, 0), pitch(1.18), v(0, -1, .1));
       const wrist = plank ? v(s * .178, palmHeight, .647) : v(s * width, palmHeight, .420);
       arms(side, wrist, plank ? v(s * .085, -1, -.6) : v(s * Math.max(0, width - .14) * 4.2, .08, -1),
-        flatHand(s), v(s * .20, 0, 1), true);
+        flatHand(s, splay), v(s * .20, 0, 1), true);
     });
   }
-  for (const [key, name, width, top, bottom, primary, supporting, setup] of [
-    ['Pushups', 'Pushups', .43, .220, .002, ['Chest'], ['Shoulders', 'Triceps'],
+  for (const [key, name, width, top, splay, primary, supporting, setup] of [
+    ['Pushups', 'Pushups', .43, .233, .53, ['Chest'], ['Shoulders', 'Triceps'],
       'Place your hands wide and balance on your toes.'],
-    ['Push-Up_Wide', 'Push-Up Wide', .49, .191, .002, ['Chest'], ['Core', 'Shoulders', 'Triceps'],
+    ['Push-Up_Wide', 'Push-Up Wide', .49, .204, .53, ['Chest'], ['Core', 'Shoulders', 'Triceps'],
       'Set your hands well outside shoulder width.'],
-    ['Push-Ups_-_Close_Triceps_Position', 'Push-Ups - Close Triceps Position', .132, .250, .002,
+    ['Push-Ups_-_Close_Triceps_Position', 'Push-Ups - Close Triceps Position', .132, .273, -.10,
       ['Triceps'], ['Chest', 'Shoulders'], 'Place your hands inside shoulder width and keep elbows close.'],
   ]) {
-    add(key, name, primary, supporting, rep, (a) => prone(width, THREE.MathUtils.lerp(top, bottom, a)),
+    add(key, name, primary, supporting, rep, (a) => prone(width, THREE.MathUtils.lerp(top, .002, a), false, splay),
       pressPhases, [[0, 'Set your hands', setup], [.65, 'Lower together', 'Keep your hips in line with your chest.'],
         [2, 'Press the floor away', 'Raise your chest and hips together.']]);
   }

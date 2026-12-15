@@ -213,7 +213,8 @@ export function createEntries({ scene, onlyExercises }) {
       for (const [side, s] of sides) {
         const at = bone('Head').localToWorld(v(s * .030, .094, -.089));
         const reach = v(-s, .12, .11).applyQuaternion(bone('Head').getWorldQuaternion(new THREE.Quaternion()));
-        touch(side, s, at, v(s * (1 - a), -.08 - .61 * a, .58), reach, v(0, .35 + .25 * a, -.9));
+        reach.lerp(v(-s * .58, .77, -.33), a);
+        touch(side, s, at, v(s * (1 - .55 * a), -.08 - .61 * a, .58), reach, v(0, .35 + .25 * a, -.9));
       }
     },
     [[0, 'Sit tall with your soles together', 'Interlace your fingers behind your head.'],
@@ -318,7 +319,7 @@ export function createEntries({ scene, onlyExercises }) {
         pitch(1.07 + .12 * a), pitch(.96 + .12 * a));
       leg('L', .100, .819, pitch(-.33 - .47 * a), 0, up);
       leg('R', -.195, .344, pitch(0), 0, v(-.55, 1, .19));
-      palm('R', -1, v(-.373, palmHeight, .270), v(-.75, -.11, -.18), v(.10, 0, 1));
+      palm('R', -1, v(-.47, palmHeight, .155), v(.10, -.11, -.85), v(-.88, 0, -.48));
       const foot = bone('FootL');
       const attitude = foot.getWorldQuaternion(new THREE.Quaternion());
       touch('L', 1, foot.localToWorld(v(.005, -.020, .138)),
@@ -330,12 +331,12 @@ export function createEntries({ scene, onlyExercises }) {
   add('Seated_Overhead_Stretch', 'Seated Overhead Stretch', core, ['Upper back'],
     hold('Sit tall with soles together', 'Lift elbow and side bend', 10),
     (a) => {
-      torso(v(0, .132, 0), pitch(.06), roll(.21 * a), roll(.43 * a), roll(.47 * a));
+      torso(v(0, .132, 0), pitch(.06), roll(.15 + .06 * a), roll(.30 + .13 * a), roll(.10 + .37 * a));
       butterfly();
-      palm('R', -1, v(-.267, palmHeight, .040), v(-.86, -.28, -.61), v(-.91, 0, .39));
+      palm('R', -1, v(-.323, palmHeight, -.062), v(-.12, -.16, -1), v(-.16, 0, 1));
       const head = point('Head');
       touch('L', 1, head.add(v(-.04 * a, .080, -.105)), v(.92 - .40 * a, .18 + .75 * a, -.11),
-        v(-.79, .19, .17), v(0, 0, -1));
+        v(-.96 + .34 * a, -.09 - .57 * a, .04), v(0, 0, -1));
     },
     [[0, 'Put your right palm beside you and your left hand behind your head', 'Sit tall with your soles together.'],
       [1.2, 'Lift your left elbow and lean right', 'Keep both hips down. Hold, then repeat on the other side.']]);
@@ -431,11 +432,11 @@ export function createEntries({ scene, onlyExercises }) {
     hold('Bring right arm in front', 'Draw right elbow across', 5),
     (a) => {
       standing();
-      arm('R', -1, v(.097 + .055 * a, 1.432 + .048 * a, .207 - .072 * a),
-        v(.25 + .57 * a, -.74 + .22 * a, .76), v(.46, -.47, -.73), v(-.21, .9, .09));
+      arm('R', -1, v(.127 + .050 * a, 1.362 + .026 * a, .207 - .072 * a),
+        v(.25 + .57 * a, -.74 + .22 * a, .76), v(.84, .30, -.46), v(.10, .87, .43));
       const elbow = point('ForearmR');
-      touch('L', 1, elbow.add(v(.041, -.014, .019)), v(.91, -.62, -.27),
-        v(-.64, .65, -.33), v(.88, .03, .34));
+      touch('L', 1, elbow.add(v(.035, -.021, .036)), v(.86, -.62, -.32),
+        v(-.80, .41, .40), v(.46, -.08, .88));
     },
     [[0, 'Reach your right hand toward your left shoulder', 'Bend the right elbow in front of your chest and hold it with your left hand.'],
       [1.2, 'Draw the elbow gently farther across', 'Relax the right shoulder. Hold, then repeat with the other arm.']], standingFrame);

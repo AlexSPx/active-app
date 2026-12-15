@@ -43,7 +43,7 @@ function solveJoint(target, pole, first, second) {
 function backGrip(sign, gripTransform, hinge) {
   const { position: seat, quaternion: seatRotation } = gripTransform(sign);
   const handle = xAxis.clone().applyQuaternion(seatRotation);
-  const roll = gripTransform === legacyBarGripTransform ? -1.20 : hinge ? -.40 : .20;
+  const roll = gripTransform === legacyBarGripTransform ? -1.20 : hinge ? -.67 : -.06;
   const quaternion = turn(xAxis, roll).multiply(swing(handle, xAxis.clone().negate()));
   return { quaternion, offset: seat.applyQuaternion(quaternion) };
 }
@@ -104,7 +104,7 @@ function build(scene, spec, grip, gripTransform) {
   }
 
   const calibrated = gripTransform !== legacyBarGripTransform;
-  const gripWidth = calibrated ? .310 : .405;
+  const gripWidth = calibrated ? (spec.hinge ? .250 : .260) : .405;
   const elbowZ = calibrated ? (spec.hinge ? .45 : 0) : -.55;
   const armTracks = sides.flatMap(({ sign, arm, forearm, hand, gripFrame }) => {
     const shoulder = arm.position.clone().add(shoulderBase);

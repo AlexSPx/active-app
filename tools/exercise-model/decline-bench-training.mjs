@@ -31,8 +31,8 @@ export function createDeclineBench() {
     box('Upright', [.07, h, .073], [0, h / 2 + .059, z], steel);
   }
   box('Base rail', [.076, .066, 1.15], [0, .102, .006], steel);
-  box('Roller mount', [.068, .09, .235], [0, rollerHeight, .57], steel);
-  for (const [y, z] of [[rollerHeight + .13, rollerZ - .235], [rollerHeight, rollerZ]]) {
+  box('Roller mount', [.068, .075, .36], [0, .607, .575], steel);
+  for (const [y, z] of [[.64, .41], [.61, .74]]) {
     const roller = new THREE.Mesh(new THREE.CylinderGeometry(.052, .052, .38, 24), pad);
     roller.name = 'Leg roller';
     roller.rotation.z = Math.PI / 2;
@@ -104,31 +104,33 @@ export function createEntries(asset, helpers) {
         const path = lerp(-.17, 1.56, a);
         const direction = pullover ? v(0, Math.cos(path), -Math.sin(path)) : mode === 'extension' || combo
           ? extensionDir.clone().lerp(v(0, 1, .15), press) : v(0, 1, .15);
-        const center = pullover ? v(0, shoulder.y, shoulder.z).addScaledVector(direction, .497)
-          : v(0, shoulder.y + lerp(.539, .19, press) - .253 * (1 - Math.cos(theta)),
-            shoulder.z + lerp(.094, .273, press) - .263 * Math.sin(theta));
-        const pole = (s) => mode === 'extension' ? v(s * .35, 1, .14)
-          : combo ? v(s * .34, .73, .08).lerp(v(s * .76, -.21, .73), press)
-          : v(s * .91, -.23, .73);
-        if (gear === 'ez-curl-bar') {
-          const frame = pitch(.30 - .51 * extension);
+        if (gear === 'ez-curl-bar' || combo) {
+          const ez = gear === 'ez-curl-bar';
+          const frame = pitch(ez ? .30 - .51 * extension : 0);
           const hands = sides.map(([side, s]) => {
-            const seat = v(s * .105, 0, .03).applyQuaternion(frame);
-            const fit = grip(side, v(-2, 0, -s).normalize().applyQuaternion(frame), direction);
+            const seat = v(s * width, 0, ez ? .03 : 0).applyQuaternion(frame);
+            const axis = ez ? v(-2, 0, -s).normalize().applyQuaternion(frame) : v(-1, 0, 0);
+            const fit = grip(side, axis, direction);
             return { side, s, delta: seat.sub(fit.offset), hand: fit.hand };
           });
-          const upper = v(-.03, .26, -.07).setLength(bone('ForearmL').position.length());
+          const upper = v(-.03, .26, -.07);
+          if (combo) upper.lerp(v(-.14, -.27, .95).setLength(upper.length()), press);
+          upper.setLength(bone('ForearmL').position.length());
+          // Solve the forearm reach with both wrists seated on the same shaft.
           const elbow = shoulder.add(upper);
           const span = hands[0].delta.x - elbow.x;
           const reach = Math.sqrt(bone('HandL').position.length() ** 2 - span ** 2);
-          const wrist = v(hands[0].delta.x, elbow.y, elbow.z).addScaledVector(direction, reach);
+          const wrist = v(hands[0].delta.x, elbow.y, elbow.z).addScaledVector(combo ? direction.normalize() : direction, reach);
           const barCenter = wrist.sub(hands[0].delta);
           for (const { side, s, delta, hand } of hands) {
             arm(side, barCenter.clone().add(delta), v(s * upper.x, upper.y, upper.z), hand, true);
           }
           return [barCenter, frame];
         }
-        return bar(center, width, direction, pole);
+        const center = pullover ? v(0, shoulder.y, shoulder.z).addScaledVector(direction, .497)
+          : v(0, shoulder.y + lerp(.539, .19, press) - .253 * (1 - Math.cos(theta)),
+            shoulder.z + lerp(.094, .273, press) - .263 * Math.sin(theta));
+        return bar(center, width, direction, (s) => v(s * .91, -.23, .73));
       }
     });
   }
@@ -151,8 +153,8 @@ export function createEntries(asset, helpers) {
       for (const [side, s] of sides) {
         if (reverse) {
           leg(side, v(s * .112, lerp(.916, .876, a), lerp(.795, .342, a)), pitch(-.22 + .30 * a), v(s * .08, .81, -.22));
-          const { hand, offset } = grip(side, v(-1, 0, 0), v(0, -.46, -.89));
-          arm(side, v(...crunchGrip).add(v(s * .149, 0, 0)).sub(offset), v(s * .62, .25, .45), hand);
+          const { hand, offset } = grip(side, v(-1, 0, 0), v(0, -1, -.20));
+          arm(side, v(...crunchGrip).add(v(s * .149, 0, 0)).sub(offset), v(s * .15, .76, -.92), hand, true);
         } else if (oblique && s > 0) {
           const target = point('ShinL').add(v(.085, .045, -.135));
           arm(side, target, v(.70, -.28, .30),

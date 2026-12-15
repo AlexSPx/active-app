@@ -16,7 +16,7 @@ export function createEntries(asset, helpers) {
     add(id, phases, cues(phases, setup, action, ['Reset under control', 'Return to the start while keeping your balance.']),
       pose, { equipment: '', fingers: '', ...options });
 
-  const anchor = [.98, 1.06, .04];
+  const anchor = [.98, 1.06, .64];
   exercise('External_Rotation_with_Band', ['Face across the anchor with your right elbow bent', 'Place the band at elbow height and tuck your upper arm.'],
     ['Move your hand outward', 'Rotate at the shoulder while keeping the elbow close to your side.'], (t) => {
       const a = rep(up, t);
@@ -66,7 +66,7 @@ export function createEntries(asset, helpers) {
     const fixture = { kind: crunch ? 'medicine-ball' : pinch ? 'plate-pair' : 'plate', size: crunch ? .121 : pinch ? .105 : .174 };
     const setups = {
       drivers: ['Hold the plate at three and nine o’clock', 'Reach forward at shoulder height.'],
-      raise: ['Hold the plate against your thighs', 'Use both hands and soften your elbows.'],
+      raise: ['Hold the plate in front of your thighs', 'Use both hands and soften your elbows.'],
       seated: ['Sit with your knees bent and hold the plate in front', 'Lean back slightly and raise both feet.'],
       pinch: ['Put two plates together with the smooth faces out', 'Grip the pair between your fingers and thumb.'],
       svend: ['Press both palms against the plate at your chest', 'Maintain inward pressure with both hands.'],
@@ -105,19 +105,19 @@ export function createEntries(asset, helpers) {
       }
       const mid = point('ArmL').lerp(point('ArmR'), .5);
       const raiseAngle = lerp(-1.36, .29, a);
-      const center = crunch ? mid.clone().add(v(0, .197, .123 + .04 * a))
-        : seated ? mid.clone().add(v(.09 * a, lerp(-.122, -.291, Math.abs(a)), .295).applyQuaternion(twist))
+      const center = crunch ? mid.clone().add(v(0, .286, .16 + .10 * a))
+        : seated ? mid.clone().add(v(.09 * a, lerp(.02, -.055, Math.abs(a)), .377).applyQuaternion(twist))
         : drivers ? v(0, 1.399, .575)
         : reverse ? mid.clone().add(v(0, lerp(-.734, -.145, a), lerp(.228, .352, a)))
-        : raise ? mid.clone().add(v(0, .507 * Math.sin(raiseAngle), .034 + .507 * Math.cos(raiseAngle)))
-        : svend ? mid.clone().add(v(0, -.166, lerp(.231, .564, a)))
+        : raise ? mid.clone().add(v(0, .507 * Math.sin(raiseAngle), .034 + .507 * Math.cos(raiseAngle) + .11 * (1 - a)))
+        : svend ? mid.clone().add(v(0, -.166, lerp(.327, .564, a)))
         : v(-.341, lerp(.215, .774, a), lerp(.214, .056, a));
       const frame = drivers ? roll(1.24 * a).multiply(pitch(Math.PI / 2))
-        : reverse ? pitch(lerp(1.50, .86, a)) : raise ? pitch(lerp(.21, 1.58, a)) : pinch ? roll(Math.PI / 2)
+        : reverse ? pitch(lerp(1.50, .86, a)) : raise ? pitch(lerp(1.15, 1.58, a)) : pinch ? roll(Math.PI / 2)
         : svend ? roll(Math.PI / 2) : twist.clone().multiply(pitch(seated ? 1.14 : 0));
       for (const [side, s] of sides) {
         if (seated) {
-          const direction = v(-s * .38, .055, .92).applyQuaternion(twist);
+          const direction = v(-s * .38, lerp(.54, .12, Math.abs(a)), .92).applyQuaternion(twist);
           const hand = openHand(s, direction, v(s, 0, 0).applyQuaternion(twist));
           const palm = handAlong(s).multiplyScalar(.078).addScaledVector(handDorsal(), -.024).applyQuaternion(hand);
           const contact = v(s * fixture.size, 0, 0).applyQuaternion(frame).add(center);
@@ -133,8 +133,17 @@ export function createEntries(asset, helpers) {
           }
           continue;
         }
+        if (raise) {
+          const angle = lerp(.28, 1.77, a);
+          const along = v(-s * .32, -Math.cos(angle), Math.sin(angle));
+          const hand = openHand(s, along, v(s, 0, 0));
+          const palm = handAlong(s).multiplyScalar(.065).addScaledVector(handDorsal(), -.025).applyQuaternion(hand);
+          const contact = center.clone().add(v(s * fixture.size, 0, 0));
+          arm(side, contact.sub(palm), elbows(s), hand, true);
+          continue;
+        }
         const rotateGrip = drivers ? roll(1.24 * a) : twist;
-        const halfWidth = svend ? .064 : crunch ? .128 : .185;
+        const halfWidth = svend ? .064 : crunch ? .142 : .185;
         const offset = (reverse ? v(s * .085, -.058, -.16).applyQuaternion(frame)
           : v(s * halfWidth, crunch ? -.016 : 0, svend ? -.071 : -.034).applyQuaternion(rotateGrip));
         const direction = v(-s * (svend ? .42 : .69), svend ? .1 : crunch ? .49 : .07,
@@ -151,8 +160,9 @@ export function createEntries(asset, helpers) {
   ['Let your knees travel forward as you lean back', 'Keep the hips extended and use the support for balance.'], (t) => {
     const a = rep(down, t);
     torso(v(0, lerp(.885, .635, a), lerp(.026, .166, a)), pitch(-.55 * a));
-    for (const [side, s] of sides) leg(side, v(s * .162, .127 + .076 * a, -.046 + .034 * a),
-      pitch(.52 + .51 * a), v(s * .13, .06, 1));
+    const foot = pitch(.52 + .51 * a);
+    const toe = v(0, -.062, .199).applyQuaternion(foot);
+    for (const [side, s] of sides) leg(side, v(s * .162, .002 - toe.y, .095 - toe.z), foot, v(s * .13, .06, 1));
     const center = point('Chest').add(v(-.083, .155, .213).applyQuaternion(pitch(-.55 * a)));
     free('R', center.clone().add(v(-.154, -.087, -.073)), v(.47, .82, .32));
     const post = v(.442, 1.075, .206);

@@ -6,8 +6,7 @@ export const groupLabel = 'Resistance band training';
 
 const underFeet = [[.167, .017, .116], [-.167, .017, .116]];
 const front = [0, 1.29, 1.01];
-const back = [0, 1.17, -.86];
-const benchFoot = [.0, .026, -.67];
+const back = [[.98, 1.20, -.86], [-.98, 1.20, -.86]];
 const ankle = (side) => ({ bone: 'Foot' + side, offset: [0, .047, 0] });
 const bodyPoint = (bone, offset) => ({ bone, offset });
 const handLinks = (from) => [[from[0], 'L'], [from[1], 'R']];
@@ -29,7 +28,8 @@ export function createEntries(asset, helpers) {
     ['Lateral_Raise_-_With_Bands', 'lateral'], ['Upright_Row_-_With_Bands', 'row'],
   ]) {
     const fly = ['back', 'cross', 'apart'].includes(mode);
-    const start = mode === 'back' ? [front, front] : mode === 'cross' ? [back, back] : underFeet;
+    const start = mode === 'back' ? [front, front] : mode === 'cross' ? back
+      : mode === 'row' ? underFeet.map(([x, y]) => [x, y, .18]) : underFeet;
     const labels = {
       apart: ['Hold the band in front of your chest', 'Pull the ends apart', 'Keep the elbows nearly straight as the band approaches your chest.'],
       back: ['Face the anchor with both arms reaching forward', 'Open the arms to a T', 'Keep your hands at shoulder height.'],
@@ -37,7 +37,7 @@ export function createEntries(asset, helpers) {
       lateral: ['Stand on the band with your hands at your sides', 'Raise the handles out to the sides', 'Keep the torso quiet and lift to shoulder height.'],
       row: ['Stand on the band with your hands in front of your thighs', 'Draw the handles up your trunk', 'Lead with the elbows and keep the handles close together.'],
     };
-    exercise(id, up, {}, mode === 'apart' ? [['L', 'R']] : handLinks(start), mode === 'back' || mode === 'cross' ? [start[0]] : [],
+    exercise(id, up, {}, mode === 'apart' ? [['L', 'R']] : handLinks(start), mode === 'back' ? [front] : mode === 'cross' ? back : [],
       'LR', labels[mode], (t) => {
         const a = rep(up, t);
         const angle = mode === 'cross' ? Math.PI / 2 * (1 - a) : Math.PI / 2 * a;
@@ -48,13 +48,14 @@ export function createEntries(asset, helpers) {
           const shoulder = point('Arm' + side);
           const dir = fly ? v(s * Math.sin(angle), -.05, Math.cos(angle))
             : v(s * Math.sin(angle), -Math.cos(angle), .07);
-          const target = mode === 'row' ? v(s * .240, lerp(.837, 1.305, a), lerp(.151, .200, a))
+          const target = mode === 'row' ? v(s * .240, lerp(.837, 1.305, a), lerp(.181, .25, a))
             : shoulder.addScaledVector(dir, mode === 'apart' ? .449 : .50)
-              .add(v(fly ? -s * .11 * Math.cos(angle) : s * .044 * (1 - a), 0, 0));
+              .add(v(fly ? -s * .11 * Math.cos(angle) : s * .044 * (1 - a), 0, mode === 'apart' ? .22 * a : 0));
           const axis = mode === 'row' ? v(-1, 0, 0) : mode === 'apart' ? v(0, 1, 0) :
             fly ? v(s * dir.z + .016, .78, -s * dir.x) : v(-.22, .31, -s);
-          hold(side, target, axis, mode === 'row' ? v(0, -1, .12 + .50 * a) : dir,
-            mode === 'row' ? v(s * .76, lerp(-.2, .64, a), -.16) : v(s * .29, -.80, -.34));
+          const pole = mode === 'row' ? v(s * .76, lerp(-.2, .64, a), -.16) : v(s * .29, -.80, -.34);
+          if (mode === 'lateral') hold(side, target, axis, dir, pole);
+          else arm(side, target, pole, (forearm) => grip(side, axis.normalize(), forearm).hand);
         }
       });
   }
@@ -69,11 +70,14 @@ export function createEntries(asset, helpers) {
       press: ['Stand on the band and hold the handles at your shoulders', 'Press both hands overhead', 'Keep the ribs stacked and extend both elbows.'],
       squat: ['Hold the handles beside your shoulders', 'Lower into a squat', 'Keep your feet planted and let your knees follow your toes.'],
       calf: ['Stand on the band with the handles held at your shoulders', 'Rise onto the balls of your feet', 'Keep the knees long and the handles steady.'],
-      triceps: ['Stand on the band and hold it behind your head', 'Extend both elbows overhead', 'Keep the upper arms fixed as you straighten quickly and return slowly.'],
+      triceps: ['Face away from a low anchor and hold the handles behind your head', 'Extend both elbows overhead', 'Keep the upper arms fixed as you straighten quickly and return slowly.'],
     };
     const calf = mode === 'calf';
     const forefeet = [[.167, .01, .19], [-.167, .01, .19]];
-    exercise(id, phases, {}, handLinks(calf ? forefeet : underFeet), [], 'LR', labels[mode], (t) => {
+    const triceps = mode === 'triceps';
+    const rearAnchor = [[.65, .38, -.85], [-.65, .38, -.85]];
+    const start = triceps ? rearAnchor : calf ? forefeet : underFeet;
+    exercise(id, phases, {}, handLinks(start), triceps ? rearAnchor : [], 'LR', labels[mode], (t) => {
       const a = rep(phases, t);
       const squat = mode === 'squat';
       const press = mode === 'press' ? a : 0;
@@ -107,12 +111,13 @@ export function createEntries(asset, helpers) {
   ]) {
     const bench = mode === 'press' || mode === 'skull';
     const post = mode === 'post';
-    const anchors = post ? [[0, .14, -.91]] : [];
-    const neck = bodyPoint('Chest', [0, .195, -.065]);
-    const links = bench ? handLinks([benchFoot, benchFoot])
-      : (post ? [anchors[0], anchors[0]] : underFeet).map((base, i) => [base, {
-        ...neck, offset: [(i === 0 ? 1 : -1) * .104, ...neck.offset.slice(1)],
-      }]);
+    const anchors = bench ? sides.map(([, s]) => [s * .39, .041, mode === 'press' ? -.30 : -.83])
+      : post ? [[0, .14, -.91]] : [];
+    const shoulders = sides.map(([, s]) => bodyPoint('Chest', [s * .137, .195, -.078]));
+    const links = bench ? handLinks(anchors) : [
+      ...shoulders.map((shoulder, i) => [post ? anchors[0] : [underFeet[i][0] * 1.18, .018, -.025], shoulder]),
+      shoulders,
+    ];
     const labels = {
       foot: ['Stand on the loop and support it across your upper back', 'Hinge at the hips', 'Keep your back long and your knees softly bent.'],
       post: ['Face away from the low anchor with the loop across your upper back', 'Send your hips backward', 'Keep tension in the band as you fold forward.'],
@@ -128,8 +133,8 @@ export function createEntries(asset, helpers) {
           leg(side, v(s * .218, .074, .52), yaw(s * .12), v(s * .17, 1, .04));
           const shoulder = point('Arm' + side);
           if (mode === 'press') {
-            hold(side, shoulder.add(v(s * lerp(.074, .215, a), lerp(.507, .193, a), .079 + .106 * a)),
-              v(-1, 0, 0), v(0, 1, .13), v(s * .89, -.16, .41));
+            const wrist = shoulder.add(v(s * lerp(.074, .215, a), lerp(.507, .193, a), .13 + .106 * a));
+            arm(side, wrist, v(s * .89, -.16, .41), (along) => grip(side, v(-1, 0, 0), along).hand);
           } else {
             const angle = lerp(1.87, .11, a);
             const direction = v(0, Math.cos(angle), -Math.sin(angle));

@@ -169,7 +169,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   function groundKnee(side, thigh) {
     world('Thigh' + side, pitch(thigh));
     world('Shin' + side, pitch(flat));
-    world('Foot' + side, pitch(2.38));
+    world('Foot' + side, pitch(2.443));
   }
 
   add('All_Fours_Quad_Stretch', 'All Fours Quad Stretch', quads, [],
@@ -368,15 +368,27 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     (plank, lh, rh, lf, rf, time) => {
       const height = lerp(.876, .490, plank);
       const shift = (lf + rf) / 2;
-      torso(v(0, height, shift + lerp(-.143, .755, plank)), pitch(lerp(2.72, 1.45, plank)),
+      torso(v(0, height, shift + lerp(-.143, .855, plank)), pitch(lerp(2.72, 1.45, plank)),
         pitch(lerp(2.86, 1.45, plank)), pitch(lerp(2.74, 1.45, plank)), pitch(lerp(2.56, 1.38, plank)));
       const step = (starts, duration) => starts.reduce((lift, start) => {
         const progress = clamp((time - start) / duration, 0, 1);
         return lift + Math.sin(Math.PI * progress);
       }, 0);
+      const foot = pitch(.55 * plank);
+      const ankles = Object.fromEntries(sides.map(([side, s]) => [side,
+        ankle(side, s * .105, s > 0 ? lf : rf, foot,
+          .065 * step(s > 0 ? [2.28, 3.02, 3.76] : [2.65, 3.39, 4.13], .37)),
+      ]));
+      // Keep the following foot within reach while the leading foot steps in.
+      const forwardLimit = Math.min(...sides.map(([side]) => {
+        const travel = point('Thigh' + side).sub(ankles[side]);
+        const reach = bone('Shin' + side).position.length() + bone('Foot' + side).position.length() - .003;
+        const maxForward = Math.sqrt(Math.max(0, reach ** 2 - travel.x ** 2 - travel.y ** 2));
+        return maxForward - travel.z;
+      }));
+      pelvis.position.z += Math.min(0, forwardLimit);
       for (const [side, s] of sides) {
-        const foot = pitch(.55 * plank);
-        leg(side, s * .105, s > 0 ? lf : rf, foot, .065 * step(s > 0 ? [2.28, 3.02, 3.76] : [2.65, 3.39, 4.13], .37));
+        limb(legs, side, ankles[side], forward, foot);
         const handClearance = .095 * step(s > 0 ? [0, .76, 1.52] : [.38, 1.14, 1.90], .38);
         palm(side, s, v(s * .195, palmHeight + handClearance, .36 + (s > 0 ? lh : rh)), v(s * .24, -.05, -1));
       }
@@ -513,13 +525,23 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       torso(v(0, .868, 0), pitch(0), yaw(-.06 * a), yaw(-.23 * a), yaw(-.16 * a));
       for (const [side, s] of sides) leg(side, s * .13, 0);
       const wrist = v(-.108 - .264 * a, .990 + .365 * a, .218 + .009 * a);
-      arm('L', 1, wrist, v(.24, -.74, .64), v(-.93, .16 - .34 * a, .04), v(0, .2, .9));
-      const contact = point('HandL').add(v(-.074, -.065, .052));
-      arm('R', -1, contact, v(-.52, -.93, .25), v(.85, .35, -.22), v(-.16, -.50, .85));
+      arm('L', 1, wrist, v(.24, -.74, .64), null, forward);
+      const leftWrist = point('HandL');
+      const forearm = leftWrist.clone().sub(point('ForearmL')).normalize();
+      const { position, quaternion } = dumbbellGripTransform(-1);
+      const axis = v(1, 0, 0).applyQuaternion(quaternion);
+      const grip = swing(axis, forearm);
+      const fingers = handAlong(-1).applyQuaternion(grip);
+      const approach = v(.25 - .33 * a, -.65 + 1.20 * a, .55 + .25 * a);
+      const twist = Math.atan2(forearm.dot(fingers.clone().cross(approach)),
+        fingers.dot(approach) - fingers.dot(forearm) * approach.dot(forearm));
+      grip.premultiply(turn(forearm, twist));
+      const rightWrist = leftWrist.addScaledVector(forearm, -.018).sub(position.applyQuaternion(grip));
+      limb(arms, 'R', rightWrist, v(-.52, -.93, .25), grip);
     },
     [[0, 'Hold the left wrist with your right hand', 'Keep your left elbow bent and bring both hands across the hips.'],
       [1.15, 'Draw the arm across and up', 'Gently straighten it toward shoulder height, then repeat on the other side.']],
-    { framing: 'standing' });
+    { framing: 'standing' }, gripFingers.filter(({ name }) => name.endsWith('R.quaternion')));
 
   add('Worlds_Greatest_Stretch', "World's Greatest Stretch", ['Hamstrings'], ['Calves', 'Glutes', 'Quadriceps'],
     [[0, 'Upright low lunge', [0, 0]], [.65, 'Hold the lunge', [0, 0]], [1.62, 'Left elbow inside left foot', [1, 0]],

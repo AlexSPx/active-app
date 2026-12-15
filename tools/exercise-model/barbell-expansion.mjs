@@ -132,11 +132,19 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     return { hand, offset: position.clone().applyQuaternion(hand) };
   }
 
-  function hold(center, width, direction, pole, { underhand = false, frame = yaw(0) } = {}) {
+  function hold(center, width, direction, pole, { underhand = false, frame = yaw(0), alignWrist = false } = {}) {
+    const inverse = frame.clone().invert();
     for (const [i, [side, sign]] of sides.entries()) {
-      const { hand, offset } = grip(i, direction, underhand, frame);
-      const wrist = v(sign * width, 0, 0).applyQuaternion(frame).add(center).sub(offset);
-      arm(side, wrist, pole(sign), hand);
+      const contact = v(sign * width, 0, 0).applyQuaternion(frame).add(center);
+      const guide = pole(sign);
+      let along = direction;
+      for (let pass = 0; pass < (alignWrist ? 4 : 1); pass++) {
+        const { hand, offset } = grip(i, along, underhand, frame);
+        const wrist = contact.clone().sub(offset);
+        if (pass && wrist.distanceTo(point('Arm' + side)) > armLength) break;
+        arm(side, wrist, guide, hand);
+        if (alignWrist) along = point('Hand' + side).sub(point('Forearm' + side)).applyQuaternion(inverse);
+      }
     }
   }
 
@@ -284,10 +292,10 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       const topZ = shoulder.z + (incline ? -.012 : .005);
       const topY = shoulder.y + offset.y + Math.sqrt((armLength - .002) ** 2 -
         ((incline ? -width : width) - offset.x - shoulder.x) ** 2 - (topZ - offset.z - shoulder.z) ** 2);
-      const low = incline ? v(0, .898, .273) : onFloor ? v(0, .327, .058) : v(0, .730, .066);
+      const low = incline ? v(0, .898, .273) : onFloor ? v(0, .372, .043) : v(0, .730, .066);
       const center = v(0, topY, topZ).lerp(low, amount);
-      hold(center, width, direction, (sign) => v(sign * (onFloor ? .37 : .72), -.25, onFloor ? .98 : .78)
-        .applyQuaternion(frame), { frame });
+      hold(center, width, direction, (sign) => v(sign * (onFloor ? .37 : .72), -.25, onFloor ? .92 : .78)
+        .applyQuaternion(frame), { frame, alignWrist: !incline });
       return [center, frame];
     }, incline ? inclineBench : onFloor ? floor : flatBench);
   }
@@ -303,7 +311,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       const offset = v(0, .493, -.005).applyQuaternion(angle);
       torso(shoulder.sub(offset), lean, -1.07);
       seatedFeet(1.40);
-      const center = v(0, lerp(.099, .025, amount), lerp(.149, .132, amount)).applyQuaternion(angle).add(pelvis.position);
+      const center = v(0, lerp(.099, .025, amount), lerp(.158, .137, amount)).applyQuaternion(angle).add(pelvis.position);
       hold(center, .236, v(0, lerp(-1, -.60, amount), lerp(.65, .92, amount)), (sign) => v(sign * .55, 0, -1));
       return [center];
     }, { ...flatBench, benchTransform: { position: [0, 0, -.074] } });
@@ -381,7 +389,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       [1.85, 'Lower along the same path', 'Let your elbows return forward as the bar slides down.']], (amount) => {
       torso(v(0, .881, -.018), .025);
       stance(.144);
-      const center = v(0, lerp(.817, 1.245, amount), lerp(.110, .169, amount));
+      const center = v(0, lerp(.817, 1.245, amount), lerp(.130, .176, amount));
       hold(center, .219, v(0, lerp(-.84, .57, amount), lerp(.54, .88, amount)),
         (sign) => v(sign * .13, -.50, -1), { underhand: true });
       return [center];
@@ -414,10 +422,10 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       torso(v(0, lerp(.875, .349, amount), lerp(-.008, -.112, amount)), lerp(.08, .34, amount));
       stance(.181, -.004, .28);
       const frame = rotation('Chest');
-      const center = v(0, .190, .145).applyQuaternion(frame).add(point('Chest'));
+      const center = v(0, .186, .152).applyQuaternion(frame).add(point('Chest'));
       for (const [i, [side, sign]] of sides.entries()) {
-        const { hand } = grip(i, v(0, -.43, -1), false, frame);
-        const contact = v(sign * .205, .006, .023).applyQuaternion(frame).add(center);
+        const { hand } = grip(i, v(0, -.61, -.80), false, frame);
+        const contact = v(sign * .180, .006, .023).applyQuaternion(frame).add(center);
         const wrist = contact.sub(cleanPads[i].clone().applyQuaternion(hand));
         arm(side, wrist, v(sign * .10, .30, 1).applyQuaternion(frame), hand, { frame });
       }
@@ -551,9 +559,9 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       stance(.145);
       const direction = v(0, 1, lerp(.10, -.36, amount));
       const top = overhead(.019, .246, direction);
-      const center = top.lerp(v(0, 1.381, .045), amount);
+      const center = top.lerp(v(0, 1.381, .060), amount);
       center.z += .147 * Math.sin(amount * Math.PI);
-      hold(center, .246, direction, (sign) => v(sign * .50, -1, .44));
+      hold(center, .246, direction, (sign) => v(sign * .36, -1, .31), { alignWrist: true });
       return [center];
     });
 
@@ -564,13 +572,13 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       torso(v(0, lerp(.872, .383, amount), lerp(-.012, -.143, amount)), lerp(.04, .28, amount));
       stance(.206, -.004, .25);
       const frame = rotation('Chest');
-      const center = v(0, -.008, .221).applyQuaternion(frame).add(point('Chest'));
+      const center = v(0, -.008, .227).applyQuaternion(frame).add(point('Chest'));
       for (const [side, sign] of sides) {
         const shoulder = point('Arm' + side);
         const upper = v(-sign * .013, -.245, .145).setLength(bone('Forearm' + side).position.length());
         const elbow = shoulder.add(upper.applyQuaternion(frame));
         const lower = v(-sign * .097, .207, -.027).setLength(bone('Hand' + side).position.length());
-        const hand = openHand(sign, v(-sign * .85, .08, .14).applyQuaternion(frame),
+        const hand = openHand(sign, v(-sign * .73, .67, -.10).applyQuaternion(frame),
           v(-sign * .16, 0, .95).applyQuaternion(frame));
         arm(side, elbow.clone().add(lower.applyQuaternion(frame)), null, hand, { elbow });
       }

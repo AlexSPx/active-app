@@ -1,5 +1,5 @@
 import { QuaternionKeyframeTrack } from 'three';
-import { createAuthor, cues, down, lerp, motion, pitch, rep, roll, sides, up, v, yaw } from './barbell-standing-more.mjs';
+import { createAuthor, cues, down, lerp, motion, pitch, rep, roll, sides, smoothstep, up, v, yaw } from './barbell-standing-more.mjs';
 import { createSupportHands, openHand, palmHeight, supportFingerNames } from './hand-frame.mjs';
 import { metadata } from './supplemental-catalog.mjs';
 
@@ -26,9 +26,9 @@ export function createEntries(asset, helpers) {
   function planted(side, s, x, z, pole = v(s * .42, -.14, -.81)) {
     arm(side, v(s * x, palmHeight + .004, z), pole, support.pose(s, v(0, 0, 1), v(0, 1, 0)));
   }
-  function crossed(side, s) {
+  function crossed(side, s, raised) {
     const chest = point('Arm' + side).lerp(point('Arm' + (s > 0 ? 'R' : 'L')), .68);
-    free(side, chest.add(v(0, .095, .124 + .027 * s)), v(-s, .46, .11), elbows(s));
+    free(side, chest.add(v(0, raised ? .165 : .095, .124 + .027 * s)), v(-s, .46, .11), elbows(s));
   }
 
   for (const [id, mode] of [
@@ -43,7 +43,7 @@ export function createEntries(asset, helpers) {
       bridge ? 'Finish with knees, hips and shoulders aligned.' : 'Let the shoulder blades rise without pulling your head.'], (t) => {
       const a = rep(up, t);
       const base = legsOn ? -1.53 : bridge ? lerp(-1.10, -1.55, a) : -1.54;
-      torso(v(0, legsOn ? .148 : bridge ? lerp(.501, .706, a) : .666,
+      torso(v(0, legsOn ? .148 : bridge ? lerp(.522, .699, a) : .679,
         legsOn ? -.037 : bridge ? lerp(.176, .194, a) : .041), pitch(base));
       if (!bridge) {
         world('Lumbar', pitch(base + (legsOn ? .17 : .32) * a));
@@ -53,9 +53,9 @@ export function createEntries(asset, helpers) {
       for (const [side, s] of sides) {
         leg(side, v(s * (legsOn ? .081 : .198), legsOn ? .683 : .074, legsOn ? .477 : bridge ? .558 : .508),
           pitch(legsOn ? -.18 : 0), feet);
-        crossed(side, s);
+        crossed(side, s, !legsOn);
       }
-    }, { fixtures: [ball(legsOn ? .453 : bridge ? -.283 : -.14)] });
+    }, { fixtures: [ball(legsOn ? .453 : bridge ? -.283 : -.14, legsOn ? .289 : radius)] });
   }
 
   for (const [id, mode] of [
@@ -75,9 +75,9 @@ export function createEntries(asset, helpers) {
       const y = curl ? lerp(.275, .515, a) : pull ? lerp(.509, .76, a) : lerp(.548, .322, a);
       const z = curl ? .026 - .035 * a : pull ? lerp(-.218, .065, a) : -.32;
       torso(v(0, y, z), pitch(curl ? lerp(-1.81, -2.06, a) : pull ? lerp(1.63, 2.01, a) : lerp(1.63, 1.86, a)));
+      const ankleY = curl ? lerp(.684, .662, bend) : pull ? .755 + .052 * a - .032 * Math.sin(Math.PI * a) : lerp(.740, .814, a);
       for (const [side, s] of sides) {
-        leg(side, v(s * .115, curl ? lerp(.684, .662, bend) : pull ? .735 : lerp(.736, .784, a),
-          distance + (curl ? -.017 : -.064)),
+        leg(side, v(s * .115, ankleY, distance + (curl ? -.017 : -.064)),
           pitch(curl ? -.34 * a : pull ? .94 + .41 * a : 1.44),
           curl ? v(0, 1, .36) : v(s * .11, -.87, .57));
         if (curl) planted(side, s, .276, -.237, v(s * .24, .42, -.9));
@@ -111,8 +111,8 @@ export function createEntries(asset, helpers) {
         }
         return;
       }
-      const position = balance ? lerp(-.132, .066, a) : -.072;
-      torso(v(0, balance ? lerp(.750, .724, a) : lerp(.746, .774, a), position),
+      const position = balance ? lerp(-.132, -.048, a) : -.032;
+      torso(v(0, balance ? lerp(.781, .745, a) - .016 * smoothstep(a, .46, .74) : lerp(.787, .798, a), position),
         pitch(balance ? lerp(1.70, 1.97, a) : lerp(1.76, 1.84, a)));
       world('Lumbar', pitch(balance ? lerp(2.18, 1.97, a) : 2.17));
       world('Chest', pitch(balance ? lerp(2.14, 1.97, a) : 2.13));
@@ -126,12 +126,13 @@ export function createEntries(asset, helpers) {
           balance ? lerp(-.69, -.725, a) : lerp(-.582, -.645, a)), pitch(balance ? lerp(1.50, 1.14, a) : 1.54),
           v(s * (balance ? .48 : .86), -.91, .10));
       }
-    }, { fixtures: [ball(chest ? .14 : balance ? -.128 : -.167, chest ? .32 : radius)] });
+    }, { fixtures: [ball(chest ? .14 : balance ? -.083 : -.127, chest ? .32 : balance ? .282 : .279)] });
     if (!chest) plantHands(id);
   }
 
   for (const [id, mode] of [['Hug_A_Ball', 'hug'], ['Torso_Rotation', 'rotate']]) {
     const hug = mode === 'hug';
+    const hugBallZ = .28;
     const phases = hug ? up : [[0, 'Center'], [.30, 'Turn left'], [1.06, 'Left peak'], [1.67, 'Center'],
       [2.47, 'Right peak'], [3.35, 'Center']];
     exercise(id, [hug ? 'Sit with your legs around the ball' : 'Hold the ball at arm’s length in front of you',
@@ -143,17 +144,17 @@ export function createEntries(asset, helpers) {
       torso(v(0, hug ? .133 : .861, hug ? -.266 - .035 * a : 0), pitch(hug ? .18 + .25 * a : .025));
       if (hug) for (const [side, s] of sides) leg(side, v(s * .425, .071, .438), yaw(s * .35), v(s * .78, .87, .22));
       else { stance(.167); world('Chest', twist); world('Head', twist); }
-      const center = hug ? v(0, .30, .235) : point('Chest').add(v(0, .18, .56).applyQuaternion(twist));
+      const center = hug ? v(0, radius, hugBallZ) : point('Chest').add(v(0, .18, .56).applyQuaternion(twist));
       for (const [side, s] of sides) {
-        const offset = hug ? v(s * lerp(.365, .246, a), .15, lerp(.022, .208, a))
-          : v(s * .333, 0, -.10).applyQuaternion(twist);
+        const offset = hug ? v(s * lerp(.367, .291, a), .170, lerp(.040, .217, a))
+          : v(s * .357, 0, -.10).applyQuaternion(twist);
         const wrist = center.clone().add(offset);
-        if (hug) arm(side, wrist, v(s, -.35, .18), openHand(s, v(-s * .68, -.24, .67), v(s * .87, .34, .34)));
+        if (hug) arm(side, wrist, v(s, -.10, .09), openHand(s, v(-s * .56, -.20, .79), v(s * .87, .34, .34)));
         else arm(side, wrist, elbows(s).applyQuaternion(twist),
-          openHand(s, v(-s * .06, 0, 1).applyQuaternion(twist), v(s, 0, 0).applyQuaternion(twist)));
+          openHand(s, v(0, 0, 1).applyQuaternion(twist), v(s, 0, 0).applyQuaternion(twist)));
       }
       if (!hug) return [center, twist];
-    }, hug ? { fixtures: [ball(.235)] } : { animatedFixture: animatedBall, framing: 'standing' }, phases);
+    }, hug ? { fixtures: [ball(hugBallZ)] } : { animatedFixture: animatedBall, framing: 'standing' }, phases);
   }
 
   for (const [id, sideBend] of [['Weighted_Ball_Hyperextension', false], ['Weighted_Ball_Side_Bend', true]]) {
@@ -163,7 +164,7 @@ export function createEntries(asset, helpers) {
       sideBend ? 'Keep the movement in the side of the trunk.' : 'Finish in a straight line from hips to head.'], (t) => {
       const a = rep(up, t);
       const tip = sideBend ? roll(lerp(1.66, .84, a)) : pitch(lerp(1.77, 1.24, a));
-      torso(v(sideBend ? .045 : 0, sideBend ? .752 : .754, sideBend ? -.04 : -.17), tip);
+      torso(v(sideBend ? .045 : 0, sideBend ? .752 : .774, sideBend ? -.04 : -.17), tip);
       const center = sideBend ? point('Head').add(v(.123, .073, .018).applyQuaternion(tip)) :
         point('ArmL').lerp(point('ArmR'), .5).add(v(0, -.119, .119).applyQuaternion(tip));
       for (const [side, s] of sides) {

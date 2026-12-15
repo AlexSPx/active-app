@@ -185,7 +185,7 @@ export function createEntries(asset, helpers) {
     ['Cable_One_Arm_Tricep_Extension', 'split', 'reverse', 'stirrup', 'R', 0, high],
     ['Standing_Low-Pulley_One-Arm_Triceps_Extension', 'stand', 'overhead', 'stirrup', 'L', 0, behind],
     ['Cable_Rope_Overhead_Triceps_Extension', 'stand', 'overhead', 'rope', 'LR', 0, behind],
-    ['Cable_Lying_Triceps_Extension', 'flat', 'lying', 'straight', 'LR', .123, behind],
+    ['Cable_Lying_Triceps_Extension', 'flat', 'lying', 'straight', 'LR', .123, [0, .38, -1.22]],
     ['Cable_Incline_Triceps_Extension', 'incline', 'incline', 'straight', 'LR', .119, behindHigh],
   ]) {
     const over = ['overhead', 'lying', 'incline'].includes(mode);
@@ -229,7 +229,7 @@ export function createEntries(asset, helpers) {
     const arc = end === 'arc';
     const straightArm = end === 'hip';
     const behindHead = end === 'neck';
-    const feed = arc ? dual(2.26, .11) : [[0, kind === 'stand' && straightArm ? 2.12 : 1.99, straightArm ? 1.00 : .75]];
+    const feed = arc ? dual(2.26, .42) : [[0, kind === 'stand' && straightArm ? 2.12 : 1.99, straightArm ? 1.00 : .75]];
     const support = behindHead ? 'knees-behind' : kind === 'seat' ? 'knees' : undefined;
     exercise(id, kind === 'seat' ? seated : {}, resistance(attachment, feed, hands,
       arc ? [...feed].reverse() : behindHead ? [[0, 1.99, -.36]] : undefined, support),
@@ -257,7 +257,7 @@ export function createEntries(asset, helpers) {
         bar(target, width, v(0, .72 + .27 * (1 - a), .5 * a), (s) => v(s * .67, -.89, end === 'neck' ? -.56 : -.13), { underhand });
       } else pair(hands, (side, s, shoulder) => {
         const target = arc
-          ? v(s * (-.31 * (1 - a) + .188 * Math.sin(Math.PI * a) + .05 * a), lerp(.393, -.095, a), lerp(.196, .105, a))
+          ? v(s * (-.31 * (1 - a) + .188 * Math.sin(Math.PI * a) + .05 * a), lerp(.393, -.095, a), lerp(.23, .239, a))
           : v(s * lerp(end === 'side' ? .05 : -.128, end === 'side' ? .084 : -.145, a),
             lerp(.515, -.095, a), lerp(.13, end === 'side' ? .166 : .276, a));
         const axis = arc ? v(-1 + .98 * a, .10, s * a) : attachment === 'neutral' ? v(0, .12, s) : v(-1, 0, 0);
@@ -291,22 +291,21 @@ export function createEntries(asset, helpers) {
           const target = v(s * lerp(wide ? -.067 : hands === 'R' ? -.02 : -.15, wide ? .020 :
             hands === 'R' ? .041 : -.146, a), lerp(kind === 'kneel' ? .35 : mode === 'face' ? .03 : -.09,
             mode === 'face' ? .103 : wide ? -.031 : -.27, a), lerp(kind === 'kneel' ? .395 : .502, bent ? .144 : .192, a));
-          const axis = mode === 'shotgun' ? v(a, 1 - a, .052) : attachment === 'neutral' ? v(.11, 1, 0)
-            : attachment === 'rope' ? v(wide ? .28 + .55 * a : .20, 1 - .55 * a, .10) : v(.1, 1, .08);
+          const axis = mode === 'shotgun' ? v(a, 1 - a, .052) : attachment === 'neutral' ? v(.11, 1, 0) : v(.1, 1, .08);
           const wrist = shoulder.add(target);
           if (kind === 'kneel') forearmGrip(side, wrist, v(1, .22, 0), v(s * .42, -.72, -.6));
-          else gripHand(side, wrist, axis, v(s * .13, bent ? -.31 : .16, .95),
-            wide ? v(s, .12, -.39) : v(s * .36, -.73, -.88));
+          else if (wide) forearmGrip(side, wrist, v(0, 1, 0), v(s, .12, -.39));
+          else gripHand(side, wrist, axis, v(s * .13, bent ? -.31 : .16, .95), v(s * .36, -.73, -.88));
         });
       });
   }
 
   for (const [id, kind, mode, side, feed] of [
-    ['Bent_Over_Low-Pulley_Side_Lateral', 'split', 'rear', 'R', sideFeed(.16, 1)],
-    ['Front_Cable_Raise', 'stand', 'front', 'L', behind],
-    ['Standing_Low-Pulley_Deltoid_Raise', 'stand', 'side', 'L', sideFeed(.19, -1)],
+    ['Bent_Over_Low-Pulley_Side_Lateral', 'split', 'rear', 'R', [.99, .16, .64]],
+    ['Front_Cable_Raise', 'stand', 'front', 'L', [.97, .16, -.56]],
+    ['Standing_Low-Pulley_Deltoid_Raise', 'stand', 'side', 'L', [-.99, .19, 1.02]],
     ['Cable_Internal_Rotation', 'sit', 'internal', 'R', sideFeed(.24, -1)],
-    ['External_Rotation_with_Cable', 'stand', 'external', 'R', sideFeed(1.08, 1)],
+    ['External_Rotation_with_Cable', 'stand', 'external', 'R', [.99, 1.08, .68]],
     ['One-Arm_High-Pulley_Cable_Side_Bends', 'stand', 'bend', 'R', sideFeed(2.14, -1)],
   ]) {
     const rotate = ['internal', 'external'].includes(mode);
@@ -329,11 +328,17 @@ export function createEntries(asset, helpers) {
           } else if (mode === 'bend') {
             hinge(hand, shoulder, v(s * .20, -1, .17), v(s * .12, 1, .61), v(1, 0, .08));
           } else {
-            const angle = lerp(mode === 'side' ? -.48 : .05, mode === 'rear' ? 1.49 : 1.53, a);
+            const angle = lerp(mode === 'side' ? -.48 : mode === 'front' ? .22 : .05, mode === 'rear' ? 1.49 : 1.53, a);
             const direction = mode === 'front' ? v(-s * .09, -Math.cos(angle), Math.sin(angle))
-              : v(s * Math.sin(angle), -Math.cos(angle), mode === 'rear' ? -.13 * a : .22 * (1 - a));
-            gripHand(hand, shoulder.addScaledVector(direction, .491),
-              mode === 'front' ? v(-1, 0, 0) : v(0, .42, -s), direction, v(s * .30, -.91, -.42));
+              : v(s * Math.sin(angle), -Math.cos(angle), mode === 'rear' ? .02 * a : .22 * (1 - a));
+            const wrist = shoulder.addScaledVector(direction, .491);
+            const pole = v(s * .30, -.91, mode === 'rear' ? -.82 : -.42);
+            if (mode === 'front') wrist.x += s * .18 * (1 - a);
+            if (mode === 'side') {
+              wrist.z += .19 * (1 - a);
+              forearmGrip(hand, wrist, v(0, .42, -s), pole);
+            } else if (mode === 'rear') forearmGrip(hand, wrist, v(0, 1, -.4 * s), pole);
+            else gripHand(hand, wrist, v(-1, 0, 0), direction, pole);
           }
         }, (hand, s) => {
           if (mode === 'rear') free(hand, point('Shin' + hand).add(v(s * .045, .11, .015)), v(0, -1, .22));
@@ -411,10 +416,17 @@ export function createEntries(asset, helpers) {
         world('Lumbar', yaw(alternate ? a * .18 : 0).multiply(pitch(base + .64 * flex)));
         world('Chest', yaw(alternate ? a * .39 : 0).multiply(pitch(base + 1.15 * flex)));
         world('Head', yaw(alternate ? a * .42 : 0).multiply(pitch(base + 1.28 * flex)));
-        pair('LR', (hand, s, shoulder) => {
-          const direction = v(-s * .09, .95, -.24);
-          gripHand(hand, point(kind === 'stand' ? 'Chest' : 'Head')
-            .add(v(s * .154, kind === 'stand' ? .057 : -.049, .086 + .055 * flex)), v(.09, .32, 1), direction, v(s * .38, -.73, .84));
+        pair('LR', (hand, s) => {
+          if (kind === 'seat') {
+            const headPitch = pitch(base + 1.28 * flex);
+            const wrist = point('Head').add(v(s * .151, .048, -.115).applyQuaternion(headPitch));
+            forearmGrip(hand, wrist, v(1, .21, 0), v(s * .83, -.73, .57));
+          } else {
+            const wrist = kind === 'kneel' ? point('Head').add(v(s * .174, -.049, .164 + .065 * flex)
+              .applyQuaternion(yaw(alternate ? a * .42 : 0)))
+              : point('Chest').add(v(s * .154, .057, .086 + .055 * flex));
+            gripHand(hand, wrist, v(.09, .32, 1), v(-s * .09, .95, -.24), v(s * .38, -.73, .84));
+          }
         });
       }, alternate ? alternating : up);
   }
@@ -450,9 +462,9 @@ export function createEntries(asset, helpers) {
           yaw((press ? 0 : turn) * .58 + s * .18));
         const z = .23 + .29 * extension;
         const bend = flip ? Math.sin(Math.PI * a) : 0;
-        const target = press ? v(0, -.015, z) : mode === 'lift' ? v(lerp(.10, -.16, a), lerp(-.32, .41, a), .29 + .08 * a)
-          : mode === 'chop' ? v(lerp(.12, -.12, a), lerp(.43, -.36, a), .33)
-            : v(-.20 * bend, lerp(-.32, -.28, a) + .76 * bend, .33 - .05 * bend);
+        const target = press ? v(0, -.015, z) : mode === 'lift' ? v(lerp(.10, -.16, a), lerp(-.32, .41, a), .40 + .03 * a)
+          : mode === 'chop' ? v(lerp(.12, -.12, a), lerp(.43, -.36, a), .43)
+            : v(-.20 * bend, lerp(-.32, -.28, a) + .76 * bend, .33 + .29 * bend);
         const center = point('Chest').add(target.applyQuaternion(yaw(turn)));
         if (flip) {
           const frame = yaw(turn);
@@ -462,9 +474,18 @@ export function createEntries(asset, helpers) {
               v(s * .40, -.65, .75).applyQuaternion(frame));
           });
         }
-        else bar(center, .072, v(0, .07, 1).applyQuaternion(yaw(turn)),
-          (s) => mode === 'lift' ? v(s * .30, -.90, -.35) : v(s * .8, -.65, -.15),
-          { frame: yaw(turn).multiply(roll(.64)) });
+        else if (press) bar(center, .072, v(0, .07, 1).applyQuaternion(yaw(turn)),
+          (s) => v(s * .8, -.65, -.15), { frame: yaw(turn).multiply(roll(.64)) });
+        else {
+          const frame = yaw(turn).multiply(roll(.22));
+          const pole = (s) => v(s * .35, -1, -.35).applyQuaternion(yaw(turn));
+          const direction = center.clone().sub(point('ArmL').lerp(point('ArmR'), .5));
+          const directions = { L: direction, R: direction };
+          for (let pass = 0; pass < 4; pass++) {
+            bar(center, .079, direction, pole, { frame, directions });
+            for (const [hand] of sides) directions[hand] = point('Hand' + hand).sub(point('Forearm' + hand));
+          }
+        }
       }, mode === 'rotate' ? turning : flip ? flipping : up);
   }
 

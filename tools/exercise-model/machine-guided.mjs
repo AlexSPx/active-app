@@ -1,3 +1,4 @@
+import { openHand } from './hand-frame.mjs';
 import { X, ankleHeight, createAuthor, cues, down, lerp, motion, pitch, q, rep, sides, up, v, yaw } from './barbell-standing-more.mjs';
 
 export const groupLabel = 'Smith, guided machines and cardio';
@@ -27,14 +28,30 @@ export function createEntries(asset, helpers) {
   }
 
   function toGrip(side, target, direction, pole) {
-    const { hand, offset } = grip(side, X.clone().negate(), direction);
-    arm(side, target.clone().sub(offset), pole, hand);
+    const axis = X.clone().negate();
+    // Seat the hand on the same handle as the forearm settles into alignment.
+    for (let pass = 0; pass < 4; pass++) {
+      const { hand, offset } = grip(side, axis, direction);
+      arm(side, target.clone().sub(offset), pole, hand, true);
+      direction = point('Hand' + side).sub(point('Forearm' + side));
+    }
   }
 
-  function guidedBar(center, width, direction, pole, { frame = q(), hands = 'LR' } = {}) {
+  function guidedBar(center, width, direction, pole, { frame = q(), hands = 'LR', alignWrists = false } = {}) {
+    const handDirections = { L: direction, R: direction };
+    for (let pass = 0; pass < (alignWrists ? 4 : 1); pass++) {
+      fitGuidedBar(center, width, handDirections, pole, frame, hands, alignWrists);
+      if (alignWrists) {
+        for (const [side] of sides) handDirections[side] = point('Hand' + side).sub(point('Forearm' + side));
+      }
+    }
+    return [center, frame];
+  }
+
+  function fitGuidedBar(center, width, directions, pole, frame, hands, alignWrists) {
     const axis = X.clone().applyQuaternion(frame);
     const seats = sides.filter(([side]) => hands.includes(side)).map(([side, s]) => {
-      const { hand, offset } = grip(side, axis.clone().negate(), direction);
+      const { hand, offset } = grip(side, axis.clone().negate(), directions[side]);
       const delta = axis.clone().multiplyScalar(s * width).sub(offset);
       const shoulder = point('Arm' + side).sub(delta);
       const radius = Math.sqrt(Math.max(0, (armLength - .002) ** 2 -
@@ -44,8 +61,7 @@ export function createEntries(asset, helpers) {
     const min = Math.max(...seats.map((seat) => seat.min));
     const max = Math.min(...seats.map((seat) => seat.max));
     center.y = Math.min(max, Math.max(min, center.y));
-    for (const { side, s, hand, delta } of seats) arm(side, center.clone().add(delta), pole(s), hand);
-    return [center, frame];
+    for (const { side, s, hand, delta } of seats) arm(side, center.clone().add(delta), pole(s), hand, alignWrists);
   }
 
   function hangArms() {
@@ -65,10 +81,10 @@ export function createEntries(asset, helpers) {
   }
 
   for (const [id, model, width, z, depth] of [
-    ['Smith_Machine_Bench_Press', 'flat', .288, .041, .159],
-    ['Smith_Machine_Close-Grip_Bench_Press', 'flat', .144, .061, .163],
-    ['Decline_Smith_Press', 'decline', .337, -.110, .171],
-    ['Smith_Machine_Decline_Press', 'decline', .274, -.144, .186],
+    ['Smith_Machine_Bench_Press', 'flat', .288, .041, .183],
+    ['Smith_Machine_Close-Grip_Bench_Press', 'flat', .144, .061, .187],
+    ['Decline_Smith_Press', 'decline', .337, -.110, .284],
+    ['Smith_Machine_Decline_Press', 'decline', .274, -.144, .260],
     ['Smith_Machine_Incline_Bench_Press', 'incline', .295, .354, .223],
     ['Smith_Machine_Overhead_Shoulder_Press', 'overhead', .275, .132, .046],
   ]) {
@@ -107,7 +123,7 @@ export function createEntries(asset, helpers) {
         const top = shoulder.y + offset.y + Math.sqrt((armLength - .008) ** 2 -
           (x - offset.x - shoulder.x) ** 2 - (z - offset.z - shoulder.z) ** 2);
         return guidedBar(v(0, lerp(top, shoulder.y + depth, a), z), width, direction,
-          (s) => elbows(incline ? -s : width < .2 ? s * .32 : s), { frame });
+          (s) => elbows(incline ? -s : width < .2 ? s * .32 : s), { frame, alignWrists: true });
       }, smith(z, equipment, { framing: 'bench', benchTransform }));
   }
 
@@ -297,8 +313,8 @@ export function createEntries(asset, helpers) {
       [laidBack ? 'Bend back to about 90 degrees' : 'Drive up from the bottom', 'Keep your shoulders beneath the pads.'], (t) => {
         const a = rep(phases, t);
         const direction = laidBack ? 1 - a : a;
-        torso(v(0, lerp(laidBack ? .407 : .965, laidBack ? .328 : .643, direction),
-          lerp(laidBack ? .034 : -.188, laidBack ? .423 : -.008, direction)),
+        torso(v(0, lerp(laidBack ? .407 : .793, laidBack ? .328 : .643, direction),
+          lerp(laidBack ? .034 : -.092, laidBack ? .423 : -.008, direction)),
           pitch(theta), pitch(laidBack ? -1.39 : -.29));
         for (const [side, s] of sides) {
           const foot = laidBack ? pitch(-1.12) : yaw(s * (width < .15 ? .065 : .14)).multiply(pitch(-.24));
@@ -371,7 +387,8 @@ export function createEntries(asset, helpers) {
           const shoulder = point('Arm' + side);
           const hand = shoulder.add(v(s * .075, walking ? -.476 + .052 * Math.abs(swingArm)
             : -.315 + .133 * -swingArm, (walking ? .191 : .325) * -swingArm + (walking ? .012 : .105)));
-          free(side, hand, walking ? v(0, -1, .17) : v(0, -.32, .96), v(s * .13, -.7, -.7));
+          arm(side, hand, v(s * .13, -.7, -.7),
+            (forearm) => openHand(s, forearm, v(s, 0, 0)));
         }
       }, 'treadmill');
   }
@@ -390,7 +407,7 @@ export function createEntries(asset, helpers) {
           const frame = pitch((recumbent ? -.29 : .07) + .14 * Math.sin(a));
           const spindle = v(s * .141, crank[0] + radius * Math.cos(a), crank[1] + radius * Math.sin(a));
           leg(side, spindle.sub(v(0, -.090, .092).applyQuaternion(frame)), frame, v(s * .10, 1, .39));
-          const handle = recumbent ? v(s * .265, .574, .099) : v(s * .239, 1.098, .468);
+          const handle = recumbent ? v(s * .325, .574, .099) : v(s * .239, 1.098, .468);
           toGrip(side, handle, v(0, -.65, .73), v(s * .36, -.64, -.45));
         }
       }, 'bike', { crank, radius, seat, recumbent, gripOffsets: gripOffsets(helpers) });

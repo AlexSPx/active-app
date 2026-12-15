@@ -269,7 +269,7 @@ export function createEntries({ scene, onlyExercises }) {
       palm('R', -1, v(.393, palmHeight, .443), v(.06, .25, -1), v(1, 0, .13));
       const wrist = bone('Head').localToWorld(v(.112, .05, .048));
       limb(arms, 'L', wrist, v(-.72, .40 - 1.14 * a, -.70 * a), up,
-        openHand(1, v(.68, -.19, .49), v(0, 1, 0)));
+        (distal) => openHand(1, distal.lerp(v(.66, -.19, .72), .18), v(0, 1, 0)));
     },
     [[0, 'Stack your legs and support yourself with your lower arm', 'Keep your top hand lightly beside your head.'],
       [1.12, 'Lift your top leg and curl your shoulder toward it', 'Lower together and switch sides after your reps.']]);
@@ -329,13 +329,13 @@ export function createEntries({ scene, onlyExercises }) {
     [[0, 'Arms extended', [0]], [1.45, 'Head just above the floor', [1]], [1.9, 'Press up', [1]],
       [3.35, '', [0]]],
     (a) => {
-      const body = pitch(Math.PI - .065);
-      torso(v(0, 1.045 - .211 * a, -.032), body, body, body, pitch(Math.PI + .08));
+      const body = pitch(Math.PI - .065 + .10 * a);
+      torso(v(0, 1.052 - .218 * a, -.032 - .082 * a), body, body, body, pitch(Math.PI + .08));
       for (const [side, s] of sides) {
         world('Thigh' + side, body);
         world('Shin' + side, body);
         world('Foot' + side, pitch(-flat + .15));
-        palm(side, s, v(s * .221, palmHeight, .016), v(s * .83, -.07, .34), v(s * .12, 0, -1));
+        palm(side, s, v(s * .221, palmHeight, .016), v(s * .18, -.07, 1), v(s * .06, 0, -1));
       }
     },
     [[0, 'Start inverted with your heels against a wall', 'Set both hands at shoulder width. Use a spotter if you are learning the movement.'],

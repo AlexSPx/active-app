@@ -117,6 +117,13 @@ export function createEntries(asset, helpers) {
     arm(side, center.clone().sub(offset), pole, hand);
   }
 
+  function takeAligned(side, center, axis, direction, pole) {
+    for (let pass = 0; pass < 4; pass++) {
+      take(side, center, axis, direction, pole);
+      direction = point('Hand' + side).sub(point('Forearm' + side));
+    }
+  }
+
   function palm(side, sign, at, along = v(0, 0, 1), dorsal = v(0, 1, 0), outward = .55) {
     arm(side, at, v(sign * outward, .16, -.88), support.pose(sign, along, dorsal));
   }
@@ -315,7 +322,7 @@ export function createEntries(asset, helpers) {
         target[1] += lift;
         plant(side, target);
         if (hold) {
-          const center = v(sign * .15, 1.75 + .69 * (root[1] - .80), .23);
+          const center = v(sign * .26, 1.75 + .69 * (root[1] - .80), .23);
           const { hand, offset } = grip(side, v(1, 0, 0), v(0, .55, 1));
           arm(side, center.sub(offset), v(sign * .22, -.30, -.65), hand, false, v(1, 0, 0));
         } else {
@@ -592,7 +599,7 @@ export function createEntries(asset, helpers) {
       for (const [side, sign] of sides) {
         const high = .5 + sign * .5 * Math.cos(a);
         plant(side, foot(sign * .22, 0));
-        take(side, v(sign * .31, .85 + .51 * high, lerp(.19, .44, high)), v(1, 0, 0),
+        takeAligned(side, v(sign * .31, .85 + .51 * high, lerp(.19, .44, high)), v(1, 0, 0),
           v(0, -.58, .8), v(sign * .44, -.71, -.63));
       }
     }, { fixture: ropes, fingers: 'LR' });
@@ -630,7 +637,8 @@ export function createEntries(asset, helpers) {
     const resistedRep = ['press', 'triceps', 'flye', 'row'].includes(mode);
     const backward = ['backward', 'overhead', 'flye', 'row'].includes(mode);
     const ahead = backward || pusher;
-    const model = { kind: 'sled', pusher, harness, ahead, handleHeight: mode === 'push' ? 1.12 : .83 };
+    const model = { kind: 'sled', pusher, harness, ahead, handleHeight: mode === 'push' ? 1.12 : .83,
+      ...(mode === 'press' && { towWidth: .305 }) };
     const duration = resistedRep ? 3.2 : 2.48;
     const first = resistedRep ? .77 : .46;
     const last = resistedRep ? 2.07 : 1.62;
@@ -670,8 +678,10 @@ export function createEntries(asset, helpers) {
         (resistedRep ? (ahead ? -.34 : .29) * effort : 0);
       const headForGrip = (side, sign) => {
         if (pusher) {
-          take(side, v(sign * .33, model.handleHeight, sledZ - .30), v(0, 1, 0),
-            v(0, -.11, 1), v(sign * .20, -.84, -.45));
+          const center = v(sign * .33, model.handleHeight, sledZ - .30);
+          const axis = v(0, sign, 0);
+          const pole = v(sign * .20, -.84, -.45);
+          takeAligned(side, center, axis, v(0, -.11, 1), pole);
           return;
         }
         if (mode === 'triceps') {
@@ -684,7 +694,7 @@ export function createEntries(asset, helpers) {
         }
         const [width, y, f] = mode === 'overhead' ? [.24, 1.89, .035]
           : mode === 'backward' ? [.26, .99, .36]
-          : mode === 'press' ? [.26, 1.15 + .05 * effort, .34 + .43 * effort]
+          : mode === 'press' ? [.34, 1.15 + .05 * effort, .34 + .43 * effort]
           : mode === 'flye' ? [.23 + .46 * effort, 1.04 + .30 * effort, .47 - .49 * effort]
           : [.24 + .048 * effort, 1.09 + .035 * effort, .56 - .46 * effort];
         const pole = v(sign * .42, -.78, -.64);

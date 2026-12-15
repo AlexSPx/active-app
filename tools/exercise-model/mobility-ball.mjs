@@ -132,7 +132,7 @@ export function createEntries(asset, helpers) {
     [2, 'Move between the hip and knee', 'Support yourself with your arms and pause on the muscle. Switch sides.'],
   ], (t) => {
     const a = rep(scan, t);
-    torso(v(-.10 + .085 * a, .229, -.29 - .050 * a), pitch(1.46));
+    torso(v(-.10 + .085 * a, .196 - .010 * a * a + .010 * Math.sin(Math.PI * a), -.29 - .050 * a), pitch(1.46));
     leg('L', v(.60, .171, -.50 - .035 * a), pitch(.64).multiply(yaw(-.48)), v(.93, .03, .48));
     leg('R', v(-.22, .171, -1.087), pitch(.93), v(-.91, -.18, .21));
     for (const [side, s] of sides) palm(side, s, s * .25, .408);
@@ -144,7 +144,7 @@ export function createEntries(asset, helpers) {
     [2, 'Roll the front of your thigh', 'Move from just above the knee to below the hip. Switch sides.'],
   ], (t) => {
     const a = rep(scan, t);
-    torso(v(.07, .262 - .032 * a, -.25 + .16 * a), pitch(1.37 + .13 * a));
+    torso(v(.07, .238 + .016 * a + .015 * Math.sin(Math.PI * a), -.25 + .16 * a), pitch(1.37 + .13 * a));
     const upper = v(.137, -.149 - .014 * a, -.98).setLength(.4467);
     const ankle = point('ThighL').add(upper).add(v(-.08, .16, -.98).setLength(.377));
     leg('L', ankle, pitch(.79), upper);
@@ -223,13 +223,13 @@ export function createEntries(asset, helpers) {
     ], (t) => {
       const a = rep(scan, t);
       const tilt = pitch(upper ? -1.51 - .025 * a : -1.44 - .045 * a).multiply(roll(.20 * a));
-      torso(v(.072 * a, (upper ? .178 : .149) + (upper ? .017 : .023) * a, .18 + .092 * a), tilt, pitch(upper ? -1.42 : -1.28));
+      torso(v(.072 * a, (upper ? .212 : .207) + (upper ? .022 : -.020) * a, .18 + .092 * a), tilt, pitch(upper ? -1.42 : -1.28));
       for (const [side, s] of sides) {
         planted(side, s, .73, s * .205);
         crossed(side, s, tilt);
       }
       return rollerUnder(upper ? 'Chest' : 'Pelvis', upper ? 'Head' : 'Chest',
-        upper ? lerp(.14, .49, a) : lerp(.35, .61, a), .07 * a, v(.048 * a, 0, .022));
+        upper ? lerp(.14, .49, a) : lerp(.45, .61, a), .07 * a, v(.048 * a, 0, .022));
     }, roller);
   }
 

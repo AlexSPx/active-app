@@ -6,7 +6,6 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const q = () => new THREE.Quaternion();
 const rotation = (x = 0, y = 0, z = 0) => q().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
 const sides = ['L', 'R'];
-const front = v(0, 0, 1);
 const up = v(0, 1, 0);
 
 function bend(origin, target, upper, lower, pole) {
@@ -76,7 +75,7 @@ export function createEntries({ scene, onlyExercises }) {
   const relaxed = (side, sign, swing = 0) => {
     const wrist = point('Arm' + side).add(v(sign * .072, -.484 + .23 * Math.abs(swing), .04 + .30 * swing));
     arm(side, wrist, v(sign * .15, -.35, -1),
-      openHand(sign, v(0, -1, .16 + swing), v(sign, 0, 0), 0));
+      (distal) => openHand(sign, distal, v(sign, 0, 0), 0));
   };
   const hipHand = (side, sign) => chestArm(side, sign, v(sign * .168, -.207, .039),
     v(sign, 0, -.5), v(-sign * .48, -.82, .21), v(sign, .02, 0));
@@ -163,8 +162,11 @@ export function createEntries({ scene, onlyExercises }) {
     hold('Press palms together', 3),
     ([amount]) => {
       stance();
-      eachSide((side, sign) => chestArm(side, sign, v(sign * .043, .035, .367 + .043 * amount),
-        v(sign, -.65, -.10), front.clone(), v(sign, 0, 0)));
+      eachSide((side, sign) => {
+        const wrist = bone('Chest').localToWorld(v(sign * .044, .095, .402 + .049 * amount));
+        arm(side, wrist, v(sign * .25, -1, -.10),
+          (distal) => openHand(sign, distal.setX(0), v(sign, 0, 0)));
+      });
     }, [[0, 'Bring the palms together', 'Point your fingers ahead and soften the shoulders.'],
       [1.2, 'Squeeze and breathe', 'Build pressure gradually and breathe during the hold.'],
       [4.2, 'Release slowly', 'Ease the pressure between the hands.']]);
@@ -220,14 +222,14 @@ export function createEntries({ scene, onlyExercises }) {
       raisedWrist.x += sign * .23 * Math.sin(Math.PI * reach);
       raisedWrist.z += .12 * Math.sin(Math.PI * reach);
       arm(side, raisedWrist, v(sign * .15, -.35, -1).lerp(v(sign * .26, 1, .65), reach),
-        openHand(sign, v(-sign * .14 * reach, -1, .16 - .59 * reach), v(sign * (1 - reach), 0, -reach), reach));
+        (distal) => openHand(sign, distal.lerp(v(-sign * .14 * reach, -1, .16 - .59 * reach), .56),
+          v(sign * (1 - reach), 0, -reach), reach));
       const elbow = point('Forearm' + side);
       const assistWrist = point('Arm' + assistSide).add(v(-sign * .072, -.484, .04))
-        .lerp(elbow.clone().add(v(-sign * .072, .021, .102)), reach);
+        .lerp(elbow.clone().add(v(-sign * .094, .005, .092)), reach);
       assistWrist.z += .17 * Math.sin(Math.PI * reach);
-      const fingers = v(sign * .72 * reach, -1 + 1.22 * reach, .16 - .80 * reach).normalize();
       arm(assistSide, assistWrist, v(-sign * .15, -.35, -1).lerp(v(-sign, .18, .40), reach),
-        (distal) => openHand(-sign, fingers.lerp(distal, .72 * Math.sin(Math.PI * reach)),
+        (distal) => openHand(-sign, distal.lerp(v(sign * .81, 0, -.58), .57 * reach),
           v(-sign * (1 - reach), 0, reach), reach));
     }, [[0, 'Raise one arm and bend the elbow', 'Reach your hand behind your head.'],
       [1.2, 'Guide the raised elbow', 'Hold gently for ten seconds, then stretch the other side.']]);

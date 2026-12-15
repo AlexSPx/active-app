@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import {
-  createSupportHands, forearmRoll, handAlong, handDorsal, openHand, palmHeight, supportFingerNames,
+  createSupportHands, forearmRoll, openHand, palmHeight, supportFingerNames,
 } from './hand-frame.mjs';
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -177,13 +177,13 @@ export function createEntries({ scene, onlyExercises }) {
       for (const [side, s] of sides) {
         const lift = Math.max(0, -s * twist);
         const raised = point('Arm' + side).add(v(-s * .025, .51, 0));
+        const wrist = v(s * .29, palmHeight, .45).lerp(raised, lift);
+        wrist.x += s * .28 * 4 * lift * (1 - lift);
         const planted = palm(s, 1 - lift);
-        arm(side, v(s * .29, palmHeight, .45).lerp(raised, lift),
+        arm(side, wrist,
           v(s * .55, .15 - .75 * lift, -.9), (forearm) => {
             const release = THREE.MathUtils.smoothstep(lift, 0, .40);
-            const fingers = handAlong(s).applyQuaternion(planted).lerp(forearm, release);
-            const dorsal = handDorsal().applyQuaternion(planted).lerp(v(s, 0, 0), release);
-            return openHand(s, fingers, dorsal);
+            return planted.slerp(openHand(s, forearm, v(s * .40, .80, -.50)), release);
           }, v(0, 0, 1), true);
         const ankle = side === support ? supportAnkle :
           groundedAnkle(side, v(s * .10, 0, -.824), footTurn, 0, pitch(1.18)).lerp(

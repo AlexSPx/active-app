@@ -210,15 +210,15 @@ export function createEntries(asset, helpers) {
     [target, 'Stay within a comfortable range and breathe steadily.']), (t) => {
       const a = rep(down, t);
       const calf = mode === 'calf';
-      const lean = upper ? .03 : .10 + .77 * a;
-      torso(v(mode === 'lat' ? -.066 * a : 0, seated ? .14 : upper ? .862 : .818 - .069 * a,
+      const lean = upper ? .03 : calf ? .10 + 1.23 * a : .10 + .77 * a;
+      torso(v(mode === 'lat' ? -.066 * a : 0, seated ? .14 : upper ? .862 : calf ? .828 - .020 * a : .818 - .069 * a,
         upper ? 0 : -.155), pitch(lean).multiply(roll(mode === 'lat' ? .38 * a : 0)));
       if (seated) {
         for (const [side, s] of sides) leg(side, v(s * .16, .074, .72));
       } else if (upper) {
         stance(.157);
       } else {
-        leg('L', v(.14, calf ? .407 : .123, calf ? .49 : .36), pitch(-.41 - .16 * a));
+        leg('L', v(.14, calf ? .381 : .123, calf ? .532 : .36), pitch(calf ? -.48 : -.41 - .16 * a));
         leg('R', v(-.15, .074, calf ? -.14 : -.20), yaw(-.12));
       }
       for (const [side, s] of sides) {
@@ -258,13 +258,14 @@ export function createEntries(asset, helpers) {
     add(id, phases, [[0, 'Set your feet and look ahead', sideHop ? 'Balance on the left foot.' : 'Stand facing the landing surface.'],
       [.43, 'Load and drive', 'Bend at the hips and knees, then use an arm swing.'],
       [1.08, 'Absorb the landing', sideHop ? 'Land on the same foot with the knee soft.' : overBench ? 'Clear the bench and land beyond it.' : 'Land with both feet fully supported.']], (t) => {
-      const times = sideHop ? [0, .43, .58, .75, 1.08, 1.42, 1.58, 1.92, 2.4]
+      const times = sideHop ? [0, .43, .58, .75, 1.08, 1.28, 1.42, 1.58, 1.92, 2.4]
         : [0, .43, .58, .75, 1.08, 1.69, 2.4];
-      const a = motion(times, sideHop ? [0, 0, .06, .51, 1, .92, .53, 0, 0] : [0, 0, .06, .51, 1, 1, 1], t);
-      const y = motion(times, sideHop ? [0, 0, .075, .21, 0, .06, .22, 0, 0]
+      const a = overBench ? motion([0, .43, .58, .75, .91, 1.08, 2.4], [0, 0, .06, .51, .94, 1, 1], t)
+        : motion(times, sideHop ? [0, 0, .06, .51, 1, 1, .92, .53, 0, 0] : [0, 0, .06, .51, 1, 1, 1], t);
+      const y = motion(times, sideHop ? [0, 0, .075, .21, 0, 0, .06, .22, 0, 0]
         : [0, 0, .075, height + (overBench ? .62 : .24), height, height, height], t);
-      const crouch = motion(times, sideHop ? [0, .19, .01, .095, .21, .02, .10, .18, 0] : [0, .20, .01, .095, .21, 0, 0], t);
-      const swing = motion(times, sideHop ? [0, -.5, .15, .76, -.44, .10, .75, -.29, 0] : [0, -.5, .15, 1.15, .67, 0, 0], t);
+      const crouch = motion(times, sideHop ? [0, .19, .01, .095, .21, .18, .02, .10, .18, 0] : [0, .20, .01, .095, .21, 0, 0], t);
+      const swing = motion(times, sideHop ? [0, -.5, .15, .76, -.44, -.62, .10, .75, -.29, 0] : [0, -.5, .15, 1.15, .67, 0, 0], t);
       torso(v(sideHop ? .42 * a : 0, .851 + y - crouch, sideHop ? 0 : (overBench ? 1.16 : .89) * a), pitch(.04 + .76 * crouch));
       for (const [side, s] of sides) {
         leg(side, v(.15 * s + (sideHop ? .42 * a : 0), .074 + y + (sideHop && s < 0 ? .18 : 0),

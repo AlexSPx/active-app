@@ -216,7 +216,7 @@ export function createEntries({ scene, onlyExercises }, { createPowerGripTracks 
       segments('ThighR', 'ShinR', 'FootR', v(0, -.787, .617), v(0, .065, -1),
         v(0, -.8, 1), pitch(-1.17));
       arm('R', -1, v(-.012, .473, .35), v(-.15, -.1, -.8), null, v(0, -.11, 1));
-      arm('L', 1, v(lerp(.455, .458, amount), lerp(.308, .635, amount), lerp(.118, .018, amount)),
+      arm('L', 1, v(lerp(.455, .442, amount), lerp(.308, .590, amount), lerp(.118, -.137, amount)),
         v(.02, .28, -1), v(-1, 0, 0));
     }, liftPhases, [[0, 'Brace on the bench', 'Rest your right hand and knee on the pad. Plant your left foot.'],
       [.35, 'Row toward your ribs', 'Drive your left elbow back close to your side and keep your torso still.'],

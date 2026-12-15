@@ -117,11 +117,11 @@ export function createEntries(asset, helpers) {
     const speedBox = mode === 'box';
     const phases = speedBox ? [[0, 'Setup'], [.25, 'Lower'], [1.65, 'Touch the box'], [1.82, 'Drive'], [2.32, 'Reset']]
       : raised ? up : down;
-    const options = sits ? { ...bench, framing: 'standing', benchTransform: { position: [0, 0, -.40] } }
-      : single ? { ...bench, framing: 'standing', benchTransform: { position: [0, 0, -.98] } }
+    const options = sits ? { ...bench, framing: 'standing', benchTransform: { position: [0, 0, -.55] } }
+      : single ? { ...bench, framing: 'standing', benchTransform: { position: [0, 0, -1.11] } }
         : speedBox ? { equipment: 'barbell', barLoad: 'resisted',
-          fixtures: [{ kind: 'box', size: [.56, .43, .49], position: [0, .215, -.35] }] }
-          : box ? { ...bench, framing: 'standing', benchTransform: { position: [0, 0, -.80] } } : {};
+          fixtures: [{ kind: 'box', size: [.56, .43, .49], position: [0, .215, -.42] }] }
+          : box ? { ...bench, framing: 'standing', benchTransform: { position: [0, 0, -.77] } } : {};
     if (mode === 'lunge') Object.assign(options, { equipment: 'step-platform-barbell', platformTransform: { position: [0, 0, -1.03] } });
     const liftText = mode === 'rock' ? 'Rock up onto the toes, then back onto the heels' : 'Raise the heels with control';
     const peak = raised ? liftText : mode === 'hinge' ? 'Hinge forward from the hips'
@@ -135,19 +135,23 @@ export function createEntries(asset, helpers) {
     [peak, mode === 'single' ? 'Support the rear foot on the bench and load the front leg.' : 'Keep the working foot stable.']), (t) => {
       const a = rep(phases, t);
       const rocking = mode === 'rock' ? key([0, .3, 1.4, 1.85, 2.73, 3.6], [0, 0, 1, 1, -.45, 0], t) : a;
-      const height = sits ? .552 + (mode === 'hinge' ? .014 * a : 0)
-        : raised ? .862 + .099 * Math.max(rocking, 0) : lerp(.861, mode === 'front' ? .526 : box ? .536 : .544, a);
+      const height = sits ? .558 - (mode === 'hinge' ? .015 : .022) * a
+        : raised ? .862 + .099 * Math.max(rocking, 0) : lerp(single ? .846 : .861, mode === 'front' ? .534 : box ? .536 : .544, a);
       const tilt = mode === 'hinge' ? .80 * a : raised ? .02 : .04 + .48 * a;
       torso(v(0, height, sits ? -.058 : -.177 * (raised ? 0 : a)), pitch(tilt), pitch(.15 * a));
       for (const [side, s] of sides) {
         const rearFoot = s < 0 && (mode === 'lunge' || single);
+        if (rearFoot) {
+          leg(side, v(s * (single ? .115 : .177), single ? .469 : .424, single ? -.47 : -.558),
+            pitch(single ? 2.70 : .90));
+          continue;
+        }
         const heel = raised ? rocking : 0;
-        leg(side, v(s * (mode === 'single' ? .115 : .177), .074 + .104 * Math.max(0, heel) +
-          (rearFoot ? single ? .447 : .350 : 0), rearFoot ? -.558
-          : mode === 'lunge' || single ? .28 : sits ? .299 : -.015 * heel), pitch((rearFoot ? .90 : 0) + .73 * heel));
+        const footZ = mode === 'lunge' || single ? .28 : sits ? .299 : -.015 * heel;
+        leg(side, v(s * (single ? .115 : .177), .074 + .104 * Math.max(0, heel), footZ), pitch(.73 * heel));
       }
       if (mode === 'seated') {
-        return bar(v(0, .620 + .047 * a, .29), .236, v(0, -.7, 1), out);
+        return bar(v(0, .573 + .064 * a, .275), .236, v(0, -.7, 1), out);
       }
       if (mode === 'front') return crossedFrontRack();
       return backRack();

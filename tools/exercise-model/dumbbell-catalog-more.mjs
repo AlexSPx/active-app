@@ -25,16 +25,19 @@ export function createEntries(asset, helpers) {
     const heads = mode === 'head';
     const hands = mode === 'one' ? oneSide : 'LR';
     const angle = heads ? .73 : incline ? Math.PI / 12 : 0;
-    const options = incline ? { framing: 'floor', benchTransform: { angle, position: [0, 0, heads ? -.252 : .13] } }
-      : { framing: 'floor', benchTransform: { position: [0, 0, .18] } };
+    const options = incline ? { framing: 'floor', benchTransform: { angle, position: [0, 0, heads ? -.252 : .42] } }
+      : { framing: 'floor', benchTransform: { position: [0, 0, .65] } };
     add(id, up, cues(up, [heads ? 'Hinge and rest your forehead lightly on the incline' : 'Set your chest against the pad',
       'Start with the working arm hanging and the elbow soft.'],
     ['Raise outward at shoulder level', 'Lead with your elbow and avoid shrugging.'],
     ['Return to a hang', 'Lower the dumbbell on the same arc.']), (t) => {
       const a = rep(up, t);
-      torso(v(0, heads ? .777 : .563, heads ? -.454 : .018), pitch(heads ? 1.24 : Math.PI / 2 - angle));
+      const tilt = heads ? 1.24 : Math.PI / 2 - angle;
+      torso(v(0, heads ? .777 : incline ? .572 : .594, heads ? -.454 : .018),
+        pitch(tilt + (incline && !heads ? .18 : 0)), pitch(tilt));
       for (const [side, s] of sides) {
-        leg(side, v(s * (heads ? .31 : .185), .074, heads ? -.75 : -.48), yaw(s * .17));
+        leg(side, v(s * (heads ? .31 : .32), .074, heads ? -.75 : -.59), yaw(s * .17),
+          v(s * (heads ? .15 : .9), 0, 1));
         const shoulder = point('Arm' + side);
         if (!hands.includes(side)) {
           free(side, v(.15, .25, .51), v(-.38, -.86, .22));
@@ -42,8 +45,9 @@ export function createEntries(asset, helpers) {
         }
         const theta = heads ? lerp(.28, 1.49, a) : 1.49 * a;
         const direction = v(s * Math.sin(theta), -Math.cos(theta), -.03);
-        weight(side, shoulder.addScaledVector(direction, mode === 'flat' ? .391 + .124 * a : .515), v(Math.cos(theta), s * Math.sin(theta), .10),
-          direction, v(s * .16, -.19, -.86));
+        const wrist = shoulder.addScaledVector(direction, mode === 'flat' ? .391 + .124 * a : .515);
+        const axis = v(Math.cos(theta), s * Math.sin(theta), .10).normalize();
+        arm(side, wrist, v(s * .16, -.19, -.86), (forearm) => grip(side, axis, forearm).hand);
       }
     }, { ...options, equipment: (incline ? 'incline-bench-' : 'bench-') +
       (hands === oneSide ? 'dumbbell-right' : 'dumbbells'), fingers: hands });
@@ -62,9 +66,9 @@ export function createEntries(asset, helpers) {
       'Bend the elbow while keeping the upper arm steady.'],
     ['Extend your elbow', 'Follow the same arc back to the top.']), (t) => {
       const theta = rep(down, t) * 1.98;
-      torso(v(0, standing ? .865 : .55, standing ? 0 : .12), pitch(standing ? 0 : -Math.PI / 2));
+      torso(v(0, standing ? .865 : .575, standing ? 0 : .12), pitch(standing ? 0 : -Math.PI / 2));
       if (standing) stance(.157);
-      else for (const [side, s] of sides) leg(side, v(s * .22, .074, .49));
+      else for (const [side, s] of sides) leg(side, v(s * .30, .074, .49), yaw(s * .12), v(s * .65, 0, 1));
       for (const [side, s] of sides) {
         if (!hands.includes(side)) {
           if (standing) free(side, point('ArmL').add(v(.06, -.44, .08)), v(-.66, -.31, .35));
@@ -89,15 +93,17 @@ export function createEntries(asset, helpers) {
     'Rest the ball of your working foot on the platform.'], ['Raise that heel', 'Keep the weight supported above the knee.'],
   ['Lower your heel slowly', 'Keep your toes in contact with the platform.']), (t) => {
     const a = rep(up, t);
-    torso(v(0, .557, -.17), pitch(.12));
+    torso(v(0, .574, -.17), pitch(.12));
     const foot = pitch(.64 * a);
     const forefoot = v(0, -.073, .186).applyQuaternion(foot);
-    leg('R', v(-.165, .30, .49).sub(forefoot), foot);
-    leg('L', v(.32, .074, .27));
+    leg('R', v(-.165, .30, .551).sub(forefoot), foot);
+    leg('L', v(.37, .074, .27), yaw(.15), v(.9, 0, 1));
     const knee = point('ShinR');
-    weight('R', knee.add(v(-.008, .144, -.038)), v(0, 0, 1), v(0, -1, .22), v(-.92, -.16, .41));
-    free('L', point('ShinL').add(v(.05, .09, -.04)), v(.17, -1, .42));
-  }, { equipment: 'bench-platform-dumbbell-right', fingers: oneSide, benchTransform: { position: [0, 0, -.55] }, platformTransform: { position: [0, 0, .09] } });
+    arm('R', knee.add(v(-.026, .18, .012)), v(-.75, .35, -.48),
+      (forearm) => grip('R', v(0, 0, 1), forearm).hand);
+    const support = point('ShinL').add(v(.08, .10, -.04));
+    arm('L', support, v(.7, -1, -.4), (forearm) => openHand(1, forearm, v(1, .45, 0)));
+  }, { equipment: 'bench-platform-dumbbell-right', fingers: oneSide, benchTransform: { position: [0, 0, -.70] }, platformTransform: { position: [0, 0, .09] } });
 
   // Reuse the two-palm cradle from the seated extension, expressed in prop space.
   const cradle = createDumbbellExpansion({ scene: asset.scene, onlyExercises: ['Seated_Triceps_Press'] },
@@ -160,8 +166,10 @@ export function createEntries(asset, helpers) {
       const travel = swing ? motion([0, .42, .76, 1.16, 1.65, 2.12, 2.70], [0, -.4, .7, 2.75, .94, 0, 0], t)
         : .28 + 1.64 * a;
       const joint = point('Chest').add(v(0, .17, 0));
-      const root = joint.add(v(0, -.52 * Math.cos(travel), .54 * Math.sin(travel) + .07));
-      const frame = pitch(3.52 - travel).multiply(yaw(Math.PI)).multiply(turn);
+      const root = joint.add(v(0, -.52 * Math.cos(travel) - (swing ? .095 * hinge : 0),
+        .54 * Math.sin(travel) + (swing ? lerp(.315, .20, Math.max(0, travel) / 2.75) : .07)));
+      const wristTurn = swing ? lerp(-.61, -.24, Math.max(0, travel) / 2.75) : 0;
+      const frame = pitch(3.52 - travel + wristTurn).multiply(yaw(Math.PI)).multiply(turn);
       const targets = seats.map(({ side, offset, hand }) => ({
         side, offset: offset.clone().applyQuaternion(frame), hand: frame.clone().multiply(hand),
       }));

@@ -203,10 +203,16 @@ export function createEntries(asset, helpers) {
       }
       if (situp) return bar(v(0, shoulder.y + lerp(.133, .52, a), shoulder.z + lerp(.217, .037, a)),
         .223, overhead, elbows);
-      const depth = mode === 'board' ? .816 : floor ? .359 : pins ? .785 : mode === 'assisted' ? .702 : .727;
+      const depth = mode === 'board' ? .816 : floor ? .359 : pins ? .785 : mode === 'assisted' ? .737 : .727;
       const lower = pins ? 1 - a : a;
-      return bar(v(0, lerp(shoulder.y + .57, depth, lower), shoulder.z + .055 + .142 * lower),
-        floor ? .270 : .29, v(0, 1, -.17 * lower), elbows);
+      const center = v(0, lerp(shoulder.y + .57, depth, lower), shoulder.z + .055 + .142 * lower);
+      const width = floor ? .270 : .29;
+      let result = bar(center, width, v(0, 1, -.17 * lower), elbows);
+      for (let pass = 0; pass < 3; pass++) {
+        const forearm = point('HandL').sub(point('ForearmL'));
+        result = bar(center, width, forearm, elbows);
+      }
+      return result;
     }, options, phases);
   }
 
@@ -221,7 +227,7 @@ export function createEntries(asset, helpers) {
     const delivery = type === 'delivery';
     const behind = type === 'behind';
     const fingers = type === 'fingers';
-    const fixtures = prone ? [block([.36, .12, 1.32], [0, .71, -.15]), block([.36, .65, .33], [0, .325, -.43])] : [];
+    const fixtures = prone ? [block([.36, .12, 1.10], [0, .71, -.26]), block([.36, .65, .33], [0, .325, -.43])] : [];
     const options = anti ? { equipment: 'incline-bench-barbell', benchTransform: { angle: .60, position: [0, 0, -.01] } }
       : row ? { equipment: 'bench-barbell', benchTransform: { yaw: Math.PI / 2 } }
         : { fixtures, ...(fingers && { fingers: 'dynamic' }) };
@@ -252,8 +258,14 @@ export function createEntries(asset, helpers) {
       }
       if (anti) return bar(v(0, shoulder.y - .117 + .152 * a, shoulder.z + .155 + .454 * a),
         .234, v(0, lerp(.65, .07, a), 1), elbows);
-      if (prone) return bar(v(0, shoulder.y + lerp(-.625, -.367, a), shoulder.z + .26 * Math.sin(Math.PI * .66 * a)),
-        .182, v(0, -1 + 1.78 * a, .78), (s) => v(s * .16, -1, -.07), { underhand: true });
+      if (prone) {
+        const upper = v(.12, -1, .10).setLength(bone('ForearmL').position.length());
+        const direction = v(0, -1, 0).applyQuaternion(pitch(lerp(-.13, -1.73, a)));
+        const { offset } = grip('L', X, direction);
+        const seat = shoulder.add(upper).addScaledVector(direction, bone('HandL').position.length()).add(offset);
+        return bar(v(0, seat.y, seat.z), seat.x, direction,
+          (sign) => v(sign * upper.x, upper.y, upper.z), { underhand: true });
+      }
       if (row) return bar(v(0, shoulder.y + lerp(-.613, -.278, a), shoulder.z + lerp(.027, -.217, a)),
         .255, hanging, pull);
       const z = behind ? -.242 : .193;
@@ -304,7 +316,7 @@ export function createEntries(asset, helpers) {
     const phases = rotates ? [[0, 'Center'], [.25, 'Sweep left'], [1.06, 'Left hip'], [1.53, 'Cross'],
       [2.38, 'Right hip'], [3.35, 'Center']] : up;
     const pivot = v(mode === 'side-row' ? -.37 : mode === 'elbow-row' ? -.44 : 0, .048,
-      presses || rotates ? 1.24 : -1.34);
+      rotates ? 1.41 : presses ? 1.24 : -1.34);
     exercise(id, [rotates ? 'Raise the bar between both hands' : presses ? 'Set the bar at shoulder height' : 'Hinge near the loaded end',
       one ? 'Use the working hand and brace through both feet.' : 'Keep the unloaded end in its anchor.'],
     [rotates ? 'Sweep the sleeve across the body' : presses ? 'Extend the hips and drive the handle up' : 'Draw the elbow back',
@@ -312,14 +324,14 @@ export function createEntries(asset, helpers) {
       const a = rotates ? motion([0, .25, 1.06, 1.53, 2.38, 3.35], [0, 0, 1, 0, -1, 0], t) : rep(up, t);
       const dip = presses ? motion([0, .25, .53, 1.4, 1.85, 3.35], [.025, .025, mode === 'jammer' ? .22 : .12, 0, 0, .025], t) : 0;
       const side = mode === 'side-row' ? -.22 : mode === 'elbow-row' ? -.30 : 0;
-      torso(v(side - .138 * (rotates ? a : 0), presses ? .86 - dip : rotates ? .825 - .115 * Math.abs(a) : .663,
-        presses ? lerp(-.32, .078, a) : rotates ? .19 - .043 * Math.abs(a) : -.17), yaw(rotates ? -.67 * a : mode === 'elbow-row' ? -.22 : 0)
+      torso(v(side + .16 * (rotates ? a : 0), presses ? .86 - dip : rotates ? .825 - .105 * Math.abs(a) : .663,
+        presses ? lerp(-.32, .078, a) : rotates ? .14 - .043 * Math.abs(a) : -.17), yaw(rotates ? .64 * a : mode === 'elbow-row' ? -.22 : 0)
         .multiply(pitch(presses ? .19 + dip : rotates ? .12 + .09 * Math.abs(a) : 1.02)));
       for (const [foot, s] of sides) leg(foot, v(side + s * (presses || rotates ? .275 : .205),
-        .074, presses ? -.075 : rotates ? .12 : -.08), yaw(s * .18 - (rotates ? .27 * a : 0)));
-      const elevation = rotates ? lerp(1.18, .71, Math.abs(a)) : presses ? lerp(.89 - dip, 1.23, a)
+        .074, presses ? -.075 : rotates ? .12 : -.08), yaw(s * .18 + (rotates ? .27 * a : 0)));
+      const elevation = rotates ? lerp(1.10, .71, Math.abs(a)) : presses ? lerp(.89 - dip, 1.23, a)
         : lerp(.260, mode === 'handle-row' ? .45 : .415, a);
-      const azimuth = rotates ? -.23 * a : presses ? (one ? -.12 : 0) : mode === 'elbow-row' ? -.045 : 0;
+      const azimuth = rotates ? .57 * a : presses ? (one ? -.12 : 0) : mode === 'elbow-row' ? -.045 : 0;
       const axis = v(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation),
         (presses || rotates ? -1 : 1) * Math.cos(azimuth) * Math.cos(elevation));
       const center = pivot.clone().addScaledVector(axis, 1.68);
@@ -335,9 +347,9 @@ export function createEntries(asset, helpers) {
         const seat = handle ? center.clone().addScaledVector(across, s * .105)
           : center.clone().addScaledVector(axis, one ? -.046 : s > 0 ? -.017 : -.119);
         const { hand: orientation, offset } = grip(hand, handle ? across.clone().negate() : axis.clone(),
-          presses || rotates ? overhead : hanging);
-        const pole = presses ? v(s, -1, 0) : rotates ? v(s * .45, -.64, -.92) : pull(s);
-        arm(hand, seat.sub(offset), pole, orientation, presses || rotates);
+          rotates ? seat.clone().sub(shoulder) : presses ? overhead : hanging);
+        const pole = presses ? v(s, -1, 0) : rotates ? v(s * .24, -1, .10) : pull(s);
+        arm(hand, seat.sub(offset), pole, orientation, presses);
       }
       return [center, frame];
     }, { equipment: '', animatedFixture: { kind: 'landmine', handle }, fixtures: [{ kind: 'pivot', position: [pivot.x, .03, pivot.z] }],

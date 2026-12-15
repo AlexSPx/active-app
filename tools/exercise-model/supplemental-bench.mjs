@@ -61,7 +61,11 @@ export function createEntries(asset, helpers) {
       }
       for (const [side, s] of sides) {
         if (single && s > 0) {
-          free(side, v(.222, .98, .164), v(.03, -.71, .55));
+          const pad = pitch(.87);
+          const dorsal = v(0, 1, 0).applyQuaternion(pad);
+          const wrist = v(.243, .077, -.153).applyQuaternion(pad).add(v(...fixture.position));
+          arm(side, wrist, v(1, .50, -.25), (forearm) =>
+            openHand(s, forearm.projectOnPlane(dorsal), dorsal));
           continue;
         }
         const wrist = point('Arm' + side).add(upper).addScaledVector(lower, bone('Hand' + side).position.length() - .001);
@@ -109,7 +113,7 @@ export function createEntries(asset, helpers) {
       const a = rep(down, t);
       torso(v(0, lerp(.540, .315, a), -.46), pitch(lerp(1.17, 1.49, a)));
       for (const [side, s] of sides) {
-        leg(side, v(s * .11, .177, -1.102), pitch(1.55), v(s * .10, -.8, .10));
+        leg(side, v(s * .11, .201, -1.21), pitch(1.55), v(s * .10, -.8, .10));
         arm(side, v(s * .057, .239, .113), v(s * .43, -.34, -.92), openHand(s, v(-s * .91, 0, .3), v(0, 1, 0)));
       }
       return [v(0, .112, .125), roll(Math.PI / 2)];
@@ -118,14 +122,14 @@ export function createEntries(asset, helpers) {
   exercise('Hyperextensions_With_No_Hyperextension_Bench', ['Lie face down with your hips at the bench edge', 'Secure the ankles before lowering your torso.'],
     ['Raise your torso into line with your legs', 'Hinge at the hips and keep the neck in line.'], (t) => {
       const a = rep(up, t);
-      torso(v(0, .553, .395), pitch(lerp(2.24, 1.55, a)));
+      torso(v(0, .556 + .007 * a, .395), pitch(lerp(2.24, 1.55, a)));
       for (const [side, s] of sides) {
-        leg(side, v(s * .121, .492, -.377), pitch(1.55), v(s * .13, -.83, -.12));
+        leg(side, v(s * .121, .499, -.425), pitch(2.78), v(s * .13, -.83, -.12));
         free(side, point('Chest').add(v(-s * .093, -.17, .045)), v(-s * .9, .16, .16), out(s));
       }
-    }, { ...bench, framing: 'floor', fingers: '', benchTransform: { position: [0, 0, -.195] },
-      fixtures: [{ kind: 'box', size: [.42, .10, .17], position: [0, .661, -.407] },
-        { kind: 'block', size: [.062, .61, .07], position: [.25, .31, -.407] }] });
+    }, { ...bench, framing: 'floor', fingers: '', benchTransform: { position: [0, 0, -.246] },
+      fixtures: [{ kind: 'box', size: [.42, .10, .17], position: [0, .633, -.435] },
+        { kind: 'block', size: [.062, .61, .07], position: [.25, .31, -.435] }] });
 
   exercise('Natural_Glute_Ham_Raise', ['Kneel on the support and secure your ankles', 'Brace with your hips extended.'],
     ['Lower as a unit from the knees', 'Use the hamstrings to draw yourself back up.'], (t) => {
@@ -146,8 +150,14 @@ export function createEntries(asset, helpers) {
         leg(side, v(s * .101, lerp(.506, 1.047, a), lerp(-.39, -.494, a)),
           pitch(1.12), v(s * .13, -.25, 1));
         const axis = v(s * .61, 0, .792).normalize().multiplyScalar(s);
-        const { hand, offset } = grip(side, axis, v(0, 1, -.3 - .45 * a));
-        arm(side, v(s * .098, 2.171, -.012).sub(offset), v(s * .30, -.90, .25), hand);
+        const center = v(s * .098, 2.171, -.012);
+        const pole = v(s * .30, -.90, .25);
+        let direction = v(0, 1, -.3 - .45 * a);
+        for (let pass = 0; pass < 4; pass++) {
+          const { hand, offset } = grip(side, axis, direction);
+          arm(side, center.clone().sub(offset), pole, hand);
+          direction = point('Hand' + side).sub(point('Forearm' + side));
+        }
       }
     }, { equipment: 'pull-up-bar', fingers: 'LR', fixtures: [{ kind: 'v-handle', position: [0, 2.171, -.012] }] });
 

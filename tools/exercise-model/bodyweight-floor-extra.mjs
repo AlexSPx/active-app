@@ -269,9 +269,9 @@ export function createEntries({ scene, onlyExercises }) {
         const target = ankle(side, .005 + s * .024, -.805, sideAnkle, s === 1 ? .130 : 0);
         limb(legs, side, target, v(.95, .12, 0), v(1, 0, 0), sideAnkle);
       }
-      palm('R', -1, v(.246, palmHeight, .485), v(-.44, lerp(-1.19, -.84, a), -.94), v(1, 0, .17));
-      limb(arms, 'L', point('Pelvis').add(v(.057, .151, .03)), v(-1, .36, -.06), up,
-        openHand(1, v(0, -.10, -.99), up));
+      palm('R', -1, v(.246, palmHeight, .485), v(-.44, lerp(-1.19, -.84, a), -.94), v(1, 0, .49));
+      limb(arms, 'L', point('Pelvis').add(v(.083, .182, .04)), v(.55, -.25, 1), up,
+        openHand(1, v(-.18, -.14, -1), up));
     },
     [[0, 'Set your right forearm and stack your feet', 'Keep your chest facing sideways.'],
       [1.12, 'Lift your hips into line', 'Hold briefly, then lower. Repeat on the left side after your reps.']]);
