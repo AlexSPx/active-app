@@ -140,13 +140,25 @@ test.each(['cancelled', 'stale_profile'])('discards a pending history result whe
 
 test.each([
   ['How many training sessions did I log in the past 30 days?', 'completed_sessions', 1, null],
+  ['How many completed workout sessions in the past 30 days?', 'completed_sessions', 1, null],
+  ['How many total workout sessions in the past 30 days?', 'completed_sessions', 1, null],
+  ['How many logged training sessions in the past 30 days?', 'completed_sessions', 1, null],
+  ['How many gym sessions in the past 30 days?', 'completed_sessions', 1, null],
   ['What is my total lifted weight in the past 30 days?', 'external_load_volume_kg', 160, null],
   ['How many Split Squat sessions have I logged in the past 30 days?', 'completed_sessions', 1, 'Split Squat'],
 ])('retains the history measure, scope, and interval for %s', async (message, kind, value, name) => {
   const readHistory = readRecords(record('r', '2026-11-20T09:00:00Z', [splitSquat]))
-  const result = await run([{ intent: 'coach_qa' }, {}, {}], readHistory, message, {
+  const generate = jest.fn(async () => { throw Error('Unexpected model call') })
+  const result = await runConstrainedCoachTurn({
+    message,
+    readHistory,
+    signal: new AbortController().signal,
+    isCurrentProfile: () => true,
+    maxOutputTokens: 500,
+    session: { appendUserMessage: async () => {}, generate },
     now: () => new Date('2026-11-23T20:00:00Z'),
   })
+  expect(generate).not.toHaveBeenCalled()
   const { interval, exercise } = readHistory.mock.calls[0][0]
   expect(interval).toEqual({ start: '2026-10-24T20:00:00.000Z', end: '2026-11-23T20:00:00.000Z' })
   expect(name ? exercise.match(splitSquat) : exercise).toBe(name ? 'match' : null)

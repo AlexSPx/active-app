@@ -5,20 +5,21 @@ const { exerciseCatalog } = require('../../lib/exercises/catalog')
 
 function harness(mode = 'valid', intent = 'create_workout') {
   const prompts = []
-  let calls = 0
+  const schemas = []
   const session = {
     appendUserMessage: async prompt => prompts.push(prompt),
     generate: async ({ finalResponseSchema: schema }) => {
-      if (calls++ === 0) return { kind: 'final', content: { intent } }
+      schemas.push(schema)
+      if (schema.properties.intent) return { kind: 'final', content: { intent } }
       if (mode === 'timeout') throw new Error('Model timed out')
       const sessions = Object.fromEntries(Object.entries(schema.properties.sessions.properties).map(([day, daySchema]) => {
         const slots = daySchema.properties.selections.properties
-        return [day, { selections: Object.fromEntries(Object.entries(slots).map(([key, slot]) => [key, slot.enum ? slot.enum[0] : slot.const])) }]
+        return [day, { selections: Object.fromEntries(Object.entries(slots).map(([key, slot]) => [key, slot.enum ? slot.enum[mode === 'last' ? slot.enum.length - 1 : 0] : slot.const])) }]
       }))
-      return { kind: 'final', content: { sessions: mode === 'short' ? { day_1: sessions.day_1 } : mode === 'alllegs' ? Object.fromEntries(Object.keys(sessions).map(day => [day, sessions.day_3])) : sessions } }
+      return { kind: 'final', content: { sessions: mode === 'short' ? { day_1: sessions.day_1 } : mode === 'repeat' ? Object.fromEntries(Object.keys(sessions).map(day => [day, sessions.day_1])) : mode === 'alllegs' ? Object.fromEntries(Object.keys(sessions).map(day => [day, sessions.day_3])) : sessions } }
     },
   }
-  return { prompts, run: message => runConstrainedCoachTurn({ message, session, readHistory: async () => { throw Error('Unexpected history read') }, signal: new AbortController().signal, isCurrentProfile: () => true, maxOutputTokens: 1024 }) }
+  return { prompts, schemas, run: message => runConstrainedCoachTurn({ message, session, readHistory: async () => { throw Error('Unexpected history read') }, signal: new AbortController().signal, isCurrentProfile: () => true, maxOutputTokens: 1024 }) }
 }
 
 test.each(['Create a 3 day workout', 'Create a 3-day workout', 'Create a three-day workout', 'I want three days per week', 'Train 3 times/week'])('%s creates three sessions and keeps exercise count separate', async request => {
@@ -33,7 +34,7 @@ test.each(['Create a 3 day workout', 'Create a 3-day workout', 'Create a three-d
     expect(workout.exercises.every(exercise => exercise.sets.length === 2 && exercise.sets.every(set => set.repetitions === 8))).toBe(true)
     expect(workout.exercises.some(exercise => exerciseCatalog.find(entry => entry.id === exercise.catalogId).equipment !== 'BODY_ONLY')).toBe(true)
   }
-  expect(h.prompts[1]).toContain('Plan 3 training session(s)')
+  expect(h.prompts.at(-1)).toContain('Plan 3 training session(s)')
   expect(result.response.assumptions.join(' ')).not.toMatch(/catalog template/i)
   expect(validateWorkoutReview(`${request}, full gym, 4 exercises, 2 sets and 8 reps per session`, result.response)).toEqual([])
 })
@@ -145,30 +146,27 @@ test.each(['valid', 'timeout'])('six exercises per PPL session remain six with %
   expect(validateWorkoutReview(request, response)).toEqual([])
 })
 
-test('the reported PPL request survives malformed intent output and produces a validated routine', async () => {
-  let calls = 0
-  const session = {
-    appendUserMessage: async () => {},
-    generate: async ({ finalResponseSchema: schema }) => {
-      if (calls++ < 2) return { kind: 'invalid_final' }
-      const sessions = Object.fromEntries(Object.entries(schema.properties.sessions.properties).map(([day, daySchema]) => [day, { selections: Object.fromEntries(Object.entries(daySchema.properties.selections.properties).map(([key, slot]) => [key, slot.enum ? slot.enum[0] : slot.const])) }]))
-      return { kind: 'final', content: { sessions } }
-    },
-  }
+test('explicit workout requests skip intent classification and go straight to slot selection', async () => {
+  const h = harness()
   const message = 'Build me a 3 days Push Pull Legs routine for a full gym with like 5-6 exercises each'
-  const result = await runConstrainedCoachTurn({ message, session, readHistory: async () => { throw Error('unexpected read') }, signal: new AbortController().signal, isCurrentProfile: () => true, maxOutputTokens: 1024 })
+  const result = await h.run(message)
   expect(result.response.kind).toBe('routine_draft')
   expect(coachResponseSchema.safeParse(result.response).success).toBe(true)
   expect(result.response.workouts).toHaveLength(3)
   expect(result.response.workouts.every(workout => workout.exercises.length >= 5 && workout.exercises.length <= 6)).toBe(true)
   expect(validateWorkoutReview(message, result.response)).toEqual([])
+  expect(h.schemas).toHaveLength(1)
+  expect(h.schemas[0].properties.intent).toBeUndefined()
+  expect(h.schemas[0].properties.sessions).toBeDefined()
 })
 
-test('the reported simple request asks for equipment after malformed classification', async () => {
-  const session = { appendUserMessage: async () => {}, generate: async () => ({ kind: 'final', content: {} }) }
+test('the reported simple request asks for equipment without calling the model', async () => {
+  const generate = jest.fn()
+  const session = { appendUserMessage: async () => {}, generate }
   const result = await runConstrainedCoachTurn({ message: 'Build me a workout', session, readHistory: async () => {}, signal: new AbortController().signal, isCurrentProfile: () => true, maxOutputTokens: 1024 })
   expect(result.response.kind).toBe('clarification')
   expect(result.response.question).toMatch(/equipment/i)
+  expect(generate).not.toHaveBeenCalled()
 })
 
 test.each(['valid', 'timeout'])('two dumbbells stays dumbbells-only through the %s selection path', async mode => {
@@ -208,12 +206,32 @@ test.each(['valid', 'timeout'])('single push and timed workouts honor the reques
 
 test('requested routine variation survives repeated model picks through the catalog fallback', async () => {
   const request = 'Create a 3-day bodyweight routine with different workouts, 3 exercises per day'
-  const { response } = await harness().run(request)
+  const { response } = await harness('repeat').run(request)
   expect(response.kind).toBe('routine_draft')
   expect(response.assumptions).toContain('Model selection was unavailable; this draft uses validated catalog choices.')
   const signatures = response.workouts.map(workout => workout.exercises.map(item => item.catalogId).sort().join(','))
   expect(new Set(signatures).size).toBe(3)
   expect(validateWorkoutReview(request, response)).toEqual([])
+})
+
+test('varied 3-day beginner dumbbell full-body routine succeeds on first pass without repair', async () => {
+  const request = 'Create a beginner 3-day full-body routine with varied workouts, no jumping, using two dumbbells, 20 minutes'
+  const h = harness('valid')
+  const result = await h.run(request)
+  expect(result.repaired).toBe(false)
+  expect(h.schemas).toHaveLength(1)
+  expect(result.response.kind).toBe('routine_draft')
+  expect(result.response.workouts).toHaveLength(3)
+  expect(result.response.assumptions.join(' ')).not.toMatch(/Model selection was unavailable/i)
+  const signatures = result.response.workouts.map(workout => workout.exercises.map(item => item.catalogId).sort().join(','))
+  expect(new Set(signatures).size).toBe(3)
+  const allFourthSlots = new Set(result.response.workouts.map(workout => workout.exercises[3]?.catalogId))
+  expect(allFourthSlots.size).toBeGreaterThan(1)
+  for (const workout of result.response.workouts) {
+    expect(workout.schedule.estimatedSeconds).toBeLessThanOrEqual(20 * 60)
+    expect(workout.exercises.some(item => exerciseCatalog.find(entry => entry.id === item.catalogId).equipment === 'DUMBBELL')).toBe(true)
+  }
+  expect(validateWorkoutReview(request, result.response)).toEqual([])
 })
 
 test.each([
@@ -244,4 +262,85 @@ test('a bodyweight-only routine request keeps its named weekdays', async () => {
   expect(response.routine.days.map(day => day.kind)).toEqual([
     'workout', 'rest', 'rest', 'workout', 'rest', 'rest', 'rest',
   ])
+})
+
+test('varied 3-day beginner dumbbell full-body routine preserves dumbbell fidelity across all 3 days without bodyweight core fallback', async () => {
+  const request = 'Create a beginner 3-day full-body routine with varied workouts, no jumping, using two dumbbells, 20 minutes'
+  for (const mode of ['valid', 'last']) {
+    const h = harness(mode)
+    const result = await h.run(request)
+    expect(result.repaired).toBe(false)
+    expect(h.schemas).toHaveLength(1)
+    expect(result.response.kind).toBe('routine_draft')
+    expect(result.response.workouts).toHaveLength(3)
+    for (const workout of result.response.workouts) {
+      expect(workout.schedule.estimatedSeconds).toBeLessThanOrEqual(20 * 60)
+      const entries = workout.exercises.map(item => exerciseCatalog.find(entry => entry.id === item.catalogId))
+      expect(entries.every(entry => entry.equipment === 'DUMBBELL')).toBe(true)
+      expect(entries.some(entry => /air bike|heel touch/i.test(entry.name))).toBe(false)
+    }
+    expect(validateWorkoutReview(request, result.response)).toEqual([])
+  }
+})
+
+test('4-day upper/lower dumbbell routine alternates upper and lower sessions on first pass', async () => {
+  const request = 'Create a 4-day upper/lower routine using two dumbbells, 25 minutes'
+  const h = harness('valid')
+  const result = await h.run(request)
+  expect(result.repaired).toBe(false)
+  expect(h.schemas).toHaveLength(1)
+  expect(result.response.kind).toBe('routine_draft')
+  expect(result.response.workouts.map(w => w.title)).toEqual([
+    'Day 1 — Upper body',
+    'Day 2 — Lower body',
+    'Day 3 — Upper body',
+    'Day 4 — Lower body',
+  ])
+  const upperMuscles = ['chest', 'shoulders', 'triceps', 'lats', 'middle back', 'traps', 'biceps', 'forearms']
+  const lowerMuscles = ['quadriceps', 'hamstrings', 'glutes', 'calves']
+  result.response.workouts.forEach((workout, index) => {
+    expect(workout.schedule.estimatedSeconds).toBeLessThanOrEqual(25 * 60)
+    const expectedMuscles = index % 2 === 0 ? upperMuscles : lowerMuscles
+    const entries = workout.exercises.map(item => exerciseCatalog.find(entry => entry.id === item.catalogId))
+    expect(entries.every(entry => entry.primaryMuscles.some(m => expectedMuscles.includes(m.toLowerCase())))).toBe(true)
+  })
+  expect(result.response.assumptions.join(' ')).toMatch(/Upper\/Lower split/i)
+  expect(validateWorkoutReview(request, result.response)).toEqual([])
+})
+
+test('varied 3-day bodyweight routine succeeds on first pass even when picking last enum options', async () => {
+  const request = 'Create a 3-day bodyweight routine with varied workouts at home, 20 minutes'
+  const h = harness('last')
+  const result = await h.run(request)
+  expect(result.repaired).toBe(false)
+  expect(h.schemas).toHaveLength(1)
+  expect(result.response.kind).toBe('routine_draft')
+  expect(result.response.workouts).toHaveLength(3)
+  const signatures = result.response.workouts.map(w => w.exercises.map(e => e.catalogId).sort().join(','))
+  expect(new Set(signatures).size).toBe(3)
+  for (const workout of result.response.workouts) {
+    expect(workout.schedule.estimatedSeconds).toBeLessThanOrEqual(20 * 60)
+    expect(workout.exercises.every(item => (exerciseCatalog.find(entry => entry.id === item.catalogId).equipment ?? 'BODY_ONLY') === 'BODY_ONLY')).toBe(true)
+  }
+  expect(validateWorkoutReview(request, result.response)).toEqual([])
+})
+
+test('3-day PPL routine keeps compact per-slot schema choices and passes on first pass', async () => {
+  const request = 'Create a 3-day push/pull/legs routine with full gym equipment, 30 minutes'
+  const h = harness('valid')
+  const result = await h.run(request)
+  expect(result.repaired).toBe(false)
+  expect(h.schemas).toHaveLength(1)
+  const daySchemas = Object.values(h.schemas[0].properties.sessions.properties)
+  for (const daySchema of daySchemas) {
+    for (const slot of Object.values(daySchema.properties.selections.properties)) {
+      if (slot.enum) expect(slot.enum.length).toBeLessThanOrEqual(3)
+    }
+  }
+  expect(result.response.kind).toBe('routine_draft')
+  expect(result.response.workouts.map(w => w.title)).toEqual(['Day 1 — Push', 'Day 2 — Pull', 'Day 3 — Legs'])
+  for (const workout of result.response.workouts) {
+    expect(workout.schedule.estimatedSeconds).toBeLessThanOrEqual(30 * 60)
+  }
+  expect(validateWorkoutReview(request, result.response)).toEqual([])
 })

@@ -2,6 +2,7 @@ import { exerciseCatalog } from '../../lib/exercises/catalog'
 import type { ApiWorkout } from '../../types/api'
 import type { Routine } from '../../types/routine'
 import type { CoachResponse } from './contracts'
+import { workoutRequestText } from './workoutPlanner'
 import {
   coachLibraryChangeSchema,
   coachLibraryEditSchema,
@@ -61,7 +62,7 @@ const editVerb =
 const editStart = new RegExp('^' + editVerb + '\\b', 'i')
 
 function parseRequest(message: string): Request | undefined {
-  const text = message
+  const text = workoutRequestText(message)
     .trim()
     .replace(/[.!?]+$/, '')
     .replace(/^(?:(?:could|can|would) you\s+|please\s+)+/i, '')
@@ -286,7 +287,7 @@ function kilograms(value: number, unit: string): number {
 }
 
 function seconds(value: number, unit: string): number {
-  return /^m/i.test(unit) ? value * 60 : value
+  return /^m/i.test(unit) ? Math.round(value * 60 * 1000) / 1000 : value
 }
 
 function quantityChange(position: number, value: number, unit: string): CoachLibraryChange {

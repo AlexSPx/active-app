@@ -5,7 +5,7 @@ type WorkoutSchedule =
       sessions: number
       days: { index: number; focus: WorkoutFocus | undefined }[]
     }
-  | { kind: 'weekly'; sessions: number; split: 'shared' | 'ppl' }
+  | { kind: 'weekly'; sessions: number; split: 'shared' | 'ppl' | 'upper_lower' }
   | { kind: 'clarification'; question: string }
 
 const words = [
@@ -76,6 +76,7 @@ function weekdayFocus(label: string): WorkoutFocus | undefined {
 
 export function parseWorkoutSchedule(request: string): WorkoutSchedule {
   const ppl = /\bppl\b|\bpush[\s,/-]+pull[\s,/-]+legs?\b/i.test(request)
+  const upperLower = !ppl && /\bupper[\s,/-]+lower\b|\bupper[- ]body[\s,/-]+lower[- ]body\b/i.test(request)
   const range = new RegExp(
     `\\b${quantity}\\s*(?:-|–|to|or)\\s*${quantity}\\s*(?:training\\s+)?days?\\b`,
     'i'
@@ -168,6 +169,7 @@ export function parseWorkoutSchedule(request: string): WorkoutSchedule {
   }
   if (!counts.length) {
     if (ppl) return { kind: 'weekly', sessions: 3, split: 'ppl' }
+    if (upperLower) return { kind: 'weekly', sessions: 4, split: 'upper_lower' }
     if (/\b(?:multi[- ]day|weekly|week[- ]long|split)\b/i.test(request))
       return { kind: 'clarification', question: 'How many training days per week would you like?' }
     return { kind: 'single' }
@@ -192,25 +194,39 @@ export function parseWorkoutSchedule(request: string): WorkoutSchedule {
       question:
         'Should I plan one Push/Pull/Legs cycle over 3 training days, or two cycles over 6 training days?',
     }
+  if (upperLower && sessions % 2 !== 0)
+    return {
+      kind: 'clarification',
+      question:
+        'Should I plan an even number of training days (2, 4, or 6) for an Upper/Lower split?',
+    }
   return sessions === 1
     ? { kind: 'single' }
-    : { kind: 'weekly', sessions, split: ppl ? 'ppl' : 'shared' }
+    : { kind: 'weekly', sessions, split: ppl ? 'ppl' : upperLower ? 'upper_lower' : 'shared' }
 }
 
 export function workoutSessionFocuses(schedule: WorkoutSchedule): (WorkoutFocus | undefined)[] {
   if (schedule.kind === 'weekdays') return schedule.days.map((day) => day.focus)
   if (schedule.kind !== 'weekly') return [undefined]
-  const cycle: WorkoutFocus[] = ['push', 'pull', 'legs']
-  return Array.from({ length: schedule.sessions }, (_, index) =>
-    schedule.split === 'ppl' ? cycle[index % cycle.length] : undefined
-  )
+  if (schedule.split === 'ppl') {
+    const cycle: WorkoutFocus[] = ['push', 'pull', 'legs']
+    return Array.from({ length: schedule.sessions }, (_, index) => cycle[index % cycle.length])
+  }
+  if (schedule.split === 'upper_lower') {
+    const cycle: WorkoutFocus[] = ['upper', 'legs']
+    return Array.from({ length: schedule.sessions }, (_, index) => cycle[index % cycle.length])
+  }
+  return Array.from({ length: schedule.sessions }, () => undefined)
 }
 
 export function workoutSessionRequests(message: string, schedule: WorkoutSchedule): string[] {
-  if (schedule.kind !== 'weekdays') return workoutSessionFocuses(schedule).map(() => message)
-  // Remove day-specific focus words only. Request-wide duration, equipment and context still apply.
   const contextAt = message.lastIndexOf('\nUser-supplied context: ')
   const request = contextAt < 0 ? message : message.slice(0, contextAt)
+  const withSessionIndex = (text: string, index: number) =>
+    index > 0 && workoutVariation(request) ? `${text}\nCoach-session-index: ${index}` : text
+  if (schedule.kind !== 'weekdays')
+    return workoutSessionFocuses(schedule).map((_, index) => withSessionIndex(message, index))
+  // Remove day-specific focus words only. Request-wide duration, equipment and context still apply.
   const context = contextAt < 0 ? '' : message.slice(contextAt)
   const common =
     request
@@ -218,7 +234,7 @@ export function workoutSessionRequests(message: string, schedule: WorkoutSchedul
       .replace(dayBeforeFocus, '')
       .replace(restBeforeDay, '')
       .replace(restAfterDay, '') + context
-  return schedule.days.map(({ index }) => {
+  return schedule.days.map(({ index }, sessionIndex) => {
     const label = weekdayLabels[index].toLowerCase()
     const explicitlyFullBody =
       [...request.matchAll(focusBeforeDay)].some(
@@ -227,19 +243,19 @@ export function workoutSessionRequests(message: string, schedule: WorkoutSchedul
       [...request.matchAll(dayBeforeFocus)].some(
         ([, day, focus]) => /^(?:full|whole)/i.test(focus) && day.toLowerCase() === label
       )
-    return explicitlyFullBody ? 'Full body. ' + common : common
+    return withSessionIndex(explicitlyFullBody ? 'Full body. ' + common : common, sessionIndex)
   })
 }
 
 export function workoutVariation(request: string): 'distinct' | 'disjoint' | null {
   if (
-    /\b(?:no repeat(?:ed|ing)? exercises?|without repeat(?:ed|ing)? exercises?|different exercises? (?:each|every) day)\b/i.test(
+    /\b(?:(?:no|without|never|don['’]t|do not) repeat(?:ed|ing)? exercises?|different exercises? (?:each|every) day)\b/i.test(
       request
     )
   )
     return 'disjoint'
   if (
-    /\b(?:different|varied|alternating) (?:workouts?|sessions?|templates?)\b|\b(?:vary|alternate) (?:the )?(?:workouts?|sessions?|exercises?)\b/i.test(
+    /\b(?:different|varied|alternating|distinct|unique) (?:workouts?|sessions?|templates?|exercises?)\b|\b(?:vary|alternate) (?:the )?(?:workouts?|sessions?|exercises?)\b/i.test(
       request
     )
   )

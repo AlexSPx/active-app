@@ -75,14 +75,23 @@ function responseText(response: Extract<ConversationItem, { kind: 'response' }>[
   }
 }
 
+function parseJsonSafe(raw: string): unknown {
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
 export class CoachConversationRepository {
   constructor(private readonly db: SQLiteDatabase) {}
   async list(): Promise<ConversationSummary[]> {
     const rows = await this.db.getAllAsync<{ id: string; updated_at: string; items_json: string }>(
       'SELECT id, updated_at, items_json FROM coach_conversations ORDER BY updated_at DESC'
     )
-    return rows.map((row) => {
+    return rows.flatMap((row) => {
       const items = this.parse(row.items_json)
+      if (!items) return []
       const latest = [...items].reverse().find((item) => item.kind === 'response')
       const artifact = [...items]
         .reverse()
@@ -95,24 +104,27 @@ export class CoachConversationRepository {
         )
       const last = items.at(-1)
       const preview = latest ? responseText(latest.response) : last?.kind === 'user' ? last.text : ''
-      return {
-        id: row.id,
-        updated_at: row.updated_at,
-        title: items.find((item) => item.kind === 'user')?.text.slice(0, 80) ?? 'Conversation',
-        preview,
-        searchText: items
-          .map((item) => (item.kind === 'user' ? item.text : responseText(item.response)))
-          .join(' '),
-        artifact:
-          artifact?.kind === 'response'
-            ? artifact.response.kind === 'routine_draft' ||
-              (artifact.response.kind === 'library_edit' && artifact.response.edit.target.kind === 'routine')
-              ? 'plan'
-              : 'workout'
-            : null,
-        isEdit: artifact?.kind === 'response' && artifact.response.kind === 'library_edit',
-        saved: artifact?.kind === 'response' && !!artifact.saved,
-      }
+      return [
+        {
+          id: row.id,
+          updated_at: row.updated_at,
+          title: items.find((item) => item.kind === 'user')?.text.slice(0, 80) ?? 'Conversation',
+          preview,
+          searchText: items
+            .map((item) => (item.kind === 'user' ? item.text : responseText(item.response)))
+            .join(' '),
+          artifact:
+            artifact?.kind === 'response'
+              ? artifact.response.kind === 'routine_draft' ||
+                (artifact.response.kind === 'library_edit' &&
+                  artifact.response.edit.target.kind === 'routine')
+                ? 'plan'
+                : 'workout'
+              : null,
+          isEdit: artifact?.kind === 'response' && artifact.response.kind === 'library_edit',
+          saved: artifact?.kind === 'response' && !!artifact.saved,
+        },
+      ]
     })
   }
   async load(id: string): Promise<ConversationItem[] | null> {
@@ -128,7 +140,7 @@ export class CoachConversationRepository {
       id
     )
     if (!row) return ''
-    const value: unknown = JSON.parse(row.items_json)
+    const value = parseJsonSafe(row.items_json)
     return value && typeof value === 'object' && 'draft' in value && typeof value.draft === 'string'
       ? value.draft
       : ''
@@ -139,7 +151,7 @@ export class CoachConversationRepository {
       id
     )
     if (!row) return 0
-    const value: unknown = JSON.parse(row.items_json)
+    const value = parseJsonSafe(row.items_json)
     return value &&
       typeof value === 'object' &&
       'scrollOffset' in value &&
@@ -150,6 +162,7 @@ export class CoachConversationRepository {
       : 0
   }
   async save(id: string, items: ConversationItem[], draft = '', scrollOffset = 0) {
+    const safeOffset = Number.isFinite(scrollOffset) && scrollOffset >= 0 ? scrollOffset : 0
     const serialized = items.map((item) =>
       item.kind === 'user'
         ? item
@@ -166,7 +179,7 @@ export class CoachConversationRepository {
       'INSERT INTO coach_conversations (id, updated_at, items_json) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at, items_json = excluded.items_json',
       id,
       new Date().toISOString(),
-      JSON.stringify({ items: serialized, draft, scrollOffset })
+      JSON.stringify({ items: serialized, draft, scrollOffset: safeOffset })
     )
   }
   async delete(id: string) {
@@ -200,12 +213,14 @@ export class CoachConversationRepository {
       })
     })
   }
-  private parse(json: string): ConversationItem[] {
-    const value: unknown = JSON.parse(json)
-    const items = z
+  private parse(json: string): ConversationItem[] | null {
+    const value = parseJsonSafe(json)
+    if (value == null) return null
+    const parsed = z
       .array(itemSchema)
-      .parse(value && typeof value === 'object' && 'items' in value ? value.items : value)
-    return items.map((item) =>
+      .safeParse(value && typeof value === 'object' && 'items' in value ? value.items : value)
+    if (!parsed.success) return null
+    return parsed.data.map((item) =>
       item.kind === 'user'
         ? item
         : {

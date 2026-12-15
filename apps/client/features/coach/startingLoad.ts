@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { CoachHistoryRepository } from '../../lib/repositories/CoachHistoryRepository'
 import { exerciseCatalog } from '../../lib/exercises/catalog'
 import type { CoachResponse } from './contracts'
-import { historyExerciseFilter, historyExerciseSuggestions, normalizeHistoryName } from './historyQuery'
+import { historyExerciseFilter, historyExerciseSuggestions, normalizeHistoryName, resolveHistoryExercise } from './historyQuery'
 import { readLoggedProgression } from './progressionReview'
 
 export const startingLoadPrompt = 'Choose a starting weight'
@@ -54,13 +54,14 @@ export async function runStartingLoad({
   const named = /^lift:\s*(.*)$/i.exec(message.trim())
   const name = normalizeHistoryName(named?.[1] ?? message)
   const matches = exerciseCatalog.filter(entry => normalizeHistoryName(entry.name) === name)
-  if (matches.length === 1) {
-    const [exercise] = matches
+  const resolved = matches.length === 0 && name ? resolveHistoryExercise(name) : undefined
+  const exactExercise = matches.length === 1 ? matches[0] : resolved?.kind === 'match' ? resolved.exercise : undefined
+  if (exactExercise) {
     return {
       version: 1,
       kind: 'starting_load',
-      question: `Use ${exercise.name}? Confirm to check your recent log for this exact lift, or type a different catalog name.`,
-      selection: { kind: 'confirm_lift', catalogId: exercise.id },
+      question: `Use ${exactExercise.name}? Confirm to check your recent log for this exact lift, or type a different catalog name.`,
+      selection: { kind: 'confirm_lift', catalogId: exactExercise.id },
     }
   }
   const suggestions = historyExerciseSuggestions(name).slice(0, 4)

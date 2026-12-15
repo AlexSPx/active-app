@@ -29,7 +29,7 @@ jest.mock('../../features/coach/runtime/llamaRuntime', () => ({
         kind: 'ready',
         session: {
           appendSystemMessage: async () => {},
-          appendUserMessage: async () => {},
+          appendUserMessage: async (message) => { mockAppendedMessages?.push(message) },
           generate: async () => {
             mockModelEvents?.push(['generate', purpose])
             return { kind: 'final', content: await mockOutputs.shift() }
@@ -64,7 +64,7 @@ else process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL = priorAdapterUrl
 AppState.addEventListener.mockImplementation((event, listener) =>
   DeviceEventEmitter.addListener(event, listener)
 )
-let mockDb, mockOutputs, mockModelEvents
+let mockDb, mockOutputs, mockModelEvents, mockAppendedMessages
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)) }
 
 async function sendMessage(tree, message) {
@@ -332,6 +332,92 @@ test('Coach updates a saved workout only after confirmation', async () => {
     expect(readWorkouts.all()).toEqual([{ id: 'w', title: 'Core Focus' }])
   } finally {
     if (tree) await act(async () => tree.unmount())
+    sql.close()
+  }
+})
+
+test('Coach does not duplicate prior conversation context across turns and hydrates reopened conversations once', async () => {
+  const sql = new DatabaseSync(':memory:')
+  sql.exec('CREATE TABLE coach_conversations(id TEXT PRIMARY KEY, updated_at TEXT, items_json TEXT)')
+  mockDb = {
+    getFirstAsync: async (query, ...params) => sql.prepare(query).get(...params) ?? null,
+    getAllAsync: async (query, ...params) => sql.prepare(query).all(...params),
+    runAsync: async (query, ...params) => sql.prepare(query).run(...params),
+  }
+  mockAppendedMessages = []
+  mockOutputs = [
+    { intent: 'coach_qa' }, { text: 'Rest 2 to 3 minutes for heavy squats.' },
+    { intent: 'coach_qa' }, { text: 'Use 1 to 2 minutes for lighter accessory sets.' },
+    { intent: 'coach_qa' }, { text: 'Add reps before increasing load.' },
+  ]
+  let tree
+  try {
+    await act(async () => { tree = create(React.createElement(CoachScreen)); await flush() })
+    await sendMessage(tree, 'How long should I rest between heavy squat sets?')
+    await sendMessage(tree, 'What about lighter accessory sets?')
+    await sendMessage(tree, 'How should I progress my reps?')
+    const contextMessages = mockAppendedMessages.filter((msg) =>
+      msg.startsWith('Previous conversation for context')
+    )
+    expect(contextMessages).toHaveLength(0)
+
+    // Reopen the persisted conversation in a fresh CoachScreen session: prior context is hydrated once.
+    const { id } = sql.prepare('SELECT id FROM coach_conversations').get()
+    await act(async () => tree.unmount())
+    tree = undefined
+    mockAppendedMessages = []
+    mockOutputs = [
+      { intent: 'coach_qa' }, { text: 'Yes, keep 1 to 2 reps in reserve.' },
+      { intent: 'coach_qa' }, { text: 'Start with a couple of lighter warm-up sets.' },
+    ]
+    await act(async () => { tree = create(React.createElement(CoachScreen)); await flush() })
+    await act(async () => {
+      tree.root.findByProps({ accessibilityLabel: 'Open chat history' }).props.onPress()
+      await flush()
+    })
+    const openBtn = tree.root.findAllByProps({ accessibilityRole: 'button' }).find((node) =>
+      typeof node.props.accessibilityLabel === 'string' &&
+      node.props.accessibilityLabel.startsWith('Open conversation:')
+    )
+    expect(openBtn).toBeDefined()
+    expect(id).toBeTruthy()
+    await act(async () => {
+      openBtn.props.onPress()
+      await flush()
+    })
+    await sendMessage(tree, 'Should I leave reps in reserve?')
+    await sendMessage(tree, 'How should I warm up?')
+    const reopenedContextMessages = mockAppendedMessages.filter((msg) =>
+      msg.startsWith('Previous conversation for context')
+    )
+    expect(reopenedContextMessages).toHaveLength(1)
+    expect(reopenedContextMessages[0]).toContain('How long should I rest between heavy squat sets?')
+  } finally {
+    if (tree) await act(async () => tree.unmount())
+    mockAppendedMessages = undefined
+    sql.close()
+  }
+})
+
+test('Coach answers catalog technique questions directly without calling the model', async () => {
+  const sql = new DatabaseSync(':memory:')
+  sql.exec('CREATE TABLE coach_conversations(id TEXT PRIMARY KEY, updated_at TEXT, items_json TEXT)')
+  mockDb = {
+    getFirstAsync: async (query, ...params) => sql.prepare(query).get(...params) ?? null,
+    getAllAsync: async (query, ...params) => sql.prepare(query).all(...params),
+    runAsync: async (query, ...params) => sql.prepare(query).run(...params),
+  }
+  mockModelEvents = []
+  mockOutputs = []
+  let tree
+  try {
+    await act(async () => { tree = create(React.createElement(CoachScreen)); await flush() })
+    await sendMessage(tree, 'When lowering on an RDL, where should my hips go?')
+    expect(JSON.stringify(tree.toJSON())).toContain('push your hips back as you lower')
+    expect(mockModelEvents.filter(([event]) => event === 'generate')).toHaveLength(0)
+  } finally {
+    if (tree) await act(async () => tree.unmount())
+    mockModelEvents = undefined
     sql.close()
   }
 })

@@ -21,12 +21,17 @@ export function adaptCoachDraft(input: unknown, mode: 'device' | 'remote'): Adap
   const workouts = parsed.kind === 'workout_draft' ? [parsed.workout] : parsed.workouts
   return {
     draft: parsed,
-    workouts: workouts.map((workout) => ({
+    workouts: workouts.map((workout) => {
+      const seen = new Set<string>()
+      return {
       ref: workout.ref,
       title: workout.title,
       exercises: workout.exercises.map((selection) => {
+        if (seen.has(selection.catalogId))
+          throw new Error(`Duplicate exercise in workout "${workout.title}": ${selection.catalogId}`)
+        seen.add(selection.catalogId)
         const exercise = catalog.get(selection.catalogId)
-        if (!exercise) throw new Error(`Unknown catalog exercise: ${selection.catalogId}`)
+        if (!exercise || exercise.retired) throw new Error(`Unknown catalog exercise: ${selection.catalogId}`)
         const timed = selection.sets[0].kind === 'timed'
         if (exercise.category === 'CARDIO' && !timed)
           throw new Error(`${exercise.name}: choose a timed prescription for this cardio exercise.`)
@@ -66,7 +71,7 @@ export function adaptCoachDraft(input: unknown, mode: 'device' | 'remote'): Adap
           },
         }
       }),
-      ...(workout.schedule ? { coachSchedule: { preparation: workout.preparation ?? [], estimatedSeconds: estimateWorkoutSeconds(workout), transitionSeconds: Math.max(0, workout.exercises.length - 1) * 30 } } : {}),
-    })),
+      ...(workout.schedule || workout.preparation?.length ? { coachSchedule: { preparation: workout.preparation ?? [], estimatedSeconds: estimateWorkoutSeconds(workout), transitionSeconds: Math.max(0, workout.exercises.length - 1) * 30 } } : {}),
+    }}),
   }
 }

@@ -55,12 +55,19 @@ export function createReviewSaver(db: SQLiteDatabase, scope: ProfileScope, curre
     }
     try {
       assertOwner()
-      if (!coachResponseSchema.safeParse(review).success)
+      if (!reviewId?.trim()) throw new Error('A review ID is required to save this review.')
+      const checked = coachResponseSchema.safeParse(review)
+      if (
+        !checked.success ||
+        (checked.data.kind !== 'library_edit' &&
+          checked.data.kind !== 'workout_draft' &&
+          checked.data.kind !== 'routine_draft')
+      )
         throw new Error('Check that titles and set values are valid and greater than zero.')
       if (!request?.trim()) throw new Error('The original request is required to save this review.')
-      if (review.kind === 'library_edit') {
+      if (checked.data.kind === 'library_edit') {
         await new CoachLibraryRepository(db).save({
-          edit: review.edit,
+          edit: checked.data.edit,
           revision: reviewId,
           scope,
           isAllowed: current,
@@ -68,7 +75,7 @@ export function createReviewSaver(db: SQLiteDatabase, scope: ProfileScope, curre
         assertOwner()
         return
       }
-      const draft = review
+      const draft = checked.data
       const errors = validateWorkoutReview(request, draft)
       if (errors.length) throw new Error(errors.join(' '))
       const parsed = adaptCoachDraft(draft, launchFacade.api.backendMode()).draft

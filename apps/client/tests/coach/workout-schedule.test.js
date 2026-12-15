@@ -1,4 +1,4 @@
-const { parseWorkoutSchedule } = require('../../features/coach/workoutSchedule')
+const { parseWorkoutSchedule, workoutSessionFocuses } = require('../../features/coach/workoutSchedule')
 
 test.each(['3-day workout', 'three day workout', '3 days/week', '3 training days per week', '3 workouts a week', 'three sessions weekly', 'train three times per week'])('recognizes training frequency: %s', request => {
   expect(parseWorkoutSchedule(request)).toEqual({ kind: 'weekly', sessions: 3, split: 'shared' })
@@ -40,4 +40,16 @@ test('keeps named training focus and ignores explicit rest weekdays', () => {
 test('hyphenated weekly session counts still conflict with too few named training days', () => {
   const result = parseWorkoutSchedule('Draft a 4-session weekly routine for Monday, Wednesday and Friday.')
   expect(result.kind).toBe('clarification')
+})
+
+test.each(['upper/lower split', '4-day upper/lower routine', 'four day upper-lower workout', '4-day upper body/lower body routine'])('recognizes 4-day upper/lower split: %s', request => {
+  const schedule = parseWorkoutSchedule(request)
+  expect(schedule).toEqual({ kind: 'weekly', sessions: 4, split: 'upper_lower' })
+  expect(workoutSessionFocuses(schedule)).toEqual(['upper', 'legs', 'upper', 'legs'])
+})
+
+test('recognizes 2-day upper/lower and clarifies odd day counts', () => {
+  expect(parseWorkoutSchedule('2-day upper/lower routine')).toEqual({ kind: 'weekly', sessions: 2, split: 'upper_lower' })
+  expect(parseWorkoutSchedule('3-day upper/lower routine').kind).toBe('clarification')
+  expect(parseWorkoutSchedule('5-day upper/lower routine').kind).toBe('clarification')
 })

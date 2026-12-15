@@ -288,3 +288,20 @@ test('preserves the workout creation, advice, and personal history routes', asyn
   expect((await history.result).response.blocks[0].text).toBe('I found no matching recorded data in the reviewed period.')
   expect(history.readLibrary).not.toHaveBeenCalled()
 })
+
+test('handles fractional minute durations and appended user-supplied context directly in runLibraryTurn', async () => {
+  const { runLibraryTurn } = require('../../features/coach/libraryTurn')
+  const fractional = await runLibraryTurn({
+    message: 'Set Bike to 1.15 minutes in workout Upper Day\nUser-supplied context: {"equipment":["full gym"]}',
+    readLibrary: async () => library,
+    previewLibraryEdit: previewCoachLibraryEdit,
+    alive: () => true,
+  })
+  expect(fractional).toMatchObject({
+    kind: 'library_edit',
+    edit: {
+      target: { kind: 'workout', id: 'upper-id' },
+      change: { kind: 'set_duration', position: 3, seconds: 69 },
+    },
+  })
+})
