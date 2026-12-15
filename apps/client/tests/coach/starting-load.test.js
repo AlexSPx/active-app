@@ -129,3 +129,15 @@ test('an exact catalog name still works when it is also an alias for a different
     evidence: [{ kind: 'record', id: 'session-a' }],
   })
 })
+
+test('resolves an unambiguous alias to the confirmation step without skipping confirmation', async () => {
+  const chat = conversation()
+  const start = await chat.turn(startingLoadPrompt)
+  const selection = await chat.turn('barbell row', start)
+  expect(selection).toMatchObject({
+    kind: 'starting_load',
+    question: expect.stringContaining('Bent Over Barbell Row'),
+    selection: { kind: 'confirm_lift', catalogId: 'local:exercise:Bent_Over_Barbell_Row' },
+  })
+  expect(chat.readHistory).not.toHaveBeenCalled()
+})

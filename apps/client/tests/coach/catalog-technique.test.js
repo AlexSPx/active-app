@@ -185,3 +185,60 @@ test('progression review takes precedence with an exercise selected', async () =
   expect(response).toMatchObject({ kind: 'clarification', question: expect.stringContaining('Name the exercise to review') })
   expect(session).not.toHaveBeenCalled()
 })
+
+test('normalizes barbell/kettlebell abbreviations and declines pain/injury technique prompts', async () => {
+  const { techniqueAdvice } = require('../../features/coach/techniqueAdvice')
+  expect(techniqueAdvice('Any form cues for pull-ups?')).toMatchObject({
+    kind: 'answer',
+    text: expect.stringContaining('For Pullups,'),
+  })
+  expect(techniqueAdvice('Any form cues for BB squat?')).toMatchObject({
+    kind: 'answer',
+    text: expect.stringContaining('For Barbell Squat,'),
+  })
+  expect(techniqueAdvice('My shoulder hurts during pull-ups. Any form cues?')).toBeUndefined()
+  expect(techniqueAdvice('I have knee pain on Barbell Squat. Any technique cues?')).toBeUndefined()
+})
+
+test('returns coherent, clean setup and execution cues for Bodyweight Squat', async () => {
+  const { response, session, readHistory } = await run('How do I do a bodyweight squat?')
+  expect(response.kind).toBe('answer')
+  const text = response.blocks[0].text
+  expect(text).toMatch(/^For Bodyweight Squat: Stand with your feet shoulder width apart\./)
+  expect(text).toContain('flexing your knees and hips')
+  expect(text).toContain('able, and quickly reverse')
+  expect(text).not.toMatch(/,[A-Za-z]/)
+  expect(text).toContain('keep your head and chest up and push your knees out.')
+  expect(session).not.toHaveBeenCalled()
+  expect(readHistory).not.toHaveBeenCalled()
+})
+
+test('returns structured setup, execution, and control cues for db bench press', async () => {
+  const { response, session, readHistory } = await run('Give me form tips for db bench press')
+  expect(response.kind).toBe('answer')
+  const text = response.blocks[0].text
+  expect(text).toMatch(/^For Dumbbell Bench Press, lie on a flat bench/)
+  expect(text).toContain('palms facing away from you.')
+  expect(text).toContain('Breathe out as you press the dumbbells up.')
+  expect(text).toContain('Lower the dumbbells slowly and keep them under control.')
+  expect(session).not.toHaveBeenCalled()
+  expect(readHistory).not.toHaveBeenCalled()
+})
+
+test('names matching catalog variations when clarifying kettlebell swing and bench press', async () => {
+  const kb = await run('How do I do a kettlebell swing?')
+  expect(kb.response).toMatchObject({
+    kind: 'clarification',
+    question: expect.stringContaining('One-Arm Kettlebell Swings'),
+  })
+  expect(kb.response.question).toMatch(/does not include step-by-step instructions/i)
+  expect(kb.session).not.toHaveBeenCalled()
+  expect(kb.readHistory).not.toHaveBeenCalled()
+
+  const bench = await run('Any technique cues for bench press?')
+  expect(bench.response).toMatchObject({
+    kind: 'clarification',
+    question: expect.stringMatching(/Which exact exercise.*Dumbbell Bench Press/),
+  })
+  expect(bench.response.question).toContain('Barbell Bench Press - Medium Grip')
+})

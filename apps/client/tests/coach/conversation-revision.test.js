@@ -1,10 +1,10 @@
 const { runConstrainedCoachTurn, applyWorkoutFollowUp } = require('../../features/coach/constrainedTurn')
-const { validateWorkoutReview } = require('../../features/coach/workoutPlanner')
+const { estimateWorkoutSeconds, validateWorkoutReview } = require('../../features/coach/workoutPlanner')
+const { exerciseCatalog } = require('../../lib/exercises/catalog')
 
 async function run(message) {
-  let calls = 0
-  return runConstrainedCoachTurn({ message, session: { appendUserMessage: async () => {}, generate: async () => {
-    if (calls++ === 0) return { kind: 'final', content: { intent: 'create_workout' } }
+  return runConstrainedCoachTurn({ message, session: { appendUserMessage: async () => {}, generate: async ({ finalResponseSchema: schema }) => {
+    if (schema.properties.intent) return { kind: 'final', content: { intent: 'create_workout' } }
     throw Error('Use validated template')
   } }, readHistory: async () => { throw Error('Unexpected history read') }, signal: new AbortController().signal, isCurrentProfile: () => true, maxOutputTokens: 500 })
 }
@@ -86,6 +86,42 @@ test('exercise count and uncomplicated duration revisions retain the other presc
   expect(validateWorkoutReview(time.request, time.response)).toEqual([])
 })
 
+test.each([
+  ['20 minute', 'Make it 10 minutes and no jumping', '10 minute'],
+  ['20-minute', 'Make it 10 minutes, no jumping', '10-minute'],
+])('revises a %s home workout to ten minutes without jumping', async (originalDuration, followUp, revisedDuration) => {
+  const prior = []
+  const original = `Build me a ${originalDuration} beginner workout at home with no equipment`
+  const first = await next(prior, original)
+  expect(first.response.kind).toBe('workout_draft')
+
+  const revised = await next(prior, followUp)
+  expect(revised.request).toBe(`${original.replace(originalDuration, revisedDuration)}. No jumping.`)
+  expect(revised.response.kind).toBe('workout_draft')
+  expect(estimateWorkoutSeconds(revised.response.workout)).toBeLessThan(estimateWorkoutSeconds(first.response.workout))
+  expect(estimateWorkoutSeconds(revised.response.workout)).toBeGreaterThanOrEqual(8 * 60)
+  expect(estimateWorkoutSeconds(revised.response.workout)).toBeLessThanOrEqual(10 * 60)
+  for (const { catalogId } of revised.response.workout.exercises) {
+    const exercise = exerciseCatalog.find(entry => entry.id === catalogId)
+    expect(exercise.equipment ?? 'BODY_ONLY').toBe('BODY_ONLY')
+    expect(exercise.level).toBe('BEGINNER')
+    expect([exercise.name, ...exercise.instructions].join(' ')).not.toMatch(/jump|plyo/i)
+  }
+  expect(validateWorkoutReview(revised.request, revised.response)).toEqual([])
+
+  const later = await next(prior, 'Make it 12 minutes instead')
+  expect(later.request).toBe(revised.request.replace(/10(?=[ -]minute)/, '12'))
+  expect(later.response.kind).toBe('workout_draft')
+  expect(estimateWorkoutSeconds(later.response.workout)).toBeLessThanOrEqual(12 * 60)
+  expect(validateWorkoutReview(later.request, later.response)).toEqual([])
+
+  const short = await next(prior, 'Make it 8 minutes')
+  expect(short.request).toContain('No jumping.')
+  expect(short.response.kind).toBe('workout_draft')
+  expect(estimateWorkoutSeconds(short.response.workout)).toBeLessThanOrEqual(8 * 60)
+  expect(validateWorkoutReview(short.request, short.response)).toEqual([])
+})
+
 test('a quoted unknown exercise clarification resolves to a reviewed catalog identity', async () => {
   const prior = []
   const first = await next(prior, 'Create a workout with imaginary exercise, full gym, 2 sets of 8.')
@@ -149,4 +185,55 @@ test('repeated ambiguous correction does not substitute either unknown exercise'
   const star = await next(prior, 'Swap imaginary star hopper for Bodyweight Squat')
   expect(star.response.kind).toBe('workout_draft')
   expect(validateWorkoutReview(star.request, star.response)).toEqual([])
+})
+
+test('direct exercise swap on a workout draft updates catalogId and load kind without an LLM call', async () => {
+  const { exerciseCatalog } = require('../../lib/exercises/catalog')
+  const prior = []
+  const first = await next(prior, 'Create a full gym workout with 2 exercises, 3 sets of 8, 90 seconds rest, including Dumbbell Bench Press and Bodyweight Squat.')
+  expect(first.response.kind).toBe('workout_draft')
+  const benchId = exerciseCatalog.find(e => e.name === 'Dumbbell Bench Press').id
+  const pushupsId = exerciseCatalog.find(e => e.name === 'Pushups').id
+  const squatId = exerciseCatalog.find(e => e.name === 'Bodyweight Squat').id
+  const gobletId = exerciseCatalog.find(e => e.name === 'Goblet Squat').id
+  expect(first.response.workout.exercises.map(e => e.catalogId)).toEqual([benchId, squatId])
+
+  const generate = jest.fn(async () => { throw Error('Unexpected model call on direct swap') })
+  const swap1Request = applyWorkoutFollowUp('Swap Dumbbell Bench Press for Pushups', JSON.parse(JSON.stringify(prior)))
+  const swap1 = await runConstrainedCoachTurn({
+    message: swap1Request,
+    session: { appendUserMessage: async () => {}, generate },
+    readHistory: async () => { throw Error('Unexpected history read') },
+    signal: new AbortController().signal,
+    isCurrentProfile: () => true,
+    maxOutputTokens: 500,
+  })
+  expect(generate).not.toHaveBeenCalled()
+  expect(swap1.response.kind).toBe('workout_draft')
+  expect(swap1.response.workout.exercises.map(e => e.catalogId)).toEqual([pushupsId, squatId])
+  expect(swap1.response.workout.exercises[0].sets).toHaveLength(3)
+  expect(swap1.response.workout.exercises[0].sets.every(s => s.repetitions === 8 && s.load.kind === 'bodyweight')).toBe(true)
+  expect(swap1.response.workout.exercises[0].guidance.restSeconds).toBe(90)
+  prior.push({ kind: 'user', text: 'Swap Dumbbell Bench Press for Pushups' }, { kind: 'response', response: swap1.response, request: swap1Request })
+
+  const swap2Request = applyWorkoutFollowUp('Replace Pushups with Goblet Squat', JSON.parse(JSON.stringify(prior)))
+  const swap2 = await runConstrainedCoachTurn({
+    message: swap2Request,
+    session: { appendUserMessage: async () => {}, generate },
+    readHistory: async () => { throw Error('Unexpected history read') },
+    signal: new AbortController().signal,
+    isCurrentProfile: () => true,
+    maxOutputTokens: 500,
+  })
+  expect(generate).not.toHaveBeenCalled()
+  expect(swap2.response.kind).toBe('workout_draft')
+  expect(swap2.response.workout.exercises.map(e => e.catalogId)).toEqual([gobletId, squatId])
+  expect(swap2.response.workout.exercises[0].sets.every(s => s.repetitions === 8 && s.load.kind === 'user_selected')).toBe(true)
+  prior.push({ kind: 'user', text: 'Replace Pushups with Goblet Squat' }, { kind: 'response', response: swap2.response, request: swap2Request })
+
+  const missingSource = await next(prior, 'Swap Dead Bug for Pushups')
+  expect(missingSource.response).toMatchObject({
+    kind: 'clarification',
+    question: expect.stringMatching(/couldn’t find “Dead Bug”/i),
+  })
 })

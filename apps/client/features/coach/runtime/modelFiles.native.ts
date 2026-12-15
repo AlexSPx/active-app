@@ -9,13 +9,17 @@ const directory = new Directory(Paths.document, 'coach-models')
 const active = new Set<string>()
 
 function verificationProof(file: File, model: CoachArtifactManifest): string | null {
-  if (!file.exists) return null
-  const size = file.size
-  const modified = file.modificationTime
-  const created = file.creationTime
-  return file.exists && size === model.byteSize && modified != null && created != null
-    ? JSON.stringify({ size, modified, created, sha256: model.sha256 })
-    : null
+  try {
+    if (!file.exists) return null
+    const size = file.size
+    const modified = file.modificationTime
+    const created = file.creationTime
+    return file.exists && size === model.byteSize && modified != null && created != null
+      ? JSON.stringify({ size, modified, created, sha256: model.sha256 })
+      : null
+  } catch {
+    return null
+  }
 }
 
 function verificationReceipt(model: CoachArtifactManifest): File {
@@ -83,7 +87,7 @@ async function verify(
   onProgress?.(0, model.byteSize)
   let digest: string
   if (typeof file.digest === 'function') {
-    digest = await file.digest('SHA-256')
+    digest = (await file.digest('SHA-256')).toLowerCase()
   } else {
     // Older development builds may not yet contain the native digest API.
     const hash = sha256.create()
@@ -157,7 +161,9 @@ export async function getVerifiedModel(
       return {
         kind: 'failure',
         code: 'invalid_artifact',
-        message: 'Model is missing or failed verification.',
+        message: file.exists
+          ? 'The saved model failed verification. Download it again to use Coach.'
+          : 'Download the model to use Coach on this device.',
       }
     }
     if (signal?.aborted)
@@ -236,7 +242,11 @@ export async function downloadCoachModel(
     await File.downloadFileAsync(model.url, partial, {
       signal: options.signal,
       onProgress: ({ bytesWritten, totalBytes }) =>
-        options.onProgress?.('download', bytesWritten, totalBytes),
+        options.onProgress?.(
+          'download',
+          Math.max(0, bytesWritten),
+          totalBytes > 0 ? totalBytes : model.byteSize
+        ),
     })
     step = 'verify the downloaded model'
     preservePartial = true
@@ -265,6 +275,8 @@ export async function downloadCoachModel(
   } finally {
     try {
       if (!preservePartial && partial.exists) partial.delete()
+    } catch {
+      // Best-effort cleanup of incomplete partial; never mask the download result.
     } finally {
       active.delete(model.sha256)
     }
@@ -280,4 +292,33 @@ export function deleteCoachModel(model: CoachArtifactManifest): void {
   if (file.exists) file.delete()
   const partial = new File(directory, `${model.sha256}.partial`)
   if (partial.exists) partial.delete()
+}
+
+const COACH_MODEL_FILE = /^([a-f0-9]{64})\.(gguf|verified|partial)$/
+
+export function pruneUnusedCoachModels(keep: readonly CoachArtifactManifest[]): number {
+  if (!keep.length || !directory.exists || typeof directory.list !== 'function') return 0
+  const retained = new Set(keep.map((model) => model.sha256))
+  let entries: (Directory | File)[]
+  try {
+    entries = directory.list()
+  } catch {
+    return 0
+  }
+  let removed = 0
+  for (const entry of entries) {
+    if (!(entry instanceof File)) continue
+    const name = entry.name ?? entry.uri.slice(entry.uri.lastIndexOf('/') + 1)
+    const match = COACH_MODEL_FILE.exec(name)
+    if (!match) continue
+    const sha = match[1]
+    if (retained.has(sha) || active.has(sha)) continue
+    try {
+      entry.delete()
+      removed++
+    } catch {
+      // Best-effort cleanup of stale artifacts; never block active model use.
+    }
+  }
+  return removed
 }

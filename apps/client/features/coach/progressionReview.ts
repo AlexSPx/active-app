@@ -3,15 +3,15 @@ import { historyExerciseFilter, resolveHistoryExercise } from './historyQuery'
 import type { CoachHistoryRepository } from '../../lib/repositories/CoachHistoryRepository'
 import type { CoachProgressionExtractor } from './runtime/types'
 
-const weight = z.number().positive().nullable()
-const reps = z.number().int().positive().nullable()
+const weight = z.number().positive().max(600).nullable()
+const reps = z.number().int().positive().max(100).nullable()
 export const progressionFactsSchema = z.strictObject({
   current_kg: weight,
   next_kg: weight,
   min_reps: reps,
   max_reps: reps,
-  completed_reps: z.array(z.number().int().nonnegative()).min(1).max(30).nullable(),
-  reps_in_reserve: z.number().int().nonnegative().nullable(),
+  completed_reps: z.array(z.number().int().nonnegative().max(100)).min(1).max(30).nullable(),
+  reps_in_reserve: z.number().int().nonnegative().max(20).nullable(),
 })
 type Facts = z.infer<typeof progressionFactsSchema>
 const progressionFieldSchema = progressionFactsSchema.keyof()
@@ -92,7 +92,7 @@ const weightNumber = String.raw`\d+(?:\.\d+)?`
 const kgUnit = String.raw`\s*(?:kg|kilos?|kilograms?)\b`
 const kgAmount = String.raw`(?<![\d.,+−-])(${weightNumber})${kgUnit}`
 const nextWeightPatterns = [
-  new RegExp(String.raw`\b${nextWeightName} (?:is (?:actually )?|was |would be )${kgAmount}`, 'g'),
+  new RegExp(String.raw`\b${nextWeightName}(?:\s+(?:is (?:actually )?|was |would be )|:\s*)${kgAmount}`, 'g'),
   new RegExp(String.raw`\bmaking the ${nextWeightName} ${kgAmount}`, 'g'),
   new RegExp(
     String.raw`\b(?:lightest increase|first available step up) would take me to ${kgAmount}`,
@@ -110,7 +110,7 @@ const usedWeight = String.raw`${firstPerson}(?:used|lifted|did|pushed|pulled|squ
 const workingWeightSubject = new RegExp(
   String.raw`\b${workingWeightName}\b|\bwhat (?:weight|load) i (?:used|lifted)\b|${usedWeight}[+-]?\d+(?:[.,]\d+)?\s*(?:kg|kilos?|kilograms?|lbs?|pounds?)\b`
 )
-const weightBeforeReps = String.raw`(?:\b${workingWeightName}(?:\s+(?:is|was))?\s+|${usedWeight})`
+const weightBeforeReps = String.raw`(?:\b${workingWeightName}(?:\s+(?:is|was)|:)?\s+|${usedWeight})`
 const workingWeightPatterns = [
   new RegExp(String.raw`${weightBeforeReps}${kgAmount}`, 'g'),
   new RegExp(
@@ -144,7 +144,7 @@ const weightInterval =
   /\b(?:kg|kilos?|kilograms?)(?:\s+(?:per (?:hand|side)|each|total))?\s+to\s+\d/
 const reserveInterval = /\brir(?: was| is)?\s+\d+\s*(?:to|[-–])\s*\d/
 const rangePattern =
-  /\b(?:target(?: range)? (?:is|was)|aiming for|rep range (?:is|was))\s+(\d+)\s*(?:to|[-–])\s*(\d+)(?!\d|[.,]\d)/g
+  /\b(?:(?:rep )?target(?: range| reps?)?(?:\s+(?:is|was|are)|:)|aiming for|rep range(?:\s+(?:is|was)|:))\s+(\d+)\s*(?:to|[-–])\s*(\d+)(?!\d|[.,]\d)/g
 const reserveNumber = String.raw`(?<![\d.,+−-])(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|no)`
 const reservePatterns = [
   new RegExp(
@@ -152,7 +152,7 @@ const reservePatterns = [
     'g'
   ),
   new RegExp(
-    String.raw`\b(?:could have done another|could have squeezed out|rir(?: was| is)?)\s+${reserveNumber}\b(?![.,]\d)`,
+    String.raw`\b(?:could have done another|could have squeezed out|(?:rir|reps? in reserve)(?:\s+(?:was|is)|:)?)\s+${reserveNumber}\b(?![.,]\d)`,
     'g'
   ),
 ]
@@ -374,7 +374,7 @@ export async function runProgressionReview(input: {
     message.trim()
   )
   if (!start && !previous) return
-  const exercise = start?.[1].trim() ?? previous?.exercise
+  const exercise = start?.[1].trim().replace(/[.!?]+$/, '').trim() ?? previous?.exercise
   if (!exercise) return
   let facts = start ? emptyFacts : (previous?.facts ?? emptyFacts)
   let loggedSets = start ? undefined : previous?.loggedSets
@@ -419,7 +419,7 @@ export async function runProgressionReview(input: {
         ? `Hold at ${current} kg and repeat the current rep range.`
         : lowest < high
           ? `Keep ${current} kg and aim to add one rep to a set below ${high}.`
-          : next / current <= 1.15 + Number.EPSILON
+          : next / current <= 1.15 + 1e-9
             ? `Try ${next} kg at the low end of your ${low}–${high} rep range.`
             : `Hold at ${current} kg. The next available load is more than 15% higher.`
     return {

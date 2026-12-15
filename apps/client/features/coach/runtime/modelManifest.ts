@@ -40,9 +40,21 @@ export const coachModels: readonly CoachModelManifest[] = [
     license: 'Apache-2.0: https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE',
     settings: { contextTokens: 4096, temperature: 0.2 },
   },
+  {
+    id: 'qwen3-5-2b-workouts-q4-k-m',
+    revision: 'full-20261105T212035Z',
+    url: 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBqoaoB81EBUmdN8ix7cZCutpDLTHbrVjY2wAXk',
+    byteSize: 1312164640,
+    sha256: '318236cfed89c728a456901350b161a91e92261988bbb2ba31e82f3b7a8b38d1',
+    quantization: 'Q4_K_M',
+    runtime: 'llama.rn 0.13.0-rc.9; device compatibility unverified',
+    tokenizerAndChatTemplate: 'GGUF embedded Qwen3.5 tokenizer and chat template',
+    license: 'Apache-2.0: https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE',
+    settings: { contextTokens: 4096, temperature: 0.2 },
+  },
 ]
 
-export const activeCoachModel = coachModels[1]
+export const activeCoachModel = coachModels[2]
 
 export const progressionExtractionModel = {
   id: 'qwen2-5-0-5b-progression-extraction',

@@ -259,3 +259,51 @@ test('saves timed prescriptions and the Monday/Thursday schedule to the existing
     db.sql.close()
   }
 })
+
+test('draftAdapter persists preparation without schedule and rejects duplicate exercises', () => {
+  const { adaptCoachDraft } = require('../../features/coach/draftAdapter')
+  const withPrepOnly = {
+    version: 1,
+    kind: 'workout_draft',
+    assumptions: [],
+    workout: {
+      ref: 'w1',
+      title: 'Prep Workout',
+      preparation: [{ kind: 'warmup', description: 'Easy movement', durationSeconds: 180 }],
+      exercises: [
+        {
+          catalogId: exercise.id,
+          sets: [{ kind: 'strength', repetitions: 10, load: { kind: 'bodyweight' } }],
+        },
+      ],
+    },
+  }
+  const adapted = adaptCoachDraft(withPrepOnly, 'device')
+  expect(adapted.workouts[0].coachSchedule).toEqual({
+    preparation: [{ kind: 'warmup', description: 'Easy movement', durationSeconds: 180 }],
+    estimatedSeconds: 300,
+    transitionSeconds: 0,
+  })
+
+  const duplicate = structuredClone(withPrepOnly)
+  duplicate.workout.exercises.push(structuredClone(duplicate.workout.exercises[0]))
+  expect(() => adaptCoachDraft(duplicate, 'device')).toThrow(/Duplicate exercise/)
+})
+
+test('reviewSave rejects empty reviewId and non-review CoachResponse kinds', async () => {
+  const { createReviewSaver } = require('../../features/coach/reviewSave')
+  const db = createDb()
+  try {
+    const save = createReviewSaver(db, getProfileScope(), () => true)
+    await expect(save(draft, '   ', request)).rejects.toThrow(/review ID is required/i)
+    await expect(
+      save(
+        { version: 1, kind: 'answer', blocks: [{ kind: 'text', text: 'Hi', evidence: [] }], limitations: [] },
+        'rev-1',
+        request
+      )
+    ).rejects.toThrow(/titles and set values/i)
+  } finally {
+    db.sql.close()
+  }
+})

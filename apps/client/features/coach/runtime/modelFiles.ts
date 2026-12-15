@@ -22,3 +22,6 @@ export async function downloadCoachModel(
   return unavailable
 }
 export function deleteCoachModel(_model: CoachArtifactManifest): void {}
+export function pruneUnusedCoachModels(_keep: readonly CoachArtifactManifest[]): number {
+  return 0
+}

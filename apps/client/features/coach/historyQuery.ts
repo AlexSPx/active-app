@@ -90,7 +90,7 @@ function historyMeasureHint(message: string): HistoryMeasure | null {
 
 function normalizeHistoryRequest(request: string) {
   return request
-    .replace(/\bhow many (?:workout|training) sessions?\b/gi, 'how many sessions')
+    .replace(/\bhow many\s+(?:(?:completed|total|logged|recorded|finished|gym|workout|training|exercise)\s+)+sessions?\b/gi, 'how many sessions')
     .replace(/\btotal (?:lifted weight|weight lifted)\b/gi, 'total volume')
 }
 
@@ -117,7 +117,7 @@ function isUnqualifiedGlobalBest(request: string): boolean {
 
 function isUnqualifiedHistoryRequest(request: string): boolean {
   const words = request.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/)
-  return words.every(word => /^(?:what|was|is|are|how|many|show|me|tell|review|my|the|in|over|during|of|for|have|i|did|done|performed|ever|any|a|training|history|workout|workouts|session|sessions|records|recorded|logged|log|completed|total|volume|tonnage|reps|repetitions|sets|set|load|weight|lift|best|heaviest|highest|maximum|max|personal|record|pr|latest|last|most|recent|recently|past|days|day|weeks|week|months|month|years|year|\d+)$/.test(word))
+  return words.every(word => /^(?:what|was|is|are|how|many|show|me|tell|review|my|the|in|over|during|of|for|have|i|did|done|performed|ever|any|a|training|history|workout|workouts|gym|session|sessions|records|recorded|logged|log|completed|finished|total|volume|tonnage|reps|repetitions|sets|set|load|weight|lift|best|heaviest|highest|maximum|max|personal|record|pr|latest|last|most|recent|recently|past|days|day|weeks|week|months|month|years|year|\d+)$/.test(word))
 }
 
 type ValidatedHistoryScope = { kind: 'named'; exercise: string } | { kind: 'global' } | { kind: 'general' } | { kind: 'ambiguous' }

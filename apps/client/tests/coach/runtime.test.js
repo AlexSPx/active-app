@@ -166,6 +166,76 @@ test('cancellation during formatting never starts native completion', async () =
   resume({ type: 'jinja', prompt: 'p', has_media: false })
   expect(await pending).toMatchObject({ kind: 'failure', code: 'cancelled' })
   expect(completion).not.toHaveBeenCalled()
+  expect(native.stopCompletion).not.toHaveBeenCalled()
+})
+
+test('initializes llama contexts with single-sequence memory settings and skips aborted loads', async () => {
+  let runtime
+  jest.isolateModules(() => { runtime = require('../../features/coach/runtime/llamaRuntime.native') })
+  const { initLlama } = require('llama.rn')
+  let finishRelease
+  const release = jest.fn(() => new Promise((resolve) => { finishRelease = resolve }))
+  initLlama.mockReset().mockResolvedValue(context({ release }))
+  const artifact = { verified: true, path: 'file:///model.gguf', sha256: 'a'.repeat(64), byteSize: 1 }
+
+  const preAborted = new AbortController()
+  preAborted.abort()
+  expect(await runtime.llamaCoachRuntime.load(artifact, { signal: preAborted.signal }))
+    .toMatchObject({ kind: 'failure', code: 'cancelled' })
+  expect(initLlama).not.toHaveBeenCalled()
+
+  const loaded = await runtime.llamaCoachRuntime.load(artifact)
+  expect(loaded.kind).toBe('ready')
+  expect(initLlama).toHaveBeenCalledWith(expect.objectContaining({
+    model: artifact.path,
+    n_batch: 512,
+    n_ubatch: 256,
+    n_parallel: 1,
+    ctx_shift: false,
+    use_mmap: true,
+    use_mlock: false,
+    n_gpu_layers: 0,
+    state_cache_budget_mb: 32,
+    state_cache_max_checkpoints: 2,
+  }))
+
+  const disposing = loaded.session.dispose()
+  const queuedAbort = new AbortController()
+  const queued = runtime.llamaCoachRuntime.load(artifact, { signal: queuedAbort.signal })
+  queuedAbort.abort()
+  finishRelease()
+  await disposing
+  expect(await queued).toMatchObject({ kind: 'failure', code: 'cancelled' })
+  expect(initLlama).toHaveBeenCalledTimes(1)
+})
+
+test('session reset clears transcript and native KV cache while keeping prompt timestamp stable per session', async () => {
+  const clearCache = jest.fn().mockResolvedValue(undefined)
+  const completion = jest.fn().mockResolvedValue(result({ content: '{"ok":true}' }))
+  const native = context({ completion, stopCompletion: jest.fn(), release: jest.fn(), clearCache })
+  const nowSpy = jest.spyOn(Date, 'now')
+  nowSpy.mockReturnValueOnce(1000).mockReturnValueOnce(2000).mockReturnValueOnce(3000)
+  try {
+    const session = createLlamaSession(native)
+    await session.appendUserMessage('Turn 1')
+    expect(await session.generate(request())).toEqual({ kind: 'final', content: { ok: true } })
+    await session.appendUserMessage('Turn 2')
+    expect(await session.generate(request())).toEqual({ kind: 'final', content: { ok: true } })
+    expect(native.getFormattedChat.mock.calls[0][2].now).toBe(1000)
+    expect(native.getFormattedChat.mock.calls[1][2].now).toBe(1000)
+
+    await session.reset()
+    expect(clearCache).toHaveBeenCalledWith(false)
+    await session.appendUserMessage('Fresh turn')
+    expect(await session.generate(request())).toEqual({ kind: 'final', content: { ok: true } })
+    expect(native.getFormattedChat.mock.calls[2][0]).toEqual([
+      { role: 'system', content: require('../../features/coach/prompts').coachInstructions },
+      { role: 'user', content: 'Fresh turn' },
+    ])
+    expect(native.getFormattedChat.mock.calls[2][2].now).toBe(2000)
+  } finally {
+    nowSpy.mockRestore()
+  }
 })
 
 test('applies the JSON schema to output after the rendered assistant prefix', async () => {
@@ -515,4 +585,32 @@ describe('native operation deadlines', () => {
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
     expect(initLlama).toHaveBeenCalledTimes(1)
   })
+})
+
+test('rapid conversation switches share one cache clear and disposal waits for native completion', async () => {
+  let finish
+  const clearCache = jest.fn(() => new Promise(resolve => { finish = resolve }))
+  const release = jest.fn().mockResolvedValue(undefined)
+  const session = createLlamaSession(context({ clearCache, release }))
+  const first = session.reset()
+  const second = session.reset()
+  await expect(session.appendUserMessage('new conversation')).rejects.toThrow()
+  expect((await session.generate(request())).kind).toBe('failure')
+  const closing = session.dispose()
+  await Promise.resolve()
+  expect(clearCache).toHaveBeenCalledTimes(1)
+  expect(release).not.toHaveBeenCalled()
+  finish()
+  await Promise.all([first, second, closing])
+  expect(release).toHaveBeenCalledTimes(1)
+})
+
+test('a failed cache clear prevents reuse of the previous conversation', async () => {
+  const session = createLlamaSession(context({
+    clearCache: jest.fn().mockRejectedValue(new Error('clear failed')),
+    release: jest.fn().mockResolvedValue(undefined),
+  }))
+  await expect(session.reset()).rejects.toThrow('clear failed')
+  await expect(session.appendUserMessage('another conversation')).rejects.toThrow()
+  await session.dispose()
 })

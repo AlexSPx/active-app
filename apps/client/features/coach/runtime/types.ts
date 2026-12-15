@@ -3,6 +3,7 @@ export interface CoachRuntimeSession {
   appendSystemMessage(message: string): Promise<void>
   appendUserMessage(message: string): Promise<void>
   generate(request: CoachGenerationRequest): Promise<CoachGenerationResult>
+  reset?(): Promise<void>
   cancel(): Promise<void>
   dispose(): Promise<void>
 }
@@ -11,8 +12,9 @@ export interface CoachRuntime {
   load(
     artifact: VerifiedCoachArtifact,
     options?: {
-      adapter: VerifiedCoachArtifact
-      settings: { contextTokens: number; temperature: number }
+      adapter?: VerifiedCoachArtifact
+      settings?: { contextTokens: number; temperature: number }
+      signal?: AbortSignal
     }
   ): Promise<CoachRuntimeLoadResult>
 }
@@ -27,7 +29,11 @@ export interface VerifiedCoachArtifact {
 
 export type CoachRuntimeLoadResult =
   | { kind: 'ready'; session: CoachRuntimeSession }
-  | { kind: 'failure'; code: 'unavailable' | 'invalid_artifact' | 'runtime_error'; message: string }
+  | {
+      kind: 'failure'
+      code: 'unavailable' | 'invalid_artifact' | 'cancelled' | 'runtime_error'
+      message: string
+    }
 
 export interface CoachGenerationRequest {
   finalResponseSchema: object

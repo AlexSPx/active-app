@@ -14,6 +14,54 @@ function exerciseSlotIdentity(id: string): string {
   return interchangeableExerciseGroups.find(group => group.includes(id))?.[0] ?? id
 }
 
+const primaryBarbellCompoundIds = new Set([
+  'local:exercise:Barbell_Squat',
+  'local:exercise:Barbell_Bench_Press_-_Medium_Grip',
+  'local:exercise:Romanian_Deadlift',
+  'local:exercise:Standing_Military_Press',
+  'local:exercise:Bent_Over_Barbell_Row',
+])
+
+const primarySecondaryCompoundIds = new Set([
+  'local:exercise:Dumbbell_Squat',
+  'local:exercise:Goblet_Squat',
+  'local:exercise:Bodyweight_Squat',
+  'local:exercise:Dumbbell_Bench_Press',
+  'local:exercise:Incline_Dumbbell_Press',
+  'local:exercise:Pushups',
+  'local:exercise:Stiff-Legged_Dumbbell_Deadlift',
+  'local:exercise:Kettlebell_One-Legged_Deadlift',
+  'local:exercise:Bent_Over_Two-Dumbbell_Row',
+  'local:exercise:Dumbbell_Incline_Row',
+  'local:exercise:One-Arm_Kettlebell_Row',
+])
+
+const mainCompoundIds = new Set([...primaryBarbellCompoundIds, ...primarySecondaryCompoundIds])
+
+const compoundOptOut = /\b(?:(?:no|not|without|avoid|exclude|never|skip|don['’]t(?:\s+(?:include|use|want))?|do not(?:\s+(?:include|use|want))?)\s+(?:any\s+|all\s+)?(?:(?:main|primary|barbell|heavy|big)\s+)*(?:compounds?(?:\s+(?:main\s+)?(?:lifts?|movements?|exercises?))?|main\s+lifts?|big\s+lifts?)|(?:isolation|accessor(?:y|ies))\s+(?:(?:exercises?|movements?|work|lifts?)\s+)?only|only\s+(?:isolation|accessor(?:y|ies))(?:\s+(?:exercises?|movements?|work|lifts?))?)\b/gi
+const compoundOptIn = /\b(?:(?:yes(?:,?\s+(?:please|include|with|to))?\s+)?(?:(?:include|with|want|prefer|add|use|anchor(?:\s+(?:around|with))?|focus\s+on)\s+)?(?:(?:main|primary|barbell|big)\s+)+compound(?:\s+(?:lifts?|movements?|exercises?))?|(?:yes(?:,?\s+(?:please|include|with|to))?|include|with|want|prefer|add|anchor(?:\s+(?:around|with))?|focus\s+on)\s+(?:(?:main|primary|barbell|big)\s+)?(?:compounds?|compound\s+(?:lifts?|movements?|exercises?)|main\s+lifts?|big\s+lifts?)|yes,?\s+(?:main\s+)?compounds?)\b/i
+const isolationOnlyPattern = /\b(?:(?:isolation|accessor(?:y|ies))\s+(?:(?:exercises?|movements?|work|lifts?)\s+)?only|only\s+(?:isolation|accessor(?:y|ies))(?:\s+(?:exercises?|movements?|work|lifts?))?)\b/i
+const barbellCompoundExclusion = /\b(?:no|not|without|avoid|exclude|never|skip|don['’]t(?:\s+(?:include|use|want))?|do not(?:\s+(?:include|use|want))?)\s+(?:any\s+|all\s+)?barbell\s+compound(?:s|\s+(?:lifts?|movements?|exercises?))?\b/i
+const compoundPreferenceClause = /^(?:(?:main|primary|barbell|big)\s+)?(?:compounds?|compound\s+(?:main\s+)?(?:lifts?|movements?|exercises?)|main\s+lifts?|big\s+lifts?|isolation(?:\s+(?:exercises?|movements?|work|lifts?))?(?:\s+only)?|accessor(?:y|ies)(?:\s+(?:exercises?|movements?|work|lifts?))?(?:\s+only)?)$/i
+
+type CompoundPreference = 'include' | 'exclude' | 'default'
+
+function resolveCompoundPreference(message: string, profilePreference?: boolean): CompoundPreference {
+  const optOutMatches = [...message.matchAll(compoundOptOut)]
+  const stripped = message.replace(compoundOptOut, ' ')
+  const optInMatch = compoundOptIn.exec(stripped)
+  if (optOutMatches.length && optInMatch) {
+    const lastOptOut = optOutMatches.at(-1)!.index ?? 0
+    const rawOptInIndex = message.toLowerCase().lastIndexOf(optInMatch[0].toLowerCase())
+    return rawOptInIndex > lastOptOut ? 'include' : 'exclude'
+  }
+  if (optOutMatches.length) return 'exclude'
+  if (optInMatch) return 'include'
+  if (profilePreference === false) return 'exclude'
+  if (profilePreference === true) return 'include'
+  return 'default'
+}
+
 const equipmentTerms: [RegExp, Equipment][] = [
   [/\bbody ?weight|bodyweight|no equipment\b/i, 'BODY_ONLY'],
   [/\bdumbbells?\b/i, 'DUMBBELL'], [/\bbarbells?\b/i, 'BARBELL'],
@@ -40,7 +88,7 @@ const unsafeNames = /\b(?:pistol|handstand|muscle.?up)\b/i
 function movementFamily(exercise: Exercise): string {
   const name = exercise.name.toLowerCase().replace(/[_-]+/g, ' ')
   const families: [RegExp, string][] = [
-    [/press|push.?up/, 'press'], [/\bupright rows?\b/, 'upright-row'], [/\brows?\b/, 'row'], [/\b(?:squats?|lunges?)\b/, 'knee-dominant'],
+    [/\b(?:squats?|lunges?|leg press)\b/, 'knee-dominant'], [/press|push.?up/, 'press'], [/\bupright rows?\b/, 'upright-row'], [/\brows?\b/, 'row'],
     [/deadlift|good morning|hip hinge/, 'hinge'], [/\b(?:step.?up|step mill)\b/, 'step-up'], [/\b(?:kickback|flutter kicks?|hip extension)\b/, 'hip-extension'],
     [/\b(?:crunch(?:es)?|sit.?ups?|heel touch(?:er)?s?|toe touch(?:er)?s?|jackknife|elbow to knee|bicycle|air bike|cocoons?|bottoms up|butt.?ups?|hip raise|leg raise|leg lift|leg pull.?in|leg tucks?)\b/, 'trunk-flexion'],
     [/\b(?:side bends?|twists?|windmills?|spell caster|landmine 180)\b/, 'trunk-rotation'],
@@ -52,7 +100,12 @@ function movementFamily(exercise: Exercise): string {
 }
 
 function hasDurationLimit(request: string): boolean {
-  return /\b(?:only have|at most|maximum|no more than|within|fits?|time (?:for|available)|under)\b/i.test(request) || /\bin\s+\d+\s*-?\s*(?:minutes?|mins?)\b/i.test(request)
+  const withoutCountCaps = request.replace(
+    /\b(?:at most|maximum|max\.?|no more than|under|less than|capped at|limit of)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:[a-z-]+\s+){0,2}(?:exercises?|movements?|sets?|reps?|repetitions?)\b/gi,
+    ' '
+  )
+  return /\b(?:only have|at most|maximum|no more than|within|fits?|time (?:for|available)|under|less than|capped at|limit of)\b/i.test(withoutCountCaps) ||
+    /\bin\s+\d+\s*-?\s*(?:minutes?|mins?)\b|\bmax\.?\s+\d+\s*-?\s*(?:minutes?|mins?)\b|\b\d+\s*-?\s*(?:minutes?|mins?)\s+(?:max|limit|cap)\b/i.test(withoutCountCaps)
 }
 
 const intervalWorkPattern = /(-?\d+(?:\.\d+)?)\s*-?\s*(seconds?|secs?|s|minutes?|mins?|m)\s*(?:of\s+)?(?:work\b|intervals?\b|on\b(?=[^.!?\n]*\b(?:off|rest)\b))|\bwork\s+(?:for\s+)?(-?\d+(?:\.\d+)?)\s*(seconds?|secs?|s|minutes?|mins?|m)\b/gi
@@ -80,7 +133,7 @@ function prescriptions(request: string) {
   const invalidSetsRange = setsRanges.some(([, min, max]) => Number(min) < 1 || Number(min) > Number(max))
   const withStartingSets = request.replace(/\b(\d+)\s*(?:-|–|—|to)\s*\d+\s*sets?\b/gi, '$1 sets')
   const withQualifiedSets = withStartingSets.replace(/\b((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+)(?:working|hard|heavy|straight)\s+sets\b/gi, '$1sets')
-  for (const match of withQualifiedSets.matchAll(/(-?\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*sets?\b(?:\s+of\s+(-?\d+|one|two|three|four|five|six|seven|eight|nine|ten)(?:\s*(?:-|–|—|to)\s*(\d+))?)?/gi)) {
+  for (const match of withQualifiedSets.matchAll(/(?<![\w.])(-?\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*sets?\b(?:\s+of\s+(-?\d+|one|two|three|four|five|six|seven|eight|nine|ten)(?:\s*(?:-|–|—|to)\s*(\d+))?)?/gi)) {
     sets.push(numberValue(match[1])); if (match[2]) addReps(String(numberValue(match[2])), match[3])
   }
   for (const match of request.matchAll(/(-?\d+)\s*[x×]\s*(-?\d+)(?:\s*(?:-|–|—|to)\s*(\d+))?/gi)) {
@@ -105,6 +158,10 @@ function prescriptions(request: string) {
   }
 }
 
+function isUnilateralExercise(exercise: Exercise | undefined): boolean {
+  return !!exercise && /\b(?:single|one|alternating)[ -]?(?:arm|leg|side)\b/i.test(exercise.name.replace(/[_-]+/g, ' '))
+}
+
 function estimatedExerciseSeconds(sets: number, workSeconds: number, restSeconds: number, sides = 1): number {
   const nominalWorkSeconds = sets * 10 * 3 * sides
   const nominalRestSeconds = Math.max(0, sets - 1) * 60
@@ -125,6 +182,8 @@ function implementQuantity(inventory: string, implement: string): number | undef
   return undefined
 }
 
+const rackDenial = /\b(?:no|without|avoid|exclude|skip|(?:do not|don['’]t) have|(?:can['’]t|cannot) use|no access to)\s+(?:access to\s+)?(?:(?:an?|any|the)\s+)?(?:(?:squat|power|barbell|bench press)\s+)?rack\b/i
+
 function missingSetup(exercise: Exercise, request: string, context: SuppliedContext | null): boolean {
   const description = `${exercise.name} ${exercise.instructions.join(' ')}`
   const inventory = `${request} ${(context?.equipment ?? []).join(' ')}`
@@ -140,8 +199,12 @@ function missingSetup(exercise: Exercise, request: string, context: SuppliedCont
   const structuredMissing = structured.anchors.some(anchor => {
     if (anchor === 'low anchor') return !lowAnchor.test(inventory) || /\b(?:no|without|lack|not)\b[^.;!?]{0,30}\b(?:anchor|post)\b/i.test(inventory)
     if (anchor === 'bench press rack') {
-      if (/\b(?:no|without|avoid) (?:a |the )?(?:flat bench|bench|(?:bench press )?rack)\b/i.test(inventory)) return true
-      return !/\b(?:full[- ]gym|bench press station|flat bench and (?:a )?rack|rack and (?:a )?flat bench)\b/i.test(inventory)
+      if (rackDenial.test(inventory) || /\b(?:no|without|avoid|(?:do not|don['’]t) have|(?:can['’]t|cannot) use)\s+(?:access to\s+)?(?:(?:an?|any|the)\s+)?(?:flat\s+)?bench\b/i.test(inventory)) return true
+      return !/\b(?:full[- ]gym|bench press station|flat bench and (?:a )?(?:(?:bench press|squat|power)\s+)?rack|(?:(?:bench press|squat|power)\s+)?rack and (?:a )?flat bench)\b/i.test(inventory)
+    }
+    if (anchor === 'rack') {
+      if (rackDenial.test(inventory)) return true
+      return !/\b(?:full[- ]gym|(?:squat |power |barbell )?rack)\b/i.test(inventory)
     }
     return !/\b(?:anchor|post|pull-up bar|chin-up bar|rack|fixed point)\b/i.test(inventory)
   }) ||
@@ -181,22 +244,58 @@ function missingBench(exercise: Exercise, request: string, context: SuppliedCont
   return false
 }
 
-type Plan = { countRange: { min: number; max: number }; prescription: ReturnType<typeof prescriptions>; mandatoryIds: string[]; slots: Exercise[][]; sets: number; reps: number; restSeconds: number; durationLimitSeconds?: number; repetitionsRange?: { min: number; max: number }; includeCues: boolean; assumptions: string[]; partial: boolean; compoundFirst: boolean; preparation: { kind: 'warmup' | 'cooldown'; description: string; durationSeconds: number }[] }
+type Plan = {
+  countRange: { min: number; max: number }
+  prescription: ReturnType<typeof prescriptions>
+  mandatoryIds: string[]
+  slots: Exercise[][]
+  preferredEquipment?: Equipment[]
+  sets: number
+  extraSetSlots: number
+  reps: number
+  restSeconds: number
+  durationLimitSeconds?: number
+  durationTargetMinimumSeconds?: number
+  repetitionsRange?: { min: number; max: number }
+  includeCues: boolean
+  assumptions: string[]
+  partial: boolean
+  compoundFirst: boolean
+  preferMainCompounds?: boolean
+  excludeMainCompounds?: boolean
+  preparation: { kind: 'warmup' | 'cooldown'; description: string; durationSeconds: number }[]
+}
 type PlanResult = { kind: 'plan'; plan: Plan } | { kind: 'clarification'; question: string } | { kind: 'infeasible'; reason: string }
+
+const excludedEquipmentItem = String.raw`(?:(?:the|a|an|any|all|gym|weight|resistance|heavy|light|selectable|selectorized)\s+)*(?:body ?weight|dumbbells?|barbells?|bands?|kettlebells?|cables?|pulleys?|machines?|(?:exercise|stability|medicine)\s+balls?|pull.?up bars?|chin.?up bars?|parallel bars?|dip stations?|partners?)(?:\s+(?:exercises?|movements?|workouts?|work|equipment|stations?|machines?))?`
+const excludedEquipmentList = new RegExp(
+  String.raw`\b(?:no|without|avoid|exclude|skip|don['’]t use|do not use|not using|can['’]t use|cannot use|don['’]t have|do not have|no access to)\s+(${excludedEquipmentItem}(?:\s*(?:,\s*(?:(?:and|or|nor)\s+)?|\s+(?:and|or|nor)\s+)${excludedEquipmentItem})*)`,
+  'gi'
+)
 
 function excludedEquipment(text: string): Set<Equipment> {
   const excluded = new Set<Equipment>()
-  const negatives = /\b(?:no|without|avoid|exclude|don't use|do not use|not using)\s+((?:the\s+)?(?:\w+[ -]?){0,2}(?:equipment|dumbbells?|barbells?|bands?|kettlebells?|cables?|machines?|bodyweight|body weight))\b/gi
-  for (const match of text.matchAll(negatives)) {
+  for (const match of text.matchAll(excludedEquipmentList)) {
     const phrase = match[1]
     for (const [pattern, type] of equipmentTerms) if (pattern.test(phrase)) excluded.add(type)
   }
-  // A negated item in a list scopes through subsequent equipment items.
-  for (const match of text.matchAll(/\b(?:no|without|avoid|exclude)\s+([^.;!?]+)/gi)) {
-    const clause = match[1].split(/\b(?:but|except|however)\b/i)[0]
-    for (const [pattern, type] of equipmentTerms) if (pattern.test(clause)) excluded.add(type)
-  }
   return excluded
+}
+
+const noJumpingRequest = /\b(?:(?:no|without|avoid|exclude|never|skip|don['’]t|do not)\s+(?:any\s+|all\s+)?(?:jump(?:s|ing)?|plyo(?:metric)?s?|hop(?:s|ping)?|high[- ]impact)|(?:low|zero)[- ]impact)\b/i
+
+function resolveAbilityLevel(message: string, trainingAge?: string): 'BEGINNER' | 'INTERMEDIATE' | 'EXPERT' {
+  const parsePositive = (text: string): 'BEGINNER' | 'INTERMEDIATE' | 'EXPERT' | undefined => {
+    const cleaned = text.replace(/\b(?:no|not|without|avoid|exclude|never|skip)\s+(?:any\s+|all\s+)?(?:beginner|novice|intermediate|advanced|expert|experienced)\b/gi, ' ')
+    if (/\b(?:expert|advanced|experienced)\b/i.test(cleaned)) return 'EXPERT'
+    if (/\bintermediate\b/i.test(cleaned)) return 'INTERMEDIATE'
+    if (/\b(?:beginner|novice)\b/i.test(cleaned)) return 'BEGINNER'
+    return undefined
+  }
+  let level = parsePositive(message) ?? parsePositive(trainingAge ?? '') ?? 'BEGINNER'
+  if (/\b(?:no|not|without|avoid|exclude|never|skip)\s+(?:any\s+|all\s+)?(?:expert|advanced)\b/i.test(message) && level === 'EXPERT') level = 'INTERMEDIATE'
+  if (/\b(?:no|not|without|avoid|exclude|never|skip)\s+(?:any\s+|all\s+)?intermediate\b/i.test(message) && level !== 'BEGINNER') level = 'BEGINNER'
+  return level
 }
 
 function restrictionExcludes(exercise: Exercise, text: string): boolean {
@@ -211,9 +310,10 @@ function restrictionExcludes(exercise: Exercise, text: string): boolean {
     [/\b(?:avoid|no|without|exclude|never)\s+(?:all\s+)?squats?\b/i, /\bsquat\b/i],
     [/\b(?:avoid|no|without|exclude|never)\s+(?:all\s+)?lunges?\b/i, /\blunge\b/i],
     [/\b(?:avoid|no|without|exclude|never)\s+(?:all\s+)?push[ -]?ups?\b/i, /push.?up/i],
-    [/\bno jumping\b/i, /jump|plyo/i],
+    [noJumpingRequest, /jump|plyo|\b(?:hop(?:s|ping)?|burpees?|bounding)\b/i],
     [/\b(?:avoid|no|without|exclude|never)\s+(?:all\s+)?(?:twisting|rotation)\b/i, /twist|rotation/i],
   ]
+  if (noJumpingRequest.test(text) && exercise.category === 'PLYOMETRICS') return true
   if (prohibitions.some(([request, movement]) => request.test(text) && movement.test(`${name} ${instructions}`))) return true
   if (/\b(?:avoid|no|without|exclude|never)\s+(?:loaded\s+)?spinal flexion\b/i.test(text) &&
       movementFamily(exercise) === 'trunk-flexion' &&
@@ -225,17 +325,33 @@ function restrictionExcludes(exercise: Exercise, text: string): boolean {
   return false
 }
 
-type SuppliedContext = { profile?: { limitations?: string[]; trainingAge?: string }; equipment?: string[] }
+function hasExplicitAbilityLevel(message: string, trainingAge?: string): boolean {
+  const positive = (text: string) =>
+    /\b(?:beginner|novice|intermediate|advanced|expert|experienced)\b/i.test(
+      text.replace(/\b(?:no|not|without|avoid|exclude|never|skip)\s+(?:any\s+|all\s+)?(?:beginner|novice|intermediate|advanced|expert|experienced)\b/gi, ' ')
+    )
+  return positive(message) || positive(trainingAge ?? '')
+}
 
-function splitSuppliedContext(message: string): { request: string; context: SuppliedContext | null } {
+type SuppliedContext = { profile?: { limitations?: string[]; trainingAge?: string; preferCompoundLifts?: boolean }; equipment?: string[] }
+const equipmentFreeRequest = /\b(?:no|without (?:any )?) equipment\b/i
+
+function splitSuppliedContext(message: string): { request: string; context: SuppliedContext | null; sessionIndex: number } {
+  let sessionIndex = 0
+  const sessionMatch = /\nCoach-session-index: (\d+)$/.exec(message)
+  if (sessionMatch) {
+    sessionIndex = Number(sessionMatch[1])
+    message = message.slice(0, sessionMatch.index)
+  }
   const marker = '\nUser-supplied context: '
   const index = message.lastIndexOf(marker)
-  if (index < 0) return { request: message, context: null }
+  if (index < 0) return { request: message, context: null, sessionIndex }
   try {
-    const context = JSON.parse(message.slice(index + marker.length)) as SuppliedContext
-    return { request: message.slice(0, index), context }
+    const request = message.slice(0, index)
+    const context = JSON.parse(message.slice(index + marker.length)) as SuppliedContext | null
+    return { request, context: context && equipmentFreeRequest.test(request) ? { profile: context.profile } : context, sessionIndex }
   } catch {
-    return { request: message, context: null }
+    return { request: message, context: null, sessionIndex }
   }
 }
 
@@ -426,14 +542,14 @@ function reviewedSubstitution(
 }
 
 export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
-  const { request: messageText, context } = splitSuppliedContext(message)
+  const { request: messageText, context, sessionIndex } = splitSuppliedContext(message)
   focus ??= singleWorkoutFocus(messageText)
   const restrictions = context?.profile?.limitations?.filter(x => typeof x === 'string').join('; ') ?? ''
   // The appended JSON is data, not user-authored request language. Only its limitation
   // values participate in movement checks; counts, duration, and exclusions come from the request.
   const safetyText = [messageText, restrictions].filter(Boolean).join('\n')
   message = messageText
-  const countPattern = /(?<![\d.])(?:(at least|minimum|at most|up to|maximum|max\.?|no more than|exactly)\s+)?(?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:-|–|—|to)\s*)?(-?\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+((?:(?:beginner|intermediate|advanced|balanced|chest|back|legs?|glutes?|quads?|quadriceps|hamstrings?|calves?|arms?|shoulders?|core|biceps|triceps|selectori[sz]ed|(?:resistance[- ]|loop[- ]|long[- ])?(?:bands?|barbells?|dumbbells?|kettlebells?|cables?|machines?)|barbell|dumbbell|kettlebell|cable|machine|band|body ?weights?)\s+)*)(?:exercises?|movements?)\b/gi
+  const countPattern = /(?<![\w.])(?:(at least|minimum|at most|up to|maximum|max\.?|no more than|exactly)\s+)?(?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:-|–|—|to)\s*)?(-?\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+((?:(?:beginner|intermediate|advanced|balanced|chest|back|legs?|glutes?|quads?|quadriceps|hamstrings?|calves?|arms?|shoulders?|core|biceps|triceps|selectori[sz]ed|(?:resistance[- ]|loop[- ]|long[- ])?(?:bands?|barbells?|dumbbells?|kettlebells?|cables?|machines?)|barbell|dumbbell|kettlebell|cable|machine|band|body ?weights?)\s+)*)(?:exercises?|movements?)\b/gi
   // A sub-requirement such as "one exercise to be a goblet squat" constrains a member of the
   // workout, not the exercise total, so it must not participate in the total-count check.
   const roleMention = /\b(?:(?:i(?:'d| would) like|please\s+(?:make|let)|make|let)\s+)?(?:(?:exactly|at least|at most|just|only)\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:beginner|intermediate|advanced|balanced|chest|back|legs?|glutes?|quads?|quadriceps|hamstrings?|calves?|arms?|shoulders?|core|biceps|triceps|selectori[sz]ed|(?:resistance[- ]|loop[- ]|long[- ])?(?:bands?|barbells?|dumbbells?|kettlebells?|cables?|machines?)|barbell|dumbbell|kettlebell|cable|machine|band|body ?weights?)\s+)*(?:exercises?|movements?)\s+(?:to\s+(?:be|start|open|lead|finish|end|close|include)|being)\b/gi
@@ -461,7 +577,7 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
   // kept: quantity clauses ("exactly 3 band exercises") and inventory clauses ("a barbell and
   // rack") are skipped so a later genuine list such as "include a Romanian deadlift" is found.
   const colonNames = /\bworkout\s*:\s*([^.!?\n]+)/i.exec(message)?.[1]
-  const listClausePattern = /\b(?:including|include|perform|featuring|consisting of|i want(?!\s+to\b)|with)\s+(?:(only|exactly)\s+)?(?:the\s+)?(.+?)(?=(?:\s+and\s+|[,;]\s*(?:and\s+)?)(?:use|give me|keep it to|prescribe)\s+\d+|\s+and\s+(?:also\s+)?(?:include|including|perform|featuring|consisting of)\b|[,;]\s*(?:\d+\s*(?:sets?|reps?|exercises?|movements?)|full[- ]gym|bodyweight|no equipment)|[.!?]|$)/gi
+  const listClausePattern = /\b(?:including|include|perform|featuring|consisting of|i want(?!\s+to\b)|with)\s+(?:(only|exactly)\s+)?(?:the\s+)?(.+?)(?=(?:\s+and\s+|[,;]\s*(?:and\s+)?)(?:use|give me|keep it to|prescribe)\s+\d+|\s+and\s+(?:also\s+)?(?:include|including|perform|featuring|consisting of)\b|[,;]\s*(?:\d+\s*(?:sets?|reps?|exercises?|movements?)|full[- ]gym|bodyweight|no equipment)|(?<!\d)\.(?!\d)|[!?]|$)/gi
   const roleClausePattern = /\b(?:i(?:'d| would) like|make|let|have|i want)\s+(?:exactly\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:beginner|intermediate|advanced|balanced|chest|back|legs?|glutes?|quads?|quadriceps|hamstrings?|calves?|arms?|shoulders?|core|biceps|triceps)\s+)*(?:exercises?|movements?)\s+(?:to\s+(?:be|start|open|lead|finish|end|close|include)|being)\s+(?:(only|exactly)\s+)?(?:the\s+)?(.+?)(?=[.!?]|$)/gi
   const scopedCountNoun = /^(?:\d+(?:\s*(?:-|\u2013|\u2014|to)\s*\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:beginner|intermediate|advanced|balanced|chest|back|legs?|glutes?|arms?|shoulders?|core|biceps|triceps|selectori[sz]ed|(?:resistance[- ]|loop[- ]|long[- ])?(?:bands?|barbells?|dumbbells?|kettlebells?|cables?|machines?)|barbell|dumbbell|kettlebell|cable|machine|band|body ?weights?|plyo|isolation|compound|strength|cardio|working|hiit|upper[- ]body|lower[- ]body)\s+)*(?:sets?|exercises?|movements?|days?)\s*$/i
   const inventoryOnly = /^(?:a|an|one|two|three|the|my|some)?\s*(?:light\s+|heavy\s+|single\s+)?(?:dumbbells?|barbells?|kettlebells?|bands?|cables?|machines?)(?:\s+(?:and|or)\s+(?:a\s+|an\s+|the\s+)?(?:dumbbells?|barbells?|kettlebells?|bands?|cables?|machines?|rack|rig|bench|stand|pull[- ]?up bar))*(?:\s+(?:and|or)\s+nothing\s+else)?(?:\s+only)?$/i
@@ -477,7 +593,8 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
       /\b(?:exercise|movement|press|row|push[ -]?ups?|spin)\b/i.test(raw)) &&
     !/^(?:\d+(?:\s*(?:-|\u2013|\u2014|to)\s*\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:chest|back|legs?|glutes?|arms?|shoulders?|core|selectori[sz]ed|barbells?|dumbbells?|kettlebells?|cables?|machines?|bands?|body ?weights?|working)\s+)*(?:sets?|exercises?|movements?|days?)\b/i.test(raw) &&
     !scopedCountNoun.test(raw) &&
-    !/^(?:a\s+)?(?:\d+\s*(?:minute|min)\s+)?(?:warm[ -]?up|cool[ -]?down|focus\b|goal\b|full[- ]gym|sets?\b|reps?\b|rests?\b|not\b)/i.test(raw) &&
+    !/^(?:a\s+)?(?:\d+(?:\.\d+)?\s*-?\s*(?:minutes?|mins?)\s+(?:of\s+)?)?(?:warm[ -]?up|cool[ -]?down|focus\b|goal\b|full[- ]gym|sets?\b|reps?\b|rests?\b|not\b)/i.test(raw) &&
+    !compoundPreferenceClause.test(raw) &&
     !equipmentClausePattern.test(raw) && !inventoryOnly.test(raw))
   const namedClause = selectedClause?.match
   const namesClause = selectedClause?.raw ?? ''
@@ -490,19 +607,30 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
   const equipmentText = selectedClause ? message.replace(namedClause![0], ' ') : message
   const explicitlySpecified = new Set<Equipment>()
   for (const [pattern, equipment] of equipmentTerms) if (pattern.test(equipmentText) && !excluded.has(equipment)) explicitlySpecified.add(equipment)
-  if (/\bfull[- ]gym\b/i.test(equipmentText)) for (const value of fullGymEquipment) explicitlySpecified.add(value)
+  if (/\bfull[- ]gym\b/i.test(equipmentText)) for (const value of fullGymEquipment) if (!excluded.has(value)) explicitlySpecified.add(value)
   const suppliedEquipment = context?.equipment?.flatMap(value => /\bfull[- ]gym\b/i.test(value) ? fullGymEquipment : contextEquipment[value.trim().toLowerCase()] ? [contextEquipment[value.trim().toLowerCase()]] : [])
   if (suppliedEquipment?.length) {
     explicitlySpecified.clear()
-    suppliedEquipment.forEach(value => explicitlySpecified.add(value))
+    suppliedEquipment.forEach(value => { if (!excluded.has(value)) explicitlySpecified.add(value) })
   }
-  if (!suppliedEquipment?.length && /\bbody ?weight only\b|\bno equipment\b/i.test(message)) { explicitlySpecified.clear(); explicitlySpecified.add('BODY_ONLY') }
+  const noEquipment = equipmentFreeRequest.test(message)
+  const bodyweightOnly = /\bbody ?weight (?:only\b|(?:strength )?(?:workout|session|routine)\b)/i.test(message) && !excluded.has('BODY_ONLY')
+  if (noEquipment || bodyweightOnly) {
+    explicitlySpecified.clear()
+    explicitlySpecified.add('BODY_ONLY')
+  }
   const equipmentSpecified = explicitlySpecified.size > 0 || excluded.has('BODY_ONLY') || /\b(?:no equipment|body ?weight only)\b/i.test(message)
   const available: Equipment[] = equipmentSpecified ? [...explicitlySpecified] : []
   if (equipmentSpecified && !excluded.has('BODY_ONLY')) available.push('BODY_ONLY')
   const uniqueAvailable = [...new Set(available)]
-  const levelText = `${message} ${context?.profile?.trainingAge ?? ''}`
-  const abilityLevel = /\b(?:expert|advanced|experienced)\b/i.test(levelText) ? 'EXPERT' : /\bintermediate\b/i.test(levelText) ? 'INTERMEDIATE' : 'BEGINNER'
+  const isFullGym = /\bfull[- ]gym\b/i.test(`${message} ${(context?.equipment ?? []).join(' ')}`) && !noEquipment && !bodyweightOnly
+  const compoundPreference = resolveCompoundPreference(message, context?.profile?.preferCompoundLifts)
+  const isolationOnly = compoundPreference === 'exclude' && isolationOnlyPattern.test(message)
+  const excludeBarbellCompounds = compoundPreference === 'exclude' && !isolationOnly && barbellCompoundExclusion.test(message)
+  const preferMainCompounds = compoundPreference === 'include' || (compoundPreference === 'default' && isFullGym)
+  const excludeMainCompounds = compoundPreference === 'exclude'
+  const explicitAbilityLevel = hasExplicitAbilityLevel(message, context?.profile?.trainingAge)
+  const abilityLevel = resolveAbilityLevel(message, context?.profile?.trainingAge)
   const unmetRequirements: string[] = []
   const fail = (reason: string): PlanResult => ({ kind: 'infeasible', reason })
   if (/\b(?:no|not|without|avoid|exclude)\s+(?:(?:more|less|fewer)\s+than\s+)?(?:\d+|one|two|three|four|five|any)\s*(?:sets?|reps?|repetitions?|exercises?|movements?)\b/i.test(countText) || /\b(?:sets?|reps?|repetitions?)\s*(?:of\s*)?(?:zero|one|two|three|four|five)\b/i.test(message)) return { kind: 'clarification', question: 'Please specify one supported positive exercise count, set count, and repetition range.' }
@@ -526,15 +654,25 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
   if (resolvedNamed.length && ((countMatch && (resolvedNamed.length > count || (exactNames && resolvedNamed.length !== count))) || (!countMatch && exactNames && resolvedNamed.length > 8))) return { kind: 'clarification', question: 'The named exercise list conflicts with the requested exercise count. Which count and movements should I use?' }
   if (exactNames && !countMatch) count = resolvedNamed.length
   let sets = prescription.sets ?? (timed || duration === null ? 3 : Math.min(3, Math.max(1, Math.floor(duration / (count * 2)))))
-  if (!equipmentSpecified) return { kind: 'clarification', question: 'What equipment can you use: a full gym, specific equipment, or bodyweight only?' }
+  if (!equipmentSpecified) return { kind: 'clarification', question: 'What equipment can you use: a full gym, specific equipment, or bodyweight only? Let me know if you want main compound lifts (such as squats, bench press, deadlifts, or rows).' }
   if (!Number.isSafeInteger(restSeconds) || restSeconds < 0) return fail('Rest must be a whole number of seconds.')
   if (countMinimum < 1 || countMinimum > countMaximum || count < 1 || sets < 1 || sets > 6 || reps < 1 || reps > 30 || (repetitionsRange && (repetitionsRange.min < 1 || repetitionsRange.max > 30 || repetitionsRange.min > repetitionsRange.max))) return fail('The requested exercise, set, or repetition count is outside the supported range.')
   const preparation: Plan['preparation'] = []
-  if (/\bwarm[ -]?up\b/i.test(message)) preparation.push({ kind: 'warmup', description: 'Easy movement and rehearsal of the exercises', durationSeconds: Number(/(\d+)\s*-?\s*(?:minutes?|mins?)\s+(?:of\s+)?warm[ -]?up/i.exec(message)?.[1] ?? 5) * 60 })
-  if (/\bcool[ -]?down\b/i.test(message)) preparation.push({ kind: 'cooldown', description: 'Easy movement and comfortable stretching', durationSeconds: Number(/(\d+)\s*-?\s*(?:minutes?|mins?)\s+(?:of\s+)?cool[ -]?down/i.exec(message)?.[1] ?? 3) * 60 })
-  const preparationMinutes = preparation.reduce((total, part) => total + part.durationSeconds / 60, 0)
+  const warmup = /\bwarm[ -]?up\b/i.test(message)
+  const cooldown = /\bcool[ -]?down\b/i.test(message)
+  const warmupMinutes = /(?<![\d.])(\d+(?:\.\d+)?)\s*-?\s*(?:minutes?|mins?)\s+(?:of\s+)?warm[ -]?up/i.exec(message)?.[1]
+  const cooldownMinutes = /(?<![\d.])(\d+(?:\.\d+)?)\s*-?\s*(?:minutes?|mins?)\s+(?:of\s+)?cool[ -]?down/i.exec(message)?.[1]
+  // Reserve at least the planner's two-minute estimate for one strength set.
+  const availablePrep = duration === null ? 8 : Math.max(0, duration - 2 - Number(warmupMinutes ?? 0) - Number(cooldownMinutes ?? 0))
+  const defaultWarmup = Math.max(1, Math.min(5, availablePrep - (cooldown && !cooldownMinutes ? 1 : 0)))
+  const defaultCooldown = Math.max(1, Math.min(3, availablePrep - (warmup && !warmupMinutes ? defaultWarmup : 0)))
+  if (warmup) preparation.push({ kind: 'warmup', description: 'Easy movement and rehearsal of the exercises', durationSeconds: Math.round(Number(warmupMinutes ?? defaultWarmup) * 60) })
+  if (cooldown) preparation.push({ kind: 'cooldown', description: 'Easy movement and comfortable stretching', durationSeconds: Math.round(Number(cooldownMinutes ?? defaultCooldown) * 60) })
+  const preparationSeconds = preparation.reduce((total, part) => total + part.durationSeconds, 0)
   const durationIsMaximum = hasDurationLimit(message)
   const enforceLimit = durationIsMaximum || timed
+  const targetSeconds = duration === null ? null : duration * 60
+  const targetMinimumSeconds = durationIsMaximum || targetSeconds === null ? undefined : targetSeconds * 0.8
 
   const equipmentConflict = /\b(?:conflicts? with|conflict(?:ing)? with) my listed setup\b/i.test(message) &&
     /\b(?:prioriti[sz]e|use) (?:the )?(?:listed )?equipment\b/i.test(message)
@@ -556,12 +694,14 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
   }
   const explicitTargetCount = requested.length
   const fullBody = !focus && /\b(?:full|whole)[- ]body\b/i.test(message)
-  const canLoadPull = uniqueAvailable.some(equipment => equipment === 'BARBELL' || equipment === 'DUMBBELL' || equipment === 'CABLE')
+  const canLoadPull = !isolationOnly && uniqueAvailable.some(equipment => equipment === 'BARBELL' || equipment === 'DUMBBELL' || equipment === 'CABLE')
   const wholeBodyTargets = [lower, upper, canLoadPull ? ['lats', 'middle back'] : ['abdominals', 'lats', 'middle back']]
   if (fullBody) requested.push(...wholeBodyTargets.filter(group => !requested.some(existing => existing.some(muscle => group.includes(muscle)))))
   const targets = requested.length ? requested : wholeBodyTargets
+  const floorSession = explicitTargetCount === 0 && !resolvedNamed.length &&
+    uniqueAvailable.every(equipment => equipment === 'BODY_ONLY')
   if (/(?:knee|knees).{0,32}(?:pain|discomfort|injur|hurt|ache)|(?:pain|discomfort|injur|hurt|ache).{0,32}(?:knee|knees)/i.test(restrictions) &&
-      /\b(?:legs?|lower[- ]body|full[- ]body|squat|lunge)\b/i.test(messageText)) {
+      (floorSession || /\b(?:legs?|lower[- ]body|full[- ]body|squat|lunge)\b/i.test(messageText))) {
     return { kind: 'clarification', question: 'Which lower-body movements, if any, feel comfortable with your knee right now? Should I avoid knee-bending movements such as squats and lunges?' }
   }
   let bodyweightFallback = false
@@ -590,7 +730,7 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
     !/\b(?:upper back|lower back|horizontal|rows? only|no (?:pulldowns?|overhead work))\b/i.test(message)
   const broadLegs = !focus && !resolvedNamed.length && requested.length === 1 && /\b(?:legs?|lower[- ]body)\b/i.test(message)
   if (!countMatch && broadBack && sets >= 6) count = Math.min(count, 3)
-  if (!countMatch && broadLegs) count = Math.min(count, 4)
+  if (!countMatch && broadLegs && (targetSeconds === null || enforceLimit || setsMatch)) count = Math.min(count, 4)
   const requestedSlots = Math.min(count, 8)
   if (count > 8 && !isCap) unmetRequirements.push(`Requested ${count} exercises; this planner supports up to 8.`)
   const allTargets = [...new Set(targets.flat())]
@@ -598,9 +738,9 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
   const preferredTargets = broadLegs ? focusTargets.legs : targets
   const selectedTargets = Array.from({ length: requestedSlots }, (_, i) =>
     preferredTargets[i] ?? (addTrunkSlot && i === targets.length ? ['abdominals'] : allTargets))
-  const compoundFirst = !timed && !resolvedNamed.length &&
+  const compoundFirst = !timed && !excludeMainCompounds && !resolvedNamed.length &&
     !/\b(?:first|last|lead|start|finish|before|after|prioriti[sz]e)\b/i.test(message) &&
-    (broadLegs || fullBody || requested.length === 0 || focus !== undefined || /\bstrength\b/i.test(message))
+    (broadLegs || fullBody || requested.length === 0 || focus !== undefined || preferMainCompounds || /\bstrength\b/i.test(message))
   const onlyClause = implementsOnlyPattern.exec(message)
   const requiredImplements = new Set(equipmentTerms.filter(([pattern, equipment]) => equipment !== 'BODY_ONLY' && pattern.test(onlyClause?.[1] ?? onlyClause?.[2] ?? '')).map(([, equipment]) => equipment))
   // Qualified exercise counts such as "exactly 4 barbell exercises" name the implement the
@@ -625,9 +765,20 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
       setupTerms.some(([pattern, required]) => pattern.test(description) && !available.includes(required))) return false
     const focusForceAllowed = focus === 'push' ? exercise.force !== 'PULL' : focus === 'pull' ? exercise.force !== 'PUSH' : true
     const targetMatch = selectedTargets.some(target => [...exercise.primaryMuscles, ...exercise.secondaryMuscles].some(muscle => target.includes(muscle.toLowerCase())))
-    const levelAllowed = abilityLevel === 'EXPERT' || (abilityLevel === 'INTERMEDIATE' ? exercise.level !== 'EXPERT' : exercise.level === 'BEGINNER' || (!!exercise.floorVariationCue && (exercise.equipment === 'DUMBBELL' || twoFloorPushes)))
+    const allowDefaultMainCompound = preferMainCompounds && !explicitAbilityLevel && primaryBarbellCompoundIds.has(exercise.id) &&
+      !/\b(?:no|not|without|avoid|exclude|never|skip)\s+(?:any\s+|all\s+)?(?:intermediate|advanced|expert)\b/i.test(message)
+    const levelAllowed = abilityLevel === 'EXPERT' || (abilityLevel === 'INTERMEDIATE' ? exercise.level !== 'EXPERT' : exercise.level === 'BEGINNER' || allowDefaultMainCompound || (!!exercise.floorVariationCue && (exercise.equipment === 'DUMBBELL' || twoFloorPushes)))
+    const compoundAllowed = resolvedNamed.some(item => item.id === exercise.id) || (
+      isolationOnly
+        ? exercise.mechanic === 'ISOLATION'
+        : excludeBarbellCompounds
+          ? !(exercise.equipment === 'BARBELL' && exercise.mechanic === 'COMPOUND')
+          : excludeMainCompounds
+            ? !mainCompoundIds.has(exercise.id)
+            : true
+    )
     const strengthExercise = exercise.category === 'STRENGTH' || exercise.sourceKey === 'Dumbbell_Floor_Press'
-    if (!levelAllowed || (!strengthExercise && !(timed && (exercise.category === 'CARDIO' || (prescription.hiit && exercise.category === 'PLYOMETRICS')))) ||
+    if (!levelAllowed || !compoundAllowed || (!strengthExercise && !(timed && (exercise.category === 'CARDIO' || (prescription.hiit && exercise.category === 'PLYOMETRICS')))) ||
       (includeCues && !exercise.instructions.length) || unsafeNames.test(exercise.name) || restrictionExcludes(exercise, safetyText) ||
       !focusForceAllowed || (!targetMatch && !resolvedNamed.some(item => item.id === exercise.id)) ||
       (!focus && /\bupper[- ]body\b/i.test(message) && !exercise.primaryMuscles.some(muscle => focusTargets.upper.flat().includes(muscle.toLowerCase()))) ||
@@ -658,6 +809,26 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
     }
     keptNamed.push(exercise)
   }
+  const equipmentQuality = (equipment: Equipment | null | undefined) => {
+    if (!isFullGym) return 0
+    if (equipment === 'BARBELL' || equipment === 'DUMBBELL' || equipment === 'CABLE' || equipment === 'MACHINE' || equipment === 'KETTLEBELLS') return 0
+    if (equipment === 'BANDS') return 1
+    return 2
+  }
+  const compoundPriority = (exercise: Exercise) => {
+    if (preferMainCompounds) {
+      if (primaryBarbellCompoundIds.has(exercise.id)) return 0
+      if (primarySecondaryCompoundIds.has(exercise.id)) return 1
+      if (exercise.mechanic === 'COMPOUND') return 2
+      return 3
+    }
+    if (excludeMainCompounds) return exercise.mechanic === 'ISOLATION' ? 0 : 1
+    return 0
+  }
+  const preferSpecifiedEquipment = (a: Exercise, b: Exercise) =>
+    Number(!explicitlySpecified.has(a.equipment ?? 'BODY_ONLY')) - Number(!explicitlySpecified.has(b.equipment ?? 'BODY_ONLY')) ||
+    compoundPriority(a) - compoundPriority(b) ||
+    equipmentQuality(a.equipment) - equipmentQuality(b.equipment)
   const allCandidates = selectedTargets.map(target => {
     return catalog
     .filter(exercise => exercise.primaryMuscles.some(muscle => target.includes(muscle.toLowerCase())) || exercise.secondaryMuscles.some(muscle => target.includes(muscle.toLowerCase())))
@@ -665,7 +836,7 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
       const primary = catalog.filter(candidate => candidate.primaryMuscles.some(muscle => target.includes(muscle.toLowerCase())))
       return primary.length === 0 || exercise.primaryMuscles.some(muscle => target.includes(muscle.toLowerCase()))
     })
-    .sort((a, b) => Number(!a.primaryMuscles.some(muscle => target.includes(muscle.toLowerCase()))) - Number(!b.primaryMuscles.some(muscle => target.includes(muscle.toLowerCase()))) || Number(!explicitlySpecified.has(a.equipment ?? 'BODY_ONLY')) - Number(!explicitlySpecified.has(b.equipment ?? 'BODY_ONLY')))
+    .sort((a, b) => Number(!a.primaryMuscles.some(muscle => target.includes(muscle.toLowerCase()))) - Number(!b.primaryMuscles.some(muscle => target.includes(muscle.toLowerCase()))) || preferSpecifiedEquipment(a, b))
   })
   if (broadLegs) {
     allCandidates.forEach((slot, index) => {
@@ -673,33 +844,61 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
         exercise.primaryMuscles.some(muscle => preferredTargets[index].includes(muscle.toLowerCase())))) return
       allCandidates[index] = catalog.filter(exercise =>
         exercise.primaryMuscles.some(muscle => allTargets.includes(muscle.toLowerCase())))
+        .sort(preferSpecifiedEquipment)
       selectedTargets[index] = allTargets
     })
   }
   const wholeBodyPatterns = ['knee-dominant', 'press', 'row', 'hinge']
-  const patternOptions = wholeBodyPatterns.map(pattern => catalog.filter(exercise =>
-    exercise.mechanic === 'COMPOUND' && movementFamily(exercise) === pattern))
+  const patternOptions = wholeBodyPatterns.map(pattern => catalog
+    .filter(exercise => exercise.mechanic === 'COMPOUND' && movementFamily(exercise) === pattern)
+    .sort(preferSpecifiedEquipment))
+  const variation = workoutVariation(message)
+  const parsedSchedule = variation ? parseWorkoutSchedule(message) : null
+  const variationSessions = parsedSchedule && (parsedSchedule.kind === 'weekly' || parsedSchedule.kind === 'weekdays') ? parsedSchedule.sessions : 1
+  const requiredPatternChoices = variation === 'disjoint' ? variationSessions : variation === 'distinct' && variationSessions > 1 ? 2 : 1
   const coveredWholeBodyPatterns = wholeBodyPatterns.slice(0, requestedSlots)
-  const coverWholeBodyPatterns = fullBody && !timed && explicitTargetCount === 0 && !namedExercises.length &&
+  const coverWholeBodyPatterns = fullBody && !timed && !excludeMainCompounds && explicitTargetCount === 0 && !namedExercises.length &&
     requestedSlots >= 2 && coveredWholeBodyPatterns.every((_, index) => patternOptions[index].length > 0)
+  const wholeBodySlotLocked = (index: number) =>
+    coverWholeBodyPatterns && index < wholeBodyPatterns.length && patternOptions[index].length >= requiredPatternChoices
   if (coverWholeBodyPatterns) {
     coveredWholeBodyPatterns.forEach((_, index) => {
       const options = patternOptions[index]
+      if (wholeBodySlotLocked(index)) {
+        allCandidates[index] = options
+        selectedTargets[index] = [...new Set(options.flatMap(exercise => exercise.primaryMuscles.map(muscle => muscle.toLowerCase())))]
+      } else {
+        const optionIds = new Set(options.map(exercise => exercise.id))
+        allCandidates[index] = [...options, ...allCandidates[index].filter(exercise => !optionIds.has(exercise.id))]
+        selectedTargets[index] = [...new Set([...selectedTargets[index], ...options.flatMap(exercise => exercise.primaryMuscles.map(muscle => muscle.toLowerCase()))])]
+      }
+    })
+  }
+  const floorPatterns = ['knee-dominant', 'press', 'bridge', 'trunk-stability']
+  const floorOptions = floorPatterns.map(pattern => catalog.filter(exercise =>
+    movementFamily(exercise) === pattern && !/\bplank\b/i.test(exercise.name)))
+  const coverFloorPatterns = floorSession && !timed && requestedSlots >= floorPatterns.length && !workoutVariation(message) &&
+    floorOptions.slice(0, requestedSlots).every(options => options.length > 0)
+  if (coverFloorPatterns) {
+    floorOptions.slice(0, requestedSlots).forEach((options, index) => {
       allCandidates[index] = options
       selectedTargets[index] = [...new Set(options.flatMap(exercise => exercise.primaryMuscles.map(muscle => muscle.toLowerCase())))]
     })
+    for (let index = floorPatterns.length; index < allCandidates.length; index++)
+      allCandidates[index] = allCandidates[index].filter(exercise => !floorPatterns.includes(movementFamily(exercise)))
   }
   // A broad leg session keeps a knee-dominant and a hip-dominant slot when the request leaves
   // room for them, so a named main lift does not crowd out posterior-chain work. Patterns the
   // named movements already cover by their primary muscles are not reserved a second time.
   const legPatterns = ['knee-dominant', 'hinge']
-  const legPatternOptions = legPatterns.map(pattern => catalog.filter(exercise =>
-    exercise.mechanic === 'COMPOUND' && movementFamily(exercise) === pattern))
+  const legPatternOptions = legPatterns.map(pattern => catalog
+    .filter(exercise => exercise.mechanic === 'COMPOUND' && movementFamily(exercise) === pattern)
+    .sort(preferSpecifiedEquipment))
   const legSession = !focus && !fullBody && /(?:\blegs?\b|lower[- ]body)/i.test(message) || broadLegs
   const kneeCovered = namedExercises.some(exercise => exercise.primaryMuscles.includes('quadriceps'))
   const hingeCovered = namedExercises.some(exercise => ['hamstrings', 'glutes'].some(muscle => exercise.primaryMuscles.includes(muscle)))
   const reservedPatterns = legPatterns.filter((_, index) => (index === 0 ? !kneeCovered : !hingeCovered))
-  const coverLegPatterns = !coverWholeBodyPatterns && legSession && !timed && explicitTargetCount <= 1 &&
+  const coverLegPatterns = !coverWholeBodyPatterns && !excludeMainCompounds && legSession && !timed && explicitTargetCount <= 1 &&
     requestedSlots >= namedExercises.length + reservedPatterns.length &&
     reservedPatterns.every(pattern => legPatternOptions[legPatterns.indexOf(pattern)].length > 0)
   if (coverLegPatterns) {
@@ -714,14 +913,15 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
   // An upper-body session keeps a pressing and a rowing slot when the request leaves room for
   // them, so accessory raises cannot displace coverage of both directions of upper-body work.
   const upperPatterns = ['press', 'row']
-  const upperPatternOptions = upperPatterns.map(pattern => catalog.filter(exercise =>
-    exercise.mechanic === 'COMPOUND' && movementFamily(exercise) === pattern))
-  const upperSession = (!focus || focus === 'upper') && !fullBody && !legSession &&
-    /\b(?:upper[- ]body|push and (?:a )?pull|both (?:a )?push and (?:a )?pull)\b/i.test(message)
+  const upperPatternOptions = upperPatterns.map(pattern => catalog
+    .filter(exercise => exercise.mechanic === 'COMPOUND' && movementFamily(exercise) === pattern)
+    .sort(preferSpecifiedEquipment))
+  const upperSession = focus === 'upper' || (!focus && !fullBody && !legSession &&
+    /\b(?:upper[- ]body|push and (?:a )?pull|both (?:a )?push and (?:a )?pull)\b/i.test(message))
   const pressCovered = namedExercises.some(exercise => /press|push[ -]?ups?\b/i.test(exercise.name) || exercise.primaryMuscles.includes('chest'))
   const rowCovered = namedExercises.some(exercise => /\brows?\b/i.test(exercise.name) || ['lats', 'middle back'].some(muscle => exercise.primaryMuscles.includes(muscle)))
   const reservedUpperPatterns = upperPatterns.filter((_, index) => (index === 0 ? !pressCovered : !rowCovered))
-  const coverUpperPatterns = !coverWholeBodyPatterns && upperSession && !timed && explicitTargetCount <= 2 &&
+  const coverUpperPatterns = !coverWholeBodyPatterns && !excludeMainCompounds && upperSession && !timed && explicitTargetCount <= 2 &&
     requestedSlots >= namedExercises.length + reservedUpperPatterns.length &&
     reservedUpperPatterns.every(pattern => upperPatternOptions[upperPatterns.indexOf(pattern)].length > 0)
   if (coverUpperPatterns) {
@@ -774,10 +974,18 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
   const assign = (indices: number[]): boolean => {
     if (!indices.length) return true
     const next = indices.reduce((best, index) => candidates[index].filter(e => !chosen.some(c => exerciseSlotIdentity(c.id) === exerciseSlotIdentity(e.id))).length < candidates[best].filter(e => !chosen.some(c => exerciseSlotIdentity(c.id) === exerciseSlotIdentity(e.id))).length ? index : best)
-    const diversityCost = (exercise: Exercise) =>
-      chosen.filter(item => movementFamily(item) === movementFamily(exercise)).length
-      - Number(prescription.hiit && exercise.category !== 'STRENGTH')
-      - Number((focus === 'pull' || !focus && /\b(?:back|lats?)\b/i.test(message)) && /pulldown/i.test(exercise.name))
+    const diversityCost = (exercise: Exercise) => {
+      const family = movementFamily(exercise)
+      const sameFamily = chosen.filter(item => movementFamily(item) === family).length
+      const sameMuscleFamily = chosen.filter(item =>
+        movementFamily(item) === family &&
+        item.primaryMuscles.some(muscle => exercise.primaryMuscles.includes(muscle))
+      ).length
+      return sameFamily
+        - Number(prescription.hiit && exercise.category !== 'STRENGTH')
+        - ((focus === 'pull' || !focus && /\b(?:back|lats?)\b/i.test(message)) && /pulldown/i.test(exercise.name) ? (preferMainCompounds && candidates.length >= (focus === 'pull' ? 4 : 2) ? 4 : 1) : 0)
+        - (preferMainCompounds && sameMuscleFamily === 0 && primaryBarbellCompoundIds.has(exercise.id) ? 3 : 0)
+    }
     const ordered = [...candidates[next]].sort((a, b) => diversityCost(a) - diversityCost(b))
     for (const exercise of ordered) {
       if (chosen.some(item => exerciseSlotIdentity(item.id) === exerciseSlotIdentity(exercise.id))) continue
@@ -793,16 +1001,52 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
   const filled = assignment.filter((exercise): exercise is Exercise => exercise !== undefined)
   if (countMatch && !isCap && filled.length < countMinimum && potentialPairChoices.size) return confirmDumbbellQuantity
   let selectedAssignments = assignment.flatMap((exercise, index) => exercise ? [{ exercise, target: viableTargets[index] }] : [])
-  const scheduleSeconds = (items: typeof selectedAssignments) => preparationMinutes * 60 + items.reduce((sum, item, index) => {
-    const name = item.exercise.name.replace(/[_-]+/g, ' ')
-    const unilateral = /\b(?:single|one|alternating)[ -]?(?:arm|leg|side)\b/i.test(name)
-    const rest = Math.max(0, sets - 1) * restSeconds
+  let extraSetSlots = 0
+  const scheduleSeconds = (items: typeof selectedAssignments, baseSets = sets, extra = extraSetSlots) => preparationSeconds + items.reduce((sum, item, index) => {
+    const setCount = baseSets + Number(index < extra)
+    const unilateral = isUnilateralExercise(item.exercise)
+    const rest = Math.max(0, setCount - 1) * restSeconds
     const exerciseSeconds = intervalSeconds === null
-      ? estimatedExerciseSeconds(sets, sets * reps * 3 * (unilateral ? 2 : 1), rest, unilateral ? 2 : 1)
-      : sets * intervalSeconds + rest
+      ? estimatedExerciseSeconds(setCount, setCount * reps * 3 * (unilateral ? 2 : 1), rest, unilateral ? 2 : 1)
+      : setCount * intervalSeconds + rest
     return sum + exerciseSeconds + (index > 0 ? 30 : 0)
   }, 0)
   const fixedVolume = /\b(?:can['’]t|cannot|won['’]t) (?:change|reduce|adjust)\b[^.!?\n]{0,80}\b(?:volume|exercise count|sets)\b/i.test(message)
+  if (targetSeconds !== null && !enforceLimit && !fixedVolume) {
+    // Fit against the assigned exercises and preparation. When the request leaves volume open,
+    // favor at least two sets per movement and use up to three to fill the remaining time.
+    const coverageMinimum = Math.max(namedExercises.length, explicitTargetCount, coverFloorPatterns ? floorPatterns.length : broadLegs ? 3 : 1)
+    const fixedCount = !!countMatch || exactNames
+    const minimum = fixedCount ? selectedAssignments.length : Math.min(selectedAssignments.length, coverageMinimum)
+    let best = { length: selectedAssignments.length, sets, extra: 0, seconds: 0 }
+    // Keep explicit requirements, but relax default movement coverage if it cannot fit.
+    const requiredLength = fixedCount ? minimum : Math.max(1, namedExercises.length, explicitTargetCount)
+    for (let length = selectedAssignments.length; length >= requiredLength; length--) {
+      if (length < minimum && best.seconds > 0) break
+      const items = selectedAssignments.slice(0, length)
+      const minTotalSets = setsMatch ? sets * length : length
+      const maxTotalSets = setsMatch ? sets * length : 3 * length
+      for (let totalSets = minTotalSets; totalSets <= maxTotalSets; totalSets += fixedCount || setsMatch ? length : 1) {
+        const base = Math.floor(totalSets / length)
+        const extra = totalSets % length
+        const seconds = scheduleSeconds(items, base, extra)
+        if (seconds > targetSeconds) break
+        const meetsTarget = seconds >= targetSeconds * 0.8
+        const bestMeetsTarget = best.seconds >= targetSeconds * 0.8
+        const preferMultipleSets = meetsTarget && bestMeetsTarget && (base >= 2) !== (best.sets >= 2)
+        if (preferMultipleSets ? base >= 2 : seconds > best.seconds) best = { length, sets: base, extra, seconds }
+      }
+    }
+    if (best.seconds > 0) {
+      selectedAssignments = selectedAssignments.slice(0, best.length)
+      sets = best.sets
+      extraSetSlots = best.extra
+    } else if (!fixedCount) {
+      selectedAssignments = selectedAssignments.slice(0, requiredLength)
+      sets = setsMatch ? sets : 1
+      extraSetSlots = 0
+    }
+  }
   if (fixedVolume && enforceLimit && duration !== null &&
       (selectedAssignments.length < countMinimum || scheduleSeconds(selectedAssignments) > duration * 60)) {
     return fail(`The requested volume, rest and transitions do not fit within ${duration} minutes.`)
@@ -815,14 +1059,16 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
   }
   if (enforceLimit && duration !== null && scheduleSeconds(selectedAssignments) > duration * 60) return fail(`The requested work, rest, transitions, and preparation do not fit within ${duration} minutes.`)
   if ((countMatch || exactNames) && !isCap && selectedAssignments.length < filled.length) unmetRequirements.push(`The time limit restricts the requested exercise count with the estimated work, rest, transitions and preparation.`)
-  const estimatedMinutes = Math.ceil(scheduleSeconds(selectedAssignments) / 60)
+  const estimatedSeconds = scheduleSeconds(selectedAssignments)
   if ((countMatch || exactNames) && !isCap && filled.length < requestedSlots) unmetRequirements.push(`Requested ${count} exercises; found ${filled.length} distinct catalog choices with reviewed setup compatible with the known equipment and restrictions; other catalog setup requirements may be unknown.`)
   if (isCap && count > 1 && filled.length === 1 && /\bbalanced\b/i.test(message)) unmetRequirements.push('Only one distinct movement pattern fits this setup, so this is not a balanced session; add equipment or allow another variation.')
   if (/\barms?\b/i.test(message) && /\bbalanced\b/i.test(message) && !['biceps', 'triceps'].every(muscle => selectedAssignments.some(({ exercise }) => exercise.primaryMuscles.some(item => item.toLowerCase() === muscle)))) unmetRequirements.push('The selected movements do not cover both biceps and triceps, so this is not a balanced arm session.')
   if (explicitTargetCount > count || (fullBody && targets.length > count)) unmetRequirements.push(`The request names ${fullBody ? targets.length : explicitTargetCount} muscle groups but allows at most ${count} exercise${count === 1 ? '' : 's'}; some groups are uncovered.`)
   if (allCandidates.some(slot => slot.length === 0)) unmetRequirements.push('Some requested muscle groups have no compatible setup-reviewed catalog exercise in the recorded setup; other catalog options have unknown setup requirements.')
   if (selectedAssignments.some(({ exercise, target }) => !exercise.primaryMuscles.some(muscle => target.includes(muscle.toLowerCase())))) unmetRequirements.push('Some listed exercises involve the requested area secondarily, so target coverage is limited.')
-  if (duration !== null && !durationIsMaximum && (estimatedMinutes < duration * 0.8 || estimatedMinutes > duration)) unmetRequirements.push(`The estimated session does not match the requested ${duration}-minute session.`)
+  const durationMatches = targetSeconds !== null && targetMinimumSeconds !== undefined &&
+    estimatedSeconds >= targetMinimumSeconds && estimatedSeconds <= targetSeconds
+  if (targetMinimumSeconds !== undefined && !durationMatches) unmetRequirements.push(`The estimated session does not match the requested ${duration}-minute session.`)
   const assumptions = [
     ...(unmetRequirements.length ? [`PARTIAL WORKOUT — ${unmetRequirements.join(' ')}`] : []),
     'Exercise choices are limited to catalog entries with reviewed setup requirements; other catalog options may have unknown setup requirements.',
@@ -832,7 +1078,7 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
       ? ['No ability level was provided; choose only movements you can perform comfortably and with control.']
       : []),
     ...(!countMatch && !exactNames ? [`Planned ${selectedAssignments.length} ${selectedAssignments.length === 1 ? 'exercise' : 'exercises'}.`] : []),
-    ...(!setsMatch ? [`Assumed ${sets} sets.`] : []),
+    ...(!setsMatch ? [`Assumed ${extraSetSlots ? `${sets}–${sets + 1}` : sets} ${sets === 1 && !extraSetSlots ? 'set' : 'sets'} per exercise.`] : []),
     `${restSeconds} seconds rest between sets${prescription.rest === undefined ? ' (assumed)' : ''}.`,
     ...(prescription.hiit ? ['Increase pace during work intervals only while movement stays controlled. Use the off intervals to recover and slow down if you cannot repeat the effort.'] : []),
     ...(timed ? [`${intervalSeconds} seconds of work per interval${prescription.assumedWork ? ' (assumed)' : ''}.`] : repetitionsRange
@@ -844,18 +1090,30 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
     'Choose a suitable, controllable load; no load has been prescribed. Stop if a movement causes pain.',
   ]
   const slots = selectedAssignments.map(({ exercise }) => [exercise])
+  const selectedFamilies = selectedAssignments.map(({ exercise }) => movementFamily(exercise))
+  const keepLegFamilies = broadLegs && !countMatch && targetMinimumSeconds !== undefined &&
+    new Set(selectedFamilies).size === slots.length
   for (const candidate of catalog) {
     if (selectedAssignments.some(item => item.exercise.id === candidate.id)) continue
     const owner = slots.findIndex(slot => slot.some(exercise => exerciseSlotIdentity(exercise.id) === exerciseSlotIdentity(candidate.id)))
     const eligible = selectedAssignments.flatMap(({ exercise, target }, index) => {
       if (index < namedExercises.length || (owner >= 0 && owner !== index)) return []
-      if (coverWholeBodyPatterns && index < wholeBodyPatterns.length && !patternOptions[index].includes(candidate)) return []
+      if (wholeBodySlotLocked(index) && !patternOptions[index].includes(candidate)) return []
+      if (coverFloorPatterns && (index < floorPatterns.length
+        ? !floorOptions[index].includes(candidate)
+        : floorPatterns.includes(movementFamily(candidate)))) return []
+      if (keepLegFamilies && movementFamily(candidate) !== selectedFamilies[index]) return []
       const primary = exercise.primaryMuscles.some(muscle => target.includes(muscle.toLowerCase()))
       const muscles = primary ? candidate.primaryMuscles : candidate.secondaryMuscles
-      return slots[index].length < 8 && muscles.some(muscle => target.includes(muscle.toLowerCase())) ? [index] : []
+      const fitsCap = slots[index].length < 8 || explicitlySpecified.has(candidate.equipment ?? 'BODY_ONLY')
+      return fitsCap && muscles.some(muscle => target.includes(muscle.toLowerCase())) ? [index] : []
     })
     const next = eligible.sort((a, b) => slots[a].length - slots[b].length)[0]
     if (next !== undefined) slots[next].push(candidate)
+  }
+  for (let index = 0; index < slots.length; index++) {
+    if (slots[index].length <= 1) continue
+    slots[index] = [slots[index][0], ...slots[index].slice(1).sort(preferSpecifiedEquipment)].slice(0, 8)
   }
   if (!namedExercises.length && focus === 'push' && slots.length === 2 &&
       uniqueAvailable.every(equipment => equipment === 'BODY_ONLY')) {
@@ -871,7 +1129,23 @@ export function planWorkout(message: string, focus?: WorkoutFocus): PlanResult {
       slots[rowIndex] = rows
     }
   }
-  return { kind: 'plan', plan: { countRange: { min: !countMatch ? (exactNames ? count : 1) : unmetRequirements.length ? Math.min(countMinimum, slots.length) : countMinimum, max: countMatch ? countMaximum : exactNames ? count : slots.length }, prescription, mandatoryIds: namedExercises.map(exercise => exercise.id), slots, sets, reps, restSeconds, ...(enforceLimit && duration !== null ? { durationLimitSeconds: duration * 60 } : {}), ...(repetitionsRange ? { repetitionsRange } : {}), includeCues, compoundFirst, preparation, assumptions, partial: unmetRequirements.length > 0 } }
+  const preferredEquipment = [...explicitlySpecified].filter(equipment => equipment !== 'BODY_ONLY')
+  const plan: Plan = { countRange: { min: !countMatch ? (exactNames ? count : 1) : unmetRequirements.length ? Math.min(countMinimum, slots.length) : countMinimum, max: countMatch ? countMaximum : exactNames ? count : slots.length }, prescription, mandatoryIds: namedExercises.map(exercise => exercise.id), slots, ...(preferredEquipment.length ? { preferredEquipment } : {}), sets, extraSetSlots, reps, restSeconds, ...(targetSeconds !== null && (enforceLimit || estimatedSeconds <= targetSeconds) ? { durationLimitSeconds: targetSeconds } : {}), ...(durationMatches ? { durationTargetMinimumSeconds: targetMinimumSeconds } : {}), ...(repetitionsRange ? { repetitionsRange } : {}), includeCues, compoundFirst, ...(preferMainCompounds ? { preferMainCompounds } : {}), ...(excludeMainCompounds ? { excludeMainCompounds } : {}), preparation, assumptions, partial: unmetRequirements.length > 0 }
+  if (sessionIndex > 0 && variation) {
+    for (let slotIndex = 0; slotIndex < plan.slots.length; slotIndex++) {
+      const original = plan.slots[slotIndex]
+      if (original.length <= 1) continue
+      for (let shift = 0; shift < original.length; shift++) {
+        const offset = (sessionIndex + shift) % original.length
+        plan.slots[slotIndex] = [...original.slice(offset), ...original.slice(0, offset)]
+        if (!validateSelection(plan, { selections: defaultSelection(plan) }).errors.length) break
+      }
+      if (validateSelection(plan, { selections: defaultSelection(plan) }).errors.length) {
+        plan.slots[slotIndex] = original
+      }
+    }
+  }
+  return { kind: 'plan', plan }
 }
 
 export function selectionSchema(plan: Plan) {
@@ -892,20 +1166,28 @@ export function validateSelection(plan: Plan, raw: unknown): { names?: string[];
   })
   if (new Set(identities).size !== new Set(names).size) errors.push('Interchangeable exercise variants')
   if (names.some((name, i) => !plan.slots[i]?.some(e => e.name === name))) errors.push('Exercise is not eligible for its slot')
-  if (!errors.length && plan.durationLimitSeconds !== undefined && estimateWorkoutSeconds(renderWorkout(plan, names).workout) > plan.durationLimitSeconds) errors.push('Selected exercises exceed the time limit')
+  if (!errors.length && plan.durationLimitSeconds !== undefined) {
+    const seconds = renderWorkout(plan, names).workout.schedule!.estimatedSeconds
+    if (seconds > plan.durationLimitSeconds) errors.push('Selected exercises exceed the time limit')
+    if (plan.durationTargetMinimumSeconds !== undefined && seconds < plan.durationTargetMinimumSeconds)
+      errors.push('Selected exercises are too short for the requested duration')
+  }
   return errors.length ? { errors } : { names, errors }
 }
 export function renderWorkout(plan: Plan, names: string[]): Extract<CoachResponse, { kind: 'workout_draft' }> {
-  const selected = plan.slots.map((slot, i) => slot.find(exercise => exercise.name === names[i]) ?? slot[0])
-  if (plan.compoundFirst) selected.sort((a, b) => Number(b.mechanic === 'COMPOUND') - Number(a.mechanic === 'COMPOUND'))
-  const exercises = selected.map(exercise => {
+  const selected = plan.slots.map((slot, i) => ({
+    exercise: slot.find(exercise => exercise.name === names[i]) ?? slot[0],
+    setCount: plan.sets + Number(i < plan.extraSetSlots),
+  }))
+  if (plan.compoundFirst) selected.sort((a, b) => Number(b.exercise.mechanic === 'COMPOUND') - Number(a.exercise.mechanic === 'COMPOUND'))
+  const exercises = selected.map(({ exercise, setCount }) => {
     const guidance = {
       restSeconds: plan.restSeconds,
       ...(plan.repetitionsRange ? { repetitionsRange: plan.repetitionsRange } : {}),
       ...(exercise.floorVariationCue ? { cues: [exercise.floorVariationCue] } : plan.includeCues ? { cues: Array.from({ length: Math.min(4, exercise.instructions.length) }, (_, index) => exercise.instructions.slice(Math.floor(index * exercise.instructions.length / Math.min(4, exercise.instructions.length)), Math.floor((index + 1) * exercise.instructions.length / Math.min(4, exercise.instructions.length))).join(' ')) } : {}),
     }
     const intervalSeconds = plan.prescription.intervalSeconds
-    const sets = Array.from({ length: plan.sets }, () => intervalSeconds === null
+    const sets = Array.from({ length: setCount }, () => intervalSeconds === null
       ? { kind: 'strength' as const, repetitions: plan.reps, load: { kind: 'user_selected' as const } }
       : { kind: 'timed' as const, durationSeconds: intervalSeconds })
     return { catalogId: exercise.id, sets, guidance }
@@ -919,11 +1201,20 @@ export function defaultSelection(plan: Plan): string[] { return plan.slots.map(s
 
 export function deterministicSelection(plan: Plan): string[] | undefined {
   const family = new Map(plan.slots.flat().map(exercise => [exercise.id, movementFamily(exercise)]))
+  const slotRank = (slotIndex: number, exercise: Exercise) => {
+    const index = plan.slots[slotIndex]?.findIndex(item => item.id === exercise.id) ?? -1
+    return index < 0 ? 0 : Math.max(0, 8 - index)
+  }
   const score = (exercises: Exercise[]) => {
     const families = new Set(exercises.map(exercise => family.get(exercise.id)))
     const muscles = new Set(exercises.flatMap(exercise => exercise.primaryMuscles))
     const compounds = exercises.filter(exercise => exercise.mechanic === 'COMPOUND').length
-    return 4 * families.size + muscles.size + (plan.prescription.intervalSeconds === null ? 3 * Math.min(compounds, 2) : 0)
+    const preferenceBonus = plan.preferMainCompounds
+      ? exercises.reduce((sum, exercise, index) => sum + (primaryBarbellCompoundIds.has(exercise.id) ? 6 : primarySecondaryCompoundIds.has(exercise.id) ? 3 : 0) + slotRank(index, exercise) * 0.25, 0)
+      : plan.excludeMainCompounds
+        ? exercises.reduce((sum, exercise, index) => sum + (exercise.mechanic === 'ISOLATION' ? 4 : 0) + slotRank(index, exercise) * 0.25, 0)
+        : 0
+    return 4 * families.size + muscles.size + (plan.prescription.intervalSeconds === null && !plan.excludeMainCompounds ? 3 * Math.min(compounds, 2) : 0) + preferenceBonus
   }
   let sessions: Exercise[][] = [[]]
   // Bound the search while keeping alternative combinations for later slots.
@@ -960,8 +1251,11 @@ export function variedCatalogSelections(plans: Plan[], variation: ReturnType<typ
     const plan = plans[sessions.length]
     if (!plan) return true
     const prior = new Set(sessions.flat())
+    const usage = new Map<string, number>()
+    for (const name of sessions.flat()) usage.set(name, (usage.get(name) ?? 0) + 1)
     const selection: string[] = []
     const used = new Set<string>()
+    const usedFamilies = new Map<string, number>()
     const chooseSlot = (index: number): boolean => {
       if (index === plan.slots.length) {
         if (!sessionsMeetVariation([...sessions, selection], variation) ||
@@ -971,14 +1265,25 @@ export function variedCatalogSelections(plans: Plan[], variation: ReturnType<typ
         sessions.pop()
         return false
       }
-      for (const exercise of plan.slots[index]) {
+      const preferred = plan.preferredEquipment?.length ? new Set(plan.preferredEquipment) : null
+      const ordered = [...plan.slots[index]].sort((a, b) =>
+        (variation === 'distinct' && preferred
+          ? Number(!preferred.has(a.equipment ?? 'BODY_ONLY')) - Number(!preferred.has(b.equipment ?? 'BODY_ONLY'))
+          : 0) ||
+        (usage.get(a.name) ?? 0) - (usage.get(b.name) ?? 0) ||
+        (usedFamilies.get(movementFamily(a)) ?? 0) - (usedFamilies.get(movementFamily(b)) ?? 0)
+      )
+      for (const exercise of ordered) {
         if (remaining-- <= 0) return false
         const identity = exerciseSlotIdentity(exercise.id)
         if (used.has(identity) || (variation === 'disjoint' && prior.has(exercise.name))) continue
+        const family = movementFamily(exercise)
         used.add(identity)
+        usedFamilies.set(family, (usedFamilies.get(family) ?? 0) + 1)
         selection.push(exercise.name)
         if (chooseSlot(index + 1)) return true
         selection.pop()
+        usedFamilies.set(family, (usedFamilies.get(family) ?? 1) - 1)
         used.delete(identity)
       }
       return false
@@ -986,6 +1291,81 @@ export function variedCatalogSelections(plans: Plan[], variation: ReturnType<typ
     return chooseSlot(0)
   }
   return chooseSession() ? sessions : null
+}
+
+export function prepareRoutineSelectionPlans(plans: Plan[], variation: ReturnType<typeof workoutVariation>): Plan[] {
+  const anchorMainCompoundSlot = (plan: Plan, slot: Exercise[]) => {
+    if (!plan.preferMainCompounds || !slot.length) return undefined
+    if (primaryBarbellCompoundIds.has(slot[0].id)) return [slot[0]]
+    if (primarySecondaryCompoundIds.has(slot[0].id)) {
+      const primaries = slot.filter(exercise => primarySecondaryCompoundIds.has(exercise.id)).slice(0, 2)
+      if (primaries.length) return primaries
+    }
+    return undefined
+  }
+  if (plans.length <= 1) {
+    return plans.map(plan => {
+      if (!plan.preferMainCompounds) return plan
+      const slots = plan.slots.map(slot => anchorMainCompoundSlot(plan, slot) ?? slot)
+      return { ...plan, slots }
+    })
+  }
+  const maxSlotOptions = 3
+  if (variation) {
+    const anchors = variedCatalogSelections(plans, variation)
+    if (!anchors) return plans
+    const usedNames = new Set(anchors.flat())
+    return plans.map((plan, dayIndex) => {
+      const dayAnchors = anchors[dayIndex]
+      const preferred = plan.preferredEquipment?.length ? new Set(plan.preferredEquipment) : null
+      const anchorExercises = plan.slots.map((slot, slotIndex) =>
+        slot.find(exercise => exercise.name === dayAnchors[slotIndex]) ?? slot[0]
+      )
+      const slots = plan.slots.map((slot, slotIndex) => {
+        const anchor = anchorExercises[slotIndex]
+        const anchorIsPreferred = Boolean(preferred?.has(anchor.equipment ?? 'BODY_ONLY'))
+        const choices: Exercise[] = [anchor]
+        const ordered = preferred
+          ? [...slot].sort((a, b) =>
+              Number(!preferred.has(a.equipment ?? 'BODY_ONLY')) - Number(!preferred.has(b.equipment ?? 'BODY_ONLY'))
+            )
+          : slot
+        for (const candidate of ordered) {
+          if (choices.length >= maxSlotOptions) break
+          if (candidate.id === anchor.id || usedNames.has(candidate.name)) continue
+          if (anchorIsPreferred && !preferred!.has(candidate.equipment ?? 'BODY_ONLY')) continue
+          const swapped = dayAnchors.map((name, i) => (i === slotIndex ? candidate.name : name))
+          if (validateSelection(plan, { selections: swapped }).errors.length) continue
+          choices.push(candidate)
+          usedNames.add(candidate.name)
+        }
+        return choices
+      })
+      return { ...plan, slots }
+    })
+  }
+  return plans.map(plan => {
+    const defaults = defaultSelection(plan)
+    const preferred = plan.preferredEquipment?.length ? new Set(plan.preferredEquipment) : null
+    const slots = plan.slots.map((slot, slotIndex) => {
+      const anchored = anchorMainCompoundSlot(plan, slot)
+      if (anchored) return anchored
+      const ordered = preferred
+        ? [...slot].sort((a, b) =>
+            Number(!preferred.has(a.equipment ?? 'BODY_ONLY')) - Number(!preferred.has(b.equipment ?? 'BODY_ONLY'))
+          )
+        : slot
+      const choices: Exercise[] = []
+      for (const candidate of ordered) {
+        if (choices.length >= maxSlotOptions) break
+        const swapped = defaults.map((name, i) => (i === slotIndex ? candidate.name : name))
+        if (choices.length > 0 && validateSelection(plan, { selections: swapped }).errors.length) continue
+        choices.push(candidate)
+      }
+      return choices.length ? choices : slot.slice(0, maxSlotOptions)
+    })
+    return { ...plan, slots }
+  })
 }
 
 /** Recheck the original planner constraints against an edited workout. */
@@ -1064,7 +1444,7 @@ export function estimateWorkoutSeconds(workout: Extract<CoachResponse, { kind: '
   let seconds = (workout.preparation ?? []).reduce((sum, part) => sum + part.durationSeconds, 0)
   workout.exercises.forEach((selection, index) => {
     const exercise = exerciseCatalog.find(item => item.id === selection.catalogId)
-    const unilateral = exercise && /\b(?:single|one|alternating)[ -]?(?:arm|leg|side)\b/i.test(exercise.name.replace(/_/g, ' '))
+    const unilateral = isUnilateralExercise(exercise)
     const sides = unilateral ? 2 : 1
     const work = selection.sets.reduce((sum, set) => sum + (set.kind === 'timed' ? set.durationSeconds : set.repetitions * 3 * sides), 0)
     const rest = Math.max(0, selection.sets.length - 1) * (selection.guidance?.restSeconds ?? 60)

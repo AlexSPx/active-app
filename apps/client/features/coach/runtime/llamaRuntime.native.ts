@@ -37,11 +37,16 @@ export function createLlamaSession(
   context: Pick<
     LlamaContext,
     'completion' | 'stopCompletion' | 'release' | 'getFormattedChat' | 'tokenize'
-  >,
+  > &
+    Partial<Pick<LlamaContext, 'clearCache'>>,
   settings = activeCoachModel.settings
 ): CoachRuntimeSession {
   const messages: ChatMessage[] = [{ role: 'system', content: coachInstructions }]
+  let sessionNow = Date.now()
   let pending: Promise<CoachGenerationResult> | undefined
+  let clearing: Promise<void> | undefined
+  let resetting: Promise<void> | undefined
+  let completing = false
   let disposed = false
   let disposal: Promise<void> | undefined
   let stopping = false
@@ -55,23 +60,24 @@ export function createLlamaSession(
   async function cancel() {
     if (!pending) return
     stopping = true
+    if (!completing) return
     stopRequest ??= context.stopCompletion()
     await bounded(stopRequest, () => { disposed = true })
   }
 
   return {
     async appendSystemMessage(message) {
-      if (disposed || pending || messages.length !== 1)
+      if (disposed || resetting || pending || messages.length !== 1)
         throw new Error('System message must precede conversation.')
       messages[0] = { role: 'system', content: message }
     },
     async appendUserMessage(message) {
-      if (disposed || pending)
+      if (disposed || resetting || pending)
         throw new Error('Session is not ready for a user message.')
       messages.push({ role: 'user', content: message })
     },
     async generate(request: CoachGenerationRequest) {
-      if (disposed || pending)
+      if (disposed || resetting || pending)
         return {
           kind: 'failure',
           code: 'runtime_error',
@@ -90,13 +96,12 @@ export function createLlamaSession(
             type: 'json_schema' as const,
             json_schema: { schema: request.finalResponseSchema },
           }
-          const now = Date.now()
           const formatted = await context.getFormattedChat([...messages], null, {
             jinja: true,
             response_format,
             enable_thinking: false,
             force_pure_content: true,
-            now,
+            now: sessionNow,
           })
           if (formatted.type !== 'jinja' || formatted.has_media || !formatted.prompt)
             return {
@@ -115,13 +120,19 @@ export function createLlamaSession(
             }
           if (stopping || request.signal.aborted) return cancelled()
           // The rendered prompt already contains the assistant prefix. Passing it separately would prefill the JSON grammar.
-          const result = await context.completion({
-            prompt: formatted.prompt,
-            response_format,
-            n_predict: request.maxOutputTokens,
-            temperature: settings.temperature,
-            enable_thinking: false,
-          })
+          completing = true
+          let result
+          try {
+            result = await context.completion({
+              prompt: formatted.prompt,
+              response_format,
+              n_predict: request.maxOutputTokens,
+              temperature: settings.temperature,
+              enable_thinking: false,
+            })
+          } finally {
+            completing = false
+          }
           if (stopping || request.signal.aborted || result.interrupted) return cancelled()
           if (result.truncated || result.stopped_limit || result.context_full)
             return {
@@ -151,10 +162,33 @@ export function createLlamaSession(
       pending = running
       void running.then(() => { if (pending === running) pending = undefined })
       try {
-        return await bounded(running, () => { stopping = true; disposed = true })
+        return await bounded(running, () => {
+          stopping = true
+          disposed = true
+          if (completing) {
+            stopRequest ??= context.stopCompletion()
+            void stopRequest.catch(() => {})
+          }
+        })
       } catch {
         return { kind: 'failure', code: 'runtime_error', message: STALL_MESSAGE }
       }
+    },
+    async reset() {
+      if (disposed || pending)
+        throw new Error('Session is not ready to reset.')
+      if (resetting) return resetting
+      messages.splice(1)
+      sessionNow = Date.now()
+      if (!context.clearCache) return
+      clearing = Promise.resolve().then(() => context.clearCache!(false))
+      resetting = bounded(clearing, () => { disposed = true })
+        .catch(error => {
+          disposed = true
+          throw error
+        })
+        .finally(() => { resetting = undefined })
+      return resetting
     },
     cancel,
     dispose() {
@@ -163,12 +197,16 @@ export function createLlamaSession(
       const cleanup = (async () => {
         if (pending) {
           stopping = true
-          stopRequest ??= context.stopCompletion()
-          try { await stopRequest } catch {}
+          if (completing) {
+            stopRequest ??= context.stopCompletion()
+            try { await stopRequest } catch {}
+          }
           await pending
         } else if (stopRequest) {
           try { await stopRequest } catch {}
         }
+        // A reset deadline can expire while native cache work is still in flight.
+        if (clearing) await clearing.catch(() => {})
         await context.release()
         messages.length = 0
       })()
@@ -187,11 +225,17 @@ function isVerifiedArtifact(artifact: VerifiedCoachArtifact): boolean {
 
 export const llamaCoachRuntime: CoachRuntime = {
   async load(artifact, options) {
-    if (!isVerifiedArtifact(artifact) || (options && !isVerifiedArtifact(options.adapter)))
+    if (!isVerifiedArtifact(artifact) || (options?.adapter && !isVerifiedArtifact(options.adapter)))
       return {
         kind: 'failure',
         code: 'invalid_artifact',
         message: 'Model artifact is not verified.',
+      }
+    if (options?.signal?.aborted)
+      return {
+        kind: 'failure',
+        code: 'cancelled',
+        message: 'Model loading cancelled.',
       }
     const previous = contextAvailable
     let unlock = () => {}
@@ -206,24 +250,45 @@ export const llamaCoachRuntime: CoachRuntime = {
         unlock()
         return { kind: 'failure' as const, code: 'runtime_error' as const, message: STALL_MESSAGE }
       }
+      if (options?.signal?.aborted) {
+        unlock()
+        return {
+          kind: 'failure' as const,
+          code: 'cancelled' as const,
+          message: 'Model loading cancelled.',
+        }
+      }
       try {
         const context = await initLlama({
           model: artifact.path,
           n_ctx: settings.contextTokens,
+          n_batch: 512,
+          n_ubatch: 256,
+          n_parallel: 1,
+          ctx_shift: false,
           n_gpu_layers: 0,
           use_mmap: true,
-          ...(options ? { lora: options.adapter.path } : {}),
+          use_mlock: false,
+          state_cache_budget_mb: 32,
+          state_cache_max_checkpoints: 2,
+          ...(options?.adapter ? { lora: options.adapter.path } : {}),
         })
-        if (options && !timedOut) {
+        if (options?.adapter && !timedOut && !options.signal?.aborted) {
           const adapterPath = options.adapter.path.replace(/^file:\/\//, '')
           const adapters = await context.getLoadedLoraAdapters()
           if (!adapters.some(({ path }) => path === adapterPath))
             throw new Error('The Coach adapter was not loaded.')
         }
-        if (timedOut) {
+        if (timedOut || options?.signal?.aborted) {
           try { await context.release() } catch { contextReleaseFailed = true }
           unlock()
-          return { kind: 'failure' as const, code: 'runtime_error' as const, message: STALL_MESSAGE }
+          return timedOut
+            ? { kind: 'failure' as const, code: 'runtime_error' as const, message: STALL_MESSAGE }
+            : {
+                kind: 'failure' as const,
+                code: 'cancelled' as const,
+                message: 'Model loading cancelled.',
+              }
         }
         const session = createLlamaSession(context, settings)
         const dispose = session.dispose

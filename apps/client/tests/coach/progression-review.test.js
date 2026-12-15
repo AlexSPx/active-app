@@ -238,3 +238,33 @@ test('blocks confirmation until the specific unresolved field is corrected', asy
     notice: 'Fill in the unknown fields before confirming.',
   })
 })
+
+test('accepts colon-formatted UI labels, strips trailing punctuation, and rejects extreme values', async () => {
+  const turn = progressionTurns({ extract: jest.fn() })
+  const initial = await turn('Review my progression for Leg Press.')
+  expect(initial).toMatchObject({ kind: 'progression_review', exercise: 'Leg Press' })
+
+  const updated = await turn(
+    'Working weight: 60 kg. Next weight: 65 kg. Target reps: 8-10. Completed reps were 10, 10, 10. Reps in reserve: 2.',
+    initial
+  )
+  expect(updated).toMatchObject({
+    kind: 'progression_review',
+    facts: {
+      current_kg: 60,
+      next_kg: 65,
+      min_reps: 8,
+      max_reps: 10,
+      completed_reps: [10, 10, 10],
+      reps_in_reserve: 2,
+    },
+  })
+  expect(updated.needsClarification).toBeUndefined()
+
+  const extremeEdit = await turn('edit progression {"current_kg":1000}', updated)
+  expect(extremeEdit).toMatchObject({
+    kind: 'progression_review',
+    facts: { current_kg: 60 },
+    notice: 'The edit could not be read. Check the field names and values.',
+  })
+})

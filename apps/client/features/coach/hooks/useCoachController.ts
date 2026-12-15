@@ -1,3 +1,4 @@
+import { coachDownloadGB, generalFiles, manifests, overallBytes, progressionFiles } from '../runtime/coachDownloads'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import { useQueryClient } from '@tanstack/react-query'
@@ -23,17 +24,20 @@ import {
 import { coachInstructions } from '../prompts'
 import { boundedCoachSession, coachMaxOutputTokens, coachTurnTimeoutMs } from '../session'
 import { llamaCoachRuntime } from '../runtime/llamaRuntime'
-import { deleteCoachModel, downloadCoachModel, getVerifiedModel } from '../runtime/modelFiles'
+import {
+  deleteCoachModel,
+  downloadCoachModel,
+  getVerifiedModel,
+  pruneUnusedCoachModels,
+} from '../runtime/modelFiles'
 import type { ModelFileResult } from '../runtime/modelFiles.native'
 import {
   activeCoachModel as model,
-  getGeneralDevModelFiles,
-  getProgressionModelFiles,
   progressionExtractionModel,
   progressionOnly,
   type CoachArtifactManifest,
 } from '../runtime/modelManifest'
-import type { CoachProgressionExtractor, VerifiedCoachArtifact } from '../runtime/types'
+import type { CoachProgressionExtractor, CoachRuntimeSession, VerifiedCoachArtifact } from '../runtime/types'
 import { coachResponseSchema, type CoachResponse, type CoachReview } from '../contracts'
 import {
   CoachConversationRepository,
@@ -45,22 +49,7 @@ import { exerciseCatalog } from '../../../lib/exercises/catalog'
 
 type Item = ConversationItem
 type Status = 'checking' | 'download' | 'loading' | 'ready' | 'generating' | 'error' | 'unavailable'
-const progressionFiles = getProgressionModelFiles(
-  progressionOnly
-    ? process.env.EXPO_PUBLIC_COACH_PROGRESSION_LOCAL_BASE_URL
-    : process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL,
-  progressionOnly
-    ? process.env.EXPO_PUBLIC_COACH_PROGRESSION_LOCAL_ADAPTER_URL
-    : process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL
-)
 const canReviewProgression = !!progressionFiles || __DEV__
-const generalDev = getGeneralDevModelFiles(process.env.EXPO_PUBLIC_COACH_GENERAL_DEV_ADAPTER_URL)
-const generalFiles = progressionOnly ? undefined : generalDev ?? { base: model, adapter: undefined }
-const manifests = [...new Map(
-  [generalFiles?.base, generalFiles?.adapter, progressionFiles?.base, progressionFiles?.adapter]
-    .flatMap((file) => file ? [[file.sha256, file] as const] : [])
-).values()]
-const overallBytes = manifests.reduce((total, file) => total + file.byteSize, 0)
 
 type GeneralArtifacts = { base: VerifiedCoachArtifact; adapter?: VerifiedCoachArtifact }
 type ProgressionArtifacts = { base: VerifiedCoachArtifact; adapter: VerifiedCoachArtifact }
@@ -68,8 +57,11 @@ type CoachArtifacts =
   | { general: GeneralArtifacts; progression?: ProgressionArtifacts }
   | { general?: never; progression: ProgressionArtifacts }
 
-function loadGeneralModel({ base, adapter }: GeneralArtifacts) {
-  return llamaCoachRuntime.load(base, adapter ? { adapter, settings: model.settings } : undefined)
+function loadGeneralModel({ base, adapter }: GeneralArtifacts, signal?: AbortSignal) {
+  return llamaCoachRuntime.load(
+    base,
+    adapter ? { adapter, settings: model.settings, signal } : signal ? { signal } : undefined
+  )
 }
 
 export function useCoachController() {
@@ -96,7 +88,9 @@ export function useCoachController() {
   const epoch = useRef(0)
   const abort = useRef<AbortController | null>(null)
   const disposal = useRef<Promise<void>>(Promise.resolve())
+  const sessionReset = useRef<Promise<void>>(Promise.resolve())
   const active = useRef<ReturnType<typeof boundedCoachSession> | null>(null)
+  const sessionSyncedCount = useRef(0)
   const artifacts = useRef<CoachArtifacts | null>(null)
   const scope = useRef(getProfileScope())
   const operations = useRef(new Set<Promise<unknown>>())
@@ -140,6 +134,23 @@ export function useCoachController() {
     [db, refreshHistory, track]
   )
 
+  const cancelPendingTimers = useCallback(() => {
+    if (draftTimer.current) {
+      clearTimeout(draftTimer.current)
+      draftTimer.current = null
+    }
+    if (scrollTimer.current) {
+      clearTimeout(scrollTimer.current)
+      scrollTimer.current = null
+    }
+  }, [])
+  const flushCurrentConversation = useCallback(() => {
+    const hadPending = !!scrollTimer.current || !!draftTimer.current
+    cancelPendingTimers()
+    if (hadPending && conversationId.current) {
+      persist(conversationId.current, itemsRef.current, draftRef.current)
+    }
+  }, [cancelPendingTimers, persist])
   const clear = useCallback(() => {
     generatingConversation.current = null
     epoch.current++
@@ -148,14 +159,43 @@ export function useCoachController() {
     artifacts.current = null
     const old = active.current
     active.current = null
+    sessionSyncedCount.current = 0
     if (old) disposal.current = disposal.current.then(() => old.session.dispose()).catch(() => {})
   }, [])
-  const closeProfile = useCallback(async () => {
+  const resetProfileState = useCallback(() => {
+    cancelPendingTimers()
+    historyEpoch.current++
     clear()
     saver.current = null
-    await Promise.allSettled([...operations.current, preparation.current, disposal.current])
+    conversationId.current = null
+    offsets.current.clear()
+    draftRef.current = ''
+    itemsRef.current = []
+    setHistory([])
+    setItems([])
+    setDraft('')
+    setScrollOffset(0)
+    setSaveNotice('')
+  }, [cancelPendingTimers, clear])
+  const releaseIdleSession = useCallback(() => {
+    if (generatingConversation.current || !active.current || !artifacts.current) return
+    const old = active.current
+    active.current = null
+    sessionSyncedCount.current = 0
+    disposal.current = disposal.current.then(() => old.session.dispose()).catch(() => {})
+  }, [])
+  const closeProfile = useCallback(async () => {
+    cancelPendingTimers()
+    clear()
+    saver.current = null
+    await Promise.allSettled([
+      ...operations.current,
+      preparation.current,
+      sessionReset.current,
+      disposal.current,
+    ])
     await disposal.current
-  }, [clear])
+  }, [cancelPendingTimers, clear])
   useProfileDatabaseCleanup(closeProfile)
   const prepare = useCallback(
     (download = false) => {
@@ -180,10 +220,25 @@ export function useCoachController() {
             setStatus('unavailable')
             return
           }
+          if (download) pruneUnusedCoachModels?.(manifests)
           let checkedBytes = 0
+          let lastReportedProgress = -1
           const report = (bytes: number, total: number, manifest: CoachArtifactManifest) => {
-            if (current())
-              setProgress((checkedBytes + (total ? (bytes / total) * manifest.byteSize : 0)) / overallBytes)
+            if (!current()) return
+            const ratio = total > 0 ? Math.min(1, Math.max(0, bytes / total)) : 0
+            const next = Math.min(
+              1,
+              Math.max(0, (checkedBytes + ratio * manifest.byteSize) / overallBytes)
+            )
+            if (
+              lastReportedProgress < 0 ||
+              next === 0 ||
+              next >= 1 ||
+              Math.abs(next - lastReportedProgress) >= 0.005
+            ) {
+              lastReportedProgress = next
+              setProgress(next)
+            }
           }
           const getFile = async (manifest: CoachArtifactManifest): Promise<ModelFileResult> =>
             download
@@ -217,6 +272,7 @@ export function useCoachController() {
             checkedBytes += manifest.byteSize
             verified.set(manifest.sha256, file.artifact)
           }
+          if (!download) pruneUnusedCoachModels?.(manifests)
           const base = progressionFiles && verified.get(progressionFiles.base.sha256)
           const adapter = progressionFiles && verified.get(progressionFiles.adapter.sha256)
           const progression = base && adapter ? { base, adapter } : undefined
@@ -232,7 +288,7 @@ export function useCoachController() {
             throw new Error('Coach model files were not verified.')
           const general = { base: generalBase, adapter: generalAdapter }
           setStatus('loading')
-          const loaded = await loadGeneralModel(general)
+          const loaded = await loadGeneralModel(general, controller.signal)
           if (!current()) {
             if (loaded.kind === 'ready') await loaded.session.dispose()
             return
@@ -266,21 +322,11 @@ export function useCoachController() {
   useEffect(() => {
     const unsubscribe = useAuthStore.subscribe((state) => {
       if (state.isProfileTransitioning || state.isDeviceDataErasing) {
-        clear()
-        saver.current = null
-        conversationId.current = null
-        setHistory([])
-        setItems([])
-        setDraft('')
-        setSaveNotice('')
+        resetProfileState()
       }
     })
     if (transitioning) {
-      clear()
-      saver.current = null
-      setSaveNotice('')
-      setItems([])
-      setDraft('')
+      resetProfileState()
       return unsubscribe
     }
     scope.current = getProfileScope()
@@ -294,23 +340,48 @@ export function useCoachController() {
       )
     saver.current = createReviewSaver(db, owner, current)
     void prepare()
-    void refreshHistory().catch(() => setNotice('Could not load conversation history.'))
-    const flushScroll = () => {
-      if (scrollTimer.current) clearTimeout(scrollTimer.current)
-      scrollTimer.current = null
+    void refreshHistory().catch(() => {
+      if (isCurrentProfile(owner)) setNotice('Could not load conversation history.')
+    })
+    const flushPendingEdits = () => {
+      const hadPending = !!draftTimer.current || !!scrollTimer.current
+      cancelPendingTimers()
       const id = conversationId.current
-      if (id && offsets.current.has(id)) persist(id, itemsRef.current)
+      const auth = useAuthStore.getState()
+      if (
+        id &&
+        hadPending &&
+        isCurrentProfile(owner) &&
+        !auth.isProfileTransitioning &&
+        !auth.isDeviceDataErasing
+      ) {
+        persist(id, itemsRef.current, draftRef.current)
+      }
     }
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'background') flushScroll()
+      if (state === 'background') {
+        flushPendingEdits()
+        releaseIdleSession()
+      }
     })
     return () => {
-      flushScroll()
+      flushPendingEdits()
       subscription.remove()
       unsubscribe()
       clear()
     }
-  }, [clear, prepare, transitioning, db, track, refreshHistory, persist])
+  }, [
+    cancelPendingTimers,
+    clear,
+    prepare,
+    releaseIdleSession,
+    resetProfileState,
+    transitioning,
+    db,
+    track,
+    refreshHistory,
+    persist,
+  ])
 
   const send = useCallback(
     async (choice?: string) => {
@@ -347,25 +418,40 @@ export function useCoachController() {
       const historyRepository = new CoachHistoryRepository(db)
       const last = items.at(-1)
       const previous = last?.kind === 'response' && last.response.kind === 'progression_review' ? last.response : undefined
+      let usedGeneralSession = false
+      const trackGeneralSession = (
+        target: ReturnType<typeof boundedCoachSession>
+      ): CoachRuntimeSession => ({
+        ...target.session,
+        generate: async (request) => {
+          usedGeneralSession = true
+          return target.session.generate(request)
+        },
+      })
       const getGeneralSession = async () => {
-        const existing = active.current
+        await sessionReset.current
+        let target = active.current
         if (!current()) throw new Error('The coach request was interrupted.')
-        if (existing) {
-          if (items.length) await existing.session.appendUserMessage(coachConversationContext(items))
-          return existing.session
+        if (!target) {
+          if (!verified.general) throw new Error('The general Coach model is unavailable.')
+          const loaded = await loadGeneralModel(verified.general, controller.signal)
+          if (loaded.kind === 'failure') throw new Error(loaded.message)
+          if (!current()) {
+            await loaded.session.dispose()
+            throw new Error('The coach request was interrupted.')
+          }
+          target = boundedCoachSession(loaded.session)
+          active.current = target
+          sessionSyncedCount.current = 0
+          await target.session.appendSystemMessage(coachInstructions)
         }
-        if (!verified.general) throw new Error('The general Coach model is unavailable.')
-        const loaded = await loadGeneralModel(verified.general)
-        if (loaded.kind === 'failure') throw new Error(loaded.message)
-        if (!current()) {
-          await loaded.session.dispose()
-          throw new Error('The coach request was interrupted.')
+        if (items.length > sessionSyncedCount.current) {
+          await target.session.appendUserMessage(
+            coachConversationContext(items.slice(sessionSyncedCount.current))
+          )
+          sessionSyncedCount.current = items.length
         }
-        const next = boundedCoachSession(loaded.session)
-        active.current = next
-        await next.session.appendSystemMessage(coachInstructions)
-        if (items.length) await next.session.appendUserMessage(coachConversationContext(items))
-        return next.session
+        return trackGeneralSession(target)
       }
       const extract: CoachProgressionExtractor = async (prompt, request) => {
         if (!current())
@@ -374,6 +460,7 @@ export function useCoachController() {
           return { kind: 'failure', code: 'unavailable', message: 'Automatic progression prefill is unavailable.' }
         const general = active.current
         active.current = null
+        sessionSyncedCount.current = 0
         if (general) {
           const release = disposal.current.then(() => general.session.dispose())
           disposal.current = release.catch(() => {})
@@ -388,6 +475,7 @@ export function useCoachController() {
         const loaded = await llamaCoachRuntime.load(verified.progression.base, {
           adapter: verified.progression.adapter,
           settings: progressionExtractionModel.settings,
+          signal: controller.signal,
         })
         if (loaded.kind === 'failure')
           return { kind: 'failure', code: 'runtime_error', message: loaded.message }
@@ -405,6 +493,7 @@ export function useCoachController() {
           runConstrainedCoachTurn({
             message: requestMessage,
             libraryMessage: message,
+            catalogTechnique: true,
             previousStartingLoad: last?.kind === 'response' && last.response.kind === 'starting_load' ? last.response : undefined,
             progression: canReviewProgression ? { previous, extract, only: progressionOnly } : undefined,
             priorUserMessages: items.flatMap(item => item.kind === 'user' ? [item.text] : []),
@@ -458,6 +547,7 @@ export function useCoachController() {
           if (conversationId.current === conversation) {
             itemsRef.current = next
             setItems(next)
+            if (usedGeneralSession) sessionSyncedCount.current = next.length
           }
           persist(
             conversation,
@@ -498,38 +588,39 @@ export function useCoachController() {
     setNotice('Cancelled. Start a new conversation to continue.')
     setStatus('error')
   }, [clear])
+  const resetOrPrepare = useCallback(() => {
+    if (generatingConversation.current) return
+    if (status === 'ready' && artifacts.current) {
+      const currentSession = active.current
+      sessionSyncedCount.current = 0
+      if (!currentSession) return
+      if (currentSession.session.reset) {
+        const id = epoch.current
+        const owner = scope.current
+        const resetting = track(currentSession.session.reset()).catch(() => {
+          if (id === epoch.current && isCurrentProfile(owner)) void prepare()
+        })
+        sessionReset.current = resetting
+        return
+      }
+    }
+    void prepare()
+  }, [prepare, status, track])
   const newConversation = useCallback(() => {
     historyEpoch.current++
-    if (scrollTimer.current) {
-      clearTimeout(scrollTimer.current)
-      scrollTimer.current = null
-      if (conversationId.current) persist(conversationId.current, items)
-    }
-    if (draftTimer.current) {
-      clearTimeout(draftTimer.current)
-      if (conversationId.current) persist(conversationId.current, items, draftRef.current)
-    }
-    draftTimer.current = null
+    flushCurrentConversation()
     conversationId.current = null
     draftRef.current = ''
+    itemsRef.current = []
     setScrollOffset(0)
     setItems([])
     setDraft('')
     setSaveNotice('')
-    if (!generatingConversation.current) void prepare()
-  }, [prepare, persist, items])
+    resetOrPrepare()
+  }, [flushCurrentConversation, resetOrPrepare])
   const openConversation = useCallback(
     async (id: string) => {
-      if (scrollTimer.current) {
-        clearTimeout(scrollTimer.current)
-        scrollTimer.current = null
-        if (conversationId.current) persist(conversationId.current, items)
-      }
-      if (draftTimer.current) {
-        clearTimeout(draftTimer.current)
-        if (conversationId.current) persist(conversationId.current, items, draftRef.current)
-      }
-      draftTimer.current = null
+      flushCurrentConversation()
       const owner = scope.current
       const requestEpoch = epoch.current
       const historyRequest = ++historyEpoch.current
@@ -549,16 +640,17 @@ export function useCoachController() {
         conversationId.current = id
         offsets.current.set(id, offset)
         setScrollOffset(offset)
+        itemsRef.current = loaded
         setItems(loaded)
         draftRef.current = input
         setDraft(input)
         setSaveNotice('')
-        if (!generatingConversation.current) void prepare()
+        resetOrPrepare()
       } catch {
         if (isCurrentProfile(owner)) setNotice('Could not open conversation.')
       }
     },
-    [db, prepare, persist, items]
+    [db, flushCurrentConversation, resetOrPrepare]
   )
   const deleteConversation = useCallback(
     async (id: string) => {
@@ -600,6 +692,7 @@ export function useCoachController() {
             }
           : item
       )
+      itemsRef.current = next
       setItems(next)
       persist(id, next)
     },
@@ -676,16 +769,21 @@ export function useCoachController() {
         )
           return
         const conversation = conversationId.current
-        if (conversation)
-          setItems((current) => {
-            const next = current.map((item) =>
-              item.kind === 'response' && item.reviewId === reviewId
-                ? { ...item, saved: true }
-                : item
-            )
-            persist(conversation, next)
-            return next
+        if (conversation) {
+          let changed = false
+          const next = itemsRef.current.map((item) => {
+            if (item.kind === 'response' && item.reviewId === reviewId) {
+              changed = true
+              return { ...item, saved: true }
+            }
+            return item
           })
+          if (changed) {
+            itemsRef.current = next
+            setItems(next)
+            persist(conversation, next)
+          }
+        }
       } catch (error) {
         if (
           saveEpoch === epoch.current &&
@@ -711,7 +809,7 @@ export function useCoachController() {
     canReviewProgression,
     hasProgressionModel: !!progressionFiles,
     progressionOnly,
-    modelDownloadGB: (overallBytes / 1_000_000_000).toFixed(2),
+    modelDownloadGB: coachDownloadGB,
     items,
     draft,
     setDraft: (value: string) => {
@@ -720,10 +818,12 @@ export function useCoachController() {
       if (!conversationId.current && value) conversationId.current = newReviewId()
       if (draftTimer.current) clearTimeout(draftTimer.current)
       const id = conversationId.current
+      const owner = scope.current
       if (id)
         draftTimer.current = setTimeout(() => {
           draftTimer.current = null
-          persist(id, items, value)
+          if (conversationId.current === id && isCurrentProfile(owner))
+            persist(id, itemsRef.current, value)
         }, 300)
     },
     send,
@@ -740,9 +840,11 @@ export function useCoachController() {
       if (!id || !Number.isFinite(offset)) return
       offsets.current.set(id, Math.max(0, offset))
       if (scrollTimer.current) clearTimeout(scrollTimer.current)
+      const owner = scope.current
       scrollTimer.current = setTimeout(() => {
         scrollTimer.current = null
-        persist(id, itemsRef.current)
+        if (conversationId.current === id && isCurrentProfile(owner))
+          persist(id, itemsRef.current)
       }, 300)
     },
     removeModel,
