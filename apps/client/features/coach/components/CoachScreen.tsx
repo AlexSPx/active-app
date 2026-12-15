@@ -51,9 +51,11 @@ type Details = {
 
 type Draft = Extract<CoachResponse, { kind: 'workout_draft' | 'routine_draft' }>
 
+const exerciseCatalogById = new Map(exerciseCatalog.map((item) => [item.id, item]))
+
 function coachExerciseName(id: string, details: Details) {
   return id === 'local:exercise:Air_Bike' ? 'Air Bike (Bicycle Crunch)' :
-    details.names.get(id) ?? exerciseCatalog.find(item => item.id === id)?.name ?? id
+    details.names.get(id) ?? exerciseCatalogById.get(id)?.name ?? id
 }
 
 function loadSummary(exercise: CoachWorkout['exercises'][number]) {
@@ -215,7 +217,9 @@ export function Review({
   const [draft, setDraft] = useState(initial)
   const reviewScroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const onChangeRef = useRef(onChange)
-  onChangeRef.current = onChange
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
   useEffect(() => {
     onChangeRef.current?.(draft)
   }, [draft])
@@ -452,9 +456,7 @@ export function Review({
                 ))}
                 {workout.exercises.map((exercise, ei) => {
                   const exerciseKey = `${workout.ref}:${ei}`
-                  const catalogExercise = exerciseCatalog.find(
-                    (item) => item.id === exercise.catalogId
-                  )
+                  const catalogExercise = exerciseCatalogById.get(exercise.catalogId)
                   const name = coachExerciseName(exercise.catalogId, details)
                   const rest = exercise.guidance?.restSeconds
                   const summary = [
@@ -953,7 +955,7 @@ function Response({
   const title = response.kind === 'workout_draft' ? response.workout.title : response.routine.title
   const equipment = workouts.flatMap((workout) =>
     workout.exercises.map(
-      (exercise) => exerciseCatalog.find((item) => item.id === exercise.catalogId)?.equipment
+      (exercise) => exerciseCatalogById.get(exercise.catalogId)?.equipment
     )
   )
   const equipmentLabel =
@@ -1206,15 +1208,18 @@ function Response({
     </View>
   )
 }
+const COACH_COLOR_VARIABLES = [
+  '--color-surface',
+  '--color-raised',
+  '--color-featured',
+  '--color-on-featured',
+  '--color-featured-divider',
+]
+
 function useCoachColors() {
   const { background, foreground, muted, divider, accent, onAccent } = useCadenceColors()
-  const [surface, raised, featured, onFeatured, featuredLine] = useCSSVariable([
-    '--color-surface',
-    '--color-raised',
-    '--color-featured',
-    '--color-on-featured',
-    '--color-featured-divider',
-  ])
+  const [surface, raised, featured, onFeatured, featuredLine] =
+    useCSSVariable(COACH_COLOR_VARIABLES)
   return {
     canvas: background,
     ink: foreground,
@@ -1358,17 +1363,19 @@ export function CoachScreen() {
   const canSend = isReady && coach.draft.trim().length > 0
   const isGenerating = coach.status === 'generating'
   const composerActionEnabled = isGenerating || canSend
-  if (lastScrollKey.current !== scrollKey) {
-    const firstSend =
-      lastScrollKey.current === '__new__' && coach.items.length > previousItemCount.current
-    lastScrollKey.current = scrollKey
-    restorePosition.current = true
-    followMessages.current = firstSend && nearBottom.current
-    nearBottom.current = coach.scrollOffset === 0
-  } else if (coach.items.length > previousItemCount.current && !restorePosition.current) {
-    followMessages.current = nearBottom.current
-  }
-  previousItemCount.current = coach.items.length
+  useEffect(() => {
+    if (lastScrollKey.current !== scrollKey) {
+      const firstSend =
+        lastScrollKey.current === '__new__' && coach.items.length > previousItemCount.current
+      lastScrollKey.current = scrollKey
+      restorePosition.current = true
+      followMessages.current = firstSend && nearBottom.current
+      nearBottom.current = coach.scrollOffset === 0
+    } else if (coach.items.length > previousItemCount.current && !restorePosition.current) {
+      followMessages.current = nearBottom.current
+    }
+    previousItemCount.current = coach.items.length
+  }, [scrollKey, coach.items.length, coach.scrollOffset])
   const query = historySearch.trim().toLocaleLowerCase()
   const history = coach.history.filter((entry) =>
     `${entry.title} ${entry.searchText}`.toLocaleLowerCase().includes(query)

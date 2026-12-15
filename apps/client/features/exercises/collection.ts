@@ -25,29 +25,72 @@ export const equipmentOptions = [
   ...new Set(collection.flatMap((item) => (item.equipment ? [item.equipment] : []))),
 ].sort((a, b) => exerciseLabel(a).localeCompare(exerciseLabel(b)))
 
-export function filterCollection({
-  search,
-  muscles,
-  equipment,
-}: {
-  search: string
-  muscles: readonly string[]
-  equipment: string | null
-}): ApiExercise[] {
-  const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  return collection.filter((exercise) => {
-    if (equipment && exercise.equipment !== equipment) return false
-    if (muscles.length && !exercise.primaryMuscles.some((muscle) => muscles.includes(muscle)))
-      return false
-    const searchable = [
-      exercise.name,
+function normalize(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+function indexExercise(exercise: ApiExercise) {
+  const name = normalize(exercise.name)
+  const metadata = normalize(
+    [
       ...exercise.primaryMuscles,
       ...exercise.secondaryMuscles,
       exercise.equipment ? exerciseLabel(exercise.equipment) : '',
       exerciseLabel(exercise.category),
-    ]
-      .join(' ')
-      .toLowerCase()
-    return terms.every((term) => searchable.includes(term))
-  })
+    ].join(' ')
+  )
+  return { exercise, name, text: name + ' ' + metadata }
+}
+
+const indexed = collection.map(indexExercise)
+
+export function filterCollection({
+  search,
+  muscles,
+  equipment,
+  recent = [],
+  additional = [],
+}: {
+  search: string
+  muscles: readonly string[]
+  equipment: string | null
+  recent?: readonly string[]
+  additional?: readonly ApiExercise[]
+}): ApiExercise[] {
+  const query = normalize(search)
+    .replace(/\brdl\b/g, 'romanian deadlift')
+    .replace(/\bdb\b/g, 'dumbbell')
+  if (!query && !equipment && !muscles.length && !additional.length) return collection
+  const terms = query.split(' ')
+  const positions = new Map(recent.map((id, i) => [id, i]))
+  const entries = additional.length ? indexed.concat(additional.map(indexExercise)) : indexed
+  const matches = []
+  for (const { exercise, name, text } of entries) {
+    if (equipment && exercise.equipment !== equipment) continue
+    if (muscles.length && !exercise.primaryMuscles.some((muscle) => muscles.includes(muscle)))
+      continue
+    const includes = (field: string) =>
+      terms.every((term) =>
+        term === 'ohp'
+          ? /military press|overhead (shoulder )?press/.test(field)
+          : field.includes(term)
+      )
+    const rank =
+      name === query ? 0 : name.startsWith(query) ? 1 : includes(name) ? 2 : includes(text) ? 3 : -1
+    if (rank >= 0)
+      matches.push({
+        exercise,
+        rank,
+        position: query ? (positions.get(exercise.id) ?? recent.length) : 0,
+      })
+  }
+  return matches
+    .sort(
+      (a, b) =>
+        a.rank - b.rank || a.position - b.position || a.exercise.name.localeCompare(b.exercise.name)
+    )
+    .map((m) => m.exercise)
 }

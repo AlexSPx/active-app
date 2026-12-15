@@ -1,3 +1,4 @@
+jest.mock('../../lib/backupPreferences', () => ({ recoverPreferences: jest.fn() }))
 const React = require('react')
 const { act, create } = require('react-test-renderer')
 const mockSQLiteDatabase = { current: null }
@@ -240,6 +241,7 @@ jest.mock('../../lib/sync/hydrate', () => ({ hydrateFromServer: jest.fn() }))
 jest.mock('../../lib/db/connection', () => ({ setSharedDatabase: jest.fn() }))
 jest.mock('../../features/workout-session/stores/runningWorkoutStore', () => ({
   remapRunningWorkoutId: jest.fn(),
+  flushRunningWorkoutPersistence: jest.fn(() => Promise.resolve()),
 }))
 
 const { AppLifecycleProvider } = require('../../providers/AppLifecycleProvider')

@@ -7,6 +7,7 @@ const { resolveHistoryExercise } = require('../../features/coach/historyQuery')
 function database() {
   const sql = new DatabaseSync(':memory:')
   sql.exec(`CREATE TABLE workouts(id TEXT PRIMARY KEY,title TEXT,notes TEXT,created_at TEXT,updated_at TEXT,workout_template TEXT,is_synced INTEGER,is_deleted INTEGER DEFAULT 0,server_version INTEGER,synced_at TEXT); CREATE TABLE workout_records(id TEXT PRIMARY KEY,workout_id TEXT,workout_title TEXT,notes TEXT,created_at TEXT,start_time TEXT,exercise_records TEXT,is_synced INTEGER,is_deleted INTEGER DEFAULT 0,synced_at TEXT,local_set_details TEXT);`)
+  sql.exec(require('../../lib/db/historyIndex').historyMigration)
   return { sql, getFirstAsync: async (q, ...p) => sql.prepare(q).get(...p) ?? null, getAllAsync: jest.fn(async (q, ...p) => sql.prepare(q).all(...p)), runAsync: async (q, ...p) => sql.prepare(q).run(...p), withTransactionAsync: async fn => { sql.exec('BEGIN'); try { await fn(); sql.exec('COMMIT') } catch (e) { sql.exec('ROLLBACK'); throw e } } }
 }
 async function turn(message, readHistory, outputs) {
@@ -40,7 +41,7 @@ test('ISO clarification resolves the exercise and interval with one SQLite read'
     const message = applyWorkoutFollowUp('30 days', [{ kind: 'user', text: original }, { kind: 'response', response: first.response, request: original }])
     const result = await turn(message, readHistory, [{ intent: 'history_question' }, { type: 'latest', exercise: 'Pull-ups', days: 30 }])
     expect(db.getAllAsync).toHaveBeenCalledTimes(1)
-    expect(db.getAllAsync).toHaveBeenCalledWith(expect.stringContaining('FROM workout_records'))
+    expect(db.getAllAsync).toHaveBeenCalledWith(expect.stringContaining('FROM workout_records'), expect.any(Number), expect.any(Number))
     expect(result.metrics[0].value).toEqual([expect.objectContaining({ recordId: included.workoutRecord.id, weightKg: 12, repetitions: 8 })])
     expect(readHistory).toHaveBeenCalledTimes(1)
     const { interval } = readHistory.mock.calls[0][0]

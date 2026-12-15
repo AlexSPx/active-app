@@ -1,3 +1,4 @@
+import { toISODate } from '../../../utils/date'
 import { useQuery } from '@tanstack/react-query'
 import { useExerciseRepository, useWorkoutRepository } from '../../../lib/hooks/useRepository'
 import { useProfileQueryKeys } from '../../../lib/hooks/useProfileQueryKeys'
@@ -28,6 +29,10 @@ export interface ExerciseProgressionData {
 
 type ProgressionLog = ExerciseLogResponse & { workoutRecord?: { id: string; name: string } }
 
+function positiveMetric(value?: number) {
+  return value !== undefined && Number.isFinite(value) && value > 0 ? value : undefined
+}
+
 function processExerciseLogs(logs: ProgressionLog[]): ExerciseProgressionData {
   if (logs.length === 0) {
     throw new Error('No exercise data available')
@@ -51,31 +56,34 @@ function processExerciseLogs(logs: ProgressionLog[]): ExerciseProgressionData {
   let maxWeight = 0
 
   sortedLogs.forEach((log) => {
-    const date = new Date(log.createdAt).toISOString().split('T')[0] // YYYY-MM-DD format
+    const date = toISODate(new Date(log.createdAt))
+    let best = 0
+    let volume = 0
+    let sessionMaxWeight = 0
 
-    // Calculate estimated 1RM if not provided
-    let estimatedOneRm = log.achievedOneRmValue || 0
-    if (!estimatedOneRm && log.weight.length > 0 && log.reps.length > 0) {
-      // Use Epley formula: 1RM = weight * (1 + reps/30)
-      const maxWeightInSession = Math.max(...log.weight.filter((w) => w > 0))
-      const repsAtMaxWeight = log.reps[log.weight.findIndex((w) => w === maxWeightInSession)]
-      if (maxWeightInSession > 0 && repsAtMaxWeight > 0) {
-        estimatedOneRm = maxWeightInSession * (1 + repsAtMaxWeight / 30)
-      }
-    }
+    // History stores completed sets in kg. Working, AMRAP, warm-up (no saved
+    // distinction) and drop-set base rows qualify. Timed and unloaded rows do not.
+    log.weight.forEach((weight, index) => {
+      const reps = log.reps[index]
+      if (
+        !Number.isFinite(weight) ||
+        weight <= 0 ||
+        !Number.isInteger(reps) ||
+        reps <= 0 ||
+        (log.durationSeconds?.[index] ?? 0) > 0
+      )
+        return
 
-    // Calculate total volume
-    let totalVolume = log.achievedTotalVolumeValue || 0
-    if (!totalVolume && log.weight.length > 0 && log.reps.length > 0) {
-      totalVolume = log.weight.reduce((sum, weight, index) => {
-        const reps = log.reps[index] || 0
-        return sum + weight * reps
-      }, 0)
-    }
+      sessionMaxWeight = Math.max(sessionMaxWeight, weight)
+      volume += weight * reps
+      // Singles are measured loads. Limit Epley estimates to 2–10 reps.
+      if (reps <= 10) best = Math.max(best, reps === 1 ? weight : weight * (1 + reps / 30))
+    })
 
-    // Find max weight in session
-    const sessionMaxWeight =
-      log.weight.length > 0 ? Math.max(...log.weight.filter((w) => w > 0)) : 0
+    // Imported PRs are authoritative. Device saves only contain raw sets.
+    // Compare at chart precision so displayed ties cannot earn another PR.
+    const estimatedOneRm = Math.round((positiveMetric(log.achievedOneRmValue) ?? best) * 10) / 10
+    const totalVolume = Math.round(positiveMetric(log.achievedTotalVolumeValue) ?? volume)
 
     // Track if this is a personal record
     const isOneRmPR = estimatedOneRm > maxOneRm
@@ -91,8 +99,8 @@ function processExerciseLogs(logs: ProgressionLog[]): ExerciseProgressionData {
     if (estimatedOneRm > 0) {
       oneRmProgression.push({
         date,
-        value: Math.round(estimatedOneRm * 10) / 10,
-        label: `${Math.round(estimatedOneRm * 10) / 10}kg`,
+        value: estimatedOneRm,
+        label: `${estimatedOneRm}kg`,
         isPersonalRecord: isOneRmPR,
         workoutRecord: log.workoutRecord,
       })
@@ -101,8 +109,8 @@ function processExerciseLogs(logs: ProgressionLog[]): ExerciseProgressionData {
     if (totalVolume > 0) {
       volumeProgression.push({
         date,
-        value: Math.round(totalVolume),
-        label: `${Math.round(totalVolume)}kg`,
+        value: totalVolume,
+        label: `${totalVolume}kg`,
         isPersonalRecord: isVolumePR,
         workoutRecord: log.workoutRecord,
       })
@@ -127,8 +135,8 @@ function processExerciseLogs(logs: ProgressionLog[]): ExerciseProgressionData {
     maxWeightProgression,
     lastWorkout: sortedLogs[sortedLogs.length - 1],
     personalRecords: {
-      oneRm: maxOneRm > 0 ? Math.round(maxOneRm * 10) / 10 : undefined,
-      volume: maxVolume > 0 ? Math.round(maxVolume) : undefined,
+      oneRm: maxOneRm > 0 ? maxOneRm : undefined,
+      volume: maxVolume > 0 ? maxVolume : undefined,
       maxWeight: maxWeight > 0 ? maxWeight : undefined,
     },
   }
@@ -139,33 +147,54 @@ function localExerciseLogs(
   exerciseId: string,
   exerciseName: string
 ): ProgressionLog[] {
-  return records.flatMap((record) =>
-    record.exerciseRecords.flatMap((exercise, index) => {
-      const wanted = exerciseName.trim().toLowerCase()
-      const matches = exercise.exerciseId
-        ? exercise.exerciseId === exerciseId
-        : exercise.exerciseName === exerciseId ||
-          (wanted !== '' && exercise.exerciseName.trim().toLowerCase() === wanted)
-      if (!matches) return []
+  return records
+    .filter(
+      (record) =>
+        Array.isArray(record.exerciseRecords) && Number.isFinite(Date.parse(record.createdAt))
+    )
+    .flatMap((record) =>
+      record.exerciseRecords.flatMap((exercise, index) => {
+        if (
+          !exercise ||
+          (!exercise.exerciseId && typeof exercise.exerciseName !== 'string') ||
+          !Array.isArray(exercise.weight) ||
+          !Array.isArray(exercise.reps)
+        )
+          return []
+        const wanted = exerciseName.trim().toLowerCase()
+        const matches = exercise.exerciseId
+          ? exercise.exerciseId === exerciseId
+          : exercise.exerciseName === exerciseId ||
+            (wanted !== '' && exercise.exerciseName.trim().toLowerCase() === wanted)
+        if (!matches) return []
 
-      return [
-        {
-          exerciseRecordId: `${record.id}:${index}`,
-          workoutRecord: record.id ? { id: record.id, name: record.workoutTitle } : undefined,
-          exerciseId,
-          exerciseName,
-          createdAt: record.createdAt,
-          reps: exercise.reps,
-          weight: exercise.weight,
-          durationSeconds: exercise.durationSeconds ?? undefined,
-          notes: exercise.notes ?? undefined,
-          achievedOneRmValue: exercise.achievedOneRmValue ?? undefined,
-          achievedOneRmSetIndex: exercise.achievedOneRmSetIndex ?? undefined,
-          achievedTotalVolumeValue: exercise.achievedTotalVolumeValue ?? undefined,
-        },
-      ]
-    })
-  )
+        return [
+          {
+            exerciseRecordId: `${record.id}:${index}`,
+            workoutRecord: record.id ? { id: record.id, name: record.workoutTitle } : undefined,
+            exerciseId,
+            exerciseName,
+            createdAt: record.createdAt,
+            reps: exercise.reps,
+            weight: exercise.weight,
+            durationSeconds: exercise.durationSeconds ?? undefined,
+            notes: exercise.notes ?? undefined,
+            achievedOneRmValue: exercise.achievedOneRmValue ?? undefined,
+            achievedOneRmSetIndex: exercise.achievedOneRmSetIndex ?? undefined,
+            achievedTotalVolumeValue: exercise.achievedTotalVolumeValue ?? undefined,
+          },
+        ]
+      })
+    )
+}
+
+export function localProgression(
+  records: WorkoutRecord[],
+  exerciseId: string,
+  exerciseName: string
+) {
+  const logs = localExerciseLogs(records, exerciseId, exerciseName)
+  return logs.length ? processExerciseLogs(logs) : null
 }
 
 export function useExerciseProgression(exerciseId: string | null, exerciseName: string) {
@@ -174,28 +203,38 @@ export function useExerciseProgression(exerciseId: string | null, exerciseName: 
   const ownerKeys = useProfileQueryKeys()
   const local = launchFacade.api.backendMode() === 'device'
 
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: local
-      ? [...ownerKeys.records.all, 'exercise-progression', exerciseId, exerciseName]
-      : ownerKeys.exercises.logs(exerciseId || ''),
-    networkMode: local ? 'always' : 'online',
+  const localQuery = useQuery({
+    queryKey: [...ownerKeys.records.all, 'progression', exerciseId, exerciseName],
+    networkMode: 'always',
     queryFn: async () => {
       if (!exerciseId) throw new Error('No exercise ID provided')
-      const logs = local
-        ? localExerciseLogs(await workoutRepo.getAllRecords(), exerciseId, exerciseName)
-        : await repo.getLogs(exerciseId)
-      return processExerciseLogs(logs)
+      const records = await workoutRepo.getProgressionRecords(exerciseId)
+      return localProgression(records, exerciseId, exerciseName)
     },
-    enabled: !!exerciseId,
+    enabled: local && !!exerciseId,
+    staleTime: 1000 * 60 * 5,
+  })
+
+  const remoteQuery = useQuery({
+    queryKey: ownerKeys.exercises.logs(exerciseId || ''),
+    networkMode: 'online',
+    queryFn: async () => {
+      if (!exerciseId) throw new Error('No exercise ID provided')
+      return processExerciseLogs(await repo.getLogs(exerciseId))
+    },
+    enabled: !local && !!exerciseId,
     staleTime: 1000 * 60 * 60 * 3, // 3 hours
   })
 
   return {
-    data: data ?? null,
-    isLoading,
-    error: error?.message ?? null,
+    data: local ? (localQuery.data ?? null) : (remoteQuery.data ?? null),
+    isLoading: local ? localQuery.isLoading : remoteQuery.isLoading,
+    error: local
+      ? (localQuery.error?.message ??
+        (localQuery.data === null ? 'No exercise data available' : null))
+      : (remoteQuery.error?.message ?? null),
     refetch: async () => {
-      await refetch()
+      await (local ? localQuery : remoteQuery).refetch()
     },
   }
 }

@@ -16,6 +16,15 @@ const { WorkoutRepository } = require('../../lib/repositories/WorkoutRepository'
 const { FakeDb } = require('../helpers/syncTestUtils')
 
 describe('WorkoutRepository', () => {
+  it('replays a committed finish after restart without duplicating history or sync', async () => {
+    db.tables.workouts.set('w', { id: 'w', is_deleted: 0 })
+    const request = { workoutId: 'w', exerciseRecords: [] }
+    const saved = await repo.recordWorkout(request, 'Legs', 'local_session')
+    const retry = await new WorkoutRepository(db).recordWorkout(request, 'Legs', 'local_session')
+    expect(retry.workoutRecord.id).toBe(saved.workoutRecord.id)
+    expect(db.getTableRows('workout_records')).toHaveLength(1)
+    expect(syncEngine.enqueue).toHaveBeenCalledTimes(1)
+  })
   let db
   let repo
 

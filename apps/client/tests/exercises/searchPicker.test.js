@@ -1,9 +1,11 @@
+jest.mock('@react-native-async-storage/async-storage', () => ({ setItem: jest.fn(async () => {}) }))
 const mockReact = require('react')
 const { act, create } = require('react-test-renderer')
 
 const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn() }
 const mockParams = { ctx: 'create', workoutName: 'Leg day' }
 const mockExercises = []
+let mockHasSearched = true
 const mockQueryClient = { invalidateQueries: jest.fn() }
 
 jest.mock('expo-router', () => ({
@@ -32,7 +34,7 @@ jest.mock('../../features/exercises', () => ({
     exercises: mockExercises,
     loading: false,
     error: null,
-    hasSearched: true,
+    hasSearched: mockHasSearched,
     searchExercises: jest.fn(),
     clearSearch: jest.fn(),
   }),
@@ -66,6 +68,7 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  mockHasSearched = true
   useWorkoutStore.getState().reset()
   useEditWorkoutStore.getState().reset()
   mockParams.ctx = 'create'
@@ -112,5 +115,31 @@ test('Done applies selected exercises in picker order to the edit draft', async 
     'run',
   ])
   expect(mockRouter.back).toHaveBeenCalledTimes(1)
+  await act(async () => renderer.unmount())
+})
+
+test('favorite variation stays pending until Done, then appears in Recent', async () => {
+  mockHasSearched = false
+  const settings = require('../../features/settings/stores/settingsStore').useSettingsStore
+  const item = require('../../lib/data/exercises').exerciseCatalog.find(
+    (x) => x.name === 'Dumbbell Shoulder Press'
+  )
+  settings.getState().toggleFavorite(item.id)
+  let renderer
+  await act(async () => {
+    renderer = create(mockReact.createElement(SearchExerciseScreen))
+  })
+  const scope = () => renderer.root.findByProps({ accessibilityLabel: 'Exercise shortcuts' })
+  const list = () => renderer.root.findByType('ExerciseList').props
+  await act(async () => scope().props.onValueChange('Favorites'))
+  expect(list().exercises).toEqual([item])
+  await act(async () => list().onExerciseSelect(item))
+  expect(settings.getState().recentExercises).toEqual([])
+  await act(async () =>
+    renderer.root.findByProps({ accessibilityLabel: 'Done, 1 selected' }).props.onPress()
+  )
+  await act(async () => scope().props.onValueChange('Recent'))
+  expect(list().exercises).toEqual([item])
+  expect(useWorkoutStore.getState().selectedExercises.map((x) => x.id)).toEqual([item.id])
   await act(async () => renderer.unmount())
 })

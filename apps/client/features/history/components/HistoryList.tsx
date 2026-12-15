@@ -1,5 +1,5 @@
 import { FlashList } from '@shopify/flash-list'
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { useTabContentInset } from '../../../navigation/TabContentInset'
 import { Button, UiText } from '../../../components/ui/Controls'
@@ -53,15 +53,34 @@ function ErrorMessage({ error, onRetry }: { error: string; onRetry: () => Promis
   )
 }
 
-function HistoryRecordCard({ item, onPress }: { item: HistoryListItem; onPress: () => void }) {
+const fullDateFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+const timeFormatter = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+})
+const shortMonthFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+})
+
+function HistoryItemSeparator() {
+  return <View className="h-compact" />
+}
+
+const HistoryRecordCard = memo(function HistoryRecordCard({
+  item,
+  onPressItem,
+}: {
+  item: HistoryListItem
+  onPressItem: (item: HistoryListItem) => void
+}) {
   const colors = useCadenceColors()
-  const dateLabel = item.date.toLocaleDateString([], {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-  const timeLabel = item.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const dateLabel = fullDateFormatter.format(item.date)
+  const timeLabel = timeFormatter.format(item.date)
   const metrics = [
     `${Math.round(item.duration / 60)} min`,
     ...(item.strengthSets > 0
@@ -78,11 +97,11 @@ function HistoryRecordCard({ item, onPress }: { item: HistoryListItem; onPress: 
       className="min-h-[76px] flex-row items-center gap-field rounded-card bg-surface p-3.5 active:bg-raised"
       accessibilityRole="button"
       accessibilityLabel={`View ${item.name}, ${dateLabel} at ${timeLabel}`}
-      onPress={onPress}
+      onPress={() => onPressItem(item)}
     >
       <View className="w-[42px] shrink-0 items-center justify-center rounded-[11px] bg-background py-1.5">
         <UiText textRole="meta" style={{ fontSize: 10, lineHeight: 17 }}>
-          {item.date.toLocaleDateString([], { month: 'short' })}
+          {shortMonthFormatter.format(item.date)}
         </UiText>
         <UiText textRole="cardTitle" style={{ lineHeight: 22 }}>
           {item.date.getDate()}
@@ -97,7 +116,7 @@ function HistoryRecordCard({ item, onPress }: { item: HistoryListItem; onPress: 
       <ChevronRight size={16} color={colors.muted} opacity={0.65} />
     </Pressable>
   )
-}
+})
 
 export default function HistoryList({
   screenHeader,
@@ -112,12 +131,7 @@ export default function HistoryList({
   onPressItem,
 }: Props) {
   const bottomInset = useTabContentInset()
-  const dateTitle = filterDate?.toLocaleDateString([], {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
+  const dateTitle = filterDate ? fullDateFormatter.format(filterDate) : undefined
   const listHeader = (
     <View className="w-full max-w-3xl self-center gap-field">
       {screenHeader}
@@ -206,7 +220,7 @@ export default function HistoryList({
               </UiText>
             )}
             <View className="px-page">
-              <HistoryRecordCard item={item} onPress={() => onPressItem(item)} />
+              <HistoryRecordCard item={item} onPressItem={onPressItem} />
             </View>
           </View>
         )
@@ -221,7 +235,7 @@ export default function HistoryList({
       }}
       ListHeaderComponent={listHeader}
       ListEmptyComponent={<View className="flex-1 px-page">{emptyState}</View>}
-      ItemSeparatorComponent={() => <View className="h-compact" />}
+      ItemSeparatorComponent={HistoryItemSeparator}
       ListFooterComponent={data.length > 0 ? <View className="h-field" /> : null}
       refreshing={refreshing}
       onRefresh={onRefresh}

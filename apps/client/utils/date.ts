@@ -51,19 +51,24 @@ export function sameDay(a: Date, b: Date) {
   )
 }
 
+const monthYearFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' })
+const shortMonthDayFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: '2-digit',
+})
+
 export function formatMonthYear(date: Date) {
-  return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  return monthYearFormatter.format(date)
 }
 
 export function formatWeekRange(date: Date) {
   const s = startOfWeek(date)
   const e = endOfWeek(date)
   const sameMonth = s.getMonth() === e.getMonth()
-  const options: Intl.DateTimeFormatOptions = { month: 'short', day: '2-digit' }
-  const sLabel = s.toLocaleDateString('en-US', options)
+  const sLabel = shortMonthDayFormatter.format(s)
   const eLabel = sameMonth
     ? e.getDate().toString().padStart(2, '0')
-    : e.toLocaleDateString('en-US', options)
+    : shortMonthDayFormatter.format(e)
   const year = e.getFullYear()
   return `${sLabel} - ${eLabel} ${year}`
 }

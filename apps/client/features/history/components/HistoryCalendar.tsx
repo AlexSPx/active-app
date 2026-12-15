@@ -17,6 +17,12 @@ export type HistoryCalendarProps = {
 }
 
 const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const fullDateFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
 
 export function HistoryCalendar({
   monthDate,
@@ -102,12 +108,7 @@ export function HistoryCalendar({
               <View key={toISODate(rowDays[0].date)} className="flex-row">
                 {rowDays.map((day) => {
                   const hasWorkouts = workoutDays.has(toISODate(day.date))
-                  const label = day.date.toLocaleDateString([], {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric',
-                  })
+                  const label = fullDateFormatter.format(day.date)
                   const selected = day.isSelected
                   const today = day.isToday
                   return (

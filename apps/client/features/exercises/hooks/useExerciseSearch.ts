@@ -3,18 +3,20 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useExerciseRepository } from '../../../lib/hooks/useRepository'
 import { useProfileQueryKeys } from '../../../lib/hooks/useProfileQueryKeys'
 
-export function useExerciseSearch() {
+export function useExerciseSearch(recent: readonly string[] = []) {
   const [searchQuery, setSearchQuery] = useState('')
   const queryClient = useQueryClient()
   const repo = useExerciseRepository()
   const ownerKeys = useProfileQueryKeys()
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ownerKeys.exercises.search(searchQuery),
+    queryKey: [...ownerKeys.exercises.search(searchQuery), recent],
     networkMode: repo.searchNetworkMode,
     queryFn: async () => {
       if (!searchQuery.trim()) return []
-      return repo.search(searchQuery.trim())
+      return recent.length
+        ? repo.search(searchQuery.trim(), recent)
+        : repo.search(searchQuery.trim())
     },
     enabled: searchQuery.trim().length > 0,
     placeholderData: (previousData, previousQuery) =>

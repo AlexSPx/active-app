@@ -20,6 +20,10 @@ export interface WorkoutListProps {
   focusId?: string
 }
 
+function WorkoutListSeparator() {
+  return <View className="h-field" />
+}
+
 export const WorkoutList = memo(function WorkoutList({
   workouts,
   onStartWorkout,
@@ -83,7 +87,7 @@ export const WorkoutList = memo(function WorkoutList({
             <UiText textRole="caption">Choose exercises and set your sets and reps.</UiText>
           </View>
         }
-        ItemSeparatorComponent={() => <View className="h-field" />}
+        ItemSeparatorComponent={WorkoutListSeparator}
         showsVerticalScrollIndicator={false}
       />
     </View>

@@ -8,6 +8,7 @@ jest.mock('react-native', () => ({
   Pressable: (props) => require('react').createElement('Pressable', props, props.children),
   View: (props) => require('react').createElement('View', props, props.children),
   Platform: { OS: 'android' },
+  AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
   Keyboard: { addListener: jest.fn(() => ({ remove: jest.fn() })) },
   useWindowDimensions: jest.fn(() => ({ width: 400, fontScale: 1 })),
   I18nManager: { isRTL: false },
@@ -95,6 +96,7 @@ jest.mock('expo-router', () => {
   return {
     Tabs,
     usePathname: () => '/',
+    useSegments: () => ['(tabs)', 'index'],
     useFocusEffect: (callback) => React.useEffect(callback, [callback]),
     useRouter: () => ({ push: mockPush }),
   }
@@ -263,6 +265,7 @@ test('tab press shows a pill until release and preserves handlers', () => {
 test('a measured running shortcut clears the content, resumes the session, and hides for the keyboard', () => {
   mockStore.runningWorkout = {
     name: 'Morning workout',
+    rest: { deadlineMs: Date.now() + 45000, setId: 'done' },
     currentExerciseIndex: 0,
     exercises: [{ name: 'Squat', sessionSets: [{ completed: true }, { completed: false }] }],
   }
@@ -275,6 +278,7 @@ test('a measured running shortcut clears the content, resumes the session, and h
   expect(options().sceneStyle.backgroundColor).toBe('transparent')
   expect(shortcut().props.accessibilityLabel).toBe('Resume Morning workout, workout in progress')
   expect(shortcut().props.accessibilityValue.text).toContain('1 of 2 sets complete')
+  expect(shortcut().props.accessibilityValue.text).toContain('Squat. 1:05 elapsed. Rest 0:45')
   act(() => shortcut().props.onLayout({ nativeEvent: { layout: { height: 132 } } }))
   expect(bottomInset()).toBe(options().tabBarStyle.height + 8 + 132 + 8 + 16)
   act(() => shortcut().props.onPress())

@@ -26,7 +26,7 @@ import { getCurrentDate } from '../../utils/date'
 import { useAppNavigation } from '../../navigation/useAppNavigation'
 import type { Exercise } from '../../types/workout-session'
 import { useWorkoutCompletion } from '../../features/workout-session/hooks/useWorkoutCompletion'
-import { getRestTimerNextStepText } from '../../features/workout-session/utils'
+import { getRestTimerNextStepText, hasSetValues } from '../../features/workout-session/utils'
 
 import { useWorkoutRecords } from '../../features/workouts/hooks/useWorkoutRecords'
 import type { WorkoutRecordExercise } from '../../types/api'
@@ -73,12 +73,13 @@ export default function WorkoutSessionScreen() {
     startRestTimer,
     extendRestTimer,
     skipRestTimer,
+    finishRestTimer,
     finishWorkout,
     cancelWorkout,
     // Timer state
     activeTimer,
     restTime,
-    remainingRest,
+    restDeadlineMs,
   } = useWorkoutSession()
 
   const finishWorkoutWithFeedback = useWorkoutCompletion(finishWorkout)
@@ -86,6 +87,35 @@ export default function WorkoutSessionScreen() {
   const nextExercise = exercises.find((exercise) => exercise.sets.some((set) => !set.completed))
   const nextExerciseId = nextExercise?.sessionId
   const nextSetId = nextExercise?.sets.find((set) => !set.completed)?.id
+
+  const [lastCompletion, setLastCompletion] = useState<{
+    exerciseId: string
+    setId: string
+  } | null>(null)
+  const sets = exercises.flatMap((exercise) => exercise.sets)
+  const completed = sets.filter((set) => set.completed).length
+  const undoExercise = exercises.find(
+    (exercise) => exercise.sessionId === lastCompletion?.exerciseId
+  )
+  const undoIndex =
+    undoExercise?.sets.findIndex((set) => set.id === lastCompletion?.setId && set.completed) ?? -1
+  const toggle = useCallback(
+    (exerciseId: string, setId: string) => {
+      const exercise = exercises.find((item) => item.sessionId === exerciseId)
+      const set = exercise?.sets.find((item) => item.id === setId)
+      if (!exercise || !set) return
+      if (set.completed && activeTimer === setId) skipRestTimer()
+      toggleSetComplete(exerciseId, setId)
+      if (set.completed) setLastCompletion(null)
+      else if (
+        hasSetValues(exercise.category, set, exercise.coachPrescription?.sets[0]?.kind === 'timed')
+      ) {
+        Keyboard.dismiss()
+        setLastCompletion({ exerciseId, setId })
+      }
+    },
+    [activeTimer, exercises, skipRestTimer, toggleSetComplete]
+  )
 
   const { workoutRecords } = useWorkoutRecords()
   const previousSets = useMemo(() => {
@@ -115,7 +145,7 @@ export default function WorkoutSessionScreen() {
           previousSets.byLegacyName.get(exercise.name.trim().toLowerCase())
         }
         onUpdateSet={updateSet}
-        onToggleSetComplete={toggleSetComplete}
+        onToggleSetComplete={toggle}
         onAddSet={addSet}
         onRemoveSet={removeSet}
         onStartRestTimer={startRestTimer}
@@ -130,7 +160,7 @@ export default function WorkoutSessionScreen() {
       previousSets,
       removeSet,
       startRestTimer,
-      toggleSetComplete,
+      toggle,
       updateSet,
     ]
   )
@@ -200,35 +230,50 @@ export default function WorkoutSessionScreen() {
           className="bg-transparent"
           onLayout={(event: LayoutChangeEvent) => setFooterHeight(event.nativeEvent.layout.height)}
         >
-          {keyboardVisible && plateKeyboardAction ? (
-            <View className="flex-row justify-end border-t border-divider py-compact">
+          <View className="flex-row flex-wrap items-center justify-between gap-compact">
+            <UiText textRole="captionEmphasis" accessibilityLiveRegion="polite">
+              {completed} of {sets.length} sets complete
+            </UiText>
+            {undoExercise && undoIndex >= 0 && lastCompletion && (
               <Button
-                variant="secondary"
+                variant="ghost"
                 density="compact"
-                accessibilityLabel="Open plate calculator"
-                onPress={plateKeyboardAction}
+                accessibilityLabel={`Undo completion of ${undoExercise.name}, set ${undoIndex + 1}`}
+                onPress={() => toggle(lastCompletion.exerciseId, lastCompletion.setId)}
               >
-                <View className="flex-row items-center gap-compact">
-                  <Weight size={16} aria-hidden />
-                  <UiText textRole="captionOnSecondary">Plates</UiText>
-                </View>
+                <UiText textRole="captionEmphasis">Undo</UiText>
               </Button>
-            </View>
-          ) : (
-            <WorkoutActions
-              onFinishWorkout={finishWorkoutWithFeedback}
-              onCancelWorkout={cancelWorkout}
-              onGoBack={goBack}
-            />
-          )}
+            )}
+            {keyboardVisible && plateKeyboardAction && (
+              <View className="flex-row justify-end border-t border-divider py-compact">
+                <Button
+                  variant="secondary"
+                  density="compact"
+                  accessibilityLabel="Open plate calculator"
+                  onPress={plateKeyboardAction}
+                >
+                  <View className="flex-row items-center gap-compact">
+                    <Weight size={16} aria-hidden />
+                    <UiText textRole="captionOnSecondary">Plates</UiText>
+                  </View>
+                </Button>
+              </View>
+            )}
+          </View>
+          <WorkoutActions
+            onFinishWorkout={finishWorkoutWithFeedback}
+            onCancelWorkout={cancelWorkout}
+            onGoBack={goBack}
+          />
         </View>
         <RestTimerOverlay
           active={!!activeTimer}
-          remaining={remainingRest}
+          deadlineMs={restDeadlineMs}
           total={restTime}
           nextStepText={nextStepText}
           onExtend={extendRestTimer}
           onSkip={skipRestTimer}
+          onFinish={finishRestTimer}
           bottomOffset={footerHeight}
         />
       </View>

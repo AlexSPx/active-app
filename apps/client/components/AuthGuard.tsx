@@ -1,6 +1,6 @@
 import { useAuth } from '../contexts/AuthContext'
 import { RootLayoutNav } from '../components/RootLayoutNav'
-import { useEffect } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { useRouter, useSegments, useRootNavigationState } from 'expo-router'
 import { View } from 'react-native'
 import { initializeAuth, useAuthStore } from '../stores/authStore'
@@ -44,20 +44,11 @@ function LoadingScreen({ text }: { text?: string }) {
   )
 }
 
-export function AuthGuard() {
-  const { isAuthenticated, user, isLoading } = useAuth()
+function AuthRedirectEffect() {
+  const { isAuthenticated, user } = useAuth()
   const isStartupReady = useAuthStore((state) => state.isStartupReady)
-  const startupError = useAuthStore((state) => state.startupError)
-  const isDeviceDataErasing = useAuthStore((state) => state.isDeviceDataErasing)
-  const deviceDataEraseError = useAuthStore((state) => state.deviceDataEraseError)
-  const retryDeviceDataErase = useAuthStore((state) => state.eraseDeviceData)
-  const logoutRetryRequired = useAuthStore((state) => state.logoutRetryRequired)
-  const authError = useAuthStore((state) => state.error)
-  const retryLogout = useAuthStore((state) => state.logout)
   const isProfileTransitioning = useAuthStore((state) => state.isProfileTransitioning)
   const profileOwnerId = useAuthStore((state) => state.profileOwnerId)
-  const isProfileLoading = useAuthStore((state) => state.isProfileLoading)
-  const retryProfile = useAuthStore((state) => state.fetchUser)
   const router = useRouter()
   const segments = useSegments()
   const routeSegments: readonly string[] = segments
@@ -83,29 +74,43 @@ export function AuthGuard() {
     segments,
     navigationState?.key,
     profileOwnerId,
+    router,
     user,
   ])
 
+  return null
+}
+
+export function AuthGuard() {
+  const { isAuthenticated, user, isLoading } = useAuth()
+  const isStartupReady = useAuthStore((state) => state.isStartupReady)
+  const startupError = useAuthStore((state) => state.startupError)
+  const isDeviceDataErasing = useAuthStore((state) => state.isDeviceDataErasing)
+  const deviceDataEraseError = useAuthStore((state) => state.deviceDataEraseError)
+  const retryDeviceDataErase = useAuthStore((state) => state.eraseDeviceData)
+  const logoutRetryRequired = useAuthStore((state) => state.logoutRetryRequired)
+  const authError = useAuthStore((state) => state.error)
+  const retryLogout = useAuthStore((state) => state.logout)
+  const isProfileTransitioning = useAuthStore((state) => state.isProfileTransitioning)
+  const isProfileLoading = useAuthStore((state) => state.isProfileLoading)
+  const retryProfile = useAuthStore((state) => state.fetchUser)
+
+  let content: ReactNode
   if (isDeviceDataErasing) {
-    if (deviceDataEraseError) {
-      return (
-        <RecoveryScreen
-          title="Data erase needs to be retried"
-          message={deviceDataEraseError}
-          actionLabel="Retry clearing this device"
-          onAction={() => void retryDeviceDataErase().catch(() => {})}
-        />
-      )
-    }
-    return <LoadingScreen text="Clearing data on this device…" />
-  }
-
-  if (!isStartupReady || isAuthenticated == null || (isLoading && !isAuthenticated)) {
-    return <LoadingScreen />
-  }
-
-  if (logoutRetryRequired) {
-    return (
+    content = deviceDataEraseError ? (
+      <RecoveryScreen
+        title="Data erase needs to be retried"
+        message={deviceDataEraseError}
+        actionLabel="Retry clearing this device"
+        onAction={() => void retryDeviceDataErase().catch(() => {})}
+      />
+    ) : (
+      <LoadingScreen text="Clearing data on this device…" />
+    )
+  } else if (!isStartupReady || isAuthenticated == null || (isLoading && !isAuthenticated)) {
+    content = <LoadingScreen />
+  } else if (logoutRetryRequired) {
+    content = (
       <RecoveryScreen
         title="Sign-out needs to be retried"
         message={authError || 'We couldn’t finish signing out. Please try again.'}
@@ -113,10 +118,8 @@ export function AuthGuard() {
         onAction={() => void retryLogout()}
       />
     )
-  }
-
-  if (startupError) {
-    return (
+  } else if (startupError) {
+    content = (
       <RecoveryScreen
         title="Local data needs to be restored"
         message={startupError}
@@ -124,15 +127,12 @@ export function AuthGuard() {
         onAction={() => void initializeAuth(true)}
       />
     )
-  }
-
-  if (isProfileTransitioning) {
-    return <LoadingScreen />
-  }
-
-  if (isAuthenticated && !user) {
-    if (isProfileLoading) return <LoadingScreen text="Restoring your profile…" />
-    return (
+  } else if (isProfileTransitioning) {
+    content = <LoadingScreen />
+  } else if (isAuthenticated && !user) {
+    content = isProfileLoading ? (
+      <LoadingScreen text="Restoring your profile…" />
+    ) : (
       <RecoveryScreen
         title="Your sign-in is saved"
         message="We couldn’t load your profile. Check your connection and try again."
@@ -140,7 +140,14 @@ export function AuthGuard() {
         onAction={() => void retryProfile().catch(() => {})}
       />
     )
+  } else {
+    content = <RootLayoutNav />
   }
 
-  return <RootLayoutNav />
+  return (
+    <>
+      <AuthRedirectEffect />
+      {content}
+    </>
+  )
 }

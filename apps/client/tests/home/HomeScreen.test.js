@@ -124,7 +124,9 @@ function setHomeData({
     refetch: jest.fn(),
   })
   useWorkoutManagement.mockReturnValue({ startWorkout, isWorkoutRunning })
-  useWidgetStore.mockReturnValue({ widgets, removeWidget })
+  useWidgetStore.mockImplementation((selector) =>
+    selector ? selector({ widgets, removeWidget }) : { widgets, removeWidget }
+  )
 
   return {
     refetchActiveRoutine,
@@ -360,7 +362,9 @@ describe('Home progression widget actions', () => {
       { id: 'first', position: 1, exerciseId: 'bench', exerciseName: 'Bench', metric: 'oneRm' },
     ]
     setHomeData({ widgets })
-    useWidgetStore.mockReturnValue({ widgets, removeWidget })
+    useWidgetStore.mockImplementation((selector) =>
+      selector ? selector({ widgets, removeWidget }) : { widgets, removeWidget }
+    )
     const renderer = renderHome()
     const cards = renderer.root.findAllByType('ProgressionWidget')
 

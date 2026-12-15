@@ -1,3 +1,4 @@
+import { cancelRestNotification } from '../../../services/notificationService'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -17,6 +18,81 @@ import type { Set } from '../../../types/workout-session'
 import { addSessionSet, hasSetValues, isCompleteDrop, type NewSessionSetKind } from '../utils'
 
 let recordingAttempt = 0
+const PERSIST_DEBOUNCE_MS = 400
+let persistencePaused = false
+let persistenceOperations: Promise<unknown> = Promise.resolve()
+let pendingWrite: { name: string; value: string } | null = null
+let pendingTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearPendingTimer() {
+  if (pendingTimer !== null) {
+    clearTimeout(pendingTimer)
+    pendingTimer = null
+  }
+}
+
+function enqueuePersistence<T>(operation: () => Promise<T>): Promise<T> {
+  const next = persistenceOperations.then(operation, operation)
+  persistenceOperations = next.catch(() => {})
+  return next
+}
+
+export async function flushRunningWorkoutPersistence(): Promise<void> {
+  clearPendingTimer()
+  if (pendingWrite && !persistencePaused) {
+    const write = pendingWrite
+    pendingWrite = null
+    await enqueuePersistence(async () => {
+      if (!persistencePaused) await AsyncStorage.setItem(write.name, write.value)
+    })
+    return
+  }
+  if (persistencePaused) pendingWrite = null
+  await persistenceOperations
+}
+
+export async function pauseRunningWorkoutPersistence(): Promise<void> {
+  persistencePaused = true
+  clearPendingTimer()
+  pendingWrite = null
+  await persistenceOperations
+}
+
+export function resumeRunningWorkoutPersistence(): void {
+  persistencePaused = false
+}
+
+export const runningWorkoutProfileStorage = createJSONStorage(() => ({
+  getItem: async (name) => {
+    if (pendingWrite?.name === name) await flushRunningWorkoutPersistence()
+    await persistenceOperations
+    return AsyncStorage.getItem(name)
+  },
+  setItem: (name, value) => {
+    if (persistencePaused) return Promise.resolve()
+    if (pendingWrite && pendingWrite.name !== name) {
+      void flushRunningWorkoutPersistence()
+    }
+    clearPendingTimer()
+    pendingWrite = { name, value }
+    pendingTimer = setTimeout(() => {
+      pendingTimer = null
+      void flushRunningWorkoutPersistence()
+    }, PERSIST_DEBOUNCE_MS)
+    ;(pendingTimer as { unref?: () => void }).unref?.()
+    return Promise.resolve()
+  },
+  removeItem: (name) => {
+    if (pendingWrite?.name === name) {
+      clearPendingTimer()
+      pendingWrite = null
+    }
+    if (persistencePaused) return Promise.resolve()
+    return enqueuePersistence(async () => {
+      if (!persistencePaused) await AsyncStorage.removeItem(name)
+    })
+  },
+}))
 
 export interface RunningWorkoutExercise extends ApiExercise {
   sessionId: string
@@ -26,7 +102,15 @@ export interface RunningWorkoutExercise extends ApiExercise {
   sessionSets: Set[]
 }
 
+interface SessionRest {
+  setId: string
+  deadlineMs: number
+  durationSeconds: number
+}
+
 export interface RunningWorkout {
+  recordId?: string
+  rest?: SessionRest | null
   id: string
   name: string
   startTime: string // Store as ISO string instead of Date object
@@ -35,7 +119,24 @@ export interface RunningWorkout {
   completedExercises: number
 }
 
+function validRest(workout: RunningWorkout, rest = workout.rest): SessionRest | null {
+  if (
+    !rest ||
+    !Number.isFinite(rest.deadlineMs) ||
+    rest.deadlineMs <= Date.now() ||
+    !Number.isFinite(rest.durationSeconds) ||
+    rest.durationSeconds <= 0
+  )
+    return null
+  return workout.exercises.some((exercise) =>
+    exercise.sessionSets.some((set) => set.id === rest.setId && set.completed)
+  )
+    ? rest
+    : null
+}
+
 interface RunningWorkoutStore {
+  setRest: (rest: SessionRest | null) => void
   runningWorkout: RunningWorkout | null
   isRecording: boolean
   recordingError: string | null
@@ -71,6 +172,13 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
       isRecording: false,
       recordingError: null,
 
+      setRest: (rest) => {
+        const workout = get().runningWorkout
+        if (!workout) return
+        set({ runningWorkout: { ...workout, rest: validRest(workout, rest) } })
+        void flushRunningWorkoutPersistence()
+      },
+
       startWorkout: (workout) => {
         recordingAttempt += 1
         // Convert exercises to include session sets
@@ -102,6 +210,8 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
         set({
           runningWorkout: {
             ...workout,
+            recordId: `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`,
+            rest: null,
             exercises: exercisesWithSets,
             startTime: new Date().toISOString(),
             currentExerciseIndex: 0,
@@ -110,6 +220,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           isRecording: false,
           recordingError: null,
         })
+        void flushRunningWorkoutPersistence()
       },
 
       stopWorkout: async (notes?: string) => {
@@ -121,6 +232,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
 
         try {
           set({ isRecording: true, recordingError: null })
+          void flushRunningWorkoutPersistence()
 
           // Convert running workout to workout record format (strength + cardio)
           const rawRecords = runningWorkout.exercises.map<ExerciseRecord | null>((exercise) => {
@@ -195,7 +307,8 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           const workoutRepo = new WorkoutRepository(db)
           const result = await workoutRepo.recordWorkout(
             { ...workoutRecord, workoutId: currentWorkout.id },
-            runningWorkout.name || 'Workout'
+            runningWorkout.name || 'Workout',
+            runningWorkout.recordId ?? `local_session_${Date.parse(runningWorkout.startTime)}`
           )
           if (attempt !== recordingAttempt) return
           if (!isCurrentProfile(scope)) {
@@ -207,8 +320,10 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             return result
           }
 
+          void cancelRestNotification()
           // Clear the running workout after successful local save
           set({ runningWorkout: null, isRecording: false })
+          await flushRunningWorkoutPersistence()
           haptics.success()
 
           return result
@@ -226,14 +341,16 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           console.error('Failed to record workout:', error)
           const errorMessage = error instanceof Error ? error.message : 'Failed to record workout'
           set({ recordingError: errorMessage, isRecording: false })
-          // Do NOT clear runningWorkout on failure — user can retry
+          await flushRunningWorkoutPersistence()
         }
       },
 
       // Discard the current running workout without recording
       cancelWorkout: () => {
+        void cancelRestNotification()
         recordingAttempt += 1
         set({ runningWorkout: null, isRecording: false, recordingError: null })
+        void flushRunningWorkoutPersistence()
       },
 
       updateCurrentExercise: (index) => {
@@ -317,6 +434,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             runningWorkout: {
               ...state.runningWorkout,
               exercises: updatedExercises,
+              rest: validRest({ ...state.runningWorkout, exercises: updatedExercises }),
             },
           })
         }
@@ -359,6 +477,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             runningWorkout: {
               ...state.runningWorkout,
               exercises: updatedExercises,
+              rest: validRest({ ...state.runningWorkout, exercises: updatedExercises }),
             },
           })
         }
@@ -380,6 +499,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             runningWorkout: {
               ...state.runningWorkout,
               exercises: updatedExercises,
+              rest: validRest({ ...state.runningWorkout, exercises: updatedExercises }),
             },
           })
         }
@@ -434,19 +554,31 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           isRecording: false,
           recordingError: null,
         })
+        void flushRunningWorkoutPersistence()
       },
     }),
     {
       name: 'running-workout-storage',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: runningWorkoutProfileStorage,
       skipHydration: true,
-      merge: (persistedState, currentState) => ({
-        ...currentState,
-        runningWorkout: null,
-        isRecording: false,
-        recordingError: null,
-        ...(persistedState as Partial<RunningWorkoutStore> | undefined),
-      }),
+      merge: (persistedState, currentState) => {
+        // Older snapshots have no rest or record ID. Keep their sets and derive
+        // a repeatable ID even if the process exits before the next write.
+        const saved = persistedState as Partial<RunningWorkoutStore> | undefined
+        const workout = saved?.runningWorkout
+        return {
+          ...currentState,
+          runningWorkout: workout
+            ? {
+                ...workout,
+                rest: validRest(workout),
+                recordId: workout.recordId ?? `local_session_${Date.parse(workout.startTime)}`,
+              }
+            : null,
+          isRecording: false,
+          recordingError: saved?.recordingError ?? null,
+        }
+      },
       partialize: (state) => ({
         runningWorkout: state.runningWorkout,
         recordingError: state.recordingError,

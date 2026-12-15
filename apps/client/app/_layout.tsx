@@ -2,6 +2,7 @@ import '../global.css'
 import { useEffect } from 'react'
 import { useFonts } from 'expo-font'
 import { SplashScreen } from 'expo-router'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { AppLifecycleProvider } from '../providers/AppLifecycleProvider'
 import { AppThemeProvider } from '../providers/AppThemeProvider'
 import { AuthProvider } from '../contexts/AuthContext'
@@ -38,12 +39,14 @@ export default function RootLayout() {
   }
 
   return (
-    <AppThemeProvider>
-      <AppLifecycleProvider>
-        <AuthProvider>
-          <AuthGuard />
-        </AuthProvider>
-      </AppLifecycleProvider>
-    </AppThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AppThemeProvider>
+        <AppLifecycleProvider>
+          <AuthProvider>
+            <AuthGuard />
+          </AuthProvider>
+        </AppLifecycleProvider>
+      </AppThemeProvider>
+    </GestureHandlerRootView>
   )
 }

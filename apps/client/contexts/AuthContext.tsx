@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, ReactNode } from 'react'
+import React, { createContext, useContext, useEffect, useMemo, ReactNode } from 'react'
 import { useAuthStore, initializeAuth } from '../stores/authStore'
 import { AuthRepository } from '../lib/repositories'
 import type { User, LoginRequest, RegisterRequest, UpdateUserRequest } from '../types/api'
@@ -24,9 +24,15 @@ interface AuthProviderProps {
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  const { isAuthenticated, user, isLoading, error, login, register, logout, clearError } =
-    useAuthStore()
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const user = useAuthStore((s) => s.user)
+  const isLoading = useAuthStore((s) => s.isLoading)
+  const error = useAuthStore((s) => s.error)
+  const login = useAuthStore((s) => s.login)
+  const register = useAuthStore((s) => s.register)
+  const logout = useAuthStore((s) => s.logout)
   const updateUser = useAuthStore((s) => s.updateUser)
+  const clearError = useAuthStore((s) => s.clearError)
 
   // Initialize auth state on mount
   useEffect(() => {
@@ -40,23 +46,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
     })
   }, [])
 
-  return (
-    <AuthContext.Provider
-      value={{
-        isAuthenticated,
-        login,
-        register,
-        logout,
-        updateUser,
-        user,
-        isLoading,
-        error,
-        clearError,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({
+      isAuthenticated,
+      login,
+      register,
+      logout,
+      updateUser,
+      user,
+      isLoading,
+      error,
+      clearError,
+    }),
+    [isAuthenticated, login, register, logout, updateUser, user, isLoading, error, clearError]
   )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {

@@ -13,6 +13,12 @@ type WeeklyViewProps = {
   onSelectDate: (date: Date) => void
 }
 
+const dayLabelFormatter = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+})
+
 function describeDay(day: TrainingHomeWeekDay): string {
   switch (day.kind) {
     case 'scheduled':
@@ -81,11 +87,7 @@ export function WeeklyView({ plan, onSelectDate }: WeeklyViewProps) {
               {plan.days.slice(weekIndex * 7, (weekIndex + 1) * 7).map((day) => {
                 const selected = plan.kind === 'cycle' && day.isSelected
                 const canSelect = plan.kind === 'cycle'
-                const dayLabel = day.date.toLocaleDateString('en-US', {
-                  weekday: 'long',
-                  month: 'long',
-                  day: 'numeric',
-                })
+                const dayLabel = dayLabelFormatter.format(day.date)
                 const background = selected
                   ? 'border-accent bg-accent'
                   : day.isToday

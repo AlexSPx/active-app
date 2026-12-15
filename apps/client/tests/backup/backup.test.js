@@ -1,0 +1,244 @@
+jest.mock('expo-crypto', () => ({
+  CryptoDigestAlgorithm: { SHA256: 'sha256' },
+  digestStringAsync: async (algorithm, text) =>
+    require('node:crypto').createHash(algorithm).update(text).digest('hex'),
+}))
+const { DatabaseSync } = require('node:sqlite')
+const {
+  encodeBackup,
+  decodeBackup,
+  capture,
+  replace,
+  finishRestore,
+  maxBackupBytes,
+} = require('../../lib/backup')
+
+function profile() {
+  const base = { created_at: null, is_deleted: 0 }
+  const exercises = JSON.stringify([
+    { exerciseId: 'press', exerciseName: 'Press', reps: [8], weight: [40], rir: [2] },
+  ])
+  return {
+    owner: 'local:device',
+    createdAt: '2026-12-13T00:00:00.000Z',
+    user: {
+      id: 'local:device',
+      username: 'alex',
+      email: '',
+      firstName: 'Alex',
+      lastName: '',
+      createdAt: '2026',
+      timezone: 'UTC',
+      measurements: { weightKg: 70, heightCm: 171 },
+      registrationCompleted: true,
+    },
+    workouts: [
+      {
+        ...base,
+        id: 'w',
+        title: 'Lift',
+        notes: 'Slow',
+        updated_at: null,
+        workout_template: JSON.stringify({
+          id: 'w',
+          createdAt: '2026',
+          updatedAt: '2026',
+          exercises: [{ exerciseId: 'press', exerciseTitle: 'Press', category: 'STRENGTH' }],
+        }),
+      },
+    ],
+    routines: [
+      {
+        ...base,
+        id: 'r',
+        name: 'Weekly',
+        description: null,
+        routine_type: 'SEQUENTIAL',
+        pattern: JSON.stringify([{ dayIndex: 1, dayType: 'WORKOUT', workoutId: 'w' }]),
+        start_date: null,
+        updated_at: null,
+        is_active: 1,
+      },
+    ],
+    workout_records: [
+      {
+        ...base,
+        id: 'a',
+        workout_id: 'w',
+        workout_title: 'Lift',
+        notes: 'Done',
+        start_time: null,
+        exercise_records: exercises,
+        local_set_details: exercises,
+      },
+    ],
+    preferences: {
+      settings: {
+        showRir: true,
+        restTimerEnabled: true,
+        restTimerDefaultSeconds: 60,
+        timeZone: 'UTC',
+        theme: 'system',
+        colorScheme: 'cadence',
+        bodyWeight: 70,
+        height: 171,
+        bodyWeightUnit: 'lb',
+        heightUnit: 'in',
+      },
+      widgets: [
+        {
+          id: 'p',
+          exerciseId: 'press',
+          exerciseName: 'Press',
+          metric: 'volume',
+          position: 0,
+          createdAt: '2026',
+        },
+      ],
+    },
+  }
+}
+
+function database() {
+  const sql = new DatabaseSync(':memory:')
+  sql.exec(`CREATE TABLE workouts(id TEXT PRIMARY KEY, title, notes,updated_at,created_at,is_deleted,workout_template);
+ CREATE TABLE routines(id TEXT PRIMARY KEY,name,description,routine_type,pattern,start_date,updated_at,created_at,is_active,is_deleted);
+ CREATE TABLE workout_records(id TEXT PRIMARY KEY,workout_id TEXT REFERENCES workouts(id),workout_title,notes,start_time,created_at,exercise_records,local_set_details,is_deleted);
+ CREATE TABLE user_profile(id INTEGER PRIMARY KEY,user_json);
+ CREATE TABLE migration_metadata(key TEXT PRIMARY KEY,value);`)
+  sql.exec(require('../../lib/db/historyIndex').historyMigration)
+  const db = {
+    getFirstAsync: async (query, ...args) => sql.prepare(query).get(...args),
+    getAllAsync: async (query) => sql.prepare(query).all(),
+    runAsync: async (query, ...args) => sql.prepare(query).run(...args.flat()),
+    withExclusiveTransactionAsync: async (fn) => {
+      sql.exec('BEGIN')
+      try {
+        await fn(db)
+        sql.exec('COMMIT')
+      } catch (error) {
+        sql.exec('ROLLBACK')
+        throw error
+      }
+    },
+  }
+  return db
+}
+
+test('round trip and repeated replacement preserve records, notes, units and linked exercises', async () => {
+  const data = profile()
+  const db = database()
+  for (let n = 0; n < 2; n++) {
+    await replace(db, await decodeBackup(await encodeBackup(data)), () => {})
+    expect(await db.getAllAsync('SELECT * FROM history_exercises')).toEqual([
+      { record_id: 'a', exercise_id: 'press' },
+    ])
+    const apply = jest.fn()
+    await finishRestore(db, apply)
+    await finishRestore(db, apply)
+    expect(apply).toHaveBeenCalledTimes(1)
+    expect(apply).toHaveBeenCalledWith(data.preferences)
+    expect(await capture(db, apply.mock.calls[0][0])).toEqual({
+      ...data,
+      createdAt: expect.any(String),
+    })
+  }
+})
+
+test('interruption before commit rolls back and after commit replays preferences', async () => {
+  const db = database()
+  const data = profile()
+  await replace(db, data, () => {})
+  await finishRestore(db, () => {})
+  const next = profile()
+  next.workouts[0].title = 'Changed'
+  const guard = jest
+    .fn()
+    .mockImplementationOnce(() => {})
+    .mockImplementation(() => {
+      throw Error('Profile changed')
+    })
+  await expect(replace(db, next, guard)).rejects.toThrow('Profile changed')
+  expect((await capture(db, data.preferences)).workouts).toEqual(data.workouts)
+  await replace(db, next, () => {})
+  await expect(
+    finishRestore(db, async () => {
+      throw Error('Interrupted')
+    })
+  ).rejects.toThrow('Interrupted')
+  const apply = jest.fn()
+  await finishRestore(db, apply)
+  expect(apply).toHaveBeenCalledWith(next.preferences)
+  expect((await capture(db, data.preferences)).workouts).toEqual(next.workouts)
+})
+
+test('rejects truncation, changed content, newer formats and oversized files', async () => {
+  const file = await encodeBackup(profile())
+  for (const bad of [
+    file.slice(0, -1),
+    file.replace('Lift', 'Lost'),
+    file.replace('"version":1', '"version":2'),
+    ' '.repeat(maxBackupBytes + 1),
+  ]) {
+    await expect(decodeBackup(bad)).rejects.toThrow()
+  }
+})
+test.each([
+  (data) => (data.owner = 'account:other'),
+  (data) => (data.user.id = 'account:other'),
+  (data) => (data.user.timezone = 'bad/zone'),
+  (data) => data.workouts.push(data.workouts[0]),
+  (data) => (data.workout_records[0].workout_id = 'missing'),
+  (data) => (data.routines[0].pattern = data.routines[0].pattern.replace('"w"', '"missing"')),
+  (data) => (data.preferences.settings.bodyWeightUnit = 'other'),
+  (data) => (data.workouts[0].workout_template = '{}'),
+])('rejects invalid profile data before opening a transaction %#', async (mutate) => {
+  const data = profile()
+  mutate(data)
+  const db = { withExclusiveTransactionAsync: jest.fn() }
+  await expect(replace(db, data, () => {})).rejects.toThrow()
+  expect(db.withExclusiveTransactionAsync).not.toHaveBeenCalled()
+})
+test('excludes credentials and device attributes from the exported user', async () => {
+  const data = profile()
+  data.user.token = 'secret'
+  data.user.deviceId = 'private'
+  expect(await encodeBackup(data)).not.toMatch(/secret|private/)
+})
+
+jest.mock('@react-native-async-storage/async-storage', () => ({ multiSet: jest.fn() }))
+jest.mock('../../lib/profileStorage', () => ({ flushProfileStoragePersistence: jest.fn() }))
+jest.mock('../../features/settings/stores/settingsStore', () => ({
+  flushSettingsPersistence: jest.fn(),
+  useSettingsStore: { setState: jest.fn() },
+}))
+jest.mock('../../stores/widgetStore', () => ({ useWidgetStore: { setState: jest.fn() } }))
+
+test('startup retries a failed scoped write without applying it to an account', async () => {
+  const { recoverPreferences } = require('../../lib/backupPreferences')
+  const storage = require('@react-native-async-storage/async-storage')
+  const { getProfileScope } = require('../../lib/profileScope')
+  const { useWidgetStore } = require('../../stores/widgetStore')
+  const { useSettingsStore } = require('../../features/settings/stores/settingsStore')
+  const db = database()
+  const data = profile()
+  await replace(db, data, () => {})
+  await recoverPreferences(db, { ownerId: 'account:other', generation: 1 })
+  expect(storage.multiSet).not.toHaveBeenCalled()
+  storage.multiSet.mockRejectedValueOnce(Error('No space'))
+  await expect(recoverPreferences(db, getProfileScope())).rejects.toThrow('No space')
+  expect(useWidgetStore.setState).not.toHaveBeenCalled()
+  await recoverPreferences(db, getProfileScope())
+  await recoverPreferences(db, getProfileScope())
+  expect(storage.multiSet).toHaveBeenCalledTimes(2)
+  expect(storage.multiSet.mock.calls[1][0].map(([key]) => key)).toEqual([
+    'settings-storage:local%3Adevice',
+    'widget-storage:local%3Adevice',
+  ])
+  expect(useSettingsStore.setState).toHaveBeenCalledWith({
+    recentExercises: [],
+    favoriteExercises: [],
+    ...data.preferences.settings,
+  })
+  expect(useWidgetStore.setState).toHaveBeenCalledWith({ widgets: data.preferences.widgets })
+})

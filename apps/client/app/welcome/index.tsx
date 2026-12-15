@@ -41,9 +41,6 @@ export default function WelcomeHome() {
               <UiText accessibilityRole="header" textRole="screenTitle" className="max-w-[240px]">
                 Good things{'\n'}take reps.
               </UiText>
-              <UiText textRole="bodyMuted" className="max-w-[250px]">
-                Your workouts, your routine, and your progress along the way.
-              </UiText>
             </View>
             <Image
               source={require('../../assets/icons/splash-icon-light.png')}

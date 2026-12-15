@@ -220,3 +220,91 @@ it('keeps web progression on the existing API and query key', async () => {
   )
   expect(localRepo.getAllRecords).not.toHaveBeenCalled()
 })
+
+it('shares one scoped aggregate across identical progression hooks in device mode', async () => {
+  Platform.OS = 'android'
+  onlineManager.setOnline(false)
+  const repo = new WorkoutRepository(new FakeDb())
+  const scoped = jest.spyOn(repo, 'getProgressionRecords')
+  useWorkoutRepository.mockReturnValue(repo)
+  await repo.hydrateRecords([
+    {
+      id: 'shared-1',
+      workoutId: 'w1',
+      workoutTitle: 'Full Body',
+      createdAt: '2026-10-01T12:00:00Z',
+      exerciseRecords: [
+        { exerciseId: 'ex-1', exerciseName: 'Bench Press', reps: [5], weight: [80] },
+        { exerciseId: 'ex-2', exerciseName: 'Squat', reps: [5], weight: [120] },
+      ],
+    },
+  ])
+
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  clients.push(client)
+  let first
+  let second
+  let squat
+  function DualProbe() {
+    first = useExerciseProgression('ex-1', 'Bench Press')
+    second = useExerciseProgression('ex-1', 'Bench Press')
+    squat = useExerciseProgression('ex-2', 'Squat')
+    return null
+  }
+  let renderer
+  act(() => {
+    renderer = create(
+      React.createElement(QueryClientProvider, { client }, React.createElement(DualProbe))
+    )
+  })
+  renderers.push(renderer)
+  await act(settle)
+
+  expect(scoped).toHaveBeenCalledTimes(2)
+  expect(first.data).toBe(second.data)
+  expect(first.data.personalRecords.maxWeight).toBe(80)
+  expect(squat.data.personalRecords.maxWeight).toBe(120)
+})
+
+it('charts the best completed weighted set and preserves imported PRs offline', async () => {
+  onlineManager.setOnline(false)
+  const { parseMeasurement } = require('../../features/settings/inputs')
+  const rows = [
+    { weight: [100, 95], reps: [2, 8] },
+    { weight: [100, 100], reps: [2, 8] },
+    { weight: [], reps: [10] },
+    { weight: [500], reps: [5], durationSeconds: [30] },
+    { weight: [parseMeasurement('220.47', 'lb')], reps: [8] },
+    { weight: [80], reps: [10], achievedOneRmValue: 105, achievedTotalVolumeValue: 790 },
+    { weight: [90, 200, 300, 400], reps: [1, 11, 0, 1.5] },
+    { weight: [90], reps: [10], achievedOneRmValue: -1 },
+  ]
+  const created = new Date(2026, 8, 1, 0, 15)
+  useWorkoutRepository.mockReturnValue({
+    getProgressionRecords: async () =>
+      rows.map((row, i) => ({
+        id: String(i),
+        workoutTitle: 'Upper',
+        createdAt: new Date(created.getTime() + i * 1000).toISOString(),
+        exerciseRecords: [{ exerciseId, exerciseName, ...row }],
+      })),
+  })
+  const view = renderProgression()
+  await act(settle)
+  const { oneRmProgression, personalRecords, maxWeightProgression, volumeProgression } =
+    view.state().data
+  expect(oneRmProgression.map((p) => p.value)).toEqual([120.3, 126.7, 126.7, 105, 90, 120])
+  expect(oneRmProgression.map((p) => p.isPersonalRecord)).toEqual([
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ])
+  expect(oneRmProgression[0]).toMatchObject({ date: '2026-09-01', label: '120.3kg' })
+  expect(volumeProgression[3].value).toBe(790)
+  expect(personalRecords).toEqual({ oneRm: 126.7, maxWeight: 200, volume: 2290 })
+  expect(maxWeightProgression).toHaveLength(6)
+  expect(apiService.getExerciseLogs).not.toHaveBeenCalled()
+})

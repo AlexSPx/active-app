@@ -2,15 +2,7 @@ import type { ScrollViewInstance } from 'react-native'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useRouter } from 'expo-router'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native'
-import {
-  BarChart2,
-  Check,
-  ChevronLeft,
-  Dumbbell,
-  Plus,
-  Ruler,
-  Weight,
-} from '../../../components/ui/icons'
+import { Check, ChevronLeft, Plus, Ruler, Weight } from '../../../components/ui/icons'
 import { Button, TextField, UiText } from '../../../components/ui/Controls'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import NotificationPermissions from '../../../components/NotificationPermissions'
@@ -217,27 +209,13 @@ export default function LocalProfileRegistration() {
               {registration.step === 'agreement' && (
                 <>
                   <UiText textRole="bodyMuted">
-                    Set up a profile to keep your workouts, routines and progress together.
+                    Active saves your profile and workouts on this device. Uninstalling the app can
+                    erase them.
                   </UiText>
-
-                  <View className="mt-section rounded-[20px] bg-surface px-card py-compact">
-                    <View className="flex-row items-start gap-field py-section">
-                      <Dumbbell size={20} color={colors.accent} aria-hidden />
-                      <View className="flex-1 gap-1">
-                        <UiText textRole="bodyEmphasis">Your training, in one place</UiText>
-                        <UiText textRole="caption">
-                          Start with your own exercises and routines.
-                        </UiText>
-                      </View>
-                    </View>
-                    <View className="flex-row items-start gap-field border-t border-divider py-section">
-                      <BarChart2 size={20} color={colors.accent} aria-hidden />
-                      <View className="flex-1 gap-1">
-                        <UiText textRole="bodyEmphasis">A record of every session</UiText>
-                        <UiText textRole="caption">Keep track of your sets and progress.</UiText>
-                      </View>
-                    </View>
-                  </View>
+                  <UiText textRole="body">
+                    Go to Settings &gt; Backup and restore to save a copy outside the app before
+                    uninstalling or switching devices.
+                  </UiText>
 
                   <UiText textRole="caption" className="mt-field">
                     Read the terms and privacy policy before continuing.

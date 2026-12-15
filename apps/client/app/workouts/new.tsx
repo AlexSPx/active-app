@@ -4,17 +4,20 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useWorkoutStore, useWorkout, useWorkoutMutations } from '../../features/workouts'
 import {
   apiWorkoutToEditableExercises,
+  toggleExerciseSelection,
   convertToCreateWorkoutRequest,
 } from '../../utils/workoutUtils'
 import { WorkoutDraftEditor } from '../../features/workouts/components/WorkoutDraftEditor'
 import { LoadingSpinner, ErrorDisplay, UiText, Button } from '../../components/ui'
 import { useWorkoutIdRemap } from '../../features/workouts/hooks/useWorkoutIdRemap'
+import { exerciseCatalogById } from '../../lib/data/exercises'
 import { syncEngine } from '../../lib/sync'
 
 export default function NewWorkoutScreen() {
   const router = useRouter()
-  const { returnTo, duplicateId } = useLocalSearchParams<{
+  const { returnTo, duplicateId, exerciseId } = useLocalSearchParams<{
     returnTo?: string
+    exerciseId?: string
     duplicateId?: string
   }>()
   useWorkoutIdRemap(duplicateId, 'duplicateId')
@@ -37,8 +40,10 @@ export default function NewWorkoutScreen() {
   )
 
   useEffect(() => {
-    if (!duplicateId) store.clearExercises()
-  }, [duplicateId, store.clearExercises])
+    if (duplicateId) return
+    const exercise = exerciseId && exerciseCatalogById.get(exerciseId)
+    store.setExercises(exercise ? toggleExerciseSelection([], exercise, []) : [])
+  }, [duplicateId, exerciseId, store.setExercises])
 
   useEffect(() => {
     if (!sourceWorkout || sourceLoading || sourceError) return

@@ -1,3 +1,4 @@
+import { progressionSql } from '../db/historyIndex'
 import type { WorkoutExercise } from '../../types/workout'
 /**
  * WorkoutRepository - Centralized data access for workouts & workout records.
@@ -243,6 +244,11 @@ export class WorkoutRepository extends BaseRepository {
   // Workout Records — Reads
   // -------------------------------------------------------------------------
 
+  async getProgressionRecords(exerciseId: string): Promise<WorkoutRecord[]> {
+    const rows = await this.queryAll<WorkoutRecordRow>(progressionSql, exerciseId)
+    return rows.map(this.rowToRecord)
+  }
+
   async getAllRecords(): Promise<WorkoutRecord[]> {
     const rows = await this.queryAll<WorkoutRecordRow>(
       'SELECT * FROM workout_records WHERE is_deleted = 0 ORDER BY created_at DESC'
@@ -260,9 +266,19 @@ export class WorkoutRepository extends BaseRepository {
    */
   async recordWorkout(
     request: WorkoutRecordRequest,
-    workoutTitle: string
+    workoutTitle: string,
+    recordId?: string
   ): Promise<LocalWorkoutRecordingResult> {
     return this.commitMutation(async (tx) => {
+      if (recordId) {
+        const existing = await tx.getFirstAsync<WorkoutRecordRow>(
+          'SELECT * FROM workout_records WHERE id = ?',
+          syncEngine.resolveId('workout_records', recordId)
+        )
+        if (existing) {
+          return { value: { kind: 'local', workoutRecord: this.rowToRecord(existing) }, job: null }
+        }
+      }
       const recordRequest = {
         ...request,
         exerciseRecords: request.exerciseRecords.map(
@@ -281,7 +297,7 @@ export class WorkoutRepository extends BaseRepository {
       } catch {
         // Legacy records can have malformed templates; the exercise ID remains a useful label.
       }
-      const localId = this.generateLocalId()
+      const localId = recordId ?? this.generateLocalId()
       const now = new Date().toISOString()
       const parsedStartTime = recordRequest.startTime ? new Date(recordRequest.startTime) : null
       const localStartTime =
@@ -374,56 +390,64 @@ export class WorkoutRepository extends BaseRepository {
    * Called after successful sync or on initial app load when online.
    */
   async hydrateWorkouts(serverWorkouts: ApiWorkout[]): Promise<void> {
-    for (const w of serverWorkouts) {
-      await this.run(
-        `INSERT INTO workouts (id, title, notes, created_at, updated_at, workout_template, is_synced, synced_at, server_version)
-         SELECT ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE NOT EXISTS
-           (SELECT 1 FROM workouts WHERE id = ? AND is_deleted = 1)
-         ON CONFLICT(id) DO UPDATE SET
-           title = excluded.title,
-           notes = excluded.notes,
-           updated_at = excluded.updated_at,
-           workout_template = excluded.workout_template,
-           server_version = excluded.server_version,
-           is_synced = 1,
-           synced_at = excluded.synced_at WHERE workouts.is_deleted = 0`,
-        w.id,
-        w.title,
-        w.notes || null,
-        w.createdAt,
-        w.updatedAt,
-        JSON.stringify(w.workoutTemplate),
-        new Date().toISOString(),
-        w.version ?? null,
-        w.id
-      )
-    }
+    if (serverWorkouts.length === 0) return
+    const syncedAt = new Date().toISOString()
+    await this.db.withTransactionAsync(async () => {
+      for (const w of serverWorkouts) {
+        await this.run(
+          `INSERT INTO workouts (id, title, notes, created_at, updated_at, workout_template, is_synced, synced_at, server_version)
+           SELECT ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE NOT EXISTS
+             (SELECT 1 FROM workouts WHERE id = ? AND is_deleted = 1)
+           ON CONFLICT(id) DO UPDATE SET
+             title = excluded.title,
+             notes = excluded.notes,
+             updated_at = excluded.updated_at,
+             workout_template = excluded.workout_template,
+             server_version = excluded.server_version,
+             is_synced = 1,
+             synced_at = excluded.synced_at WHERE workouts.is_deleted = 0`,
+          w.id,
+          w.title,
+          w.notes || null,
+          w.createdAt,
+          w.updatedAt,
+          JSON.stringify(w.workoutTemplate),
+          syncedAt,
+          w.version ?? null,
+          w.id
+        )
+      }
+    })
   }
 
   async hydrateRecords(serverRecords: WorkoutRecord[]): Promise<void> {
-    for (const r of serverRecords) {
-      await this.run(
-        `INSERT INTO workout_records (id, workout_id, workout_title, notes, created_at, start_time, exercise_records, is_synced, synced_at)
-         SELECT ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE NOT EXISTS
-           (SELECT 1 FROM workout_records WHERE id = ? AND is_deleted = 1)
-         ON CONFLICT(id) DO UPDATE SET
-           workout_id = excluded.workout_id,
-           workout_title = excluded.workout_title,
-           notes = excluded.notes,
-           exercise_records = excluded.exercise_records,
-           is_synced = 1,
-           synced_at = excluded.synced_at WHERE workout_records.is_deleted = 0`,
-        r.id,
-        r.workoutId,
-        r.workoutTitle,
-        r.notes || null,
-        r.createdAt,
-        r.startTime || null,
-        JSON.stringify(r.exerciseRecords),
-        new Date().toISOString(),
-        r.id
-      )
-    }
+    if (serverRecords.length === 0) return
+    const syncedAt = new Date().toISOString()
+    await this.db.withTransactionAsync(async () => {
+      for (const r of serverRecords) {
+        await this.run(
+          `INSERT INTO workout_records (id, workout_id, workout_title, notes, created_at, start_time, exercise_records, is_synced, synced_at)
+           SELECT ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE NOT EXISTS
+             (SELECT 1 FROM workout_records WHERE id = ? AND is_deleted = 1)
+           ON CONFLICT(id) DO UPDATE SET
+             workout_id = excluded.workout_id,
+             workout_title = excluded.workout_title,
+             notes = excluded.notes,
+             exercise_records = excluded.exercise_records,
+             is_synced = 1,
+             synced_at = excluded.synced_at WHERE workout_records.is_deleted = 0`,
+          r.id,
+          r.workoutId,
+          r.workoutTitle,
+          r.notes || null,
+          r.createdAt,
+          r.startTime || null,
+          JSON.stringify(r.exerciseRecords),
+          syncedAt,
+          r.id
+        )
+      }
+    })
   }
 
   // -------------------------------------------------------------------------

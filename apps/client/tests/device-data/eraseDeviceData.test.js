@@ -109,6 +109,7 @@ const OWNED_KEYS = [
       'running-workout-storage',
       'widget-storage',
       'training-profile-storage',
+      'plate-calculator:bar',
     ].map((key) => `${key}:${encodeURIComponent(owner)}`)
   ),
 ]

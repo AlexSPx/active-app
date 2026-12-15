@@ -32,7 +32,7 @@ export abstract class BaseRepository {
   }
 
   protected async commitMutation<T>(
-    mutation: (transaction: SQLiteDatabase) => Promise<{ value: T; job: SyncJobConfig }>
+    mutation: (transaction: SQLiteDatabase) => Promise<{ value: T; job: SyncJobConfig | null }>
   ): Promise<T> {
     return syncEngine.withIdRemapLock(async () => {
       let value!: T
@@ -40,7 +40,7 @@ export abstract class BaseRepository {
       await this.db.withTransactionAsync(async () => {
         const result = await mutation(this.db)
         value = result.value
-        await syncEngine.enqueue(result.job, this.db, { processAfterInsert: false })
+        if (result.job) await syncEngine.enqueue(result.job, this.db, { processAfterInsert: false })
       })
 
       syncEngine.scheduleQueueProcessing()

@@ -358,3 +358,38 @@ test('Android sheets release keyboard padding on hide even when the event includ
   )
   expect(padding()).toBe(0)
 })
+
+test('closed overlays render nothing and skip Android keyboard listeners until opened', () => {
+  jest.replaceProperty(Platform, 'OS', 'android')
+  const addListener = jest
+    .spyOn(Keyboard, 'addListener')
+    .mockImplementation(() => ({ remove: jest.fn() }))
+  jest.spyOn(Animated, 'parallel').mockReturnValue({ start: jest.fn() })
+  const childRender = jest.fn(() => null)
+  const Child = () => childRender()
+
+  act(() => {
+    tree = create(
+      <CadenceOverlay open={false} onOpenChange={() => {}} title="Hidden">
+        <Child />
+      </CadenceOverlay>
+    )
+  })
+
+  expect(tree.toJSON()).toBeNull()
+  expect(addListener).not.toHaveBeenCalled()
+  expect(childRender).not.toHaveBeenCalled()
+
+  act(() => {
+    tree.update(
+      <CadenceOverlay open onOpenChange={() => {}} title="Hidden">
+        <Child />
+      </CadenceOverlay>
+    )
+  })
+
+  expect(modal().props.visible).toBe(true)
+  expect(addListener).toHaveBeenCalledWith('keyboardDidShow', expect.any(Function))
+  expect(addListener).toHaveBeenCalledWith('keyboardDidHide', expect.any(Function))
+  expect(childRender).toHaveBeenCalled()
+})

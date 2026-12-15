@@ -135,6 +135,7 @@ export interface ApiWorkoutExercise {
   amrapSetIndices?: number[]
   durationSeconds?: number[] | null
   category: ApiExercise['category']
+  equipment?: ApiExercise['equipment']
   primaryMuscles?: string[]
   secondaryMuscles?: string[]
 }

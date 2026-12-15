@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
 import { usePreventRemove, useHeaderHeight } from 'expo-router/react-navigation'
 import { Stack, useRouter, type Href } from 'expo-router'
@@ -55,8 +55,9 @@ export function WorkoutDraftEditor({
     setNotes(initialNotes)
   }, [initialName, initialNotes])
 
+  const exercisesSignature = useMemo(() => JSON.stringify(exercises), [exercises])
   const dirty =
-    name !== initialName || notes !== initialNotes || JSON.stringify(exercises) !== initialSignature
+    name !== initialName || notes !== initialNotes || exercisesSignature !== initialSignature
   usePreventRemove(dirty && !saving && !discarded, ({ repeat }) => {
     Alert.alert('Discard workout?', 'Your changes will be lost.', [
       { text: 'Keep editing', style: 'cancel' },
