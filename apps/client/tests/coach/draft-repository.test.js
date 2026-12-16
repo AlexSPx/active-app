@@ -47,7 +47,7 @@ function createDb() {
   }
 }
 const request = 'Create 1 chest exercise using bodyweight'
-const exercise = require('../../features/coach/workoutPlanner').planWorkout(request).plan.slots[0][0]
+const exercise = { id: 'local:exercise:Pushups', name: 'Pushups' }
 const draft = {
   version: 1,
   kind: 'routine_draft',
@@ -124,137 +124,151 @@ test('does not write after the captured profile changes', async () => {
   db.sql.close()
 })
 
-test('saves generated explicit rest and rejects changing it before any write', async () => {
-  const { planWorkout, renderWorkout, defaultSelection } = require('../../features/coach/workoutPlanner')
-  const request = 'Create 2 chest exercises, full gym, 2 sets of 8 reps, rest 90 seconds.'
-  const planned = planWorkout(request)
-  const draft = renderWorkout(planned.plan, defaultSelection(planned.plan))
-  for (const exercise of draft.workout.exercises) {
-    for (const set of exercise.sets) set.load = { kind: 'kilograms', value: 10 }
+test('saves V2 solved explicit rest and rejects changing it before any write', async () => {
+  const { createInitialCoachState, applyBriefUpdate } = require('../../features/coach/v2/stateReducer')
+  const { solveWorkoutBrief } = require('../../features/coach/v2/workoutSolver')
+  const { getCoachCatalog } = require('../../features/coach/v2/catalogPool')
+  const reqText = 'Create 2 chest exercises, full gym, 2 sets of 8 reps, rest 90 seconds.'
+  const state = applyBriefUpdate(createInitialCoachState(), {
+    action: 'update_brief',
+    split: 'single',
+    focus: 'push',
+    equipment: 'full_gym',
+    exerciseCountMin: 2,
+    exerciseCountMax: 2,
+    setsMin: 2,
+    setsMax: 2,
+    repsMin: 8,
+    repsMax: 8,
+    restSeconds: 90,
+  })
+  const pool = getCoachCatalog().map((ex) => ({
+    id: ex.id,
+    name: ex.name,
+    primaryMuscles: ex.primaryMuscles,
+    secondaryMuscles: ex.secondaryMuscles,
+    mechanic: ex.effectiveMechanic,
+    equipment: ex.equipment,
+    category: ex.category,
+    level: ex.level,
+    force: ex.force,
+    setupReviewStatus: ex.homeSetupReviewed ? 'reviewed' : 'unknown',
+    tags: ex.contraindications,
+    priority: ex.coachTier === 'core' ? 4 : 1,
+  }))
+  const solved = solveWorkoutBrief(state, pool)
+  expect(solved.report.ok).toBe(true)
+  const solvedDraft = solved.draft
+  for (const ex of solvedDraft.workout.exercises) {
+    for (const set of ex.sets) set.load = { kind: 'kilograms', value: 10 }
   }
   const db = createDb()
   try {
     const repo = new CoachDraftRepository(db)
-    const input = { revision: 'explicit-rest', draft, request, scope: getProfileScope() }
-    const edited = structuredClone(draft)
+    const input = { revision: 'explicit-rest', draft: solvedDraft, request: reqText, coachState: state, scope: getProfileScope() }
+    const edited = structuredClone(solvedDraft)
     edited.workout.exercises[0].guidance.restSeconds = 60
-    await expect(repo.save({ ...input, draft: edited })).rejects.toThrow('requested 90 seconds rest')
+    await expect(repo.save({ ...input, draft: edited })).rejects.toThrow(/rest/i)
     expect(db.sql.prepare('SELECT count(*) AS n FROM workouts').get().n).toBe(0)
     const saved = await repo.save(input)
     const row = db.sql.prepare('SELECT workout_template FROM workouts WHERE id = ?').get(saved.workoutIds[0])
     const template = JSON.parse(row.workout_template)
-    expect(template.exercises.every(exercise => exercise.coachPrescription.guidance.restSeconds === 90)).toBe(true)
+    expect(template.exercises.every((ex) => ex.coachPrescription.guidance.restSeconds === 90)).toBe(true)
   } finally {
     db.sql.close()
   }
 })
 
-test('review saver rejects an edited workout outside the worded count before any persistence', async () => {
-  const { planWorkout, defaultSelection, renderWorkout } = require('../../features/coach/workoutPlanner')
+test('review saver rejects an edited workout outside the V2 coachState exercise count before any persistence', async () => {
+  const { createInitialCoachState, applyBriefUpdate } = require('../../features/coach/v2/stateReducer')
+  const { solveWorkoutBrief } = require('../../features/coach/v2/workoutSolver')
+  const { getCoachCatalog } = require('../../features/coach/v2/catalogPool')
   const { createReviewSaver } = require('../../features/coach/reviewSave')
-  const request = 'Create at least three exercises and at most four exercises, full gym.'
-  const result = planWorkout(request)
-  expect(result.kind).toBe('plan')
-  const response = renderWorkout(result.plan, defaultSelection(result.plan))
+  const reqText = 'Create at least 3 and at most 4 exercises, full gym.'
+  const state = applyBriefUpdate(createInitialCoachState(), {
+    action: 'update_brief',
+    split: 'single',
+    equipment: 'full_gym',
+    exerciseCountMin: 3,
+    exerciseCountMax: 4,
+  })
+  const pool = getCoachCatalog().map((ex) => ({
+    id: ex.id,
+    name: ex.name,
+    primaryMuscles: ex.primaryMuscles,
+    secondaryMuscles: ex.secondaryMuscles,
+    mechanic: ex.effectiveMechanic,
+    equipment: ex.equipment,
+    category: ex.category,
+    level: ex.level,
+    force: ex.force,
+    setupReviewStatus: ex.homeSetupReviewed ? 'reviewed' : 'unknown',
+    tags: ex.contraindications,
+    priority: ex.coachTier === 'core' ? 4 : 1,
+  }))
+  const solved = solveWorkoutBrief(state, pool)
+  expect(solved.report.ok).toBe(true)
+  const response = structuredClone(solved.draft)
   response.workout.exercises.splice(2)
   const db = createDb()
-  const save = createReviewSaver(db, getProfileScope(), () => true)
-  await expect(save(response, 'count-review', request)).rejects.toThrow(/requested exercise count/)
-  expect(db.sql.prepare('SELECT count(*) AS n FROM coach_draft_saves').get().n).toBe(0)
-  expect(db.sql.prepare('SELECT count(*) AS n FROM workouts').get().n).toBe(0)
-  db.sql.close()
-})
-
-test.each([
-  'Create a full gym workout: Pushups and imaginary moon hopper.',
-  'Create exactly 3 chest exercises and exactly 5 exercises, full gym.',
-])('ambiguous request cannot persist a draft: %s', async request => {
-  const { planWorkout, defaultSelection, renderWorkout } = require('../../features/coach/workoutPlanner')
-  const { createReviewSaver } = require('../../features/coach/reviewSave')
-  const valid = planWorkout('Create a workout with full gym.')
-  const db = createDb()
-  await expect(createReviewSaver(db, getProfileScope(), () => true)(renderWorkout(valid.plan, defaultSelection(valid.plan)), 'ambiguous', request)).rejects.toThrow()
-  expect(db.sql.prepare('SELECT count(*) AS n FROM coach_draft_saves').get().n).toBe(0)
-  expect(db.sql.prepare('SELECT count(*) AS n FROM workouts').get().n).toBe(0)
-  db.sql.close()
-})
-
-test('saves the named exercises after a clarification and review', async () => {
-  const { applyWorkoutFollowUp, runConstrainedCoachTurn } = require('../../features/coach/constrainedTurn')
-  const { createReviewSaver } = require('../../features/coach/reviewSave')
-  const db = createDb()
-  const prior = []
-  async function turn(message) {
-    const request = applyWorkoutFollowUp(message, prior)
-    let calls = 0
-    const result = await runConstrainedCoachTurn({ message: request, session: { appendUserMessage: async () => {}, generate: async () => { if (!calls++) return { kind: 'final', content: { intent: 'create_workout' } }; throw Error('template') } }, readHistory: async () => { throw Error('unexpected read') }, signal: new AbortController().signal, isCurrentProfile: () => true, maxOutputTokens: 500 })
-    prior.push({ kind: 'user', text: message }, { kind: 'response', response: result.response, request })
-    return { request, response: result.response }
+  try {
+    const save = createReviewSaver(db, getProfileScope(), () => true)
+    await expect(save(response, 'count-review', reqText, state)).rejects.toThrow(/outside 3-4/i)
+    expect(db.sql.prepare('SELECT count(*) AS n FROM coach_draft_saves').get().n).toBe(0)
+    expect(db.sql.prepare('SELECT count(*) AS n FROM workouts').get().n).toBe(0)
+  } finally {
+    db.sql.close()
   }
-  try {
-    const initial = await turn('Create a full gym workout: Pushups and imaginary moon hopper.')
-    expect(initial.response.kind).toBe('clarification')
-    const { request, response } = await turn(
-      'Replace imaginary moon hopper with Dumbbell Bench Press'
-    )
-    expect(response.kind).toBe('workout_draft')
-    const edited = structuredClone(response)
-    edited.workout.title = 'Reviewed workout'
-    for (const exercise of edited.workout.exercises) for (const set of exercise.sets) if (set.kind === 'strength') set.load = { kind: 'kilograms', value: 10 }
-    const saved = await createReviewSaver(db, getProfileScope(), () => true)(edited, 'corrected', request)
-    const row = db.sql
-      .prepare('SELECT title, workout_template FROM workouts WHERE id = ?')
-      .get(saved.workoutIds[0])
-    expect(row.title).toBe('Reviewed workout')
-    const exerciseIds = JSON.parse(row.workout_template).exercises.map(
-      (exercise) => exercise.exerciseId
-    )
-    expect(exerciseIds).toEqual(
-      expect.arrayContaining(['local:exercise:Pushups', 'local:exercise:Dumbbell_Bench_Press'])
-    )
-  } finally { db.sql.close() }
 })
 
-test('saves timed prescriptions and the Monday/Thursday schedule to the existing routine cycle', async () => {
-  const { runConstrainedCoachTurn } = require('../../features/coach/constrainedTurn')
-  const { routinePatternIndex, startOfWeek, toISODate } = require('../../utils/date')
-  const request = 'Build a weekly routine: upper body on Mondays, lower body on Thursdays, full gym, timed intervals, 30 seconds work, 20 seconds rest, 2 exercises each, 3 sets'
-  const { response } = await runConstrainedCoachTurn({
-    message: request,
-    session: {
-      appendUserMessage: async () => {},
-      generate: async () => ({ kind: 'final', content: { intent: 'create_workout' } }),
-    },
-    readHistory: async () => { throw new Error('Unexpected history read') },
-    signal: new AbortController().signal,
-    isCurrentProfile: () => true,
-    maxOutputTokens: 1024,
+test('saves a V2 PPL routine draft and persists all three workouts', async () => {
+  const { createInitialCoachState, applyBriefUpdate } = require('../../features/coach/v2/stateReducer')
+  const { solveWorkoutBrief } = require('../../features/coach/v2/workoutSolver')
+  const { getCoachCatalog } = require('../../features/coach/v2/catalogPool')
+  const { createReviewSaver } = require('../../features/coach/reviewSave')
+  const state = applyBriefUpdate(createInitialCoachState(), {
+    action: 'update_brief',
+    split: 'ppl',
+    equipment: 'full_gym',
   })
-  expect(response.workouts.map(workout => workout.title)).toEqual(['Monday — Upper body', 'Thursday — Legs — partial workout'])
+  const pool = getCoachCatalog().map((ex) => ({
+    id: ex.id,
+    name: ex.name,
+    primaryMuscles: ex.primaryMuscles,
+    secondaryMuscles: ex.secondaryMuscles,
+    mechanic: ex.effectiveMechanic,
+    equipment: ex.equipment,
+    category: ex.category,
+    level: ex.level,
+    force: ex.force,
+    setupReviewStatus: ex.homeSetupReviewed ? 'reviewed' : 'unknown',
+    tags: ex.contraindications,
+    priority: ex.coachTier === 'core' ? 4 : 1,
+  }))
+  const solved = solveWorkoutBrief(state, pool)
+  expect(solved.report.ok).toBe(true)
+  const reviewed = structuredClone(solved.draft)
+  for (const w of reviewed.workouts) {
+    for (const ex of w.exercises) {
+      for (const set of ex.sets) {
+        if (set.kind === 'strength' && set.load.kind === 'user_selected') {
+          set.load = { kind: 'kilograms', value: 20 }
+        }
+      }
+    }
+  }
   const db = createDb()
   try {
-    const repo = new CoachDraftRepository(db)
-    const input = { revision: 'weekday-timed', draft: response, request, scope: getProfileScope() }
-    const changed = structuredClone(response)
-    ;[changed.routine.days[1], changed.routine.days[3]] = [changed.routine.days[3], changed.routine.days[1]]
-    await expect(repo.save({ ...input, draft: changed })).rejects.toThrow('Keep the requested weekdays')
-    const saved = await repo.save(input)
-    const row = db.sql.prepare('SELECT routine_type, pattern, start_date FROM routines WHERE id = ?').get(saved.routineId)
-    const monday = startOfWeek(new Date())
-    const thursday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 3)
-    const pattern = JSON.parse(row.pattern)
-    expect(row.routine_type).toBe('SEQUENTIAL')
-    expect(row.start_date.split('T')[0]).toBe(toISODate(monday))
-    expect(new Date(row.start_date).getTime()).toBe(monday.getTime())
-    expect(pattern.map(day => day.workoutId)).toEqual([saved.workoutIds[0], null, null, saved.workoutIds[1], null, null, null])
-    expect(pattern[routinePatternIndex(row.start_date, pattern.length, monday)].workoutId).toBe(saved.workoutIds[0])
-    expect(pattern[routinePatternIndex(row.start_date, pattern.length, thursday)].workoutId).toBe(saved.workoutIds[1])
-    const template = JSON.parse(db.sql.prepare('SELECT workout_template FROM workouts WHERE id = ?').get(saved.workoutIds[0]).workout_template)
-    expect(template.coachSchedule).toEqual({ preparation: [], estimatedSeconds: 290, transitionSeconds: 30 })
-    expect(template.exercises.map(exercise => ({
-      durations: exercise.durationSeconds,
-      rest: exercise.coachPrescription.guidance.restSeconds,
-    }))).toEqual(Array(2).fill({ durations: [30, 30, 30], rest: 20 }))
+    const saved = await createReviewSaver(db, getProfileScope(), () => true)(
+      reviewed,
+      'ppl-review',
+      'Build a PPL routine, full gym',
+      state
+    )
+    expect(saved.workoutIds).toHaveLength(3)
+    expect(saved.routineId).toBeTruthy()
+    expect(db.sql.prepare('SELECT count(*) AS n FROM workouts').get().n).toBe(3)
+    expect(db.sql.prepare('SELECT count(*) AS n FROM routines').get().n).toBe(1)
   } finally {
     db.sql.close()
   }

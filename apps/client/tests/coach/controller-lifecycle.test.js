@@ -124,8 +124,7 @@ test('resets active session on newConversation without reloading, prunes stale f
     ])
 
     mockOutputs = [
-      { intent: 'coach_qa' },
-      { text: 'Keep rest periods consistent.' },
+      { action: 'reply', text: 'Keep rest periods consistent.' },
     ]
     await act(async () => {
       await controller.send('How long should I rest?')
@@ -136,7 +135,7 @@ test('resets active session on newConversation without reloading, prunes stale f
       ['reset'],
       ['dispose'],
       ['load', activeCoachModel.sha256, true],
-      ['generate'],
+      ['reset'],
       ['generate'],
     ])
   } finally {

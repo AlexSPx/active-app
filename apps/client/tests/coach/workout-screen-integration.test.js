@@ -222,7 +222,7 @@ test('Coach shows three staggered dots while generating and stops from the compo
   }
 })
 
-test('running correction persists and replacement changes rendered coach metrics while preserving prior reply', async () => {
+test('running correction persists and replacement updates Coach V2 history lookup observations while preserving prior reply', async () => {
   const sql = new DatabaseSync(':memory:')
   sql.exec(`CREATE TABLE workouts(id TEXT PRIMARY KEY,title TEXT,notes TEXT,created_at TEXT,updated_at TEXT,workout_template TEXT,is_synced INTEGER,is_deleted INTEGER DEFAULT 0,server_version INTEGER,synced_at TEXT); CREATE TABLE workout_records(id TEXT PRIMARY KEY,workout_id TEXT,workout_title TEXT,notes TEXT,created_at TEXT,start_time TEXT,exercise_records TEXT,is_synced INTEGER,is_deleted INTEGER DEFAULT 0,synced_at TEXT,local_set_details TEXT); CREATE TABLE coach_conversations(id TEXT PRIMARY KEY,updated_at TEXT,items_json TEXT);`)
   sql.exec(require('../../lib/db/historyIndex').historyMigration)
@@ -239,27 +239,27 @@ test('running correction persists and replacement changes rendered coach metrics
   let tree
   try {
     const first = await record(0)
+    mockAppendedMessages = []
     mockOutputs = []
     await act(async () => { tree = create(React.createElement(CoachScreen)); await flush() })
-    async function ask() {
-      mockOutputs.push({ intent: 'history_question' }, { type: 'latest', exercise: 'Pull-ups', days: 30 })
+    async function ask(replyText) {
+      mockOutputs.push(
+        { action: 'lookup', tool: 'history', query: 'Pull-ups in the last 30 days' },
+        { text: replyText }
+      )
       await sendMessage(tree, 'What were my latest Pull-ups sets in the last 30 days?')
     }
-    await ask()
-    expect(JSON.stringify(tree.toJSON())).toContain('0 kg, 8 reps')
+    await ask('You logged 1 session, 8 reps, 0 kg volume.')
+    expect(mockAppendedMessages.at(-1)).toContain('0 kg external volume')
+    expect(JSON.stringify(tree.toJSON())).toContain('0 kg volume')
     await new WorkoutRepository(mockDb).deleteRecord(first.workoutRecord.id)
     await record(25)
-    await ask()
+    await ask('You logged 1 session, 8 reps, 200 kg volume.')
+    expect(mockAppendedMessages.at(-1)).toContain('200 kg external volume')
     const rendered = JSON.stringify(tree.toJSON())
-    expect(rendered).toContain('0 kg, 8 reps')
-    expect(rendered).toContain('25 kg, 8 reps')
-    await act(async () => { await flush() })
-    const id = sql.prepare('SELECT id FROM coach_conversations').get().id
-    const loaded = await new CoachConversationRepository(mockDb).load(id)
-    const replies = loaded.filter(item => item.kind === 'response')
-    expect([...replies[0].details.metrics.values()].join(' ')).toContain('0 kg, 8 reps')
-    expect([...replies[1].details.metrics.values()].join(' ')).toContain('25 kg, 8 reps')
-  } finally { if (tree) await act(async () => tree.unmount()); store.getState().reset(); sql.close() }
+    expect(rendered).toContain('0 kg volume')
+    expect(rendered).toContain('200 kg volume')
+  } finally { if (tree) await act(async () => tree.unmount()); mockAppendedMessages = undefined; store.getState().reset(); sql.close() }
 })
 
 test('Coach updates a saved workout only after confirmation', async () => {
@@ -336,7 +336,7 @@ test('Coach updates a saved workout only after confirmation', async () => {
   }
 })
 
-test('Coach does not duplicate prior conversation context across turns and hydrates reopened conversations once', async () => {
+test('Coach hydrates reopened conversations and passes recent turns to Coach V2', async () => {
   const sql = new DatabaseSync(':memory:')
   sql.exec('CREATE TABLE coach_conversations(id TEXT PRIMARY KEY, updated_at TEXT, items_json TEXT)')
   mockDb = {
@@ -346,9 +346,9 @@ test('Coach does not duplicate prior conversation context across turns and hydra
   }
   mockAppendedMessages = []
   mockOutputs = [
-    { intent: 'coach_qa' }, { text: 'Rest 2 to 3 minutes for heavy squats.' },
-    { intent: 'coach_qa' }, { text: 'Use 1 to 2 minutes for lighter accessory sets.' },
-    { intent: 'coach_qa' }, { text: 'Add reps before increasing load.' },
+    { action: 'reply', text: 'Rest 2 to 3 minutes for heavy squats.' },
+    { action: 'reply', text: 'Use 1 to 2 minutes for lighter accessory sets.' },
+    { action: 'reply', text: 'Add reps before increasing load.' },
   ]
   let tree
   try {
@@ -356,19 +356,15 @@ test('Coach does not duplicate prior conversation context across turns and hydra
     await sendMessage(tree, 'How long should I rest between heavy squat sets?')
     await sendMessage(tree, 'What about lighter accessory sets?')
     await sendMessage(tree, 'How should I progress my reps?')
-    const contextMessages = mockAppendedMessages.filter((msg) =>
-      msg.startsWith('Previous conversation for context')
-    )
-    expect(contextMessages).toHaveLength(0)
 
-    // Reopen the persisted conversation in a fresh CoachScreen session: prior context is hydrated once.
+    // Reopen the persisted conversation in a fresh CoachScreen session: prior turns are passed as recent context.
     const { id } = sql.prepare('SELECT id FROM coach_conversations').get()
     await act(async () => tree.unmount())
     tree = undefined
     mockAppendedMessages = []
     mockOutputs = [
-      { intent: 'coach_qa' }, { text: 'Yes, keep 1 to 2 reps in reserve.' },
-      { intent: 'coach_qa' }, { text: 'Start with a couple of lighter warm-up sets.' },
+      { action: 'reply', text: 'Yes, keep 1 to 2 reps in reserve.' },
+      { action: 'reply', text: 'Start with a couple of lighter warm-up sets.' },
     ]
     await act(async () => { tree = create(React.createElement(CoachScreen)); await flush() })
     await act(async () => {
@@ -387,11 +383,7 @@ test('Coach does not duplicate prior conversation context across turns and hydra
     })
     await sendMessage(tree, 'Should I leave reps in reserve?')
     await sendMessage(tree, 'How should I warm up?')
-    const reopenedContextMessages = mockAppendedMessages.filter((msg) =>
-      msg.startsWith('Previous conversation for context')
-    )
-    expect(reopenedContextMessages).toHaveLength(1)
-    expect(reopenedContextMessages[0]).toContain('How long should I rest between heavy squat sets?')
+    expect(mockAppendedMessages[0]).toContain('How should I progress my reps?')
   } finally {
     if (tree) await act(async () => tree.unmount())
     mockAppendedMessages = undefined
@@ -399,7 +391,7 @@ test('Coach does not duplicate prior conversation context across turns and hydra
   }
 })
 
-test('Coach answers catalog technique questions directly without calling the model', async () => {
+test('Coach V2 answers catalog lookup questions using grounded catalog facts', async () => {
   const sql = new DatabaseSync(':memory:')
   sql.exec('CREATE TABLE coach_conversations(id TEXT PRIMARY KEY, updated_at TEXT, items_json TEXT)')
   mockDb = {
@@ -407,17 +399,20 @@ test('Coach answers catalog technique questions directly without calling the mod
     getAllAsync: async (query, ...params) => sql.prepare(query).all(...params),
     runAsync: async (query, ...params) => sql.prepare(query).run(...params),
   }
-  mockModelEvents = []
-  mockOutputs = []
+  mockAppendedMessages = []
+  mockOutputs = [
+    { action: 'lookup', tool: 'catalog', query: 'Romanian Deadlift' },
+    { text: 'Romanian Deadlift is a compound barbell hinge targeting the hamstrings.' },
+  ]
   let tree
   try {
     await act(async () => { tree = create(React.createElement(CoachScreen)); await flush() })
-    await sendMessage(tree, 'When lowering on an RDL, where should my hips go?')
-    expect(JSON.stringify(tree.toJSON())).toContain('push your hips back as you lower')
-    expect(mockModelEvents.filter(([event]) => event === 'generate')).toHaveLength(0)
+    await sendMessage(tree, 'What muscles does Romanian Deadlift work?')
+    expect(mockAppendedMessages.at(-1)).toContain('Romanian Deadlift')
+    expect(JSON.stringify(tree.toJSON())).toContain('hamstrings')
   } finally {
     if (tree) await act(async () => tree.unmount())
-    mockModelEvents = undefined
+    mockAppendedMessages = undefined
     sql.close()
   }
 })

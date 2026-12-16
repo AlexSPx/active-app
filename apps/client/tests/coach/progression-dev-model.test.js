@@ -51,29 +51,6 @@ test('progression-only mode accepts the pinned hosted pair and rejects swapped a
   })
 })
 
-test('progression-only turns direct other requests to progression review without opening a general session', async () => {
-  const { runConstrainedCoachTurn } = require('../../features/coach/constrainedTurn')
-  const session = jest.fn()
-  const extract = jest.fn()
-  const readHistory = jest.fn()
-  const result = await runConstrainedCoachTurn({
-    message: 'Build me a workout',
-    progression: { only: true, extract },
-    session,
-    readHistory,
-    signal: new AbortController().signal,
-    isCurrentProfile: () => true,
-    maxOutputTokens: 500,
-  })
-  expect(result).toMatchObject({
-    kind: 'response',
-    response: { kind: 'clarification', question: expect.stringContaining('Name the exercise to review') },
-  })
-  expect(session).not.toHaveBeenCalled()
-  expect(extract).not.toHaveBeenCalled()
-  expect(readHistory).not.toHaveBeenCalled()
-})
-
 test.each([true, false])('general 0.5B adapter is available only in dev=%s', (dev) => {
   global.__DEV__ = dev
   jest.isolateModules(() => {

@@ -16,11 +16,12 @@ import {
   previewCoachLibraryEdit,
 } from '../../../lib/repositories/CoachLibraryRepository'
 import { useAuthStore } from '../../../stores/authStore'
-import {
-  applyWorkoutFollowUp,
-  coachConversationContext,
-  runConstrainedCoachTurn,
-} from '../constrainedTurn'
+import { runLibraryTurn } from '../libraryTurn'
+import { runProgressionReview } from '../progressionReview'
+import { runStartingLoad } from '../startingLoad'
+import { runCoachV2Turn } from '../v2/coachLoop'
+import { createLocalCoachBrain } from '../v2/localCoachBrain'
+import type { CoachState } from '../v2/types'
 import { coachInstructions } from '../prompts'
 import { boundedCoachSession, coachMaxOutputTokens, coachTurnTimeoutMs } from '../session'
 import { llamaCoachRuntime } from '../runtime/llamaRuntime'
@@ -398,7 +399,6 @@ export function useCoachController() {
       const owner = scope.current
       if (!message || !verified || status !== 'ready' ||
         generatingConversation.current || !isCurrentProfile(owner)) return
-      const requestMessage = progressionOnly ? message : applyWorkoutFollowUp(message, items)
       const id = epoch.current
       const controller = new AbortController()
       abort.current = controller
@@ -429,13 +429,43 @@ export function useCoachController() {
       let usedGeneralSession = false
       const trackGeneralSession = (
         target: ReturnType<typeof boundedCoachSession>
-      ): CoachRuntimeSession => ({
-        ...target.session,
-        generate: async (request) => {
-          usedGeneralSession = true
-          return target.session.generate(request)
-        },
-      })
+      ): CoachRuntimeSession => {
+        let lastPrompt: string | undefined
+        return {
+          ...target.session,
+          appendUserMessage: async (text) => {
+            lastPrompt = text
+            await target.session.appendUserMessage(text)
+          },
+          generate: async (request) => {
+            usedGeneralSession = true
+            const result = await target.session.generate(request)
+            if (result.kind === 'failure' && result.code === 'truncated' && lastPrompt && verified.general && current()) {
+              const old = active.current
+              active.current = null
+              sessionSyncedCount.current = 0
+              if (old) {
+                const release = disposal.current.then(() => old.session.dispose())
+                disposal.current = release.catch(() => {})
+                await release.catch(() => {})
+              }
+              if (!current()) return result
+              const reloaded = await loadGeneralModel(verified.general, controller.signal)
+              if (reloaded.kind === 'failure') return result
+              if (!current()) {
+                await reloaded.session.dispose()
+                return result
+              }
+              const fresh = boundedCoachSession(reloaded.session)
+              active.current = fresh
+              await fresh.session.appendSystemMessage(coachInstructions)
+              await fresh.session.appendUserMessage(lastPrompt)
+              return fresh.session.generate(request)
+            }
+            return result
+          },
+        }
+      }
       const getGeneralSession = async () => {
         await sessionReset.current
         let target = active.current
@@ -452,12 +482,6 @@ export function useCoachController() {
           active.current = target
           sessionSyncedCount.current = 0
           await target.session.appendSystemMessage(coachInstructions)
-        }
-        if (items.length > sessionSyncedCount.current) {
-          await target.session.appendUserMessage(
-            coachConversationContext(items.slice(sessionSyncedCount.current))
-          )
-          sessionSyncedCount.current = items.length
         }
         return trackGeneralSession(target)
       }
@@ -496,24 +520,101 @@ export function useCoachController() {
           await loaded.session.dispose()
         }
       }
+      const priorCoachState = [...items]
+        .reverse()
+        .find((item): item is Extract<Item, { kind: 'response' }> => item.kind === 'response' && !!item.coachState)
+        ?.coachState
+      const previousStartingLoad =
+        last?.kind === 'response' && last.response.kind === 'starting_load' ? last.response : undefined
       try {
-        const result = await track(
-          runConstrainedCoachTurn({
-            message: requestMessage,
-            libraryMessage: message,
-            catalogTechnique: true,
-            previousStartingLoad: last?.kind === 'response' && last.response.kind === 'starting_load' ? last.response : undefined,
-            progression: canReviewProgression ? { previous, extract, only: progressionOnly } : undefined,
-            priorUserMessages: items.flatMap(item => item.kind === 'user' ? [item.text] : []),
-            session: getGeneralSession,
-            signal: controller.signal,
-            isCurrentProfile: () => isCurrentProfile(owner),
-            maxOutputTokens: coachMaxOutputTokens,
-            readHistory: (query) => historyRepository.readHistory(query),
-            readLibrary: () => new CoachLibraryRepository(db).read(),
-            previewLibraryEdit: previewCoachLibraryEdit,
-          })
-        )
+        let result:
+          | { kind: 'response'; response: CoachResponse; state?: CoachState; metrics?: unknown[] }
+          | { kind: 'failure'; code: 'cancelled' | 'stale_profile' | 'runtime_error'; message: string }
+          | undefined
+
+        if (canReviewProgression) {
+          const prog = await track(
+            runProgressionReview({
+              message,
+              previous,
+              extract,
+              readHistory: (query) => historyRepository.readHistory(query),
+              signal: controller.signal,
+              now: new Date(),
+            })
+          )
+          if (prog) {
+            result = { kind: 'response', response: prog }
+          } else if (progressionOnly) {
+            result = {
+              kind: 'response',
+              response: {
+                version: 1,
+                kind: 'clarification',
+                question:
+                  'Ask to review progression for a specific lift, for example: "Review my progression for Barbell Bench Press".',
+              },
+            }
+          }
+        }
+        if (!result) {
+          const startingLoad = await track(
+            runStartingLoad({
+              message,
+              previous: previousStartingLoad,
+              readHistory: (query) => historyRepository.readHistory(query),
+              now: new Date(),
+            })
+          )
+          if (startingLoad) result = { kind: 'response', response: startingLoad }
+        }
+        if (!result) {
+          const lib = await track(
+            runLibraryTurn({
+              message,
+              readLibrary: () => new CoachLibraryRepository(db).read(),
+              previewLibraryEdit: previewCoachLibraryEdit,
+              alive: current,
+            })
+          )
+          if (lib) result = { kind: 'response', response: lib }
+        }
+        if (!result) {
+          result = await track(
+            runCoachV2Turn({
+              message,
+              state: priorCoachState,
+              history: items.slice(-6).map((item) =>
+                item.kind === 'user'
+                  ? { role: 'user' as const, text: item.text }
+                  : {
+                      role: 'coach' as const,
+                      text:
+                        item.response.kind === 'answer'
+                          ? item.response.blocks.flatMap((b) => (b.kind === 'text' ? [b.text] : [])).join(' ')
+                          : item.response.kind === 'clarification'
+                            ? item.response.question
+                            : item.response.kind === 'cannot_fulfill'
+                              ? item.response.reason
+                              : item.response.kind === 'workout_draft' || item.response.kind === 'routine_draft'
+                                ? item.response.coachMessage ??
+                                  (item.response.kind === 'workout_draft'
+                                    ? item.response.workout.title
+                                    : item.response.routine.title)
+                                : 'Updated draft',
+                    }
+              ),
+              brain: createLocalCoachBrain({
+                getSession: getGeneralSession,
+                signal: controller.signal,
+                maxOutputTokens: coachMaxOutputTokens,
+              }),
+              readHistory: (query) => historyRepository.readHistory(query),
+              signal: controller.signal,
+              isCurrentProfile: () => isCurrentProfile(owner),
+            })
+          )
+        }
         clearTimeout(timeout)
         if (id !== epoch.current || !isCurrentProfile(owner)) return
         if (result.kind === 'response' && !controller.signal.aborted) {
@@ -532,11 +633,13 @@ export function useCoachController() {
             const entry = exerciseCatalog.find((item) => item.id === exercise.catalogId)
             if (entry) names.set(entry.id, entry.name)
           }
+          const nextCoachState: CoachState | undefined = result.state
           const reply: Item = {
             kind: 'response',
             response: result.response,
             reviewId: newReviewId(),
-            request: requestMessage,
+            request: message,
+            ...(nextCoachState ? { coachState: nextCoachState } : {}),
             details: {
               metrics,
               names,
@@ -741,7 +844,11 @@ export function useCoachController() {
       setSaving(true)
       setSaveNotice('')
       try {
-        const pending = track(save(review, reviewId, request))
+        const itemState = itemsRef.current.find(
+          (item): item is Extract<Item, { kind: 'response' }> =>
+            item.kind === 'response' && item.reviewId === reviewId
+        )?.coachState
+        const pending = track(save(review, reviewId, request, itemState))
         reviewSaves.current.add(pending)
         void pending.then(
           () => reviewSaves.current.delete(pending),

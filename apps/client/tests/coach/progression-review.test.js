@@ -1,7 +1,4 @@
-const {
-  runConstrainedCoachTurn,
-  coachConversationContext,
-} = require('../../features/coach/constrainedTurn')
+const { runProgressionReview } = require('../../features/coach/progressionReview')
 const { coachResponseSchema } = require('../../features/coach/contracts')
 const { CoachHistoryRepository } = require('../../lib/repositories/CoachHistoryRepository')
 
@@ -10,21 +7,16 @@ function progressionTurns({
   extract,
 }) {
   return async (message, previous) => {
-    const result = await runConstrainedCoachTurn({
+    const response = await runProgressionReview({
       message,
-      progression: { previous, extract },
-      session: {
-        appendUserMessage: async () => {},
-        generate: jest.fn(),
-      },
+      previous,
+      extract,
       readHistory,
       signal: new AbortController().signal,
-      isCurrentProfile: () => true,
-      maxOutputTokens: 500,
-      now: () => new Date('2026-11-28T12:00:00Z'),
+      now: new Date('2026-11-28T12:00:00Z'),
     })
-    expect(result.kind).toBe('response')
-    return coachResponseSchema.parse(result.response)
+    expect(response).toBeDefined()
+    return coachResponseSchema.parse(response)
   }
 }
 
@@ -74,9 +66,6 @@ test('hydrates the review from the log and requires confirmation after edits', a
       fields: ['current_kg', 'completed_reps'],
     },
   })
-  const context = coachConversationContext([{ kind: 'response', response: draft }])
-  expect(context).not.toContain('current_kg')
-  expect(context).not.toContain('loggedSets')
   const uncertain = await turn('Actually make that 4.', draft)
   expect(uncertain).toMatchObject({ kind: 'progression_review', needsClarification: true })
   expect(await turn('confirm progression', uncertain)).toMatchObject({

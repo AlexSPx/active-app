@@ -1,8 +1,7 @@
 jest.mock('../../lib/sync', () => ({ syncEngine: {} }))
 
-const { runConstrainedCoachTurn, applyWorkoutFollowUp } = require('../../features/coach/constrainedTurn')
 const { CoachConversationRepository } = require('../../features/coach/conversations')
-const { startingLoadPrompt, confirmStartingLoad, cancelStartingLoad } = require('../../features/coach/startingLoad')
+const { runStartingLoad, startingLoadPrompt, confirmStartingLoad, cancelStartingLoad } = require('../../features/coach/startingLoad')
 const { CoachHistoryRepository } = require('../../lib/repositories/CoachHistoryRepository')
 
 const exercise = { exerciseId: 'local:exercise:Leg_Press', exerciseName: 'Leg Press', reps: [8, 7], weight: [35, 35] }
@@ -14,25 +13,15 @@ function conversation(rows = []) {
   const getAllAsync = jest.fn(async () => rows)
   const repository = new CoachHistoryRepository({ getAllAsync })
   const readHistory = jest.fn(query => repository.readHistory(query))
-  const session = jest.fn(async () => ({
-    appendUserMessage: async () => {},
-    generate: async () => ({ kind: 'final', content: { intent: 'create_workout' } }),
-  }))
-  const extract = jest.fn()
   return {
-    getAllAsync, readHistory, session, extract,
-    async turn(message, previousStartingLoad, options = {}) {
-      const result = await runConstrainedCoachTurn({
-        message: applyWorkoutFollowUp(message, previousStartingLoad ? [{ kind: 'response', response: previousStartingLoad }] : []),
-        libraryMessage: message, previousStartingLoad,
-        readHistory, session, progression: { extract },
-        signal: new AbortController().signal, isCurrentProfile: () => true, maxOutputTokens: 500,
-        now: () => new Date('2026-11-29T10:00:00Z'),
-        workoutSelection: 'deterministic',
-        ...options,
+    getAllAsync, readHistory,
+    async turn(message, previousStartingLoad) {
+      return runStartingLoad({
+        message,
+        previous: previousStartingLoad,
+        readHistory,
+        now: new Date('2026-11-29T10:00:00Z'),
       })
-      expect(result.kind).toBe('response')
-      return result.response
     },
   }
 }
@@ -68,8 +57,6 @@ test('confirms a persisted exact selection and cites only its valid sets', async
   expect(answer.blocks[0]).toMatchObject({ text: expect.stringContaining('35 kg for 8, 7 reps'), evidence: [{ kind: 'record', id: 'session-a' }] })
   expect(answer.blocks[1].text).toMatch(/target reps.*3 clean reps left/)
   expect(JSON.stringify(answer)).not.toMatch(/130|wrong/)
-  expect(chat.session).not.toHaveBeenCalled()
-  expect(chat.extract).not.toHaveBeenCalled()
 })
 
 test.each([
@@ -89,30 +76,22 @@ test.each([
   const answer = await chat.turn(confirmStartingLoad, await select(chat))
   expect(answer.blocks.map(block => block.text).join(' ')).toMatch(/no usable recent weight.*5 slow, controlled warm-up reps/)
   expect(answer.blocks.every(block => !block.evidence.length)).toBe(true)
-  expect(chat.session).not.toHaveBeenCalled()
-  expect(chat.extract).not.toHaveBeenCalled()
 })
 
-test('cancels and allows explicit restart; safety and other Coach routes take over a pending flow', async () => {
+test('cancels and allows explicit restart; non-lift messages yield back to regular Coach routing', async () => {
   const chat = conversation()
   const selected = await select(chat)
   const cancelled = await chat.turn(cancelStartingLoad, selected)
   expect(cancelled.blocks[0].text).toMatch(/cancelled/)
   expect(await chat.turn(startingLoadPrompt)).toMatchObject({ selection: { kind: 'pick_lift' } })
-  expect(await chat.turn('My knee felt a sharp stab during step-ups. My chest is tight.', selected))
-    .toMatchObject({ kind: 'cannot_fulfill', reason: expect.stringMatching(/emergency number/) })
+  expect(await chat.turn('Create a bodyweight workout with 3 exercises, 2 sets of 8 reps each', selected)).toBeUndefined()
+  expect(await chat.turn('How many sessions did I log in the past 30 days?', selected)).toBeUndefined()
   expect(chat.readHistory).not.toHaveBeenCalled()
-  expect(chat.session).not.toHaveBeenCalled()
-  expect(await chat.turn('Create a bodyweight workout with 3 exercises, 2 sets of 8 reps each', selected))
-    .toMatchObject({ kind: 'workout_draft' })
-  await chat.turn('How many sessions did I log in the past 30 days?', selected)
-  expect(chat.readHistory).toHaveBeenCalledTimes(1)
 })
 
-test('a bare lift name outside the flow reaches regular Coach routing', async () => {
+test('a bare lift name outside the flow yields back to regular Coach routing', async () => {
   const chat = conversation()
-  await chat.turn('Leg Press')
-  expect(chat.session).toHaveBeenCalled()
+  expect(await chat.turn('Leg Press')).toBeUndefined()
   expect(chat.readHistory).not.toHaveBeenCalled()
 })
 

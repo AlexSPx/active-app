@@ -1,4 +1,4 @@
-import { estimateWorkoutSeconds } from './workoutPlanner'
+import { estimateWorkoutSeconds } from './v2/workoutSolver'
 import { coachResponseSchema, type CoachResponse } from './contracts'
 import { exerciseCatalog } from '../../lib/exercises/catalog'
 import type { ApiWorkoutExercise, CoachPrescription } from '../../types/api'

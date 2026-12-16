@@ -17,12 +17,14 @@ export function createLlamaServerSession({
   mergeAdjacentUserTurns,
   seed,
   settings,
+  onCompletion,
 }: {
   port: number
   intentPort?: number
   mergeAdjacentUserTurns?: boolean
   seed: number
   settings: { contextTokens: number; temperature: number }
+  onCompletion?: (completion: z.infer<typeof completionResult>) => void
 }): CoachRuntimeSession {
   const messages: ChatMessage[] = []
   let active: AbortController | undefined
@@ -125,6 +127,7 @@ export function createLlamaServerSession({
             signal
           )
         )
+        onCompletion?.(completion)
         signal.throwIfAborted()
         if (completion.truncated || completion.stop_type === 'limit') {
           return {

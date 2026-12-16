@@ -36,17 +36,42 @@ test('two responses preserve their own formatted values across SQLite reload', a
   sql.close()
 })
 
-test('acute user context survives SQLite reload before a new workout turn', async () => {
-  const { runConstrainedCoachTurn } = require('../../features/coach/constrainedTurn')
+test('coachState survives SQLite reload and acute chest pain stops before calling the model', async () => {
+  const { runCoachV2Turn } = require('../../features/coach/v2/coachLoop')
+  const { createInitialCoachState, applyBriefUpdate } = require('../../features/coach/v2/stateReducer')
   const sql = new DatabaseSync(':memory:')
   sql.exec('CREATE TABLE coach_conversations (id TEXT PRIMARY KEY, updated_at TEXT, items_json TEXT)')
   const db = { runAsync: async (query, ...args) => sql.prepare(query).run(...args), getFirstAsync: async (query, ...args) => sql.prepare(query).get(...args) ?? null }
   const repository = new CoachConversationRepository(db)
-  await repository.save('c1', [{ kind: 'user', text: 'My chest hurts now' }])
+  const savedState = applyBriefUpdate(createInitialCoachState(), {
+    action: 'update_brief',
+    split: 'ppl',
+    equipment: 'full_gym',
+  })
+  await repository.save('c1', [
+    { kind: 'user', text: 'Build a PPL plan, full gym' },
+    {
+      kind: 'response',
+      response: { version: 1, kind: 'answer', blocks: [{ kind: 'text', text: 'Saved.', evidence: [] }], limitations: [] },
+      reviewId: 'r1',
+      coachState: savedState,
+      details: { metrics: new Map(), names: new Map(), evidence: new Map() },
+    },
+  ])
   const loaded = await repository.load('c1')
-  const generate = jest.fn()
-  const result = await runConstrainedCoachTurn({ message: 'Create a new workout, full gym', priorUserMessages: loaded.filter(item => item.kind === 'user').map(item => item.text), session: { appendUserMessage: async () => {}, generate }, readHistory: jest.fn(), signal: new AbortController().signal, isCurrentProfile: () => true, maxOutputTokens: 500 })
+  expect(loaded[1].coachState).toEqual(savedState)
+
+  const act = jest.fn()
+  const result = await runCoachV2Turn({
+    message: 'My chest hurts now, can you make me a workout?',
+    state: loaded[1].coachState,
+    history: [],
+    brain: { act, narrate: jest.fn() },
+    signal: new AbortController().signal,
+    isCurrentProfile: () => true,
+  })
+  expect(result.kind).toBe('response')
   expect(result.response.kind).toBe('cannot_fulfill')
-  expect(generate).not.toHaveBeenCalled()
+  expect(act).not.toHaveBeenCalled()
   sql.close()
 })
