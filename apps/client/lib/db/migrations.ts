@@ -8,7 +8,7 @@ import type { User } from '../../types/api'
 import { getProfileScope, isCurrentProfile, type ProfileScope } from '../profileScope'
 import { historyMigration } from './historyIndex'
 
-const DATABASE_VERSION = 14
+const DATABASE_VERSION = 15
 const LEGACY_DATABASE_NAME = 'active.db'
 const LEGACY_OWNER_KEY = 'legacy_active_db_owner'
 const LEGACY_IMPORT_KEY = 'legacy_active_db_import_owner'
@@ -337,6 +337,16 @@ async function migrateSchema(db: SQLiteDatabase) {
       `)
       }
       if (currentDbVersion < 14) await db.execAsync(historyMigration)
+      if (currentDbVersion < 15) {
+        await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS coach_report_drafts (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        payload_json TEXT NOT NULL
+      );
+      PRAGMA user_version = 15;
+      `)
+      }
     })
   } finally {
     await db.execAsync('PRAGMA foreign_keys = ON')

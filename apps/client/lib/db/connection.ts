@@ -51,6 +51,7 @@ export async function clearDatabase(): Promise<void> {
         await db.execAsync(`
           DELETE FROM coach_conversations;
           DELETE FROM coach_draft_saves;
+          DELETE FROM coach_report_drafts;
           DELETE FROM sync_queue;
           DELETE FROM workout_records;
           DELETE FROM workouts;

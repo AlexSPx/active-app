@@ -56,6 +56,8 @@ const priorBaseUrl = process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL
 const priorAdapterUrl = process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL
 process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL = 'https://example.test/base.gguf'
 process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL = 'https://example.test/adapter.gguf'
+const AsyncStorage = require('@react-native-async-storage/async-storage')
+const { COACH_NOTICE_ACCEPTED_KEY } = require('../../features/coach/noticeAcceptance')
 const { CoachScreen } = require('../../features/coach/components/CoachScreen')
 if (priorBaseUrl === undefined) delete process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL
 else process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL = priorBaseUrl
@@ -66,6 +68,10 @@ AppState.addEventListener.mockImplementation((event, listener) =>
 )
 let mockDb, mockOutputs, mockModelEvents, mockAppendedMessages
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)) }
+
+beforeEach(async () => {
+  await AsyncStorage.setItem(COACH_NOTICE_ACCEPTED_KEY, '1')
+})
 
 async function sendMessage(tree, message) {
   await act(async () => {

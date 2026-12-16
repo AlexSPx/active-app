@@ -21,6 +21,7 @@ import {
   ChevronDown,
   ChevronRight,
   Dumbbell,
+  Flag,
   History,
   MessageCircle,
   Pencil,
@@ -38,6 +39,17 @@ import { Button, UiText, TextField, SegmentedSelection } from '../../../componen
 import { useCSSVariable } from 'uniwind'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { useCoachController } from '../hooks/useCoachController'
+import { useCoachReports } from '../hooks/useCoachReports'
+import { markCoachNoticeAccepted, readCoachNoticeAccepted } from '../noticeAcceptance'
+import {
+  formatCoachConversationForReport,
+  formatCoachResponseForReport,
+  reasonLabel,
+  type CoachReportDraft,
+} from '../reporting'
+import { CoachAcceptGate } from './CoachAcceptGate'
+import { CoachModelStatusCard } from './CoachModelStatusCard'
+import { CoachReportModal } from './CoachReportModal'
 import { exerciseCatalog } from '../../../lib/exercises/catalog'
 import { weekdayLabels } from '../v2/types'
 import type { CoachResponse, CoachReview, CoachWorkout } from '../contracts'
@@ -1246,8 +1258,8 @@ function useCoachColors() {
     line: divider,
     plum: accent,
     onPlum: onAccent,
-    featured,
-    onFeatured,
+    featured: typeof featured === 'string' ? featured : accent,
+    onFeatured: typeof onFeatured === 'string' ? onFeatured : onAccent,
     featuredLine,
     card: surface,
     shadow: '#00000026',
@@ -1359,12 +1371,67 @@ function PromptChips({
 }
 
 export function CoachScreen() {
+  const router = useRouter()
+  const c = useCoachColors()
+  const [acceptance, setAcceptance] = useState<'loading' | 'pending' | 'accepted'>('loading')
+
+  useEffect(() => {
+    let mounted = true
+    void readCoachNoticeAccepted().then((accepted) => {
+      if (mounted) setAcceptance(accepted ? 'accepted' : 'pending')
+    })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  if (acceptance === 'loading') {
+    return <View style={{ flex: 1, backgroundColor: c.canvas }} />
+  }
+
+  if (acceptance === 'pending') {
+    return (
+      <CoachAcceptGate
+        colors={{
+          canvas: c.canvas,
+          ink: c.ink,
+          quiet: c.quiet,
+          surface: c.surface,
+          line: c.line,
+          plum: c.plum,
+          featured: c.featured,
+          onFeatured: c.onFeatured,
+        }}
+        onBack={() => {
+          if (router.canGoBack()) router.back()
+          else router.replace('/(tabs)')
+        }}
+        onAccept={() => {
+          void markCoachNoticeAccepted()
+          setAcceptance('accepted')
+        }}
+        onOpenPrivacyPolicy={() => router.push('/legal/privacy-policy')}
+        onOpenTerms={() => router.push('/legal/terms-of-service')}
+      />
+    )
+  }
+
+  return <CoachChatScreen />
+}
+
+function CoachChatScreen() {
   const coach = useCoachController()
+  const reports = useCoachReports()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const c = useCoachColors()
   const [showHistory, setShowHistory] = useState(false)
   const [historySearch, setHistorySearch] = useState('')
+  const [reportTarget, setReportTarget] = useState<{
+    excerpt: string
+    conversationExcerpt?: string
+    draft: CoachReportDraft | null
+  } | null>(null)
   const [headerHeight, setHeaderHeight] = useState(insets.top + 96)
   const [composerHeight, setComposerHeight] = useState(108)
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
@@ -1380,6 +1447,9 @@ export function CoachScreen() {
   const canSend = isReady && coach.draft.trim().length > 0
   const isGenerating = coach.status === 'generating'
   const composerActionEnabled = isGenerating || canSend
+  const showComposer = hasMessages || isReady || isGenerating || coach.draft.trim().length > 0
+  const statusShowsNotice =
+    coach.status === 'download' || coach.status === 'error' || coach.status === 'unavailable'
   useEffect(() => {
     if (lastScrollKey.current !== scrollKey) {
       const firstSend =
@@ -1462,12 +1532,29 @@ export function CoachScreen() {
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Open chat history"
+                  accessibilityLabel={
+                    reports.drafts.length > 0
+                      ? `Open chat history, ${reports.drafts.length} pending report${reports.drafts.length === 1 ? '' : 's'}`
+                      : 'Open chat history'
+                  }
                   onPress={() => setShowHistory(true)}
                   className="focus:border focus:border-accent active:bg-raised"
                   style={chatStyles.iconButton}
                 >
                   <History color={c.plum} size={20} />
+                  {reports.drafts.length > 0 && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: 9,
+                        right: 9,
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: c.plum,
+                      }}
+                    />
+                  )}
                 </Pressable>
               </View>
             </View>
@@ -1602,6 +1689,70 @@ export function CoachScreen() {
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingBottom: 12 }}
             >
+              {reports.drafts.length > 0 && (
+                <View style={{ marginBottom: 16, gap: 8 }}>
+                  <Text
+                    style={{
+                      color: c.quiet,
+                      fontSize: 12,
+                      fontFamily: 'DM Sans Semibold',
+                    }}
+                  >
+                    Pending reports ({reports.drafts.length})
+                  </Text>
+                  {reports.drafts.map((reportDraft) => (
+                    <View
+                      key={reportDraft.id}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        backgroundColor: c.surface,
+                        borderColor: c.line,
+                        borderWidth: 1,
+                        borderRadius: 14,
+                        paddingLeft: 12,
+                        paddingVertical: 8,
+                        gap: 10,
+                      }}
+                    >
+                      <Flag size={16} color={c.plum} />
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Review pending report: ${reasonLabel(reportDraft.payload.reason)}`}
+                        onPress={() => {
+                          reports.clearNotice()
+                          setShowHistory(false)
+                          setReportTarget({
+                            excerpt: reportDraft.payload.responseExcerpt,
+                            draft: reportDraft,
+                          })
+                        }}
+                        style={{ flex: 1 }}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={{ color: c.ink, fontSize: 13, fontFamily: 'DM Sans Semibold' }}
+                        >
+                          {reasonLabel(reportDraft.payload.reason)}
+                        </Text>
+                        <Text numberOfLines={1} style={{ color: c.quiet, fontSize: 11 }}>
+                          {reportDraft.payload.note ||
+                            reportDraft.payload.responseExcerpt ||
+                            'Tap to review and send'}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Delete pending report draft"
+                        onPress={() => void reports.deleteDraft(reportDraft.id)}
+                        style={{ padding: 10 }}
+                      >
+                        <X color={c.quiet} size={16} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              )}
               {history.length === 0 && (
                 <View style={{ alignItems: 'center', padding: 55, gap: 8 }}>
                   <Search size={28} color={c.quiet} />
@@ -1796,12 +1947,12 @@ export function CoachScreen() {
               justifyContent: hasMessages ? 'flex-end' : 'center',
               paddingHorizontal: 16,
               paddingTop: headerHeight + 12,
-              paddingBottom: composerHeight + 14,
+              paddingBottom: showComposer ? composerHeight + 14 : Math.max(insets.bottom, 24),
               gap: 14,
             },
           ]}
         >
-          {!hasMessages && (
+          {!hasMessages && isReady && (
             <View style={{ gap: 16 }}>
               <Text
                 accessibilityRole="header"
@@ -1816,19 +1967,17 @@ export function CoachScreen() {
               >
                 {coach.progressionOnly ? 'What exercise would you like to review?' : 'What would you like to work on?'}
               </Text>
-              {isReady && (
-                <PromptChips
-                  choices={coach.progressionOnly ? ['Review exercise progression'] : [
-                    'Build me a workout',
-                    'Build me a plan',
-                    startingLoadPrompt,
-                    'How long should I rest?',
-                    'Show my saved workouts and routines',
-                    ...(coach.canReviewProgression ? ['Review exercise progression'] : []),
-                  ]}
-                  onChoose={(choice) => void coach.send(choice)}
-                />
-              )}
+              <PromptChips
+                choices={coach.progressionOnly ? ['Review exercise progression'] : [
+                  'Build me a workout',
+                  'Build me a plan',
+                  startingLoadPrompt,
+                  'How long should I rest?',
+                  'Show my saved workouts and routines',
+                  ...(coach.canReviewProgression ? ['Review exercise progression'] : []),
+                ]}
+                onChoose={(choice) => void coach.send(choice)}
+              />
             </View>
           )}
           {coach.items.map((item, i) => {
@@ -1882,6 +2031,38 @@ export function CoachScreen() {
                     request={item.request}
                   />
                 </View>
+                {reports.enabled && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Report Coach response"
+                    onPress={() => {
+                      reports.clearNotice()
+                      setReportTarget({
+                        excerpt: formatCoachResponseForReport(item.response, (id) =>
+                          coachExerciseName(id, item.details)
+                        ),
+                        conversationExcerpt: formatCoachConversationForReport(
+                          coach.items,
+                          (id, entry) => coachExerciseName(id, entry.details)
+                        ),
+                        draft: null,
+                      })
+                    }}
+                    style={{
+                      alignSelf: 'flex-start',
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      minHeight: 36,
+                      paddingHorizontal: 6,
+                    }}
+                  >
+                    <Flag size={13} color={c.quiet} />
+                    <Text style={{ color: c.quiet, fontFamily: 'DM Sans', fontSize: 12 }}>
+                      Report
+                    </Text>
+                  </Pressable>
+                )}
                 {choices && i === coach.items.length - 1 && (
                   <PromptChips
                     choices={choices}
@@ -1893,27 +2074,37 @@ export function CoachScreen() {
             )
           })}
           {isGenerating && <TypingIndicator color={c.quiet} background={c.surface} />}
-          {(coach.status === 'checking' || coach.status === 'loading') && (
-            <View
-              style={[
-                chatStyles.bubble,
-                { backgroundColor: c.surface, flexDirection: 'row', alignItems: 'center', gap: 8 },
-              ]}
-            >
-              <Text
-                accessibilityLiveRegion="polite"
-                style={{ color: c.quiet, fontFamily: 'DM Sans', flexShrink: 1 }}
-              >
-                {coach.status === 'loading'
-                  ? 'Loading model…'
-                  : `${coach.progressPhase === 'download' ? 'Downloading model' : 'Checking model'}… ${coach.progress > 0 ? `${Math.round(coach.progress * 100)}%` : ''}`}
-              </Text>
-              <Button variant="ghost" density="compact" onPress={coach.cancel}>
-                Cancel
-              </Button>
-            </View>
-          )}
-          {!!coach.notice && (
+          <CoachModelStatusCard
+            status={coach.status}
+            progress={coach.progress}
+            progressPhase={coach.progressPhase}
+            modelDownloadGB={coach.modelDownloadGB}
+            progressionOnly={coach.progressionOnly}
+            hasProgressionModel={coach.hasProgressionModel}
+            notice={coach.notice}
+            compact={hasMessages}
+            colors={{
+              canvas: c.canvas,
+              ink: c.ink,
+              quiet: c.quiet,
+              surface: c.surface,
+              line: c.line,
+              plum: c.plum,
+              onPlum: c.onPlum,
+              featured: c.featured,
+              onFeatured: c.onFeatured,
+            }}
+            onDownload={() => void coach.prepare(true)}
+            onCancel={coach.cancel}
+            onRetry={() => {
+              const lastItem = coach.items.at(-1)
+              if (!coach.draft.trim() && lastItem?.kind === 'user') {
+                coach.setDraft(lastItem.text)
+              }
+              void coach.prepare()
+            }}
+          />
+          {!!coach.notice && !statusShowsNotice && (
             <Text selectable accessibilityLiveRegion="polite" style={{ color: c.quiet }}>
               {coach.notice}
             </Text>
@@ -1923,33 +2114,13 @@ export function CoachScreen() {
               {coach.saveNotice}
             </Text>
           )}
-          {coach.status === 'download' && (
-            <View style={{ gap: 8 }}>
-              <Text style={{ color: c.quiet, fontFamily: 'DM Sans', lineHeight: 21 }}>
-                Download {coach.modelDownloadGB} GB for{' '}
-                {coach.progressionOnly
-                  ? 'the 0.5B progression model and adapter'
-                  : coach.hasProgressionModel ? 'Coach and progression review' : 'Coach'}.
-                Extra free space is needed for verification.
-              </Text>
-              <Button onPress={() => void coach.prepare(true)}>Download model</Button>
-            </View>
-          )}
-          {coach.status === 'error' && (
-            <Button
-              variant="secondary"
-              onPress={() => {
-                const lastItem = coach.items.at(-1)
-                if (!coach.draft.trim() && lastItem?.kind === 'user') {
-                  coach.setDraft(lastItem.text)
-                }
-                void coach.prepare()
-              }}
-            >
-              Retry
-            </Button>
+          {!!reports.reportNotice && (
+            <Text selectable accessibilityLiveRegion="polite" style={{ color: c.ink }}>
+              {reports.reportNotice}
+            </Text>
           )}
         </ScrollView>
+        {showComposer && (
         <View
           pointerEvents="box-none"
           onLayout={(event) => {
@@ -2039,11 +2210,31 @@ export function CoachScreen() {
                 lineHeight: 15,
               }}
             >
-              Experimental coach. Training advice and workout drafts have not been validated. Review
-              suggestions carefully.
+              AI Coach can make mistakes. Review before training.
             </Text>
           </View>
         </View>
+        )}
+        <CoachReportModal
+          visible={reportTarget !== null}
+          initialExcerpt={reportTarget?.excerpt ?? ''}
+          conversationExcerpt={reportTarget?.conversationExcerpt}
+          draft={reportTarget?.draft ?? null}
+          submitting={reports.submitting}
+          colors={{
+            canvas: c.canvas,
+            ink: c.ink,
+            quiet: c.quiet,
+            surface: c.surface,
+            line: c.line,
+            plum: c.plum,
+            onPlum: c.onPlum,
+          }}
+          onClose={() => setReportTarget(null)}
+          onSubmit={reports.submitReport}
+          onSaveDraft={reports.saveDraft}
+          onDeleteDraft={reports.deleteDraft}
+        />
       </View>
     </KeyboardAvoidingView>
   )
