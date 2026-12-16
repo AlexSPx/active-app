@@ -81,7 +81,7 @@ export function createEntries(asset, helpers) {
     }
   }
 
-  function graspRope(side, center, axis, pole) {
+  function graspRope(side, center, axis, pole, armGuide) {
     const shoulder = point('Arm' + side);
     const forward = Z.clone().projectOnPlane(axis).normalize();
     const direction = forward.clone();
@@ -94,6 +94,8 @@ export function createEntries(asset, helpers) {
       // Fit the grip along the rope so the reach limit cannot pull a closed hand off it.
       const limit = Math.sqrt(Math.max(0, (armLength - .002) ** 2 - across));
       wrist.addScaledVector(axis, Math.max(-limit, Math.min(limit, along)) - along);
+      // A rotating rope needs a stable wrist frame as the arm passes vertical.
+      if (armGuide) return arm(side, wrist, pole, hand, true, armGuide);
       arm(side, wrist, pole, hand);
       const forearm = point('Hand' + side).sub(point('Forearm' + side)).normalize();
       direction.copy(forearm).projectOnPlane(axis);
@@ -131,14 +133,20 @@ export function createEntries(asset, helpers) {
     ['Roll straight forward', 'Lengthen through your hips and shoulders without touching your torso to the floor.'],
     ['Pull the wheel back', 'Keep your abdominals braced as you return to kneeling.'], (t) => {
       const a = rep(down, t);
-      const hipAngle = lerp(.39, 1.28, a);
+      const hipAngle = lerp(.39, 1.18, a);
       torso(v(0, .077 + .444 * Math.cos(hipAngle), -.473 + .444 * Math.sin(hipAngle)),
-        pitch(1.245 + .045 * a), pitch(1.15 + .14 * a));
+        pitch(1.245 + .075 * a), pitch(1.15 + .16 * a));
+      const axis = v(-1, 0, 0);
+      const direction = v(0, -.94 + .60 * a, .32 + .62 * a);
+      // Limit wheel travel to the horizontal reach at a fixed axle height.
+      const origin = point('ArmL').add(grip('L', axis, direction).offset);
+      const reach = Math.sqrt(Math.max(0, (armLength - .002) ** 2 - (.145 - origin.x) ** 2 - (.088 - origin.y) ** 2));
+      const wheelZ = Math.min(.18 + .95 * a, origin.z + reach);
       for (const [side, s] of sides) {
         leg(side, v(s * .120, .082, -.848), pitch(2.92), v(0, -1, .67));
-        grasp(side, v(s * .145, .088, .18 + .69 * a), v(-1, 0, 0), v(0, -.94, .32), elbowOut(s));
+        grasp(side, v(s * .145, .088, wheelZ), axis, direction, elbowOut(s));
       }
-      return [v(0, .088, .18 + .69 * a), pitch(.69 * a / .088)];
+      return [v(0, .088, wheelZ), pitch((wheelZ - .18) / .088)];
     }, { animated: 'ab-wheel' }, { fingers: 'LR', framing: 'floor' });
 
   exercise('Anterior_Tibialis-SMR', scan, ['Sit with your feet planted', 'Set the roller on the outer front of one shin.'],
@@ -231,7 +239,8 @@ export function createEntries(asset, helpers) {
     const extend = id === 'Chair_Leg_Extended_Stretch';
     const upper = id === 'Chair_Upper_Body_Stretch';
     const phase = extend ? [[0, 'Sit upright'], [.25, 'Extend knee'], [1.25, 'Leg straight'], [2.2, 'Sweep out'],
-      [2.68, 'Pause'], [3.52, 'Return to center'], [4.33, 'Lower heel']] : upper ? hold : scan;
+      [2.68, 'Pause'], [3.52, 'Return to center'], [4.33, 'Lower heel']]
+      : upper ? [[0, 'Set up'], [.35, 'Ease in'], [1.55, 'Hold'], [21.55, 'Ease out'], [22.6, 'Reset']] : scan;
     exercise(id, phase,
       extend ? ['Sit upright and hold the seat', 'Start with both feet planted.']
         : upper ? ['Sit on the edge and grip the chair back', 'Keep both feet planted.']
@@ -244,15 +253,16 @@ export function createEntries(asset, helpers) {
           : ['Return and switch feet', 'Keep the other foot planted.'], (t) => {
         const a = extend ? motion([0, .25, 1.25, 3.52, 4.33], [0, 0, 1, 1, 0], t) : rep(phase, t);
         const sweep = extend ? motion([0, 1.25, 2.2, 2.68, 3.52, 4.33], [0, 0, 1, 1, 0, 0], t) : 0;
-        torso(v(0, .565, upper ? .115 + .085 * a : .026), pitch(upper ? .10 + .25 * a : extend ? -.031 : .13), q());
-        leg('R', v(-.145, ankleHeight, .493), yaw(-.08), Z);
+        torso(v(0, .565, upper ? -.092 : .026), pitch(upper ? .08 + 1.25 * a : extend ? -.031 : .13),
+          pitch(upper ? 1.88 * a : 0));
+        leg('R', v(-.145, ankleHeight, upper ? .423 : .493), yaw(-.08), Z);
         if (extend) {
           const hip = point('ThighL');
           const angle = .45 * sweep;
           const raised = hip.add(v(.79 * Math.sin(angle), -.075, .79 * Math.cos(angle)));
           leg('L', v(.145, ankleHeight, .493).lerp(raised, a), yaw(angle).multiply(pitch(-.32 * a)), Y);
         } else if (upper) {
-          leg('L', v(.145, ankleHeight, .505), yaw(.08), Z);
+          leg('L', v(.145, ankleHeight, .423), yaw(.08), Z);
         } else {
           const roller = v(.147, .033, .627 + .065 * a);
           const frame = pitch(.055 - .10 * a);
@@ -260,7 +270,10 @@ export function createEntries(asset, helpers) {
           leg('L', roller.clone().add(v(0, .033, 0)).sub(arch), frame, Z);
         }
         for (const [side, s] of sides) {
-          if (upper) grasp(side, v(s * .221, .894, -.219), v(-1, 0, 0), v(0, -.86, -.5), elbowBack(s));
+          if (upper) {
+            const axis = v(0, -.874, -.041).normalize().multiplyScalar(s);
+            grasp(side, v(s * .184, .672, -.2294), axis, v(s * .16, 0, -1), v(s * .80, -.50, .1));
+          }
           else if (extend) grasp(side, v(s * .214, .453, .087), Z, v(0, -1, .09), elbowOut(s));
           else free(side, v(s * .187, .585, .235), v(0, -.20, 1));
         }
@@ -523,30 +536,39 @@ export function createEntries(asset, helpers) {
       }
     }, { kind: 'captains-chair' }, { fingers: 'LR' });
 
-  const bridge = [[0, 'Stand on the box'], [.32, 'Lower right hand'], [1.12, 'Lower left hand'], [1.9, 'Reach the low position'],
-    [2.45, 'Climb back'], [3.23, 'Switch hands'], [4.15, 'Stand tall']];
+  const bridge = [[0, 'Stand on the box'], [.32, 'Walk down the rope'], [1.9, 'Reach the low position'],
+    [2.45, 'Climb back'], [4.15, 'Stand tall']];
   exercise('London_Bridges', bridge, ['Stand on a secure box with the rope', 'Start with the rope in both hands.'],
-    ['Walk your hands down the rope', 'Lower as a straight line from shoulders to feet.'],
+    ['Walk your hands down the rope', 'Keep your shoulders, hips and feet in line as you lower toward horizontal.'],
     ['Climb back hand over hand', 'Keep the feet on the box and reverse the hand sequence.'], (t) => {
-      const theta = -motion(bridge.map(([at]) => at), [.16, .16, .65, 1.24, 1.24, .67, .16], t);
+      const step = motion([0, .32, .72, 1.12, 1.51, 1.9, 2.45, 2.84, 3.23, 3.63, 4.15],
+        [0, 0, 1, 2, 3, 4, 4, 3, 2, 1, 0], t);
+      const theta = -motion([0, 1, 2, 3, 4], [.16, .29, .68, 1.08, 1.39], step);
       const tilt = pitch(theta);
       torso(v(0, .809, 0).applyQuaternion(tilt).add(v(0, .405, .30)), tilt, pitch(theta * .77));
       feet(.30, .128, .405);
-      const low = motion(bridge.map(([at]) => at), [1.60, 1.60, 1.60, .83, .83, 1.6, 1.60], t);
-      const high = motion(bridge.map(([at]) => at), [1.84, 1.84, 1.26, .98, .98, 1.13, 1.84], t);
       const top = v(0, 2.64, .61);
-      const direction = v(0, -2.35, -.06 + 1.60 * Math.sin(theta)).setLength(2.51);
-      const end = top.clone().add(direction);
-      const openR = motion([0, .32, .73, 1.12, 2.45, 2.84, 3.23, 4.15], [0, 0, 1, 0, 0, 1, 0, 0], t);
-      const openL = motion([0, 1.12, 1.51, 1.9, 3.23, 3.69, 4.15], [0, 0, 1, 0, 0, 1, 0], t);
+      const swing = smoothstep(-theta, .16, 1.39);
+      const shoulder = point('ArmL').setX(0);
+      const ropeAtHands = shoulder.clone().add(v(0, lerp(.02, .22, swing), .40));
+      const direction = ropeAtHands.sub(top).normalize();
+      const forward = Z.clone().applyQuaternion(tilt);
+      // Keep the lower grip in front of the chest as the body reclines.
+      const clearance = (top.clone().sub(shoulder).dot(forward) - .22) / Math.max(.001, -direction.dot(forward));
+      const release = Math.sin(Math.PI * (step % 1));
+      const leftMoves = Math.floor(step) % 2 === 0;
+      const openings = { L: leftMoves ? release : 0, R: leftMoves ? 0 : release };
+      const stations = { L: [.71, 1.34, 1.34, 2.10, 2.10], R: [1.02, 1.02, 1.77, 1.77, 2.30] };
+      let tail = 2.51 * (1 - smoothstep(-theta, .16, .64));
       for (const [side, s] of sides) {
-        const y = side === 'L' ? high : low;
-        const center = top.clone().addScaledVector(direction, (y - top.y) / direction.y);
-        center.x += s * .072 * (side === 'L' ? openL : openR);
-        const lean = smoothstep(-theta, .55, 1.27);
-        graspRope(side, center, direction.clone().normalize(), v(s, -.22 + .95 * lean, -.25 - .60 * lean));
+        const distance = Math.min(clearance, motion([0, 1, 2, 3, 4], stations[side], step));
+        const center = top.clone().addScaledVector(direction, distance);
+        center.x += s * .072 * openings[side];
+        graspRope(side, center, direction, v(s * .25, -1, -1), X);
+        const hand = bone('Hand' + side).localToWorld(v(...gripOffsets[side === 'L' ? 0 : 1]));
+        tail = Math.max(tail, hand.sub(top).dot(direction) + .09);
       }
-      return [end, q(), { L: 1 - openL, R: 1 - openR }];
+      return [top.addScaledVector(direction, tail), q(), { L: 1 - openings.L, R: 1 - openings.R }];
     }, { kind: 'rope', anchor: [0, 2.64, .61], bridge: true, animated: 'rope-end' }, { fingers: 'dynamic' });
 
   const climb = [[0, 'Grab overhead'], [.26, 'Jump and wrap'], [.95, 'Pinch the rope'], [1.53, 'Stand and reach'],
@@ -568,7 +590,7 @@ export function createEntries(asset, helpers) {
       const left = motion([0, .95, 1.53, 2.04, 2.62, 3.18, 3.72, 4.67],
         [1.78, 1.85, 2.25, 2.22, 2.64, 2.64, 1.99, 1.78], t);
       const right = motion([0, .26, .95, 1.53, 2.04, 2.62, 3.18, 3.72, 4.67],
-        [1.66, 1.66, 2.06, 2.06, 2.45, 2.45, 2.45, 2.45, 1.66], t);
+        [1.66, 1.66, 1.97, 1.97, 2.32, 2.32, 2.32, 2.32, 1.66], t);
       const releasing = (from, to) => Math.sin(Math.PI * motion([from, to], [0, 1], t));
       const openL = releasing(.95, 1.53) + releasing(2.04, 2.62) + releasing(3.18, 3.72);
       const openR = releasing(.26, .95) + releasing(1.53, 2.04) + releasing(3.72, 4.67);

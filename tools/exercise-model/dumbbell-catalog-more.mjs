@@ -138,8 +138,8 @@ export function createEntries(asset, helpers) {
       ['Return under control', 'Keep your feet steady.']);
     add(id, phases, annotations, (t) => {
       const a = rep(extension ? down : up, t);
-      const hinge = swing ? motion([0, .42, .78, 1.16, 1.65, 2.12, 2.70], [0, 1, 0, 0, .44, 0, 0], t) : 0;
-      const air = swing ? motion([0, .67, 1.16, 1.65, 2.70], [0, 0, .15, 0, 0], t) : 0;
+      const hinge = swing ? motion([0, .42, .78, 1.10, 1.32, 1.68, 2.15, 2.70], [0, 1, 0, 0, 0, .44, 0, 0], t) : 0;
+      const air = swing ? motion([0, .67, 1.10, 1.32, 1.68, 2.70], [0, 0, .16, .16, 0, 0], t) : 0;
       torso(v(0, .865 - .207 * hinge + air, -.205 * hinge), pitch(.78 * hinge), pitch(.09));
       stance(swing ? .29 : .20, 0, .21, air);
       if (extension) {
@@ -163,12 +163,12 @@ export function createEntries(asset, helpers) {
         }
         return [root, frame];
       }
-      const travel = swing ? motion([0, .42, .76, 1.16, 1.65, 2.12, 2.70], [0, -.4, .7, 2.75, .94, 0, 0], t)
+      const travel = swing ? motion([0, .42, .76, 1.10, 1.32, 1.68, 2.15, 2.70], [0, -.4, .7, 2.95, 2.95, .94, 0, 0], t)
         : .28 + 1.64 * a;
       const joint = point('Chest').add(v(0, .17, 0));
       const root = joint.add(v(0, -.52 * Math.cos(travel) - (swing ? .095 * hinge : 0),
-        .54 * Math.sin(travel) + (swing ? lerp(.315, .20, Math.max(0, travel) / 2.75) : .07)));
-      const wristTurn = swing ? lerp(-.61, -.24, Math.max(0, travel) / 2.75) : 0;
+        .54 * Math.sin(travel) + (swing ? lerp(.315, .02, Math.max(0, travel) / 2.95) : .07)));
+      const wristTurn = swing ? lerp(-.61, -.24, Math.max(0, travel) / 2.95) : 0;
       const frame = pitch(3.52 - travel + wristTurn).multiply(yaw(Math.PI)).multiply(turn);
       const targets = seats.map(({ side, offset, hand }) => ({
         side, offset: offset.clone().applyQuaternion(frame), hand: frame.clone().multiply(hand),

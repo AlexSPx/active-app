@@ -124,21 +124,28 @@ export function createEntries(asset, helpers) {
           startsInRack ? 0 : .3, startsInRack ? 0 : .3]);
       const stagger = splits ? blend([0, 0, .3, 1, 0, 0, 0, 0, 0, 0, 0]) : 0;
       torso(v(0, .858 - .181 * hinge - .178 * stagger, -.22 * hinge), pitch(.04 + (startsInRack ? .10 : .72) * hinge));
-      for (const [side, s] of sides) leg(side, v(s * .171, ankleHeight + (s < 0 ? .091 * stagger : 0),
+      const footX = startsInRack ? .171 : lone ? lerp(.23, .171, stagger) : .255;
+      for (const [side, s] of sides) leg(side, v(s * footX, ankleHeight + (s < 0 ? .091 * stagger : 0),
         (s > 0 ? .35 : -.50) * stagger), pitch(s < 0 ? .72 * stagger : 0));
       const leftRack = switching ? motion(exchange.map(([time]) => time), [0, 0, 1, 1, 0, 0], t) : 0;
       function path(side, s) {
+        const doubleSnatch = mode === 'snatch';
         const rising = switching ? (s < 0 ? 1 - leftRack : leftRack) : alt ? alternate(s, t)
-          : startsInRack ? 1 : blend([0, 0, .54, 1, 1, 1, 1, 1, .46, 0, 0]);
+          : startsInRack ? 1
+            : doubleSnatch ? blend([0, 0, .40, 1, 1, 1, 1, 1, .56, 0, 0])
+              : mode === 'combo' ? blend([0, 0, .54, 1, 1, 1, 1, 1, 1, 0, 0])
+                : blend([0, 0, .54, 1, 1, 1, 1, 1, .46, 0, 0]);
         const top = alt ? 0 : snapped ? rising : startsInRack ? blend([0, 0, .45, 1, 1, 1, 1, 1, .38, 0, 0])
-          : mode === 'combo' ? blend([0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0]) : 0;
+          : mode === 'combo' ? blend([0, 0, 0, 0, 0, 1, 1, .55, 0, 0, 0]) : 0;
         const shoulder = point('Arm' + side);
-        const rack = shoulder.clone().add(v(s * .115, lerp(.083, .595, top), lerp(.248, .054, top)));
-        const hang = v(s * .415, .685 - .322 * hinge, .155 - .245 * hinge);
+        const rack = shoulder.clone().add(v(s * lerp(.03, .01, top), lerp(.06, .595, top), lerp(.248, .054, top)));
+        const hang = v(s * (lone ? .05 : .115), .64 - .28 * hinge, (lone ? .20 : .21) - (lone ? .18 : .14) * hinge);
         const center = hang.lerp(rack, rising);
+        if (snapped) center.z += .16 * Math.sin(Math.PI * rising);
         const axis = X.clone().negate().applyQuaternion(yaw(lerp(-s * .10, -s * .96, rising * (1 - top))));
         const turn = lerp(.13, Math.PI - .13, rising);
-        return turnover(side, center, axis, v(0, -Math.cos(turn), Math.sin(turn)), elbow(s), rising);
+        const pole = v(s * .75, -1, lerp(-.30, .25, rising));
+        return turnover(side, center, axis, v(0, -Math.cos(turn), Math.sin(turn)), pole, rising);
       }
       if (!lone) return two(path);
       const shoulder = point('ArmL');

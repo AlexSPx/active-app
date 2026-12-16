@@ -79,7 +79,7 @@ export function createEntries({ scene, onlyExercises }) {
   const chestOffset = bone('Chest').position;
   function add(id, name, primary, supporting, keys, cues, {
     hips = false, flights = [], spread = false, tuck = false, hinge = .35, trajectory,
-    handStyle = 'neutral', fingerCurl = .21,
+    handStyle = 'neutral', fingerCurl = .21, followFoot = false,
   } = {}) {
     if (onlyExercises && !onlyExercises.includes(id)) return;
     const duration = keys.at(-1)[0];
@@ -128,7 +128,11 @@ export function createEntries({ scene, onlyExercises }) {
           throw new Error(name + ' at ' + time.toFixed(3) + 's (' + thigh.name + '): ' + error.message);
         }
         const thighRotation = aim(shin.position, knee.clone().sub(hip));
-        const shinRotation = aim(foot.position, ankle.clone().sub(knee));
+        // Use the rotated foot as the reference when the tucked shin points almost straight up.
+        const lowerLeg = ankle.clone().sub(knee);
+        const shinRotation = followFoot
+          ? aim(foot.position.clone().applyQuaternion(footRotation), lowerLeg).multiply(footRotation)
+          : aim(foot.position, lowerLeg);
         write(thigh.name + '.quaternion', relative(pelvisRotation, thighRotation));
         write(shin.name + '.quaternion', relative(thighRotation, shinRotation));
         write(foot.name + '.quaternion', relative(shinRotation, footRotation));
@@ -233,14 +237,15 @@ export function createEntries({ scene, onlyExercises }) {
   { handStyle: 'cross', fingerCurl: .37 });
 
   const nearSplit = (lead, height, roll) => lunge(lead, .12, -.17, height, -.025, 0, 0, roll);
+  const hipFlexor = (height, center, roll) => lunge('L', .23, -.28, height, center, 0, 0, roll);
   add('Standing_Hip_Flexors', 'Standing Hip Flexors', ['Quadriceps'], [], [
-    [0, 'Stagger stance', nearSplit('L', .865, .12)],
-    [.55, 'Press the rear hip forward', lunge('L', .12, -.17, .802, -.003, 0, 0, .45)],
-    [.9, 'Hold the stretch', lunge('L', .12, -.17, .765, .022, 0, 0, .64)],
-    [3, null, lunge('L', .12, -.17, .765, .022, 0, 0, .64)],
-    [3.85, 'Release', nearSplit('L', .865, .12)],
+    [0, 'Stagger stance', hipFlexor(.836, -.072, .12)],
+    [.55, 'Press the rear hip forward', hipFlexor(.750, -.040, .45)],
+    [.9, 'Hold the stretch', hipFlexor(.635, -.013, .66)],
+    [3, null, hipFlexor(.635, -.013, .66)],
+    [3.85, 'Release', hipFlexor(.836, -.072, .12)],
   ], [[0, 'Stagger your feet', 'Keep your spine vertical.'],
-    [.9, 'Lift the rear heel', 'Bend both knees and press the rear hip forward. Repeat on the other side.']], { hips: true });
+    [.9, 'Lift the rear heel', 'Bend both knees and press the rear hip forward. Repeat on the other side.']]);
 
   add('Standing_Soleus_And_Achilles_Stretch', 'Standing Soleus And Achilles Stretch', ['Calves'], [], [
     [0, 'Stagger stance', nearSplit('L', .864, 0)],
@@ -292,7 +297,7 @@ export function createEntries({ scene, onlyExercises }) {
 
   add('Star_Jump', 'Star Jump', ['Quadriceps'], [...quadChain, 'Shoulders'], [
     [0, 'Setup', stand], [.46, 'Load', load], [.76, 'Take off', pose(.94, .008, both(0, 0, .58), .02, 0, .61)],
-    [1, 'Spread arms and legs', pose(.78, .01, both(.01, .095, .16, .567), .03, 0, 1.87)],
+    [1, 'Spread arms and legs', pose(.788, .025, both(.01, .095, .16, .567), .03, 0, 2.26)],
     [1.24, 'Bring limbs in', touchDown], ...jumpEnd(1.49, softLand),
   ], [[.46, 'Squat halfway', 'Bend the hips and knees before takeoff.'],
     [1, 'Spread in the air', 'Extend your arms and legs away from your body.'],
@@ -308,7 +313,7 @@ export function createEntries({ scene, onlyExercises }) {
     ], [[.32, 'Dip quickly', 'Use a short squat to load both legs.'],
       [.90, 'Bring both heels back', 'Bend your knees in flight, bringing your heels toward your buttocks.'],
       [1.42, 'Absorb the landing', 'Extend your feet down and land with the knees bent.']],
-    { flights: [[.60, 1.20, .306]], handStyle: 'down', fingerCurl: .59 });
+    { flights: [[.60, 1.20, .306]], followFoot: true, handStyle: 'down', fingerCurl: .59 });
 
   const raisedKnee = left(.31, .30, .42);
   const singleStand = pose(.874, 0, [raisedKnee, right()], .08, 0, .43, -.115);

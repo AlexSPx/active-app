@@ -163,9 +163,9 @@ export function createEntries({ scene, onlyExercises }) {
     ([amount]) => {
       stance();
       eachSide((side, sign) => {
-        const wrist = bone('Chest').localToWorld(v(sign * .044, .095, .402 + .049 * amount));
-        arm(side, wrist, v(sign * .25, -1, -.10),
-          (distal) => openHand(sign, distal.setX(0), v(sign, 0, 0)));
+        const wrist = bone('Chest').localToWorld(v(sign * (.052 - .012 * amount), .064, .334));
+        arm(side, wrist, v(sign * .78, -.55, -.34),
+          openHand(sign, v(0, 0, 1), v(sign, 0, 0)));
       });
     }, [[0, 'Bring the palms together', 'Point your fingers ahead and soften the shoulders.'],
       [1.2, 'Squeeze and breathe', 'Build pressure gradually and breathe during the hold.'],
@@ -236,9 +236,14 @@ export function createEntries({ scene, onlyExercises }) {
 
   add('Upper_Back_Stretch', 'Upper Back Stretch', ['Upper back'], [], hold('Round and reach'),
     ([amount]) => {
-      stance({ lean: .26 * amount });
-      eachSide((side, sign) => chestArm(side, sign, v(sign * .067, -.036 + .143 * amount + sign * .009, .305 + .164 * amount + sign * .013),
-        v(sign, -.70, -.10), v(-sign * .83, -.11, .56), v(0, 1, 0)));
+      stance({ lean: .16 * amount });
+      eachSide((side, sign) => {
+        const shoulder = point('Arm' + side);
+        const wrist = v(sign * .064, shoulder.y - .134 * (1 - amount) + sign * .010,
+          shoulder.z + .318 + .180 * amount);
+        arm(side, wrist, v(sign * .29, -1, -.1),
+          openHand(sign, v(-sign * .75, .02, .66), v(0, 1, 0)));
+      });
     }, [[0, 'Join the hands', 'Bring your fingers together in front of you.'],
       [1.2, 'Reach forward', 'Round the upper back gently as you reach through your hands.']]);
 
@@ -246,7 +251,12 @@ export function createEntries({ scene, onlyExercises }) {
     [[0, 'Stand', [0]], [.62, 'Reverse above parallel', [1]], [1.20, 'Stand', [0]]],
     ([amount]) => {
       stance({ y: .878 - .203 * amount, z: -.143 * amount, pitch: .28 * amount, lean: .23 * amount, width: .185 });
-      eachSide((side, sign) => relaxed(side, sign, .93 * amount));
+      eachSide((side, sign) => {
+        const shoulder = point('Arm' + side);
+        const wrist = v(sign * .060, shoulder.y - .029 + sign * .010, shoulder.z + .492);
+        arm(side, wrist, v(sign * .26, -1, -.1),
+          openHand(sign, v(-sign * .69, -.08, .73), v(0, 1, 0)));
+      });
     }, [[0, 'Start shoulder-width apart', 'Keep the whole foot on the floor.'],
       [.62, 'Sit back and reverse', 'Stop above parallel and drive back up without a pause.']]);
 

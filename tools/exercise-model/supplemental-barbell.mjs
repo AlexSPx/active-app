@@ -230,10 +230,11 @@ export function createEntries(asset, helpers) {
     const fixtures = prone ? [block([.36, .12, 1.10], [0, .71, -.26]), block([.36, .65, .33], [0, .325, -.43])] : [];
     const options = anti ? { equipment: 'incline-bench-barbell', benchTransform: { angle: .60, position: [0, 0, -.01] } }
       : row ? { equipment: 'bench-barbell', benchTransform: { yaw: Math.PI / 2 } }
-        : { fixtures, ...(fingers && { fingers: 'dynamic' }) };
+        : fingers ? { equipment: 'bench-barbell', benchTransform: { position: [0, 0, -.08] }, fingers: 'dynamic' }
+          : { fixtures };
     exercise(id, [anti ? 'Support your chest on the incline' : prone ? 'Lie face down on a high bench'
       : row ? 'Stand on the bench and hinge' : delivery ? 'Begin with high elbows and the bar hanging' :
-        behind ? 'Hold the shaft behind your glutes' : 'Let the bar sit near the ends of your fingers',
+        behind ? 'Hold the shaft behind your glutes' : 'Sit on the bench with forearms on your thighs',
     prone || fingers ? 'Start with palms up.' : 'Keep the load even between your hands.'],
     [anti ? 'Press forward past your head' : row ? 'Row to the lower ribs' : delivery ? 'Turn the elbows through to the rack'
       : prone ? 'Curl toward your shoulders' : fingers ? 'Close your fingers around the shaft' : 'Curl through the wrists',
@@ -243,6 +244,9 @@ export function createEntries(asset, helpers) {
         torso(v(0, prone ? .907 : .560, prone ? -.25 : .062), pitch(prone ? Math.PI / 2 : .96));
         for (const [side, s] of sides) leg(side, v(s * .19, prone ? .737 : .341, prone ? -1.02 : -.64),
           pitch(prone ? 1.37 : .92), v(s * .20, -.78, -.09));
+      } else if (fingers) {
+        torso(v(0, .552, .34), pitch(.55), pitch(.32));
+        stance(.26, .74, .20);
       } else {
         torso(v(0, row ? 1.099 : .865, row ? -.261 : 0), pitch(row ? .97 : .02));
         stance(row ? .205 : .156, row ? -.01 : 0, .14, row ? .432 : 0);
@@ -268,11 +272,17 @@ export function createEntries(asset, helpers) {
       }
       if (row) return bar(v(0, shoulder.y + lerp(-.613, -.278, a), shoulder.z + lerp(.027, -.217, a)),
         .255, hanging, pull);
-      const z = behind ? -.242 : .193;
-      const direction = v(0, -1 + .52 * a, (behind ? -1 : 1) * lerp(.27, .91, a));
-      const result = bar(v(0, hangY(z, .195, direction, !behind) + (fingers ? .066 : .056) * a, z),
-        .195, direction, elbows, { underhand: !behind, frame: pitch((behind ? -.42 : .43) * a) });
-      return fingers ? [...result, { L: .45 + .55 * a, R: .45 + .55 * a }] : result;
+      if (fingers) {
+        const knee = point('ShinL');
+        const direction = v(0, lerp(-.28, .28, a), 1);
+        const result = bar(v(0, knee.y + lerp(.015, .085, a), knee.z + .125),
+          .195, direction, (s) => v(s * .28, -.78, -.25), { underhand: true, frame: pitch(lerp(-.28, .48, a)) });
+        return [...result, { L: .38 + .62 * a, R: .38 + .62 * a }];
+      }
+      const z = -.242;
+      const direction = v(0, -1 + .52 * a, -lerp(.27, .91, a));
+      return bar(v(0, hangY(z, .195, direction, false) + .056 * a, z),
+        .195, direction, elbows, { underhand: false, frame: pitch(-.42 * a) });
     }, options);
   }
 

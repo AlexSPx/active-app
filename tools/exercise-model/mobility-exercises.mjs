@@ -117,13 +117,17 @@ export function createEntries({ scene, onlyExercises }) {
     const shoulder = point('Arm' + side);
     arms(side, shoulder.addScaledVector(direction, .515), pole, rotation, facing, fitPalm);
   };
+  const straightArm = (side, direction, rotation, facing = front) => {
+    const reach = bone('Forearm' + side).position.length() + bone('Hand' + side).position.length() - .0003;
+    arms(side, point('Arm' + side).addScaledVector(direction, reach), v(0, -1, -.1), rotation, facing);
+  };
 
   add('Arm_Circles', 'Arm Circles', ['Shoulders'], [], [[0, 0], [10, 5], [20, 0]], (_, time) => {
     standing();
     const theta = Math.PI * (time <= 10 ? time : 20 - time);
     eachSide((side, s) => {
       const direction = v(s, .29 * Math.sin(theta), .29 * Math.cos(theta)).normalize();
-      lateralArm(side, direction, hand(s, direction, up));
+      straightArm(side, direction, hand(s, direction, up));
     });
   }, [[0, 'Forward circles'], [10, 'Reverse circles']],
   [[0, 'Extend arms to the sides', 'Trace small circles from your shoulders with straight arms.'],
@@ -136,7 +140,7 @@ export function createEntries({ scene, onlyExercises }) {
       const direction = v(s, .40 * Math.sin(theta), .40 * Math.cos(theta));
       const lateral = v(s, 0, 0);
       const facing = front.clone().applyQuaternion(openHand(s, lateral, up));
-      lateralArm(side, lateral, openHand(s, direction, up), v(0, -1, -.1), facing);
+      straightArm(side, lateral, openHand(s, direction, up), facing);
     });
   }, [[0, 'Circle forward'], [2, 'Repeat']],
   [[0, 'Keep arms still', 'With palms down and arms out at shoulder height, draw circles from your wrists.']], 'standing');
@@ -186,12 +190,16 @@ export function createEntries({ scene, onlyExercises }) {
 
   hold('Shoulder_Stretch', 'Shoulder Stretch', ['Shoulders'], 'standing', (a) => {
     standing();
-    relaxed('R', -1);
     const angle = 1.15 * a;
     const direction = v(-Math.sin(angle), -1 + a, Math.cos(angle) * a).normalize();
     const dorsal = v(0, -direction.z, direction.y);
     lateralArm('L', direction, (forearm) => openHand(1, forearm, dorsal), v(0, -1, -.1), dorsal, true);
-  }, 'Stand tall with your shoulders relaxed.', 'Reach your straight left arm across the front of your chest.', 10, true);
+    const support = THREE.MathUtils.smoothstep(a, .28, .94);
+    const elbow = point('ForearmL');
+    const wrist = point('ArmR').add(v(-.084, -.49, .02)).lerp(elbow.add(v(-.047, -.067, .055)), support);
+    arms('R', wrist, v(-.23, -1, .34),
+      (forearm) => openHand(-1, forearm, v(-1, 0, .25)), front, true);
+  }, 'Stand tall with your shoulders relaxed.', 'Reach your straight left arm across your chest and support it near the elbow.', 10, true);
 
   hold('Leg-Up_Hamstring_Stretch', 'Leg-Up Hamstring Stretch', ['Hamstrings'], 'floor', (a) => {
     supine();

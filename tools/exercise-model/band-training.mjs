@@ -92,7 +92,7 @@ export function createEntries(asset, helpers) {
       for (const [side, s] of sides) {
         const shoulder = point('Arm' + side);
         if (mode === 'triceps') {
-          const angle = lerp(1.74, .10, a);
+          const angle = lerp(2.45, .10, a);
           const dir = v(0, Math.cos(angle), -Math.sin(angle));
           const upper = v(-s * .13, 1, .045).setLength(bone('Forearm' + side).position.length());
           hold(side, shoulder.add(upper).addScaledVector(dir, bone('Hand' + side).position.length() - .001),
@@ -112,15 +112,15 @@ export function createEntries(asset, helpers) {
     const bench = mode === 'press' || mode === 'skull';
     const post = mode === 'post';
     const anchors = bench ? sides.map(([, s]) => [s * .39, .041, mode === 'press' ? -.30 : -.83])
-      : post ? [[0, .14, -.91]] : [];
-    const shoulders = sides.map(([, s]) => bodyPoint('Chest', [s * .137, .195, -.078]));
+      : post ? [[0, .14, 1.05]] : [];
+    const shoulders = sides.map(([, s]) => bodyPoint('Chest', post ? [s * .165, .175, .01] : [s * .137, .195, -.078]));
     const links = bench ? handLinks(anchors) : [
       ...shoulders.map((shoulder, i) => [post ? anchors[0] : [underFeet[i][0] * 1.18, .018, -.025], shoulder]),
       shoulders,
     ];
     const labels = {
       foot: ['Stand on the loop and support it across your upper back', 'Hinge at the hips', 'Keep your back long and your knees softly bent.'],
-      post: ['Face away from the low anchor with the loop across your upper back', 'Send your hips backward', 'Keep tension in the band as you fold forward.'],
+      post: ['Face the low anchor with the loop across your upper back', 'Hinge at the hips and drive back up against the band', 'Keep your back flat as you extend your hips to stand tall.'],
       press: ['Set your back on the bench with both handles above your chest', 'Lower the handles toward your ribs', 'Keep the wrists over the elbows, then press back up.'],
       skull: ['Lie on the bench with elbows pointed up', 'Straighten your elbows', 'Keep your upper arms still against the pull from behind you.'],
     };

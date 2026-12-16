@@ -28,7 +28,11 @@ export function createEntries(asset, helpers) {
   }
   function crossed(side, s, raised) {
     const chest = point('Arm' + side).lerp(point('Arm' + (s > 0 ? 'R' : 'L')), .68);
-    free(side, chest.add(v(0, raised ? .165 : .095, .124 + .027 * s)), v(-s, .46, .11), elbows(s));
+    if (raised) {
+      free(side, chest.add(v(0, .095, .072 + .022 * s)), v(-s, -.15, .08), v(s * .72, -.55, .15));
+    } else {
+      free(side, chest.add(v(0, .095, .124 + .027 * s)), v(-s, .46, .11), elbows(s));
+    }
   }
 
   for (const [id, mode] of [
@@ -111,22 +115,22 @@ export function createEntries(asset, helpers) {
         }
         return;
       }
-      const position = balance ? lerp(-.132, -.048, a) : -.032;
-      torso(v(0, balance ? lerp(.781, .745, a) - .016 * smoothstep(a, .46, .74) : lerp(.787, .798, a), position),
-        pitch(balance ? lerp(1.70, 1.97, a) : lerp(1.76, 1.84, a)));
-      world('Lumbar', pitch(balance ? lerp(2.18, 1.97, a) : 2.17));
-      world('Chest', pitch(balance ? lerp(2.14, 1.97, a) : 2.13));
-      world('Head', pitch(1.81));
+      const position = balance ? lerp(-.132, -.048, a) : -.05;
+      torso(v(0, balance ? lerp(.781, .745, a) - .016 * smoothstep(a, .46, .74) : lerp(.685, .695, a), position),
+        pitch(balance ? lerp(1.70, 1.97, a) : lerp(1.70, 1.78, a)));
+      world('Lumbar', pitch(balance ? lerp(2.18, 1.97, a) : 2.05));
+      world('Chest', pitch(balance ? lerp(2.14, 1.97, a) : 2.00));
+      world('Head', pitch(balance ? 1.81 : 1.75));
       for (const [side, s] of sides) {
         const step = balance ? Math.min(1, Math.max(0, (a - (s > 0 ? .48 : 0)) / .48)) : 0;
         const wrist = v(s * .237, palmHeight + .004 + .054 * Math.sin(Math.PI * step),
-          (balance ? .424 : .49) + .23 * step);
+          (balance ? .424 : .52) + .23 * step);
         arm(side, wrist, v(s * .42, -.14, -.81), support.pose(s, v(0, 0, 1), v(0, 1, 0)));
         leg(side, v(s * (balance ? lerp(.245, .125, a) : .31), balance ? lerp(.205, .733, a) : .205,
-          balance ? lerp(-.69, -.725, a) : lerp(-.582, -.645, a)), pitch(balance ? lerp(1.50, 1.14, a) : 1.54),
+          balance ? lerp(-.69, -.725, a) : lerp(-.65, -.71, a)), pitch(balance ? lerp(1.50, 1.14, a) : 1.54),
           v(s * (balance ? .48 : .86), -.91, .10));
       }
-    }, { fixtures: [ball(chest ? .14 : balance ? -.083 : -.127, chest ? .32 : balance ? .282 : .279)] });
+    }, { fixtures: [ball(chest ? .14 : balance ? -.083 : -.06, chest ? .32 : balance ? .282 : .30)] });
     if (!chest) plantHands(id);
   }
 
@@ -166,13 +170,13 @@ export function createEntries(asset, helpers) {
       const tip = sideBend ? roll(lerp(1.66, .84, a)) : pitch(lerp(1.77, 1.24, a));
       torso(v(sideBend ? .045 : 0, sideBend ? .752 : .774, sideBend ? -.04 : -.17), tip);
       const center = sideBend ? point('Head').add(v(.123, .073, .018).applyQuaternion(tip)) :
-        point('ArmL').lerp(point('ArmR'), .5).add(v(0, -.119, .119).applyQuaternion(tip));
+        point('ArmL').lerp(point('ArmR'), .5).add(v(0, -.145, .178).applyQuaternion(tip));
       for (const [side, s] of sides) {
         leg(side, sideBend ? v(.524 - .084 * s, .075 + (s > 0 ? .017 : 0), .108 + .094 * s)
           : v(s * .267, .207, -.665), sideBend ? yaw(.46) : pitch(1.48),
         sideBend ? v(.66, -.94, .51) : v(s * .62, -.9, .12));
         if (!sideBend) {
-          free(side, center.clone().add(v(s * .123, 0, -.02)), v(-s, .19, .32), elbows(s));
+          free(side, center.clone().add(v(s * .145, 0, -.01).applyQuaternion(tip)), v(-s, .19, .32), elbows(s));
         } else if (s > 0) {
           const wrist = center.clone().add(v(.039, -.074, .092).applyQuaternion(tip));
           arm(side, wrist, v(0, -.78, .62).applyQuaternion(tip),
@@ -184,7 +188,7 @@ export function createEntries(asset, helpers) {
       }
       return [center, sideBend ? tip.clone().multiply(roll(-Math.PI / 2)) : pitch(Math.PI / 2).multiply(tip)];
     }, { fixtures: [sideBend ? { ...ball(.008), position: [-.154, radius, .008] } : ball(-.065)],
-      animatedFixture: { kind: 'plate', size: .128 } });
+      animatedFixture: { kind: 'plate', size: sideBend ? .128 : .165 } });
   }
   return entries;
 }

@@ -59,7 +59,7 @@ export function createEntries(asset, helpers) {
     return [point('HandR').add(seat.offset), seat.frame];
   }
 
-  function two(center, axis, bellDown, direction, pole, followWrist = false) {
+  function two(center, axis, bellDown, direction, pole, followWrist = false, armGuide) {
     const frame = frameFromDown(axis, bellDown);
     const targets = horns.map(({ side, location, tangent }) => {
       const { hand, offset } = grip(side, tangent.clone().applyQuaternion(frame), direction);
@@ -74,7 +74,7 @@ export function createEntries(asset, helpers) {
       }
     }
     for (const { side, sign, delta, hand } of targets) {
-      arm(side, fitted.clone().add(delta), pole(sign), hand, followWrist);
+      arm(side, fitted.clone().add(delta), pole(sign), hand, followWrist, armGuide);
     }
     return [fitted, frame];
   }
@@ -145,18 +145,21 @@ export function createEntries(asset, helpers) {
       arm('L', point('ArmL').add(v(.20 + .13 * load, -.42, -.10 + .27 * a)),
         v(.25, -1, -.3), (forearm) => openHand(1, forearm, X));
       const shoulder = point('ArmR');
-      const start = v(hang ? -.056 : dead ? -.096 : -.405, dead ? .254 : hang ? .440 : .254 + .08 * load,
+      const swing = style === 'swing';
+      const start = v(hang ? -.056 : dead || swing ? -.096 : -.405, dead ? .254 : hang ? .440 : .254 + .08 * load,
         dead ? .241 : .241 - .251 * load);
-      const end = shoulder.add(snatch ? v(-.054, .595, .071) : v(-.173, .100, .254));
+      const end = shoulder.add(snatch ? v(-.054, .595, .071) : hang || swing ? v(-.095, .100, .254) : v(-.173, .100, .254));
       const center = mix(start, end, a);
       center.z += (snatch ? .18 : .09) * Math.sin(Math.PI * a);
       const catchAmount = snatch ? smoothstep(a, .24, .81) : smoothstep(a, .44, .96);
       const angle = lerp(.10, Math.PI - .13, catchAmount);
       const snatchTurn = snatch ? smoothstep(a, .72, .99) : 0;
       const direction = v(0, -Math.cos(angle), Math.sin(angle));
-      const lowHandleYaw = snatch ? lerp(-.65, .48, smoothstep(a, .23, .54)) : .48;
+      const lowHandleYaw = snatch ? lerp(-.65, .48, smoothstep(a, .23, .54))
+        : hang || swing ? lerp(-.15, .82, smoothstep(a, .35, .95)) : .48;
       const axis = right.clone().applyQuaternion(yaw(lerp(lowHandleYaw, -.10, snatchTurn)));
-      return turnover(center, axis, direction, v(-.33, -1, .95), catchAmount, dead ? smoothstep(a, 0, .28) : 1);
+      const bellRoll = hang || swing ? lerp(.35, 1, smoothstep(a, .30, .98)) : catchAmount;
+      return turnover(center, axis, direction, v(-.33, -1, .95), bellRoll, dead ? smoothstep(a, 0, .28) : 1);
     }, { equipment: 'kettlebell', fingers: 'R' });
   }
 
@@ -214,13 +217,14 @@ export function createEntries(asset, helpers) {
       const behind = (1 - foreAft) * .5;
       // Keep the horns tilted at the front and back so the wrists can follow the forearms.
       const inversion = Math.PI / 2 - .49 * foreAft;
-      const angle = .72 * Math.sin(theta);
+      const angle = .58 * Math.sin(theta);
       const axis = X.clone().applyQuaternion(yaw(angle));
       const bellDown = v(0, Math.cos(inversion), -Math.sin(inversion)).applyQuaternion(yaw(angle));
-      const center = v(.37 * Math.sin(theta), 1.405 + .150 * behind + .37 * lift,
-        .034 + .365 * foreAft + .025 * Math.max(0, foreAft) + .14 * lift);
+      const center = v(.31 * Math.sin(theta), 1.42 + .18 * behind + .40 * lift,
+        .02 + .31 * foreAft + .02 * Math.max(0, foreAft) + .24 * lift);
+      // Guide upper-arm roll across vertical as the elbows pass the ears.
       return two(center, axis, bellDown, v(.12 * Math.sin(theta), 1, .40 * foreAft - .38 * behind * (1 - lift)),
-        (sign) => v(sign * .25, -.48, -.04), true);
+        (sign) => v(sign * .34, lerp(-.52, .42, behind), lerp(-.04, .40, behind)), true, X);
     }, { equipment: 'kettlebell', duration });
   }
 
@@ -249,8 +253,9 @@ export function createEntries(asset, helpers) {
     torso(v(-.142 - .051 * a, .865 - .509 * a, -.022 - .243 * a), pitch(.09 + .69 * a), pitch(.11 * a));
     leg('R', v(-.223, ankleHeight, 0), yaw(-.12));
     const hip = point('ThighL');
-    const angle = lerp(.37, 1.53, a);
-    leg('L', hip.add(v(.027, -.742 * Math.cos(angle), .742 * Math.sin(angle))), pitch(-.23), v(.12, 1, .64));
+    const angle = lerp(.54, 1.53, a);
+    const reach = bone('ShinL').position.length() + bone('FootL').position.length() - .003;
+    leg('L', hip.add(v(.027, -reach * Math.cos(angle), reach * Math.sin(angle))), pitch(-angle + .08), v(.12, 1, .64));
     const center = point('Chest').add(v(0, .156 + .035 * a, .34 + .167 * a));
     return two(center, X, below, v(0, .62, .78), (sign) => v(sign * .61, -1, -.08));
   }, { equipment: 'kettlebell' });

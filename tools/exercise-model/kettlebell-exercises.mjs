@@ -306,9 +306,9 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       const hinge = ease(t, .05, .28) * (1 - ease(t, .28, .65));
       stand(v(0, .883 - .07 * hinge, -.12 * hinge), .52 * hinge);
       freeArm('L', v(.34, .78, .12));
-      const angle = THREE.MathUtils.lerp(.43, Math.PI - .22, a);
+      const angle = THREE.MathUtils.lerp(.18, Math.PI - .12, a);
       const along = v(0, -Math.cos(angle), Math.sin(angle));
-      const upper = mix(v(-.78, -1, .60), v(-.46, -.67, .74), a).normalize();
+      const upper = mix(v(-.28, -1, .26), v(-.08, -.88, .46), a).normalize();
       const wrist = point('ArmR').addScaledVector(upper, bone('ForearmR').position.length())
         .addScaledVector(along, bone('HandR').position.length());
       const { offset } = heldFrame('R', reverseX, along);

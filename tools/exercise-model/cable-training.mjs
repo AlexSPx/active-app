@@ -284,13 +284,16 @@ export function createEntries(asset, helpers) {
         mode === 'face' || mode === 'high' ? 'Lead with high elbows and separate the rope ends.' : 'Draw the shoulder blades back before finishing the pull.', (t) => {
         const a = rep(up, t);
         const bent = mode === 'low' || mode === 'shotgun';
-        setup(kind, kind === 'row' ? lerp(.13, -.04, a) : kind === 'split' ? .26 - .09 * a : -.04,
+        setup(kind, kind === 'row' ? lerp(.13, -.04, a) : kind === 'split' ? .68 - .14 * a : -.04,
           hands === 'R' ? lerp(.13, -.115, a) : 0);
         pair(hands, (side, s, shoulder) => {
           const wide = mode === 'high' || mode === 'face';
           const target = v(s * lerp(wide ? -.067 : hands === 'R' ? -.02 : -.15, wide ? .020 :
-            hands === 'R' ? .041 : -.146, a), lerp(kind === 'kneel' ? .35 : mode === 'face' ? .03 : -.09,
-            mode === 'face' ? .103 : wide ? -.031 : -.27, a), lerp(kind === 'kneel' ? .395 : .502, bent ? .144 : .192, a));
+            hands === 'R' ? (mode === 'shotgun' ? .06 : .041) : -.146, a),
+            lerp(kind === 'kneel' ? .35 : mode === 'face' ? .03 : mode === 'shotgun' ? -.32 : -.09,
+            mode === 'face' ? .103 : wide ? -.031 : mode === 'shotgun' ? -.22 : -.27, a),
+            lerp(kind === 'kneel' ? .395 : mode === 'shotgun' ? .42 : .502,
+              mode === 'shotgun' ? .10 : bent ? .144 : .192, a));
           const axis = mode === 'shotgun' ? v(a, 1 - a, .052) : attachment === 'neutral' ? v(.11, 1, 0) : v(.1, 1, .08);
           const wrist = shoulder.add(target);
           if (kind === 'kneel') forearmGrip(side, wrist, v(1, .22, 0), v(s * .42, -.72, -.6));
@@ -389,11 +392,13 @@ export function createEntries(asset, helpers) {
           direction = v(0, -1, .13);
           pole = (s) => v(s * .91, a - .43, -.13);
         } else {
-          const angle = lerp(-2.03, .91, a);
+          const angle = lerp(-2.03, .67, a);
           direction = v(0, Math.cos(angle), -Math.sin(angle));
-          center = v(0, shoulder.y, shoulder.z).addScaledVector(direction, .487);
+          // Sweep the extended arms from the thighs overhead with a soft elbow.
+          center = v(0, shoulder.y, shoulder.z).addScaledVector(direction, rig.armLength - .006);
+          center.add(grip('L', v(-1, 0, 0), direction).offset).x = 0;
           width = .218;
-          pole = (s) => v(s * .27, .14, -.72);
+          pole = (s) => v(s * .27, Math.sin(angle), Math.cos(angle));
         }
         bar(center, width, direction, pole);
       }
@@ -464,7 +469,7 @@ export function createEntries(asset, helpers) {
         const bend = flip ? Math.sin(Math.PI * a) : 0;
         const target = press ? v(0, -.015, z) : mode === 'lift' ? v(lerp(.10, -.16, a), lerp(-.32, .41, a), .40 + .03 * a)
           : mode === 'chop' ? v(lerp(.12, -.12, a), lerp(.43, -.36, a), .43)
-            : v(-.20 * bend, lerp(-.32, -.28, a) + .76 * bend, .33 + .29 * bend);
+            : v(lerp(.10, -.10, a), lerp(.06, -.16, a) + .14 * bend, lerp(.24, .28, a));
         const center = point('Chest').add(target.applyQuaternion(yaw(turn)));
         if (flip) {
           const frame = yaw(turn);
@@ -503,11 +508,20 @@ export function createEntries(asset, helpers) {
       reverse ? 'Roll the pelvis up without pushing through your arms.' : 'Keep your pelvis square and move from the working hip.', (t) => {
         const a = rep(up, t);
         if (reverse) {
-          torso(v(0, .151 + .12 * a, -.04 - .065 * a), pitch(-Math.PI / 2 - .48 * a), pitch(-Math.PI / 2));
-          world('Lumbar', pitch(-Math.PI / 2 + .22 * a));
-          world('Chest', pitch(-Math.PI / 2));
+          const flat = -Math.PI / 2;
+          torso(v(0, .151, -.04), pitch(flat));
+          const support = point('Chest');
+          world('Pelvis', pitch(flat - .66 * a));
+          world('Lumbar', pitch(flat - .29 * a));
+          world('Chest', pitch(flat));
+          // Roll up from the pelvis while keeping the upper back on the mat.
+          rig.pelvis.position.add(support.sub(point('Chest')));
+          const thigh = bone('ShinL').position.length();
+          const shin = bone('FootL').position.length();
+          const curl = .63 * a;
           for (const [hand, s] of sides) {
-            leg(hand, v(s * .12, lerp(.379, .478, a), lerp(.48, .19, a)), pitch(-.22 + .47 * a), v(s * .10, 1, -.14));
+            const ankleTarget = point('Thigh' + hand).add(v(0, thigh, shin).applyQuaternion(pitch(-curl)));
+            leg(hand, ankleTarget, pitch(flat - curl + .24), v(0, 1, -1), v(1, 0, 0));
             const wrist = point('Head').add(v(s * .146, .062, .073));
             arm(hand, wrist, v(s, .58, .22), openHand(s, v(-s, .18, -.27), v(0, -1, 0)));
           }

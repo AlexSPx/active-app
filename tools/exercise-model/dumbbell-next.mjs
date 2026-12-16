@@ -196,13 +196,6 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     [.2, 'Rise onto the balls of your feet', 'Keep your knees soft and lower your heels slowly.']]);
 
   const lower = [[0, 'Setup'], [.2, 'Lower'], [1.25, 'Pause'], [1.65, 'Stand'], [2.8, 'Reset']];
-  add('Plie_Dumbbell_Squat', 'Plie Dumbbell Squat', ['Quadriceps'], ['Core', 'Calves', 'Glutes', 'Hamstrings'], (a) => ({
-    hip: .13 * a, head: .04 * a, y: lerp(.85, .46, a), z: lerp(.01, -.16, a),
-    stance: .34, toes: .57,
-    arms: (sign) => [v(-sign * .10, -1, .65), v(sign * .04, -.96, .49), inward(sign)],
-  }), [[0, 'Take a wide stance with your toes turned out', 'Hold the weights in front of your hips.'],
-    [.2, 'Lower between your knees', 'Keep your knees tracking over your toes and push through your feet to stand.']], { phases: lower });
-
   add('Iron_Cross', 'Iron Cross', shoulders, ['Chest', 'Glutes', 'Hamstrings', 'Upper back', 'Quadriceps', 'Upper back'],
     (a) => ({
       hip: .28 * a, head: .05 * a, stance: .22, toes: .17,

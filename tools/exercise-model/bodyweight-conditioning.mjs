@@ -203,7 +203,10 @@ export function createEntries({ scene, onlyExercises }) {
         const angle = -.095 + .85 * a;
         leg(side, v(s * .093, .13 + .819 * Math.sin(angle), .819 * Math.cos(angle)),
           v(0, 1, -.15), pitch(-flat + .75 * a));
-        const direction = v(0, lerp(-.16, .66, a) + .69 * Math.sin(Math.PI * a), lerp(-1, .75, a)).normalize();
+        const armAngle = lerp(-Math.PI + .16, -.755, a);
+        const direction = v(0, -Math.sin(armAngle), Math.cos(armAngle));
+        direction.y -= .32 * (1 - a);
+        direction.normalize();
         const fingers = v(0, direction.y + .16 * (1 - a), direction.z);
         // Rotate the palm off the floor with the reach, where world up would become parallel to the fingers.
         const dorsal = v(0, -fingers.z, fingers.y).lerp(v(s, 0, 0), a);

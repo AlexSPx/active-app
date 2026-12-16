@@ -123,7 +123,8 @@ export function createEntries(asset, helpers) {
           const wrist = v(hands[0].delta.x, elbow.y, elbow.z).addScaledVector(combo ? direction.normalize() : direction, reach);
           const barCenter = wrist.sub(hands[0].delta);
           for (const { side, s, delta, hand } of hands) {
-            arm(side, barCenter.clone().add(delta), v(s * upper.x, upper.y, upper.z), hand, true);
+            const pole = combo ? v(s * .15, .10, 1) : v(s * upper.x, upper.y, upper.z);
+            arm(side, barCenter.clone().add(delta), pole, hand, true);
           }
           return [barCenter, frame];
         }
@@ -142,20 +143,30 @@ export function createEntries(asset, helpers) {
       'Curl the shoulders off the pad', reverse ? 'Roll the pelvis up while the shoulders stay supported.' :
       'Move from your rib cage and keep your lower back against the pad.', (t) => {
       const a = rep(up, t);
+      if (reverse) {
+        const revBase = -Math.PI / 2 + angle;
+        const rev = (p) => yaw(Math.PI).multiply(pitch(p));
+        torso(v(0, .41, -.43), rev(revBase));
+        const chest = point('Chest');
+        world('Pelvis', rev(revBase - .62 * a));
+        world('Lumbar', rev(revBase - .40 * a));
+        pelvis.position.add(chest.sub(point('Chest')));
+        world('Chest', rev(revBase));
+        world('Head', rev(revBase + .10));
+        for (const [side, s] of sides) {
+          leg(side, v(s * .112, lerp(.34, .96, a), lerp(-1.14, -.44, a)), rev(-.25 + .35 * a), v(s * .08, lerp(1, .65, a), lerp(-.15, .75, a)));
+          const { hand, offset } = grip(side, v(1, 0, 0), v(0, -.85, .52));
+          arm(side, v(s * .149, .64, .41).sub(offset), v(s * .35, .55, .75), hand, true);
+        }
+        return;
+      }
       support();
-      const chest = point('Chest');
-      if (reverse) world('Pelvis', pitch(basePitch - .55 * a));
-      world('Lumbar', pitch(basePitch + (reverse ? -.42 * a : (oblique ? .33 : .20) * a)));
-      if (reverse) pelvis.position.add(chest.sub(point('Chest')));
-      world('Chest', pitch(basePitch + (reverse ? 0 : oblique ? .65 + .47 * a : .50 * a))
+      world('Lumbar', pitch(basePitch + (oblique ? .33 : .20) * a));
+      world('Chest', pitch(basePitch + (oblique ? .65 + .47 * a : .50 * a))
         .multiply(yaw(oblique ? -.66 * a : 0)));
-      world('Head', pitch(basePitch + (reverse ? 0 : oblique ? .75 + .38 * a : .66 * a)));
+      world('Head', pitch(basePitch + (oblique ? .75 + .38 * a : .66 * a)));
       for (const [side, s] of sides) {
-        if (reverse) {
-          leg(side, v(s * .112, lerp(.916, .876, a), lerp(.795, .342, a)), pitch(-.22 + .30 * a), v(s * .08, .81, -.22));
-          const { hand, offset } = grip(side, v(-1, 0, 0), v(0, -1, -.20));
-          arm(side, v(...crunchGrip).add(v(s * .149, 0, 0)).sub(offset), v(s * .15, .76, -.92), hand, true);
-        } else if (oblique && s > 0) {
+        if (oblique && s > 0) {
           const target = point('ShinL').add(v(.085, .045, -.135));
           arm(side, target, v(.70, -.28, .30),
             openHand(s, target.clone().sub(point('ArmL')), v(.5, .8, 0)));

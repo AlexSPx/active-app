@@ -164,9 +164,9 @@ export function createEntries(asset, helpers) {
     ['Leverage_Chest_Press', -.14, [1.04, .193], [1.02, .457], .53, .294, 'lever'],
     ['Leverage_Incline_Chest_Press', -.38, [1.11, .047], [1.395, .155], .52, .275, 'lever'],
     ['Leverage_Decline_Chest_Press', .035, [1.06, .210], [.86, .469], .59, .295, 'lever'],
-    ['Machine_Bench_Press', -1.22, [.913, -.110], [1.270, -.249], .72, .27, 'bench'],
-    ['Leverage_Shoulder_Press', -.13, [1.111, .064], [1.620, -.089], .73, .305, 'lever'],
-    ['Machine_Shoulder_Military_Press', -.025, [1.077, .11], [1.610, -.045], .73, .344, 'stack'],
+    ['Machine_Bench_Press', -.10, [1.04, .19], [1.04, .47], .53, .30, 'stack'],
+    ['Leverage_Shoulder_Press', -.13, [1.24, .025], [1.620, -.089], .58, .305, 'lever'],
+    ['Machine_Shoulder_Military_Press', -.025, [1.23, .055], [1.610, -.045], .58, .344, 'stack'],
   ]) {
     const overhead = id.includes('Shoulder');
     const incline = id.includes('Incline');
@@ -203,7 +203,8 @@ export function createEntries(asset, helpers) {
           const shaft = verticalGrip ? v(0, 1, .18).normalize() : v(-1, 0, 0);
           const direction = overhead ? v(0, lerp(.83, .99, a), lerp(.55, .13, a))
             : v(0, bench ? .97 : incline ? .72 : decline ? -.22 : .10, bench ? .25 : incline ? .69 : .97);
-          takeAligned(side, center, shaft, direction, v(s * (overhead ? 1 : .73), -.52, -.19));
+          takeAligned(side, center, shaft, direction,
+            overhead ? v(s * .65, -1, .08) : v(s * .73, -.52, -.19));
         }
       }, phase('Press', 'Arms extended', 'Lower'));
   }

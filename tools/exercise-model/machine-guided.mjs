@@ -386,7 +386,7 @@ export function createEntries(asset, helpers) {
           const swingArm = Math.cos(TAU * cycle);
           const shoulder = point('Arm' + side);
           const hand = shoulder.add(v(s * .075, walking ? -.476 + .052 * Math.abs(swingArm)
-            : -.315 + .133 * -swingArm, (walking ? .191 : .325) * -swingArm + (walking ? .012 : .105)));
+            : -.285 + .095 * -swingArm, (walking ? .191 : .185) * -swingArm + (walking ? .012 : .125)));
           arm(side, hand, v(s * .13, -.7, -.7),
             (forearm) => openHand(s, forearm, v(s, 0, 0)));
         }

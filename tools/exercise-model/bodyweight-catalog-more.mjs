@@ -109,6 +109,12 @@ export function createEntries(asset, helpers) {
           world('Foot' + side, pitch(working ? .82 + .32 * a : -.63));
           continue;
         }
+        if (mode === 'groin') {
+          leg(side, v(s * .065, .085, .42),
+            pitch(-.55).multiply(roll(-s * (.35 + .45 * a))),
+            v(s * (.45 + 1.05 * a), 1 - .72 * a, .08));
+          continue;
+        }
         const x = s * .118 + (working && mode === 'cross' ? -.54 * a : working && mode === 'groin' ? .38 * a : 0);
         const height = flutter ? .465 + s * .136 * a : working ? .074 +
           ({ hamstring: .75, glute: .455, cross: .27, groin: .17 }[mode] * a) : .074;
@@ -126,8 +132,9 @@ export function createEntries(asset, helpers) {
           : prone ? (s > 0 ? foot.add(v(.04, .09, -.05)) : v(-.25, .123, .29))
             : overEdge ? (s > 0 ? foot.add(v(.047, .053, -.109)) : v(-.26, .458, -.035))
               : strapped ? knee.clone().lerp(foot, .21).add(v(s * .095, .03, -.075))
-                : bend || mode === 'hamstring' ? knee.add(v(s * .09, -.058, -.05))
-                : v(s * .62, .089, -.36);
+                : mode === 'groin' ? point('Shin' + side).add(v(-s * .03, .02, -.06))
+                  : bend || mode === 'hamstring' ? knee.add(v(s * .09, -.058, -.05))
+                    : v(s * .62, .089, -.36);
         const along = target.clone().sub(point('Arm' + side));
         if (overEdge) arm(side, target, v(s, -.28, -.15), (forearm) =>
           openHand(s, s > 0 ? forearm.lerp(v(-.20, -.76, .68).normalize(), .5) : forearm, v(s, .17, 0)));
@@ -144,22 +151,30 @@ export function createEntries(asset, helpers) {
   ]) {
     const behind = mode === 'biceps' || mode === 'deltoid';
     const deltoid = mode === 'deltoid';
-    const twist = mode === 'glute';
+    const glute = mode === 'glute';
     add(id, down, exerciseCues(down, ['Sit tall on the floor',
       deltoid ? 'Reach both arms out and slightly behind you, with your palms facing down.'
-        : behind ? 'Set your hands behind you.' : 'Set your working leg in front of you.'],
-    [behind ? 'Ease your torso away from your hands' : twist ? 'Turn your chest with control' : 'Lead the fold with your hips',
+        : behind ? 'Set your hands behind you.' : glute ? 'Cross one ankle over the opposite knee.' : 'Set your working leg in front of you.'],
+    [behind ? 'Ease your torso away from your hands' : 'Lead the fold with your hips',
       'Keep the movement within a comfortable range.']), (t) => {
       const a = rep(down, t);
-      const bend = behind ? (mode === 'biceps' ? .11 : .29) * a : twist ? .06 : .15 + .67 * a;
-      torso(v(0, .135, behind ? .13 * a : .027), yaw(twist ? .65 * a : 0).multiply(pitch(bend)));
+      const bend = behind ? (mode === 'biceps' ? .11 : .29) * a : glute ? .08 + .42 * a : .15 + .67 * a;
+      torso(v(0, .135, behind ? .13 * a : .027), pitch(bend));
+      if (glute) {
+        leg('R', v(-.11, .074, .47), pitch(0), v(-.12, 1, .10));
+        const rightKnee = point('ShinR');
+        leg('L', rightKnee.clone().add(v(.02, .055, -.04)), pitch(-.35).multiply(roll(-.65)), v(.95, .25, .15));
+        for (const [side, s] of sides) {
+          palms(side, s, v(s * .25, palmHeight, .06 + .08 * a), v(s * .20, 0, 1));
+        }
+        return;
+      }
       for (const [side, s] of sides) {
-        const x = s * (mode === 'glute' && s > 0 ? -.20 : .12);
-        const z = twist && s > 0 ? .34 : .76;
+        const x = s * .12;
+        const z = .76;
         leg(side, v(x, .074, z), pitch(mode === 'calf' ? -.35 * a : 0), v(0, 1, .04));
         const target = behind ? v(s * .214, palmHeight, mode === 'biceps' ? -.32 : -.43) :
-          twist ? (s > 0 ? v(.28, .175, -.15) : point('ShinL').add(v(-.08, .17, .01))) :
-            v(x + s * .035, lerp(.165, .128, a), lerp(.27, z - .08, a));
+          v(x + s * .035, lerp(.165, .128, a), lerp(.27, z - .08, a));
         if (deltoid) {
           const along = v(s * (.481 - .047 * a), -.018, -.141 - .115 * a);
           arm(side, point('Arm' + side).add(along), v(0, -1, .20), openHand(s, along, v(0, 1, 0)));
@@ -230,10 +245,14 @@ export function createEntries(asset, helpers) {
           arm(side, wrist, upper, openHand(s, lower, v(.60, 0, -.80)));
           continue;
         }
+        if (mode === 'biceps') {
+          const wrist = v(s * .035, shoulder.y - .50 + .24 * a, shoulder.z - .18 - .24 * a);
+          arm(side, wrist, v(s * .35, -.25, -.90), openHand(s, wrist.clone().sub(shoulder), v(0, -1, 0)));
+          continue;
+        }
         const wrist = mode === 'triceps' ? point('ShinR').add(v(-.035, .065, -.052))
           : mode === 'lat' ? shoulder.clone().add(s > 0 ? v(-.13 * a, .39 - .08 * a, -.12 * a)
             : v(.02, -.33, .205))
-            : mode === 'biceps' ? shoulder.clone().add(v(s * (.23 + .12 * a), -.37 + .10 * a, -.14 - .12 * a))
               : s > 0 ? point('ShinL').lerp(point('FootL'), .35 + .64 * a).add(v(.08, .11, .055))
                 : point('ShinR').add(v(-.04, .185, -.02));
         reach(side, wrist, wrist.clone().sub(shoulder));

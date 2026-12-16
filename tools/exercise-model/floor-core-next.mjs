@@ -157,8 +157,9 @@ export function createEntries({ scene, onlyExercises }) {
   }
 
   add('3_4_Sit-Up', '3/4 Sit-Up', core, [],
-    [[0, 'Start above the floor', [.25]], [1.25, 'Torso upright', [1]], [1.8, 'Lower three quarters', [1]],
-      [3.15, '', [.25]]],
+    [[0, 'Start with back down', [0]], [1.25, 'Torso upright', [1]], [1.68, 'Lower three quarters', [1]],
+      [2.78, 'Start the next rep above the floor', [.25]], [3.9, 'Torso upright', [1]],
+      [4.33, 'Lower to finish', [1]], [5.58, '', [0]]],
     (a) => sitUp(a, 'sides', 0),
     [[0, 'Plant your feet and set your hands lightly beside your head', 'Begin the first rep lying down.'],
       [1.25, 'Sit upright, then lower three quarters', 'Keep your shoulders off the floor between reps.']]);
@@ -173,7 +174,7 @@ export function createEntries({ scene, onlyExercises }) {
   add('Janda_Sit-Up', 'Janda Sit-Up', core, ['Glutes', 'Hamstrings'],
     [[0, 'Brace with arms crossed', [0]], [3.8, 'Finish the slow ascent', [1]],
       [4.3, 'Lower under control', [1]], [7.2, '', [0]]],
-    (a) => sitUp(a, 'crossed', -.24),
+    (a) => sitUp(a, 'crossed', .04),
     [[0, 'Cross your arms and press down through your heels', 'Keep your feet flat and tighten your hamstrings and glutes.'],
       [1.1, 'Curl up slowly', 'Keep your heels heavy through the ascent and controlled return.']]);
 
@@ -325,21 +326,27 @@ export function createEntries({ scene, onlyExercises }) {
     [[0, 'Lower in a straight high plank', 'Set your palms shoulder-width apart and brace through your toes.'],
       [.94, 'Push off and turn about 30 degrees', 'Land softly with both hands and keep your body braced.']]);
 
+  const wallFace = .17;
+  const handstandFoot = pitch(-flat + .15);
+  const heelDepth = Math.max(...footPoints.L.map((vertex) => vertex.clone().applyQuaternion(handstandFoot).z));
+  const ankleOffset = bone('ThighL').position.clone().add(bone('ShinL').position).add(bone('FootL').position);
   add('Handstand_Push-Ups', 'Handstand Push-Ups', ['Shoulders'], ['Triceps'],
     [[0, 'Arms extended', [0]], [1.45, 'Head just above the floor', [1]], [1.9, 'Press up', [1]],
       [3.35, '', [0]]],
     (a) => {
-      const body = pitch(Math.PI - .065 + .10 * a);
-      torso(v(0, 1.052 - .218 * a, -.032 - .082 * a), body, body, body, pitch(Math.PI + .08));
+      const body = pitch(Math.PI + .04 + .14 * a);
+      const z = wallFace - heelDepth - ankleOffset.clone().applyQuaternion(body).z;
+      torso(v(0, 1.052 - .218 * a, z), body, body, body, pitch(Math.PI + .08));
       for (const [side, s] of sides) {
         world('Thigh' + side, body);
         world('Shin' + side, body);
-        world('Foot' + side, pitch(-flat + .15));
+        world('Foot' + side, handstandFoot);
         palm(side, s, v(s * .221, palmHeight, .016), v(s * .18, -.07, 1), v(s * .06, 0, -1));
       }
     },
     [[0, 'Start inverted with your heels against a wall', 'Set both hands at shoulder width. Use a spotter if you are learning the movement.'],
-      [1.45, 'Lower your head close to the floor', 'Reverse under control and press until your arms are nearly straight.']], 'standing');
+      [1.45, 'Lower your head close to the floor', 'Reverse under control and press until your arms are nearly straight.']], 'standing',
+    { mobilityBallFixture: { kind: 'wall', position: [0, 1.025, wallFace + .025], size: [.86, 2.05, .05] } });
 
   return entries;
 }

@@ -57,7 +57,8 @@ export function createEntries(asset, helpers) {
     const anchors = supported ? [low] : [[1.12, lateral ? .14 : 1.71, lateral ? .89 : .06], [-1.12, lateral ? .14 : 1.71, lateral ? .89 : .06]];
     exercise(id, supported ? 'straight' : 'stirrup', anchors,
       [supported ? 'Set your upper arms on the preacher pad' : lateral ? 'Sit between the low pulleys and take the opposite handles' :
-        'Stand centered between the high pulleys', supported ? 'Start with the elbows nearly straight.' : 'Keep your trunk upright.'],
+        'Stand centered between the high pulleys', supported ? 'Start with the elbows nearly straight.' :
+        lateral ? 'Hinge forward over your thighs with a flat back.' : 'Keep your trunk upright.'],
       [lateral ? 'Lead out with the elbows' : 'Bring the handles in by flexing the elbows',
         lateral ? 'Stop when the arms approach shoulder height.' : 'Keep the upper arms in place.'], (t) => {
         const a = rep(up, t);
@@ -72,20 +73,17 @@ export function createEntries(asset, helpers) {
           }
           return;
         }
-        if (lateral) sit();
+        if (lateral) sit(.55, -.09, .42, .074, 1.05);
         else { torso(v(0, .865, 0)); stance(.174); }
         for (const [side, s] of sides) {
-          const theta = lerp(.04, lateral ? 1.35 : 2.18, a);
-          const upper = lateral ? v(s * Math.sin(theta), -Math.cos(theta), .08) : v(s, -.01, .047);
-          const lower = lateral ? v(s * lerp(-.65, .85, a), lerp(-1, -.19, a), .28)
-            : v(s * Math.cos(theta), Math.sin(theta) * .25, Math.sin(theta));
+          const theta = lerp(lateral ? .12 : .18, lateral ? 1.48 : 2.38, a);
+          const upper = lateral ? v(s * Math.sin(theta), -Math.cos(theta), .05) : v(s, -.03, .12);
+          const lower = lateral ? v(s * lerp(-.28, .92, a), lerp(-.95, -.22, a), .10)
+            : v(s * Math.cos(theta), .85 * Math.sin(theta), .27 * Math.sin(theta));
           const elbow = upper.clone().setLength(bone('Forearm' + side).position.length());
           const wrist = point('Arm' + side).add(elbow).add(lower.clone().setLength(bone('Hand' + side).position.length() - .003));
-          if (lateral) {
-            wrist.z += .39 - .22 * a;
-            wrist.y += .055 * (1 - a);
-            holdAligned(side, wrist, v(0, 0, 1), upper);
-          } else hold(side, wrist, lower, v(s * -.12, 1, -.11), upper);
+          if (lateral) holdAligned(side, wrist, v(0, 0, 1), upper);
+          else hold(side, wrist, lower, v(0, 0, s), upper);
         }
       }, supported ? preacher : lateral ? { ...seat, resistance: { mode: 'cable', anchors,
         attachment: { kind: 'stirrup', hands: ['L', 'R'], feeds: [...anchors].reverse() } } } : {});

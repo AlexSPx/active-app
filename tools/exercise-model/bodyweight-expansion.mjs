@@ -178,10 +178,10 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       torso(v(-.045, .527 - .028 * a, -.14 + .103 * a), pitch(1.54), pitch(1.56), pitch(1.52), pitch(1.07));
       groundKnee('R', .08 + .28 * a);
       palm('R', -1, v(-.187, palmHeight, .35), v(-.14, -.15, -1));
-      world('ThighL', pitch(.26 + .40 * a));
-      world('ShinL', pitch(3.80 + .22 * a));
-      world('FootL', pitch(4.17 + .14 * a));
-      holdFoot('L', 1, v(1, .30, -.70));
+      world('ThighL', pitch(1.15 + .42 * a));
+      world('ShinL', pitch(3.85 + .28 * a));
+      world('FootL', pitch(4.05 + .22 * a));
+      holdFoot('L', 1, v(1, .35, -.70));
     },
     [[0, 'Set up on hands and knees', 'Lift your left knee and take the left ankle with your left hand.'],
       [1.15, 'Draw your heel in and extend your hip', 'Keep the knee flexed and press your hips toward the floor. Hold for 10–20 seconds, then switch sides.']]);
@@ -366,10 +366,12 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       [4.13, 'Step left foot close', [.18, .91, .93, .91, .62]], [4.5, 'Feet close to hands', [0, .91, .93, .91, .93]],
       [4.85, '', [0, .91, .93, .91, .93]]],
     (plank, lh, rh, lf, rf, time) => {
-      const height = lerp(.876, .490, plank);
+      const legAngle = lerp(-.05, 1.04, plank);
+      const height = .075 + .80 * Math.cos(legAngle);
       const shift = (lf + rf) / 2;
-      torso(v(0, height, shift + lerp(-.143, .855, plank)), pitch(lerp(2.72, 1.45, plank)),
-        pitch(lerp(2.86, 1.45, plank)), pitch(lerp(2.74, 1.45, plank)), pitch(lerp(2.56, 1.38, plank)));
+      const bodyPitch = lerp(2.26, 1.42, plank * plank);
+      torso(v(0, height, shift + .80 * Math.sin(legAngle)), pitch(bodyPitch),
+        pitch(bodyPitch + .06 * (1 - plank)), pitch(bodyPitch), pitch(lerp(2.05, 1.38, plank)));
       const step = (starts, duration) => starts.reduce((lift, start) => {
         const progress = clamp((time - start) / duration, 0, 1);
         return lift + Math.sin(Math.PI * progress);
