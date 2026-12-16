@@ -5,7 +5,7 @@ import {
   type CoachLibraryChange,
   type CoachLibraryEdit,
 } from '../../features/coach/libraryContracts'
-import { estimateWorkoutSeconds } from '../../features/coach/workoutPlanner'
+import { estimateWorkoutSeconds } from '../../features/coach/v2/workoutSolver'
 import { launchFacade } from '../../features/launch/launchFacade'
 import { reindexPattern } from '../../features/routines/routineDraft'
 import type {

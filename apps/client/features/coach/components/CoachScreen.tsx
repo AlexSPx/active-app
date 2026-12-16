@@ -39,7 +39,7 @@ import { useCSSVariable } from 'uniwind'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { useCoachController } from '../hooks/useCoachController'
 import { exerciseCatalog } from '../../../lib/exercises/catalog'
-import { weekdayLabels } from '../workoutSchedule'
+import { weekdayLabels } from '../v2/types'
 import type { CoachResponse, CoachReview, CoachWorkout } from '../contracts'
 import { shouldFollowCoachMessages } from '../scrollBehavior'
 
@@ -967,15 +967,31 @@ function Response({
           : undefined
       : undefined
   return (
-    <View
-      style={{
-        backgroundColor: c.card,
-        borderColor: c.line,
-        borderWidth: 1,
-        borderRadius: 16,
-        borderCurve: 'continuous',
-      }}
-    >
+    <View style={{ gap: 8 }}>
+      {!!response.coachMessage && (
+        <View
+          style={{
+            backgroundColor: c.card,
+            borderRadius: 16,
+            borderCurve: 'continuous',
+            paddingHorizontal: 14,
+            paddingVertical: 11,
+          }}
+        >
+          <UiText className="text-[15px] leading-[22px] text-ink">
+            {response.coachMessage}
+          </UiText>
+        </View>
+      )}
+      <View
+        style={{
+          backgroundColor: c.card,
+          borderColor: c.line,
+          borderWidth: 1,
+          borderRadius: 16,
+          borderCurve: 'continuous',
+        }}
+      >
       <View
         style={{
           backgroundColor: c.featured,
@@ -1205,6 +1221,7 @@ function Response({
           </KeyboardAvoidingView>
         </View>
       </Modal>
+      </View>
     </View>
   )
 }
@@ -1919,7 +1936,16 @@ export function CoachScreen() {
             </View>
           )}
           {coach.status === 'error' && (
-            <Button variant="secondary" onPress={() => void coach.prepare()}>
+            <Button
+              variant="secondary"
+              onPress={() => {
+                const lastItem = coach.items.at(-1)
+                if (!coach.draft.trim() && lastItem?.kind === 'user') {
+                  coach.setDraft(lastItem.text)
+                }
+                void coach.prepare()
+              }}
+            >
               Retry
             </Button>
           )}

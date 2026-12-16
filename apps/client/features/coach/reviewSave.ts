@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite'
 import { adaptCoachDraft } from './draftAdapter'
-import { validateWorkoutReview } from './workoutPlanner'
+import { validateDraftAgainstState } from './v2/workoutSolver'
+import type { CoachState } from './v2/types'
 import { coachResponseSchema, type CoachReview } from './contracts'
 import { CoachDraftRepository } from '../../lib/repositories/CoachDraftRepository'
 import { CoachLibraryRepository } from '../../lib/repositories/CoachLibraryRepository'
@@ -11,7 +12,7 @@ import { launchFacade } from '../launch/launchFacade'
 type Draft = Exclude<CoachReview, { kind: 'library_edit' }>
 const pendingKey = '__coach_pending_review__'
 
-type Pending = { revision: string; reviewId: string; draft: Draft; request?: string }
+type Pending = { revision: string; reviewId: string; draft: Draft; request?: string; coachState?: CoachState }
 export function newReviewId() {
   return `coach_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`
 }
@@ -39,7 +40,13 @@ export async function loadPendingReview(db: SQLiteDatabase): Promise<Pending | n
       return null
     const draft = coachResponseSchema.parse(value.draft)
     if (draft.kind !== 'workout_draft' && draft.kind !== 'routine_draft') return null
-    return { revision: value.revision, reviewId: value.reviewId, draft, ...('request' in value && typeof value.request === 'string' ? { request: value.request } : {}) }
+    return {
+      revision: value.revision,
+      reviewId: value.reviewId,
+      draft,
+      ...('request' in value && typeof value.request === 'string' ? { request: value.request } : {}),
+      ...('coachState' in value && value.coachState && typeof value.coachState === 'object' ? { coachState: value.coachState as CoachState } : {}),
+    }
   } catch {
     return null
   }
@@ -47,7 +54,7 @@ export async function loadPendingReview(db: SQLiteDatabase): Promise<Pending | n
 
 export function createReviewSaver(db: SQLiteDatabase, scope: ProfileScope, current: () => boolean) {
   let saving = false
-  return async (review: CoachReview, reviewId: string, request?: string) => {
+  return async (review: CoachReview, reviewId: string, request?: string, coachState?: CoachState) => {
     if (saving) throw new Error('A save is already in progress.')
     saving = true
     const assertOwner = () => {
@@ -76,14 +83,16 @@ export function createReviewSaver(db: SQLiteDatabase, scope: ProfileScope, curre
         return
       }
       const draft = checked.data
-      const errors = validateWorkoutReview(request, draft)
+      const errors = coachState ? validateDraftAgainstState(coachState, draft) : []
       if (errors.length) throw new Error(errors.join(' '))
       const parsed = adaptCoachDraft(draft, launchFacade.api.backendMode()).draft
       const previous = await loadPendingReview(db)
       assertOwner()
       const revision = JSON.stringify([reviewId, parsed, request])
-      const pending =
-        previous?.revision === revision ? previous : { revision, reviewId, draft: parsed, request }
+      const pending: Pending =
+        previous?.revision === revision
+          ? previous
+          : { revision, reviewId, draft: parsed, request, ...(coachState ? { coachState } : {}) }
       await syncEngine.withIdRemapLock(async () => {
         await db.withTransactionAsync(async () => {
           assertOwner()
@@ -100,6 +109,7 @@ export function createReviewSaver(db: SQLiteDatabase, scope: ProfileScope, curre
       const result = await new CoachDraftRepository(db).save({
         revision,
         request,
+        coachState,
         draft: parsed,
         scope,
         isAllowed: current,

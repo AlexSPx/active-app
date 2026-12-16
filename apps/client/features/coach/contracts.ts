@@ -101,6 +101,7 @@ const workoutDraftSchema = z.strictObject({
   kind: z.literal('workout_draft'),
   workout: coachWorkoutSchema,
   assumptions: z.array(text),
+  coachMessage: text.optional(),
 })
 const routineDraftSchema = z.strictObject({
   version: z.literal(1),
@@ -108,6 +109,7 @@ const routineDraftSchema = z.strictObject({
   workouts: z.array(coachWorkoutSchema).min(1),
   routine: routineSchema,
   assumptions: z.array(text),
+  coachMessage: text.optional(),
 })
 const clarificationSchema = z.strictObject({
   version: z.literal(1),

@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite'
 import { coachResponseSchema } from './contracts'
 import { syncEngine } from '../../lib/sync'
 import { coachHistoryMetricSchema } from './historyMetrics'
+import type { CoachState } from './v2/types'
 
 export function formatCoachMetric(value: unknown): { id: string; text: string } | null {
   const parsed = coachHistoryMetricSchema.safeParse(value)
@@ -24,6 +25,7 @@ const itemSchema = z.discriminatedUnion('kind', [
     response: coachResponseSchema,
     reviewId: z.string(),
     request: z.string().optional(),
+    coachState: z.any().optional(),
     saved: z.boolean().optional(),
     details: detailsSchema,
   }),
@@ -35,6 +37,7 @@ export type ConversationItem =
       response: z.infer<typeof coachResponseSchema>
       reviewId: string
       request?: string
+      coachState?: CoachState
       saved?: boolean
       details: {
         metrics: Map<string, string>

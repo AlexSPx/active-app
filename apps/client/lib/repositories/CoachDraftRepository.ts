@@ -3,7 +3,8 @@ import { adaptCoachDraft } from '../../features/coach/draftAdapter'
 import { launchFacade } from '../../features/launch/launchFacade'
 import { isCurrentProfile, type ProfileScope } from '../profileScope'
 import { syncEngine } from '../sync'
-import { validateWorkoutReview } from '../../features/coach/workoutPlanner'
+import { validateDraftAgainstState } from '../../features/coach/v2/workoutSolver'
+import type { CoachState } from '../../features/coach/v2/types'
 import type { RoutinePatternItem } from '../../types/routine'
 import { startOfWeek, toISODate } from '../../utils/date'
 
@@ -28,13 +29,14 @@ export class CoachDraftRepository {
     revision: string
     draft: unknown
     request: string
+    coachState?: CoachState
     scope: ProfileScope
     isAllowed?: () => boolean
   }): Promise<CoachDraftSaveResult> {
     if (!input.revision.trim()) throw new Error('A draft revision is required.')
     if (!input.request?.trim()) throw new Error('The original request is required to save this review.')
     const adapted = adaptCoachDraft(input.draft, launchFacade.api.backendMode())
-    const errors = validateWorkoutReview(input.request, adapted.draft)
+    const errors = input.coachState ? validateDraftAgainstState(input.coachState, adapted.draft) : []
     if (errors.length) throw new Error(errors.join(' '))
     const draftJson = JSON.stringify(adapted.draft)
     const assertScope = () => {

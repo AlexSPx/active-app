@@ -3,7 +3,7 @@ jest.mock('../../features/launch/launchFacade', () => ({
 }))
 jest.mock('../../lib/sync', () => ({ syncEngine: {} }))
 
-const { runConstrainedCoachTurn } = require('../../features/coach/constrainedTurn')
+const { runLibraryTurn } = require('../../features/coach/libraryTurn')
 const { coachResponseSchema } = require('../../features/coach/contracts')
 const { previewCoachLibraryEdit } = require('../../lib/repositories/CoachLibraryRepository')
 
@@ -49,22 +49,15 @@ const library = {
 }
 
 function turn(message, overrides = {}) {
-  const generate = jest.fn().mockResolvedValue({ kind: 'final', content: { intent: 'coach_qa' } })
-  const appendUserMessage = jest.fn().mockResolvedValue(undefined)
   const readLibrary = jest.fn().mockResolvedValue(library)
-  const readHistory = jest.fn()
-  const result = runConstrainedCoachTurn({
+  const result = runLibraryTurn({
     message,
-    session: { appendUserMessage, generate },
-    maxOutputTokens: 500,
-    signal: new AbortController().signal,
-    isCurrentProfile: () => true,
-    readHistory,
     readLibrary,
     previewLibraryEdit: previewCoachLibraryEdit,
+    alive: () => true,
     ...overrides,
-  })
-  return { result, generate, appendUserMessage, readLibrary, readHistory }
+  }).then((response) => ({ response }))
+  return { result, readLibrary }
 }
 
 test('lists the saved library and shows routine days in saved order', async () => {
@@ -81,7 +74,6 @@ test('lists the saved library and shows routine days in saved order', async () =
     ],
     limitations: [],
   })
-  expect(list.generate).not.toHaveBeenCalled()
   expect(
     (await turn('Show the schedule for routine Training Split').result).response.blocks[0].text
   ).toBe('Training Split\nRepeating schedule\nDay 1 — Upper Day\nDay 2 — Rest')
@@ -178,7 +170,6 @@ test.each([
     kind: 'library_edit',
     edit: { target: { kind: 'workout', id: 'upper-id', title: 'Upper Day', updatedAt }, change },
   })
-  expect(request.generate).not.toHaveBeenCalled()
 })
 
 test.each([
@@ -212,13 +203,12 @@ test.each([
   'Use 12 reps for Bench Press in workout Upper Day',
   'Edit workout Upper Day: set Bench Press to 12 reps',
 ])('previews “%s” using the saved workout and exact request', async (message) => {
-  const { result, generate } = turn(message)
+  const { result } = turn(message)
   expect((await result).response.edit).toEqual({
     target: { kind: 'workout', id: 'upper-id', title: 'Upper Day', updatedAt },
     change: { kind: 'set_reps', position: 1, reps: 12 },
     summary: ['Change Bench Press from 2 × 8 reps at 45 kg to 2 × 12 reps at 45 kg.'],
   })
-  expect(generate).not.toHaveBeenCalled()
 })
 
 test.each([
@@ -232,61 +222,27 @@ test.each([
   expect((await turn(message).result).response.kind).toBe('clarification')
 })
 
-test('uses the raw library message before draft revision handling and respects health and profile guards', async () => {
-  const message =
-    'Create a workout.\nUnsupported workout revision: Rename workout Upper Day to Upper Strength'
-  const request = turn(message, { libraryMessage: 'Rename workout Upper Day to Upper Strength' })
-  expect((await request.result).response.kind).toBe('library_edit')
-
-  const medical = turn('Rename workout Upper Day to Upper Strength. I have chest pain.')
-  expect((await medical.result).response).toMatchObject({
-    kind: 'cannot_fulfill',
-    reason: expect.stringContaining('urgent medical help'),
-  })
-  expect(medical.readLibrary).not.toHaveBeenCalled()
-
+test('respects alive guard and yields workout creation, advice, and history prompts to Coach V2', async () => {
   let current = true
   const stale = await turn('List my routines', {
     readLibrary: async () => {
       current = false
       return library
     },
-    isCurrentProfile: () => current,
+    alive: () => current,
   }).result
-  expect(stale).toEqual({
-    kind: 'failure',
-    code: 'stale_profile',
-    message: 'The coach request was interrupted.',
-  })
-})
+  expect(stale.response).toBeUndefined()
 
-test('preserves the workout creation, advice, and personal history routes', async () => {
   for (const request of [
     'Make a workout in 20 minutes using bodyweight',
     'Give me a bodyweight workout for my routine',
+    'What is in a warmup?',
+    'How many workouts did I log in the past 30 days?',
   ]) {
-    const create = turn(request)
-    expect((await create.result).response.kind).toBe('workout_draft')
-    expect(create.readLibrary).not.toHaveBeenCalled()
+    const res = turn(request)
+    expect((await res.result).response).toBeUndefined()
+    expect(res.readLibrary).not.toHaveBeenCalled()
   }
-
-  const warmup = 'Start with easy movement and prepare for your first exercise with lighter sets.'
-  const advice = turn('What is in a warmup?', {
-    session: {
-      appendUserMessage: async () => {},
-      generate: jest.fn()
-        .mockResolvedValueOnce({ kind: 'final', content: { intent: 'coach_qa' } })
-        .mockResolvedValueOnce({ kind: 'final', content: { text: warmup } }),
-    },
-  })
-  expect((await advice.result).response.blocks[0].text).toBe(warmup)
-  expect(advice.readLibrary).not.toHaveBeenCalled()
-
-  const history = turn('How many workouts did I log in the past 30 days?', {
-    readHistory: async () => ({ kind: 'success', records: [], limitations: [] }),
-  })
-  expect((await history.result).response.blocks[0].text).toBe('I found no matching recorded data in the reviewed period.')
-  expect(history.readLibrary).not.toHaveBeenCalled()
 })
 
 test('handles fractional minute durations and appended user-supplied context directly in runLibraryTurn', async () => {

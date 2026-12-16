@@ -2,7 +2,7 @@ import { exerciseCatalog } from '../../lib/exercises/catalog'
 import type { ApiWorkout } from '../../types/api'
 import type { Routine } from '../../types/routine'
 import type { CoachResponse } from './contracts'
-import { workoutRequestText } from './workoutPlanner'
+const workoutRequestText = (message: string) => message.split('\nUser-supplied context: ')[0]
 import {
   coachLibraryChangeSchema,
   coachLibraryEditSchema,
