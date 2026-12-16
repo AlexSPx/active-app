@@ -138,6 +138,108 @@ function propSampler(prop, clip) {
   };
 }
 
+// The secondary figure is a visual aid, not a second anatomy model. Its
+// hands follow the sampled joints (or the ball), including scrubbing and
+// reverse playback. Keep its silhouette distinct from the muscle overlay.
+export function makeAssistant(root, scene, contact, prop, handoff) {
+  const layouts = {
+    // hip XYZ, facing yaw, forward lean; the low hips are kneeling.
+    cross: [-.66, .39, -.13, Math.PI / 2, .99],
+    glute: [-.60, .39, .42, 2.26, .78],
+    groin: [-.12, .39, .81, 2.92, .91],
+    hamstring: [-.53, .39, .34, 2.10, .54],
+    prone: [-.55, .39, -.46, Math.PI / 2, .84],
+    'seated-glute': [0, .80, -.54, 0, 1.21],
+    'seated-hamstring': [0, .80, -.49, 0, 1.26],
+    'seated-biceps': [0, .39, -.93, 0, .31],
+    'seated-deltoid': [0, .39, -.59, 0, .38],
+    triceps: [.10, .39, -.57, 0, .14],
+    lat: [-.08, .39, -.55, 0, .11],
+    adductor: [0, .81, .53, Math.PI, .94],
+    towel: [0, .84, -.92, 0, .07],
+    pass: [0, .84, -.64, Math.PI, 0],
+  };
+  const [x, y, z, yaw, lean] = layouts[contact];
+  const hip = v(x, y, z);
+  const ahead = v(Math.sin(yaw), 0, Math.cos(yaw));
+  const across = v(ahead.z, 0, -ahead.x);
+  const neck = hip.clone().addScaledVector(ahead, .52 * Math.sin(lean)).addScaledVector(up, .52 * Math.cos(lean));
+  const joint = new Map();
+  function at(name, dx = 0, dy = 0, dz = 0) {
+    if (!joint.has(name)) joint.set(name, scene.getObjectByName(name));
+    return joint.get(name).getWorldPosition(v()).add(v(dx, dy, dz));
+  }
+  const both = (part, dx, dy, dz) => sides.map((side, i) => at(part + side, signs[i] * dx, dy, dz));
+  const contacts = {
+    cross: () => [at('ArmL', 0, .058), at('ShinL', 0, .064)],
+    glute: () => [at('FootL', 0, 0, .045), at('ShinL', 0, 0, .065)],
+    groin: () => both('Shin', -.012, .057, .018).reverse(),
+    hamstring: () => [at('FootL', -.044), at('ShinL', -.05, 0, .032)],
+    prone: () => [at('ShinL', -.035, .045), at('FootL', -.038, .017)],
+    'seated-glute': () => both('Arm', -.018, .046, -.037),
+    'seated-hamstring': () => both('Arm', -.018, .046, -.037),
+    'seated-biceps': () => both('Hand', .026, 0, -.024),
+    'seated-deltoid': () => both('Hand', -.012, 0, -.039),
+    triceps: () => [at('ForearmL', .035, .027), at('HandL', 0, 0, -.032)],
+    lat: () => [at('ArmL').lerp(at('ForearmL'), .72).add(v(.049, 0, -.031)), at('HandL', 0, 0, -.033)],
+    adductor: () => both('Foot', -.033, -.021, .034).reverse(),
+    towel: () => signs.map((s) => prop.position.clone().add(v(s * .036, 0, 0))),
+  };
+  segment(root, 'Partner torso', .126, partnerClothes)(hip, neck);
+  const head = mesh(root, 'Partner head', new THREE.SphereGeometry(.084, 16, 12),
+    neck.clone().addScaledVector(ahead, .045).addScaledVector(up, .114).toArray(), partnerMaterial);
+  head.scale.set(.9, 1.24, 1);
+  const shoulders = segment(root, 'Partner shoulders', .056, partnerClothes);
+  const orient = (lateral) => shoulders(...signs.map((s) =>
+    neck.clone().addScaledVector(lateral, s * .157).addScaledVector(up, -.065)));
+  orient(across);
+  const arms = signs.map((s) => {
+    const kneeling = y < .5;
+    const knee = hip.clone().addScaledVector(across, s * .163)
+      .addScaledVector(ahead, kneeling ? .23 : .12).setY(kneeling ? .074 : .438);
+    const ankle = hip.clone().addScaledVector(across, s * .181)
+      .addScaledVector(ahead, kneeling ? -.16 : 0).setY(.063);
+    segment(root, 'Partner thigh', .066, partnerClothes)(hip.clone().addScaledVector(across, s * .074), knee);
+    segment(root, 'Partner calf', .048, partnerClothes)(knee, ankle);
+    box(root, 'Partner shoe', [.087, .069, .17],
+      ankle.clone().addScaledVector(ahead, kneeling ? -.041 : .041).setY(.036).toArray(), gripMaterial).rotation.y = yaw;
+    const upper = segment(root, 'Partner upper arm', .043, partnerClothes);
+    const lower = segment(root, 'Partner forearm', .032, partnerMaterial);
+    const hand = mesh(root, 'Partner hand', new THREE.SphereGeometry(.042, 16, 12), [0, 0, 0], partnerMaterial);
+    return (target, lateral) => {
+      const shoulder = neck.clone().addScaledVector(lateral, s * .157).addScaledVector(up, -.065);
+      const axis = target.clone().sub(shoulder);
+      const bend = Math.sqrt(Math.max(.001, .304 ** 2 - axis.lengthSq() * .25));
+      axis.normalize();
+      const pole = lateral.clone().multiplyScalar(s * .51).addScaledVector(up, -1).addScaledVector(ahead, -.19);
+      const elbow = shoulder.clone().lerp(target, .5)
+        .addScaledVector(pole.addScaledVector(axis, -pole.dot(axis)).normalize(), bend);
+      upper(shoulder, elbow);
+      lower(elbow, target);
+      hand.position.copy(target);
+    };
+  });
+
+  return (time) => {
+    if (contact !== 'pass') {
+      const targets = contacts[contact]();
+      arms.forEach((move, i) => move(targets[i], across));
+      return;
+    }
+    const [give, take] = handoff;
+    const reach = THREE.MathUtils.smoothstep(time, give - .56, give)
+      * (1 - THREE.MathUtils.smoothstep(time, take, take + .56));
+    const turn = Math.atan2(-prop.position.x, -prop.position.z + z) * reach;
+    const lateral = across.clone().applyAxisAngle(up, turn);
+    orient(lateral);
+    arms.forEach((move, i) => {
+      const rest = neck.clone().addScaledVector(across, signs[i] * .197).add(v(0, -.34, -.22));
+      const grip = prop.position.clone().addScaledVector(lateral, signs[i] * .102).add(v(0, -.039, -.035));
+      move(rest.lerp(grip, reach), lateral);
+    });
+  };
+}
+
 function makePartner(root, contact, point, heel) {
   const isHeel = contact === 'heel';
   const x = isHeel ? .432 : 0;

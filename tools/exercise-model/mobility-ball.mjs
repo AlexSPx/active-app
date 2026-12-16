@@ -264,7 +264,7 @@ export function createEntries(asset, helpers) {
         roll(-s * angle).multiply(pitch(-1.95 + .13 * effort)), v(s * .25, .10, .97));
       palm(side, s, s * .316, -.247);
     }
-  });
+  }, { kind: 'assisted', contact: 'adductor' });
 
   for (const [id, elbows] of [['Calf_Stretch_Elbows_Against_Wall', true], ['Calf_Stretch_Hands_Against_Wall', false]]) {
     const face = elbows ? .496 : .725;
@@ -596,15 +596,15 @@ export function createEntries(asset, helpers) {
     }, reactive ? ball : wallBall(wall), { ...standing, oneShot: reactive });
   }
 
-  const twistPhases = [[0, 'Ball in front'], [.30, 'Open right hip'], [1.14, 'Hand off behind'],
-    [1.70, 'Turn through center'], [2.54, 'Receive on left'], [3.42, 'Finish centered']];
+  const handoff = 1.14;
+  const receive = 2.54;
+  const twistPhases = [[0, 'Ball in front'], [.30, 'Open right hip'], [handoff, 'Hand off behind'],
+    [1.70, 'Turn through center'], [receive, 'Receive on left'], [3.42, 'Finish centered']];
   exercise('Medicine_Ball_Full_Twist', twistPhases, [
     [0, 'Stand back to back with your partner', 'Leave enough space to pass the ball behind both hips.'],
     [2, 'Pivot the feet and turn the ribs', 'Hand the ball off behind you with both hands.'],
     [4, 'Turn the other way to receive it', 'Bring the ball back in front under control.'],
   ], (t) => {
-    const handoff = 1.14;
-    const receive = 2.54;
     const a = tracks([[0, 0], [.30, .03], [handoff, -1.93], [1.31, -1.86], [1.70, 0],
       [receive, 1.93], [2.75, 1.64], [3.42, 0]], t);
     const rotate = yaw(a);
@@ -632,7 +632,7 @@ export function createEntries(asset, helpers) {
       return [gripCenter.lerp(endpoint, letGo), rotate.clone().slerp(yaw(angle), letGo)];
     }
     return [gripCenter, rotate];
-  }, ball, standing);
+  }, { ...ball, handoff: [handoff, receive] }, standing);
 
   for (const [id, single] of [['One-Arm_Medicine_Ball_Slam', true], ['Overhead_Slam', false]]) {
     const phases = [[0, 'Set stance'], [.36, 'Reach overhead'], [.98, 'Drive ball down'],

@@ -85,7 +85,12 @@ export function createEntries(asset, helpers) {
         leg(side, v(s * .071, .157 + .104 * a, -.141 + .053 * a), pitch(.14 + .77 * a));
         free(side, v(s * .23, 1.147, .416), v(0, .72, .69), v(s * .45, -.94, -.12));
       }
-    }, { fingers: '', fixtures: [calfFixture, { kind: 'wall', position: [0, .65, .50], size: [.64, 1.30, .055] }] });
+    }, { fingers: '', fixtures: [
+      calfFixture,
+      // Open support frame keeps the heel rise and the dumbbell visible from the front.
+      { kind: 'wall', position: [0, 1.21, .50], size: [.64, .18, .055] },
+      ...sides.map(([, s]) => ({ kind: 'wall', position: [s * .295, .56, .50], size: [.05, 1.12, .055] })),
+    ] });
 
   const jumpTimes = [0, .32, .72, 1.03, 1.41, 1.68, 2.40, 2.83, 3.15, 3.6];
   const jump = [[0, 'Sit'], [.32, 'Load'], [.72, 'Drive'], [1.03, 'Flight'], [1.41, 'Land on box'],

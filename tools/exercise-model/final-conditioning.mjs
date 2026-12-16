@@ -389,13 +389,17 @@ export function createEntries(asset, helpers) {
       const spread = lerp(a[2], b[2], u);
       const flex = lerp(a[3], b[3], u);
       const handY = lerp(insideLevel, outsideLevel, spread);
-      const angle = 1.19 - .64 * (handY - feetLevel) + .70 * flex - .30 * lift;
-      body(0, feetLevel + .35 + (handY - feetLevel) * .37 - .31 * flex + .34 * lift, .05, angle);
+      // Pivot the plank around the fixed ankles. A fixed pelvis Z shortened
+      // both legs and forced the knees to collapse on takeoff and landing.
+      const ankleY = feetLevel + .207;
+      const angle = Math.acos((handY + .52 - flex + lift * .39 - ankleY) / 1.31);
+      body(0, ankleY + .823 * Math.cos(angle), -.69 + .823 * Math.sin(angle), angle);
       for (const [side, sign] of sides) {
         const toe = pitch(1.14);
         leg(side, v(sign * .13, feetLevel + .207, -.69), toe, v(sign * .16, -.84, .18));
-        palm(side, sign, v(sign * lerp(.26, .48, spread), handY + palmHeight + .009 + lift, handZ),
-          v(0, 0, 1), v(0, 1, 0), .14 + .41 * spread);
+        const wrist = v(sign * lerp(.26, .48, spread), handY + palmHeight + .009 + lift, handZ);
+        arm(side, wrist, v(sign * (.14 + .41 * spread), .16, -.88),
+          support.pose(sign, v(0, 0, 1), v(0, 1, 0)), true);
       }
     }, { fixture: { parts }, oneShot: drop, framing: 'floor' });
   }
@@ -637,7 +641,7 @@ export function createEntries(asset, helpers) {
     const resistedRep = ['press', 'triceps', 'flye', 'row'].includes(mode);
     const backward = ['backward', 'overhead', 'flye', 'row'].includes(mode);
     const ahead = backward || pusher;
-    const model = { kind: 'sled', pusher, harness, ahead, handleHeight: mode === 'push' ? 1.12 : .83,
+    const model = { kind: 'sled', pusher, harness, ahead, handleHeight: mode === 'push' ? .34 : .83,
       ...(mode === 'press' && { towWidth: .305 }) };
     const duration = resistedRep ? 3.2 : 2.48;
     const first = resistedRep ? .77 : .46;
@@ -655,7 +659,7 @@ export function createEntries(asset, helpers) {
         'Crawl forward', 'Alternate your hands and feet while driving through the legs.'],
       prowler: ['Take the low handles', 'Lean into the prowler with your arms extended.', 'Accelerate',
         'Drive through the floor with quick alternating steps.'],
-      push: ['Lean into the upright handles', 'Keep both elbows extended.', 'Push the sled forward',
+      push: ['Lean over the low sled handles', 'Keep both elbows extended.', 'Push the sled forward',
         'Extend through your hips and knees on each step.'],
       overhead: ['Reach above your head', 'Face the sled and straighten your elbows.', 'Walk backward',
         'Use steady steps and keep the handles overhead.'],
@@ -674,7 +678,7 @@ export function createEntries(asset, helpers) {
         ? (mode === 'press' ? .47 * step(t, 0, .70) + .27 * step(t, 2.28, duration)
           : .52 * step(t, 1.95, duration))
         : t * pace);
-      const sledZ = travel + (pusher ? (mode === 'push' ? 1.02 : 1.08) : ahead ? 1.75 : crawling ? -1.88 : -1.67) +
+      const sledZ = travel + (pusher ? (mode === 'push' ? 1.04 : 1.08) : ahead ? 1.75 : crawling ? -1.88 : -1.67) +
         (resistedRep ? (ahead ? -.34 : .29) * effort : 0);
       const headForGrip = (side, sign) => {
         if (pusher) {
@@ -717,14 +721,14 @@ export function createEntries(asset, helpers) {
           ? (mode === 'press' ? .50 * step(t, 0, .70) : 0) + step(t, 1.95, duration)
           : t * stepRate;
         const heading = backward ? Math.PI : 0;
-        const lean = pusher ? (mode === 'prowler' ? .83 : .49)
+        const lean = pusher ? (mode === 'prowler' ? .83 : 1.30)
           : mode === 'harness' ? .46 : mode === 'press' ? .29 : mode === 'backward' ? -.15 : -.04;
         const reach = resistedRep ? .21 : pace * .57 / (2 * stepRate);
-        body(0, (pusher ? .77 : .81) + .02 * Math.sin(tau * 2 * progress), travel, lean);
+        body(0, mode === 'push' ? .634 : (pusher ? .77 : .81) + .02 * Math.sin(tau * 2 * progress), travel, lean);
         for (const [i, [side, sign]] of sides.entries()) {
           const p = progress + .5 * i;
           const [f, h] = stride(p, reach, pusher ? .18 : .12, .57);
-          plant(side, foot(sign * .13, travel + Math.cos(heading) * f - (pusher ? .13 : 0), h));
+          plant(side, foot(sign * .13, travel + Math.cos(heading) * f - (mode === 'push' ? .36 : pusher ? .13 : 0), h));
           if (mode === 'harness') swingArm(side, sign, -.74 * Math.cos(tau * (p - .25)), 0, true);
           else headForGrip(side, sign);
         }

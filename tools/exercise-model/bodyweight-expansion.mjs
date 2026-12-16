@@ -228,15 +228,20 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   add('Bench_Dips', 'Bench Dips', ['Triceps'], ['Chest', 'Shoulders'],
     stretch('Arms extended', 'Elbows bent', 'Press up'),
     (a) => {
-      torso(v(0, .421 - .227 * a, .180 + .047 * a), pitch(.13 + .13 * a), pitch(.075), pitch(.055), pitch(0));
+      // Keep both heels planted on the second bench as the pelvis arcs down.
+      const y = .421 - .227 * a;
+      const foot = pitch(-.68);
+      const heel = ankle('L', .132, .845, foot, .430);
+      const z = heel.z - Math.sqrt(.823 ** 2 - (heel.y - y) ** 2 - .030 ** 2);
+      torso(v(0, y, z), pitch(.13 + .13 * a), pitch(.075), pitch(.055), pitch(0));
       for (const [side, s] of sides) {
-        palm(side, s, v(s * .208, .430 + palmHeight, -.050), v(s * .10, -.28, -1), v(s * .08, 0, 1));
-        leg(side, s * .132, .920, pitch(-.22), 0, v(s * .10, .9, .36));
+        palm(side, s, v(s * .208, .430 + palmHeight, -.182), v(s * .10, -.28, -1), v(s * .08, 0, 1));
+        leg(side, s * .132, heel.z, foot, .430, v(s * .10, .9, .36));
       }
     },
-    [[0, 'Set your palms on the bench edge', 'Face away from the bench, extend your legs, and keep your heels down.'],
+    [[0, 'Set your palms on the bench edge', 'Face away from the bench and rest your heels on the second bench.'],
       [1.15, 'Bend your elbows back', 'Keep your hips close to the bench, then press through both palms to extend your elbows.']],
-    { framing: 'bench', equipment: 'bench', benchTransform: { position: [0, 0, -.095], yaw: flat } });
+    { framing: 'bench', finalApparatusFixture: { kind: 'bench-dip' } });
 
   add('Carioca_Quick_Step', 'Carioca Quick Step', ['Adductors'], ['Core', 'Calves', 'Glutes', 'Hamstrings', 'Quadriceps'],
     [[0, 'Athletic stance', [0, .812, .13, 0, .06, -.13, 0, -.06, .27]],

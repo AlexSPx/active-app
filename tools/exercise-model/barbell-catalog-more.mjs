@@ -82,21 +82,29 @@ export function createEntries(asset, helpers) {
     const wide = ['heave', 'snatch'].includes(mode);
     const rear = wide || mode === 'push';
     const split = mode === 'split' || mode === 'balance';
-    const depth = { squat: .47, power: .69, snatch: .48, heave: .60, split: .67, balance: .69, push: .86, dip: .75 }[mode];
+    const depth = { squat: .335, power: .69, snatch: .48, heave: .60, split: .67, balance: .69, push: .86, dip: .75 }[mode];
     const times = [0, .43, .72, 1.12, 1.80, 2.26, 3.55];
     const phases = [[0, rear ? 'Back rack' : 'Front rack'], [.43, 'Dip'], [.72, mode === 'dip' ? 'Drive up' : 'Drive the bar'],
       [1.12, mode === 'dip' ? 'Stand' : 'Receive'], [1.80, 'Recover'], [2.26, 'Reset the bar']];
     add(id, phases, [[0, rear ? 'Set the bar across your upper back' : 'Support the bar at your shoulders',
       wide ? 'Use a wide snatch grip.' : 'Brace before bending your knees.'],
     [.43, 'Dip with an upright torso', 'Keep your weight centered over your feet.'],
-    [1.12, mode === 'dip' ? 'Stand without pressing' : split ? 'Receive with a split stance' : 'Finish with the bar overhead',
+    [1.12, mode === 'dip' ? 'Stand without pressing' : split ? 'Receive with a split stance'
+      : mode === 'squat' ? 'Receive in a full squat with the bar overhead' : 'Finish with the bar overhead',
       mode === 'dip' ? 'Keep the bar on your shoulders throughout.' : 'Recover to standing before lowering the bar.']], (t) => {
       const initialSplit = mode === 'balance' ? .42 : 0;
       const spread = split ? key(times, [initialSplit, initialSplit, initialSplit, 1, 0, 0, initialSplit], t) : 0;
       const rearSpread = mode === 'balance' ? key(times, [.42, .42, .42, .42, 0, 0, .42], t) : spread;
-      torso(v(0, key(times, [.864, .748, .87, depth, .865, .865, .864], t), -.020 * spread), pitch(.04));
-      for (const [side, s] of sides) leg(side, v(s * .156, .074 + (s < 0 ? .08 * rearSpread : 0),
-        s > 0 ? .43 * spread : -.43 * rearSpread), s < 0 ? pitch(.68 * rearSpread) : yaw(.16));
+      const catchDepth = mode === 'squat' ? key(times, [0, 0, 0, 1, 0, 0, 0], t) : 0;
+      const widen = mode === 'squat' ? key(times, [0, 0, 0, 1, 1, 1, 0], t) : 0;
+      torso(v(0, key(times, [.864, .748, .87, depth, .865, .865, .864], t), -.020 * spread - .168 * catchDepth),
+        pitch(.04 + .25 * catchDepth), pitch(.04));
+      for (const [side, s] of sides) {
+        const ankle = v(s * (.156 + .074 * widen), .074 + (s < 0 ? .08 * rearSpread : 0),
+          s > 0 ? .43 * spread : -.43 * rearSpread);
+        if (mode === 'squat') leg(side, ankle, yaw(s * (.16 + .26 * widen)), v(s * (.15 + .47 * catchDepth), 0, 1));
+        else leg(side, ankle, s < 0 ? pitch(.68 * rearSpread) : yaw(.16));
+      }
       const a = mode === 'dip' ? 0 : key(times, [0, 0, .38, 1, 1, 1, 0], t);
       const shoulder = point('ArmL');
       return bar(v(0, shoulder.y + lerp(rear ? .066 : .082, wide ? .51 : .59, a),

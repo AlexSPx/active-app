@@ -58,7 +58,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   }
 
   function add(id, name, primary, supporting, pose, cues, {
-    equipment = 'dumbbells', duration = 3, benchTransform, backLean = 0,
+    equipment = 'dumbbells', duration = 3, benchTransform, backLean = 0, sideLean = 0,
     phases = [[0, 'Setup'], [.2, 'Lift'], [1.25, 'Pause'], [1.65, 'Lower'], [2.8, 'Reset']],
   } = {}) {
     if (onlyExercises && !onlyExercises.includes(id)) return;
@@ -78,6 +78,9 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       for (const [index, [side, sign]] of sides.entries()) {
         const [upper, lower, palm, shaft] = arms(sign).map((direction) =>
           direction.applyAxisAngle(pitchAxis, -hip - backLean));
+        if (sideLean) {
+          for (const direction of [upper, lower, palm]) direction.applyAxisAngle(forward, -sideLean);
+        }
         const elbow = bone('Forearm' + side).position;
         const wrist = bone('Hand' + side).position;
         const upperTurn = orient(elbow, upper, forward, lower);
@@ -104,9 +107,10 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       }
     }
     const tracks = joints.map((joint) => new THREE.QuaternionKeyframeTrack(joint + '.quaternion', times, values[joint]));
+    if (sideLean) tracks.push(new THREE.QuaternionKeyframeTrack('Lumbar.quaternion', [0], rotation(forward, sideLean).toArray()));
     if (backLean) tracks.push(new THREE.QuaternionKeyframeTrack('Lumbar.quaternion', [0], pitch(backLean).toArray()));
     tracks.push(new THREE.VectorKeyframeTrack('Pelvis.position', times, positions),
-      ...grip.filter((track) => equipment !== 'dumbbell-left' || track.name.endsWith('L.quaternion')));
+      ...grip.filter((track) => !equipment.endsWith('dumbbell-left') || track.name.endsWith('L.quaternion')));
     entries['local:exercise:' + id] = {
       name, primary, supporting, equipment, phases, cues, ...(benchTransform && { benchTransform }), clip: new THREE.AnimationClip(name, duration, tracks),
     };
@@ -129,10 +133,12 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     [.2, 'Lift out to the sides', 'Keep your arms nearly straight and stop around shoulder height.']]);
 
   add('One-Arm_Side_Laterals', 'One-Arm Side Laterals', shoulders, [], (a) => ({
-    arms: (sign) => sign === 1 ? lateral(sign, a, 1.27) : hanging(sign),
-  }), [[0, 'Stand with both feet planted', 'Hold one dumbbell at your side and let your free arm hang.'],
+    arms: (sign) => sign === 1 ? lateral(sign, a, 1.27)
+      : reach(sign, v(-.315, -.235, .043), v(0, -.62, -1), v(0, -1, 0)),
+  }), [[0, 'Stand beside an incline bench', 'Brace your free hand on the backrest and lean slightly away from it.'],
     [.2, 'Lift the working arm sideways', 'Keep a soft elbow and lower slowly from shoulder height.']], {
-    equipment: 'dumbbell-left',
+    equipment: 'incline-bench-dumbbell-left', sideLean: -.15,
+    benchTransform: { angle: .964, position: [-.49, 0, -.33] },
   });
 
   add('Standing_Concentration_Curl', 'Standing Concentration Curl', ['Biceps'], ['Forearms'], (a) => ({
