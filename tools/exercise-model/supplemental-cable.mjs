@@ -26,6 +26,18 @@ export function createEntries(asset, helpers) {
     arm(side, wrist, pole, grip(side, axis.normalize(), direction).hand);
   }
 
+  function holdAligned(side, wrist, axis, pole) {
+    arm(side, wrist, pole, (forearm) => grip(side, axis.clone().projectOnPlane(forearm).normalize(), forearm).hand);
+  }
+
+  function barAligned(center, width, direction, pole, options) {
+    const directions = Object.fromEntries(sides.map(([side]) => [side, direction]));
+    for (let pass = 0; pass < 4; pass++) {
+      bar(center, width, direction, pole, { ...options, directions });
+      for (const [side] of sides) directions[side] = point('Hand' + side).sub(point('Forearm' + side));
+    }
+  }
+
   exercise('Seated_Two-Arm_Palms-Up_Low-Pulley_Wrist_Curl', 'straight', [low],
     ['Rest your forearms on your thighs', 'Take a palms-up grip with your wrists just past the knees.'],
     ['Curl through the wrists', 'Keep your forearms against your thighs as the bar rolls toward you.'], (t) => {
@@ -42,10 +54,11 @@ export function createEntries(asset, helpers) {
   ]) {
     const supported = mode === 'preacher';
     const lateral = mode === 'lateral';
-    const anchors = supported ? [low] : [[1.12, lateral ? .14 : 1.71, .06], [-1.12, lateral ? .14 : 1.71, .06]];
+    const anchors = supported ? [low] : [[1.12, lateral ? .14 : 1.71, lateral ? .89 : .06], [-1.12, lateral ? .14 : 1.71, lateral ? .89 : .06]];
     exercise(id, supported ? 'straight' : 'stirrup', anchors,
       [supported ? 'Set your upper arms on the preacher pad' : lateral ? 'Sit between the low pulleys and take the opposite handles' :
-        'Stand centered between the high pulleys', supported ? 'Start with the elbows nearly straight.' : 'Keep your trunk upright.'],
+        'Stand centered between the high pulleys', supported ? 'Start with the elbows nearly straight.' :
+        lateral ? 'Hinge forward over your thighs with a flat back.' : 'Keep your trunk upright.'],
       [lateral ? 'Lead out with the elbows' : 'Bring the handles in by flexing the elbows',
         lateral ? 'Stop when the arms approach shoulder height.' : 'Keep the upper arms in place.'], (t) => {
         const a = rep(up, t);
@@ -60,16 +73,17 @@ export function createEntries(asset, helpers) {
           }
           return;
         }
-        if (lateral) sit();
+        if (lateral) sit(.55, -.09, .42, .074, 1.05);
         else { torso(v(0, .865, 0)); stance(.174); }
         for (const [side, s] of sides) {
-          const theta = lerp(.04, lateral ? 1.35 : 2.18, a);
-          const upper = lateral ? v(s * Math.sin(theta), -Math.cos(theta), .08) : v(s, -.01, .047);
-          const lower = lateral ? v(s * lerp(-.65, .85, a), lerp(-1, -.19, a), .28)
-            : v(s * Math.cos(theta), Math.sin(theta) * .25, Math.sin(theta));
+          const theta = lerp(lateral ? .12 : .18, lateral ? 1.48 : 2.38, a);
+          const upper = lateral ? v(s * Math.sin(theta), -Math.cos(theta), .05) : v(s, -.03, .12);
+          const lower = lateral ? v(s * lerp(-.28, .92, a), lerp(-.95, -.22, a), .10)
+            : v(s * Math.cos(theta), .85 * Math.sin(theta), .27 * Math.sin(theta));
           const elbow = upper.clone().setLength(bone('Forearm' + side).position.length());
           const wrist = point('Arm' + side).add(elbow).add(lower.clone().setLength(bone('Hand' + side).position.length() - .003));
-          hold(side, wrist, lower, lateral ? v(0, 0, 1) : v(s * -.12, 1, -.11), upper);
+          if (lateral) holdAligned(side, wrist, v(0, 0, 1), upper);
+          else hold(side, wrist, lower, v(0, 0, s), upper);
         }
       }, supported ? preacher : lateral ? { ...seat, resistance: { mode: 'cable', anchors,
         attachment: { kind: 'stirrup', hands: ['L', 'R'], feeds: [...anchors].reverse() } } } : {});
@@ -93,9 +107,14 @@ export function createEntries(asset, helpers) {
       const shoulder = point('ArmL');
       const y = shoulder.y + (vertical ? lerp(.572, -.112, a) : raised ? lerp(-.30, -.401, a) : lerp(-.24, .024, a));
       const z = shoulder.z + (vertical ? lerp(.165, .23, a) : lerp(.48, raised ? .235 : .185, a));
-      bar(v(0, y, z), vertical ? .151 : raised ? .114 : lerp(.12, .285, a),
-        vertical ? v(0, 1, .31) : v(0, -.17 + .41 * a, 1),
-        (s) => vertical ? v(s * .30, -.90, .25) : v(s * (raised ? .35 : .89), -.23, -.82));
+      const center = v(0, y, z);
+      const width = vertical ? .151 : raised ? .114 : lerp(.12, .285, a);
+      const direction = vertical ? v(0, 1, .31) : v(0, -.17 + .41 * a, 1);
+      const pole = (s) => vertical ? v(s * .30, -.90, .25) : v(s * (raised ? .35 : .89), -.23, -.82);
+      if (mode === 'neck') {
+        bar(center, width, direction, pole);
+        for (const [side, s] of sides) holdAligned(side, point('Hand' + side), v(-1, 0, 0), pole(s));
+      } else barAligned(center, width, direction, pole);
     }, { ...seat, ...(raised && { fixtures: [{ kind: 'box', size: [.29, .104, .32], position: [0, .483, -.16] }] }),
       resistance: { mode: 'cable', anchors, attachment, support: vertical ? 'knees' : 'feet' } });
   }
@@ -141,8 +160,8 @@ export function createEntries(asset, helpers) {
         const shoulder = point('ArmL');
         const theta = lerp(kneeling ? 2.04 : 1.40, .11, a);
         const y = kneeling ? -.10 + .26 * Math.sin(theta) : -.31 - .29 * Math.cos(theta);
-        const z = kneeling ? .31 + .277 * Math.cos(theta) : .065 + .267 * Math.sin(theta);
-        bar(v(0, shoulder.y + y, shoulder.z + z), kneeling ? .103 : reverse ? .189 : .13 + .029 * a,
+        const z = kneeling ? .31 + .277 * Math.cos(theta) : .065 + .267 * Math.sin(theta) + .106 * a;
+        barAligned(v(0, shoulder.y + y, shoulder.z + z), kneeling ? .103 : reverse ? .189 : .13 + .029 * a,
           v(0, kneeling ? .5 : -Math.cos(theta), kneeling ? Math.cos(theta) : Math.sin(theta)),
           elbows, { underhand: reverse });
       }, kneeling ? { equipment: 'bench', framing: 'floor', benchTransform: { yaw: Math.PI / 2, position: [0, 0, .136] } }
@@ -156,7 +175,7 @@ export function createEntries(asset, helpers) {
     const twist = mode === 'twist';
     const phases = kneeling || twist ? up : [[0, 'Center'], [.3, 'First side'], [1.12, 'First peak'], [1.77, 'Center'],
       [2.56, 'Second peak'], [3.35, 'Center']];
-    const anchors = kneeling ? [high] : twist ? [[.99, 1.03, -.29]] : [[.83, .13, -.72], [-.83, .13, -.72]];
+    const anchors = kneeling ? [high] : twist ? [[.99, 1.03, -.29]] : [[1.06, .49, -.46], [-1.06, .49, -.46]];
     exercise(id, kneeling ? 'rope' : twist ? 'shared' : 'stirrup', anchors,
       [kneeling ? 'Kneel with the rope by your temples' : twist ? 'Bridge with upper back supported by the ball' :
         'Support your lower back on the dome', 'Brace before moving against the cable.'],
@@ -177,18 +196,16 @@ export function createEntries(asset, helpers) {
       }
       if (twist) {
         const middle = point('ArmL').lerp(point('ArmR'), .5);
-        const turn = yaw(-.52 * a);
-        const target = middle.add(v(.414 * a, .49 - .13 * Math.abs(a), .091));
-        bar(target, .075, v(0, 1, .16), (s) => v(s * .78, .10, -1), { frame: turn });
+        const turn = roll(-.84 * a);
+        const target = middle.add(v(.29 * a, .51 - .05 * Math.abs(a), .091));
+        barAligned(target, .045, v(0, 1, .16), (s) => v(s * .78, .10, -1), { frame: turn });
         return;
       }
-      const chest = point('Chest');
       for (const [side, s] of sides) {
         const shoulder = point('Arm' + side);
         const target = kneeling ? shoulder.add(v(s * .058, .245 - .19 * a, .155 + .18 * a))
-          : shoulder.clone().add(v(s * .05, lerp(.12, .32, Math.abs(a)), -.22 + .57 * Math.abs(a)));
-        const direction = target.clone().sub(kneeling ? chest : shoulder);
-        hold(side, target, direction, v(-1, 0, .12), elbows(s));
+          : shoulder.clone().add(v(s * .15, lerp(.12, .32, Math.abs(a)), -.22 + .57 * Math.abs(a)));
+        holdAligned(side, target, v(-1, 0, .12), elbows(s));
       }
     }, kneeling ? { framing: 'floor' } : { framing: 'floor', fixtures: [twist ? stable : { kind: 'bosu', size: .36, position: [0, .045, -.155] }] },
     phases);

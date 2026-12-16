@@ -82,9 +82,9 @@ export function createEntries(asset, helpers) {
     const position = v(0, .140, -.134).sub(v(0, .493, -.005).applyQuaternion(tilt));
     torso(position, tilt, pitch(-1.65));
     flatFeet(.710, .221);
-    const center = position.clone().add(v(0, .131 + .01 * a, .015));
+    const center = position.clone().add(v(0, .157 + .01 * a, -.028));
     center.y = Math.max(.225, center.y);
-    return bar(center, .244, v(0, -.57, .82), (sign) => v(sign, -.25, -.2));
+    return bar(center, .244, v(0, .41, .91), (sign) => v(sign, -.25, -.2));
   }, floor);
 
   const raiseAngle = Math.PI / 6;
@@ -123,10 +123,10 @@ export function createEntries(asset, helpers) {
       }
       const a = rep(down, t);
       const shoulder = point('ArmL');
-      const direction = v(0, 1, -.32 * a);
+      const direction = v(0, 1, .10 * a);
       const top = pressTop(width, shoulder.z + .09, Y);
-      const low = v(0, shoulder.y + .007, shoulder.z + .263);
-      return bar(mix(top, low, a), width, direction, (sign) => v(sign, -.88, -.15));
+      const low = v(0, shoulder.y + .050, shoulder.z + .188);
+      return bar(mix(top, low, a), width, direction, (sign) => v(sign * .68, -1, .70));
     }, supported ? { ...incline(angle), benchTransform: { position: [0, 0, 0], angle, yaw: Math.PI } } : flat);
   }
 
@@ -183,7 +183,15 @@ export function createEntries(asset, helpers) {
       const bottom = v(0, jm ? .827 : arch ? .765 : .721, touchZ);
       const center = mix(top, bottom, a);
       if (jm) center.z -= .099 * Math.sin(Math.PI * a);
-      return bar(center, width, v(0, 1, a * (jm ? -.76 : .28)), (sign) => v(sign * tuck, -1, jm ? .5 : .90));
+      const direction = v(0, 1, a * (jm ? -.76 : .28));
+      const pole = (sign) => v(sign * tuck, -1, jm ? .5 : .90);
+      if (jm) return bar(center, width, direction, pole);
+      let result = bar(center, width, direction, pole);
+      for (let pass = 0; pass < 3; pass++) {
+        const forearm = point('HandL').sub(point('ForearmL'));
+        result = bar(center, width, forearm, pole);
+      }
+      return result;
     }, flat);
   }
 

@@ -62,7 +62,7 @@ export function createEntries({ scene, onlyExercises }) {
     world(third, handRotation);
   }
 
-  const flatHand = (sign) => supportHand(sign, v(-sign * .10, 0, 1), v(0, 1, 0));
+  const flatHand = (sign, splay = -.10) => supportHand(sign, v(sign * splay, 0, 1), v(0, 1, 0));
   const arms = (side, end, pole, rotation, facing = v(0, 0, 1), fitPalm = false) =>
     limb(['Arm', 'Forearm', 'Hand'].map((name) => name + side), end, pole, facing, facing, rotation, fitPalm);
   const legs = (side, end, pole, rotation, facing = pole) =>
@@ -104,7 +104,7 @@ export function createEntries({ scene, onlyExercises }) {
   const back = ['Upper back'];
   const posterior = ['Glutes', 'Hamstrings'];
 
-  function prone(width, angleFromFloor, plank = false) {
+  function prone(width, angleFromFloor, plank = false, splay) {
     const ankle = .207;
     const angle = flat - angleFromFloor;
     const body = pitch(angle);
@@ -114,18 +114,18 @@ export function createEntries({ scene, onlyExercises }) {
       legs(side, v(s * .078, ankle, -.824), v(0, -1, 0), pitch(1.18), v(0, -1, .1));
       const wrist = plank ? v(s * .178, palmHeight, .647) : v(s * width, palmHeight, .420);
       arms(side, wrist, plank ? v(s * .085, -1, -.6) : v(s * Math.max(0, width - .14) * 4.2, .08, -1),
-        flatHand(s), v(s * .20, 0, 1), true);
+        flatHand(s, splay), v(s * .20, 0, 1), true);
     });
   }
-  for (const [key, name, width, top, bottom, primary, supporting, setup] of [
-    ['Pushups', 'Pushups', .43, .220, .002, ['Chest'], ['Shoulders', 'Triceps'],
+  for (const [key, name, width, top, splay, primary, supporting, setup] of [
+    ['Pushups', 'Pushups', .43, .233, .53, ['Chest'], ['Shoulders', 'Triceps'],
       'Place your hands wide and balance on your toes.'],
-    ['Push-Up_Wide', 'Push-Up Wide', .49, .191, .002, ['Chest'], ['Core', 'Shoulders', 'Triceps'],
+    ['Push-Up_Wide', 'Push-Up Wide', .49, .204, .53, ['Chest'], ['Core', 'Shoulders', 'Triceps'],
       'Set your hands well outside shoulder width.'],
-    ['Push-Ups_-_Close_Triceps_Position', 'Push-Ups - Close Triceps Position', .132, .250, .002,
+    ['Push-Ups_-_Close_Triceps_Position', 'Push-Ups - Close Triceps Position', .132, .273, -.10,
       ['Triceps'], ['Chest', 'Shoulders'], 'Place your hands inside shoulder width and keep elbows close.'],
   ]) {
-    add(key, name, primary, supporting, rep, (a) => prone(width, THREE.MathUtils.lerp(top, bottom, a)),
+    add(key, name, primary, supporting, rep, (a) => prone(width, THREE.MathUtils.lerp(top, .002, a), false, splay),
       pressPhases, [[0, 'Set your hands', setup], [.65, 'Lower together', 'Keep your hips in line with your chest.'],
         [2, 'Press the floor away', 'Raise your chest and hips together.']]);
   }
@@ -139,9 +139,17 @@ export function createEntries({ scene, onlyExercises }) {
     arms(side, v(s * .297, palmHeight, .006), v(s, -.1, 0), flatHand(s), v(0, 1, 0), true);
   }
 
-  function bridge(amount, tilt = 0, lifted = false) {
-    const hip = -flat - .51 * amount + .29 * tilt;
-    const waist = -flat - .49 * amount - .27 * tilt;
+  function bentLeg(side, thighAngle, shinAngle, ankleInset = 0) {
+    const end = point('Thigh' + side)
+      .addScaledVector(v(0, Math.cos(thighAngle), -Math.sin(thighAngle)), bone('Shin' + side).position.length())
+      .addScaledVector(v(0, Math.sin(shinAngle), Math.cos(shinAngle)), bone('Foot' + side).position.length());
+    end.x += ankleInset;
+    legs(side, end, v(0, 1, -1), pitch(-shinAngle - 1.12), null);
+  }
+
+  function bridge(amount, tilt = 0, lifted = false, overhead = false) {
+    const hip = -flat - (lifted ? .74 : .51) * amount + .29 * tilt;
+    const waist = -flat - (lifted ? .72 : .49) * amount - .27 * tilt;
     const anchor = v(0, floorBack - .0327, -.308);
     const position = anchor.sub(bone('Lumbar').position.clone().applyQuaternion(pitch(hip)))
       .sub(bone('Chest').position.clone().applyQuaternion(pitch(waist)));
@@ -149,9 +157,14 @@ export function createEntries({ scene, onlyExercises }) {
     sides.forEach((side, i) => {
       const s = i === 0 ? 1 : -1;
       if (lifted && i === 0) {
-        legs(side, position.clone().add(v(.124, .205, .102)), v(0, 1, -.3), pitch(-.24));
+        bentLeg(side, .24 - .59 * amount, .88 - .03 * amount);
       } else planted(side, s);
-      sideHands(side, s);
+      if (overhead) {
+        const shoulder = point('Arm' + side);
+        const wrist = v(s * .125, .026, shoulder.z - .503);
+        arms(side, wrist, v(s, .35, 0),
+          supportHand(s, v(-s * .28, 0, -1), v(0, -1, 0)), v(0, 1, 0), true);
+      } else sideHands(side, s);
     });
   }
 
@@ -160,7 +173,7 @@ export function createEntries({ scene, onlyExercises }) {
       [.85, 'Lift your hips', 'Drive through both heels and straighten through your hips.']]);
   add('Pelvic_Tilt_Into_Bridge', 'Pelvic Tilt Into Bridge', back, [],
     [[0, 0], [.8, .45], [1.2, .45], [2.3, 1], [2.9, 1], [4, 0]],
-    (a) => bridge(Math.max(0, (a - .45) / .55), Math.min(a / .45, (1 - a) / .55)),
+    (a) => bridge(Math.max(0, (a - .45) / .55), Math.min(a / .45, (1 - a) / .55), false, true),
     [[0, 'Setup'], [.3, 'Pelvic tilt'], [1.2, 'Bridge'], [2.9, 'Lower']],
     [[.35, 'Tilt your pelvis', 'Draw your belly in and curl your tailbone before lifting your back.'],
       [1.6, 'Lift into the bridge', 'Keep your shoulders and head supported.']]);
@@ -225,14 +238,14 @@ export function createEntries({ scene, onlyExercises }) {
       [2.3, 'Switch sides', 'Lower your shoulder and foot before curling to the other side.']]);
 
   add('Reverse_Crunch', 'Reverse Crunch', core, [], rep, (a) => {
-    const hip = -flat + .26 * a;
-    const waist = -flat - .71 * a;
+    const hip = -flat - .28 * a;
+    const waist = -flat - .92 * a;
     torso(v(0, floorBack, 0), hip, waist, -flat, restingHead);
     const chest = point('Chest');
     torso(pelvis.position.clone().add(v(0, floorBack - .0327 - chest.y, -.308 - chest.z)), hip, waist, -flat, restingHead);
     sides.forEach((side, i) => {
       const s = i === 0 ? 1 : -1;
-      legs(side, v(s * .096, .477 + .120 * a, .342 - .31 * a), v(s * .25, 1, -.15), pitch(-.06), null);
+      bentLeg(side, 1.30 * a, 1.35 * a, -s * .047);
       sideHands(side, s);
     });
   }, liftPhases, [[0, 'Start with knees above hips', 'Keep your arms on the floor and bring your feet together.'],
@@ -267,8 +280,8 @@ export function createEntries({ scene, onlyExercises }) {
     [.8, 'Straighten the raised leg', 'Hold briefly, then bend your knee again. Switch legs after your reps.']]);
 
   function allFours(round, reach = 0) {
-    torso(v(0, .525 - .006 * round, -.16 + .040 * round), flat - .82 * round, flat - .39 * round,
-      flat + .86 * round, flat + 1.13 * round);
+    torso(v(0, .525 - .006 * round, -.16 + .040 * round), flat - .61 * round, flat - .23 * round,
+      flat + .53 * round, flat + .96 * round);
     sides.forEach((side, i) => {
       const s = i === 0 ? 1 : -1;
       arms(side, v(s * .19, palmHeight, .33), v(s * .10, 0, -1), flatHand(s), v(0, 0, 1), true);

@@ -19,7 +19,8 @@ const specs = [
     grip: 'Grip the bar directly above the centers of your shoulders with your palms facing away.',
     action: 'Draw your elbows down and back and pull your upper chest toward the bar.' },
   { id: 'Chin-Up', name: 'Chin-Up', width: .131, under: ['L', 'R'], primary: back, supporting: armSupport,
-    top: [1.72, -.140, -8], grip: 'Set your hands inside shoulder width with your palms facing you.',
+    top: [1.72, -.140, -8], underhand: { pole: [-.40, -1, .67], roll: [.45, .63, -.42] },
+    grip: 'Set your hands inside shoulder width with your palms facing you.',
     action: 'Keep your elbows close to your sides and raise your head to bar height.' },
   { id: 'Mixed_Grip_Chin', name: 'Mixed Grip Chin', width: .206, under: ['R'], primary: back, supporting: armSupport,
     top: [1.76, -.119, -9.5], hang: [-.119, -10.1], bodyArc: -.13, shift: .04,
@@ -29,19 +30,24 @@ const specs = [
     action: 'Keep the underhand elbow tucked and let the overhand elbow travel farther out. Switch grips on the next set.' },
   { id: 'Wide-Grip_Rear_Pull-Up', name: 'Wide-Grip Rear Pull-Up', width: .290, rear: true,
     primary: back, supporting: [...armSupport, 'Shoulders'],
-    top: [1.74, .103, 5], grip: 'Take a wide overhand grip and align the back of your neck with the bar.',
+    top: [1.74, .103, 5], overhand: { pole: [.60, -1, -.13], roll: [-.54, -.74, .33] },
+    grip: 'Take a wide overhand grip and align the back of your neck with the bar.',
     action: 'Draw your elbows down and back and raise the back of your neck toward the bar.' },
   { id: 'Scapular_Pull-Up', name: 'Scapular Pull-Up', width: .185, mode: 'scapula',
+    overhand: { roll: [-.19, -.24] },
     primary: back, supporting: ['Forearms'], grip: 'Take an overhand grip and hang with your elbows straight.',
     action: 'Draw your shoulder blades down to lift your body a few inches. Keep your elbows straight.' },
   { id: 'Hanging_Leg_Raise', name: 'Hanging Leg Raise', width: .192, mode: 'legs',
+    overhand: { roll: [-.22, -.22] },
     primary: core, supporting: ['Forearms'], grip: 'Hang with your legs together and roll your pelvis slightly back.',
     action: 'Raise both straight legs to a right angle with your torso. Pause, then lower without swinging.' },
   { id: 'Wind_Sprints', name: 'Wind Sprints', width: .182, mode: 'alternating',
+    overhand: { roll: [-.22, -.22] },
     primary: core, supporting: ['Forearms'], grip: 'Hang from an overhand grip with arms and legs extended.',
     action: 'Drive one knee high, then lower it as you raise the opposite knee. Keep your torso steady.' },
   { id: 'Gorilla_Chin_Crunch', name: 'Gorilla Chin/Crunch', width: .220, under: ['L', 'R'], mode: 'crunch',
     primary: core, supporting: [...back, ...armSupport], top: [1.634, -.144, -6],
+    underhand: { pole: [-.16, -1, .68], roll: [.43, .38, -.39] },
     grip: 'Space your hands a little farther apart than the centers of your shoulders, with your palms facing you. Hang with your knees bent at a right angle.',
     action: 'Pull until your nose is level with the bar while crunching your knees toward your chest.' },
 ];
@@ -94,7 +100,7 @@ function build(scene, spec, fingers, gripTransform) {
   const pitch = rad(hangPitch);
   const torsoAtRest = turn(pitch);
   function gripRoll(under, fit, amount) {
-    if (fit) {
+    if (fit?.roll) {
       const [start, end, arc = 0] = fit.roll;
       return lerp(start, end, amount) + 4 * amount * (1 - amount) * arc;
     }

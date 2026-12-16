@@ -60,6 +60,13 @@ export function createEntries(asset, helpers) {
     return point('Hand' + side).add(offset);
   }
 
+  function takeAligned(side, center, axis, direction, pole) {
+    for (let pass = 0; pass < 4; pass++) {
+      take(side, center, axis, direction, pole);
+      direction = point('Hand' + side).sub(point('Forearm' + side));
+    }
+  }
+
   function palm(side, sign, center, along, dorsal, pole, followWrist = false) {
     const hand = openHand(sign, along, dorsal);
     arm(side, center.clone().addScaledVector(along.clone().normalize(), -.068)
@@ -107,11 +114,14 @@ export function createEntries(asset, helpers) {
       torso(v(0, lerp(depth, .866, a), lerp(-.105, -.015, a)), pitch(lerp(lean, .025, a)), pitch(.10 * (1 - a)));
       stance(kind === 'trap' ? .159 : .145, .02);
       if (kind === 'axle') {
+        const center = v(0, lerp(bottom, .708, a), lerp(.366, .235, a));
         const slots = sides.map(([side, s]) => ({
           side, at: v(s * width, 0, 0), axis: s > 0 ? across : X,
-          along: v(0, -1, s > 0 ? .25 : -.25), pole: hanging(s),
+          along: below, pole: hanging(s),
         }));
-        return handles(v(0, lerp(bottom, .708, a), lerp(front, .207, a)), q(), slots);
+        const [fit] = handles(center, q(), slots);
+        for (const { side, at, axis, pole } of slots) takeAligned(side, fit.clone().add(at), axis, below, pole);
+        return [fit, q()];
       }
       if (kind === 'car') {
         const frame = pitch(.351 * a);
@@ -157,7 +167,7 @@ export function createEntries(asset, helpers) {
       if (t >= 1.35 && t <= 4.75) carryStride(travel, 0, v(0, 0, z), length);
       else for (const [side, s] of sides) leg(side, v(s * .135, ankleHeight, z + (s > 0 ? .25 : -.25) * length), yaw(s * .09));
       if (yoke) {
-        const center = v(0, lerp(1.285, 1.405, raised) + bob, z - .052);
+        const center = v(0, lerp(1.285, 1.405, raised) + bob, z - lerp(.104, .131, raised));
         for (const [side, s] of sides) {
           take(side, center.clone().add(v(s * width, -.205, 0)), Y, v(s * .5, 0, -1), v(s * .5, -.5, 1));
         }
@@ -225,7 +235,7 @@ export function createEntries(asset, helpers) {
       for (const [side, s] of sides) {
         const step = at(s > 0 ? [0, 0, 0, 0, .31, .41, .59, .59, .59, .59]
           : [0, 0, 0, 0, .02, .62, .62, .62, .62, .62]);
-        leg(side, v(s * (stairs ? .246 : .224), ankleHeight + (repeat ? 0 : .094 * Math.sin(Math.PI * step / .62) ** 2),
+        leg(side, v(s * (stairs ? .246 : kind === 'stone' ? .245 : .224), ankleHeight + (repeat ? 0 : .094 * Math.sin(Math.PI * step / .62) ** 2),
           repeat ? 0 : step), yaw(s * .23));
       }
       const center = v(0, at(repeat ? [floor, floor + .025, .574, .633, top, top + .04, .886, .61, .41, floor]
@@ -236,12 +246,15 @@ export function createEntries(asset, helpers) {
         : kind === 'stone' ? [0, .11, .37, .65, .93, 1.05, 1.1, 1.1, 1.1, 1.1]
           : stairs ? [0, 0, .12, .10, -.18, -.23, 0, 0, 0, 0] : [0, 0, .13, .20, .23, .14, 0, 0, 0, 0]);
       const frame = pitch(angle);
+      if (kind === 'stone') center.z += at([.105, .144, .181, .179, .12, .04, 0, 0, 0, 0]);
+      if (repeat) center.z += at([.025, .04, .065, .065, .015, .015, .05, .065, .05, .025]);
       if (kind === 'keg') center.y = Math.max(center.y, .260 * Math.cos(angle) + .163 * Math.abs(Math.sin(angle)));
       const release = repeat ? 0 : at([0, 0, 0, 0, 0, 0, 0, .35, 1, 1]);
       const handShift = at([0, 0, .02, 1, 1, 1, 1, 1, repeat ? .12 : 1, repeat ? 0 : 1]);
+      const contactWidth = kind === 'stone' ? lerp(.199, halfWidth, handShift) : halfWidth;
       for (const [side, s] of sides) {
         const contact = kind === 'keg' ? v(s * .105, s * .23, s > 0 ? -.095 : .095)
-          : v(s * halfWidth, lap ? lerp(-.13, .066, handShift) : stairs ? 0 : -.017, lap ? .015 : -.01);
+          : v(s * contactWidth, lap ? lerp(-.13, .066, handShift) : stairs ? 0 : -.017, lap ? .015 : -.01);
         const target = contact.applyQuaternion(frame).add(center).lerp(v(s * .23, hipY + .03, z + .10), release);
         if (stairs) take(side, target, across, below, elbows(s));
         else palm(side, s, target, v(-s * .34, lerp(-.75, -.28, handShift), .65),
@@ -409,7 +422,7 @@ export function createEntries(asset, helpers) {
       stance(.187);
       const held = sides.map(([side, s]) => {
         const { hand, offset } = grip(side, Z, below);
-        arm(side, point('Arm' + side).add(v(s * .115, -.555, .04)), hanging(s), hand);
+        arm(side, point('Arm' + side).add(v(s * .170, -.540, .04)), hanging(s), hand);
         return [point('Hand' + side).add(offset).add(v(0, -.151 - .069 * a, 0)), pitch(s * .045 * a)];
       });
       return [...held[0], { L: 1 - .85 * a, R: 1 - .85 * a }, held[1]];

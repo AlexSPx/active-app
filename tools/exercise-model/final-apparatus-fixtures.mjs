@@ -229,18 +229,26 @@ export function createFinalApparatusFixture(entry, scene, _bar) {
       }
       box(root, 'Weight stack housing', [.22, 1.38, .216], [0, .70, .744]);
       const lever = segment(root, 'Padded lever arm', .033, steel);
-      updates.push(() => lever(v(0, 1.15, .644), animated.position.clone().add(v(0, .075, 0))));
+      const hanger = segment(root, 'Pad hanger', .029, steel);
+      updates.push(() => {
+        const mount = animated.position.clone().add(v(0, .075, 0));
+        const elbow = mount.clone().add(v(0, .235, 0));
+        lever(v(0, 1.36, .644), elbow);
+        hanger(elbow, mount);
+      });
       break;
     }
     case 'back-extension':
       for (const s of signs) {
-        box(root, 'Upper thigh pad', [.218, .090, .299], [s * .116, .788, -.115], pad).rotation.x = -.47;
-        rod(root, 'Inclined bench rail', .029, [s * .119, .491, -.67], [s * .119, .767, -.01]);
-        rod(root, 'Bench upright', .039, [s * .119, .040, -.22], [s * .119, .802, -.12]);
+        box(root, 'Upper thigh pad', [.218, .090, .229], [s * .116, .637, -.077], pad).rotation.x = -.65;
+        rod(root, 'Inclined bench rail', .029, [s * .119, .341, -.71], [s * .119, .592, -.059]);
+        rod(root, 'Bench upright', .039, [s * .119, .040, -.22], [s * .119, .581, -.12]);
+        rod(root, 'Roller bracket', .018, [s * .119, .341, -.71], [s * .225, .341, -.685]);
+        rod(root, 'Roller bracket', .018, [s * .225, .341, -.685], [s * .225, .683, -.685]);
       }
       box(root, 'Bench base', [.50, .060, .87], [0, .037, -.32]);
-      cylinder(root, 'Ankle roller', .060, .45, [0, .654, -.685], pad);
-      box(root, 'Footplate', [.40, .052, .189], [0, .495, -.70], pad).rotation.x = -.47;
+      cylinder(root, 'Ankle roller', .060, .45, [0, .683, -.685], pad);
+      box(root, 'Footplate', [.40, .052, .242], [0, .429, -.667], pad).rotation.x = .81;
       break;
     case 'belt-stretch': {
       const loop = mesh(root, 'Foot belt loop', new THREE.TorusGeometry(.053, .007, 8, 28), [0, 0, 0], webbing);

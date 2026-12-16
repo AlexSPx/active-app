@@ -306,9 +306,9 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       const hinge = ease(t, .05, .28) * (1 - ease(t, .28, .65));
       stand(v(0, .883 - .07 * hinge, -.12 * hinge), .52 * hinge);
       freeArm('L', v(.34, .78, .12));
-      const angle = THREE.MathUtils.lerp(.43, Math.PI - .22, a);
+      const angle = THREE.MathUtils.lerp(.18, Math.PI - .12, a);
       const along = v(0, -Math.cos(angle), Math.sin(angle));
-      const upper = mix(v(-.78, -1, .60), v(-.46, -.67, .74), a).normalize();
+      const upper = mix(v(-.28, -1, .26), v(-.08, -.88, .46), a).normalize();
       const wrist = point('ArmR').addScaledVector(upper, bone('ForearmR').position.length())
         .addScaledVector(along, bone('HandR').position.length());
       const { offset } = heldFrame('R', reverseX, along);
@@ -321,18 +321,15 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     phases('Descend', 'Bottom', 'Stand'), ['Keep the bell at your chest', 'Sit between your thighs with your whole foot planted.'], (t) => {
       const a = rep(t);
       stand(v(0, .86 - .43 * a, -.04 - .125 * a), .08 + .38 * a, .235);
-      const center = point('Chest').add(v(0, .02, .445 + .055 * a));
-      // Invert the bell so the horn grip points along the forearms.
-      const tilt = pitch(3.02);
+      const center = point('Chest').add(v(0, .105, .365 + .055 * a));
       for (const [index, side] of sides.entries()) {
         const sign = 1 - 2 * index;
-        // Fit the shaft frame across each curved horn using the mirrored skinned pads.
-        const seat = center.clone().add(v(sign * .12564, -.038975, -.00086).applyQuaternion(tilt));
-        const axis = v(-.27497, -sign * .95805, sign * .0808).normalize().applyQuaternion(tilt);
-        const along = v(-sign * .12457, -.04783, -.99106).applyQuaternion(tilt);
+        const seat = center.clone().add(v(sign * .12564, -.038975, -.00086));
+        const axis = v(.27497, sign * .95805, -sign * .0808).normalize();
+        const along = v(-sign * .12457, .15, .98);
         held(side, seat, axis, along, v(sign * .20, -1, -.30));
       }
-      return [center, tilt];
+      return prop(center);
     }, 'LR');
 
   add('Kettlebell_Sumo_High_Pull', 'Kettlebell Sumo High Pull', ['Upper back'],

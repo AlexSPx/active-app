@@ -3,7 +3,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createEntries as createFlatEntries } from './flat-bench-exercises.mjs';
 import { createEntries as createInclineEntries } from './incline-bench-exercises.mjs';
 import { createEntries as createCompoundEntries } from './dumbbell-compound.mjs';
-import { forearmRoll, handAlong, handDorsal, openHand } from './hand-frame.mjs';
+import { createSupportHands, forearmRoll, handAlong, handDorsal, openHand, palmHeight, supportFingerNames } from './hand-frame.mjs';
 
 export const groupLabel = 'Dumbbell bench and step';
 export const stepPlatformHeight = .30;
@@ -50,6 +50,12 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
     ['Arm', 'Forearm', 'Hand', 'Thigh', 'Shin', 'Foot'].map((name) => name + side))];
   const rest = joints.map((name) => bone(name).quaternion.clone());
   const grip = createDumbbellGripTracks(figure);
+  const supportHands = createSupportHands(bone);
+  const proneBrace = supportHands.pose(-1, v(1, 0, .35), y);
+  const sideBrace = supportHands.pose(-1, v(-.78, 0, .63), y);
+  const supportTracks = supportFingerNames.filter((name) => name.endsWith('R')).map((name) =>
+    new THREE.QuaternionKeyframeTrack(name + '.quaternion', [0], bone(name).quaternion.toArray()));
+  supportHands.reset();
   const helpers = { createPowerGripTracks: createDumbbellGripTracks };
   const shaft = (sign) => x.clone().applyQuaternion(dumbbellGripTransform(sign).quaternion);
   const entries = {};
@@ -141,15 +147,16 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
       armTo('R', -1, v(.032, .499, .350), v(-1, -.6, .8), y.clone().negate(),
         { along: v(1, .08, .06) });
     } else {
-      armTo('R', -1, v(-.186, .442, .046), v(-1, -.3, .5), x, { along: v(0, -.65, -.42) });
+      armTo('R', -1, v(-.110, .430 + palmHeight, .215), v(-1, -.6, .08), null,
+        { hand: proneBrace });
     }
   }
 
   function sideBench(angle) {
     const turn = pitch(-angle - .045).multiply(rotation(z, flat)).multiply(pitch(flat));
     const lengthwise = v(0, Math.sin(angle), Math.cos(angle));
-    torso(angle ? v(.007, .708, .075) : v(0, .624, -.345), turn,
-      pitch(.16).multiply(turn));
+    torso(angle ? v(.007, .708, .075) : v(0, .637, -.345), turn,
+      pitch(angle ? .16 : .30).multiply(turn));
     for (const [side, sign] of sides) {
       const ankle = angle ? point('Thigh' + side).addScaledVector(lengthwise, -.56)
         .add(v(.41, .08 + sign * .065, 0)) : v(.090, .495 + (sign === 1 ? .15 : 0), -.460);
@@ -158,7 +165,8 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
     if (angle) {
       armTo('R', -1, v(.13, .900, .40), v(1, .80, 0), v(-1, .3, 0), { along: v(-.30, .12, -.86) });
     } else {
-      armTo('R', -1, v(.025, .503, .393), v(1, .8, .25), y.clone().negate(), { along: v(-1, 0, .10) });
+      armTo('R', -1, v(.073, .430 + palmHeight, .417), v(1, .64, .25), null,
+        { hand: sideBrace });
     }
   }
 
@@ -173,7 +181,7 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
   function add(id, name, primary, supporting, equipment, pose, setup, motion, options = {}) {
     if (onlyExercises && !onlyExercises.includes(id)) return;
     const { phases = lift, framing = equipment.includes('bench') ? 'bench' : 'standing',
-      benchTransform, customGrip, extraCues = [] } = options;
+      benchTransform, customGrip, supportGrip = [], extraCues = [], fixtures } = options;
     const times = Array.from({ length: 181 }, (_, frame) => frame / 50);
     const [, [begin], [pause], [resume], [reset]] = phases;
     const values = joints.map(() => []);
@@ -195,10 +203,11 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
     const fingers = customGrip ?? grip.filter((track) =>
       equipment.endsWith('dumbbells') || track.name.endsWith('L.quaternion'));
     const tracks = joints.map((name, i) => new THREE.QuaternionKeyframeTrack(name + '.quaternion', times, values[i]));
-    tracks.push(new THREE.VectorKeyframeTrack('Pelvis.position', times, positions), ...fingers);
+    tracks.push(new THREE.VectorKeyframeTrack('Pelvis.position', times, positions), ...fingers, ...supportGrip);
     const cues = [[0, ...setup], [begin, ...motion], ...extraCues];
     entries[prefix + id] = {
       name, primary, supporting, equipment, framing, benchTransform, phases, cues,
+      ...(fixtures && { fixtures }),
       clip: new THREE.AnimationClip(name, duration, tracks),
       ...(customGrip && {
         grip: 'two-hand-head-cradle',
@@ -296,7 +305,8 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
     arm('L', 1, v(.025, -.07, -1), v(Math.cos(angle), Math.sin(angle), 0),
       v(-Math.sin(angle), Math.cos(angle), 0), { elbow: x });
   }, ['Lie on your side with the upper elbow tucked', 'Rest your head on the lower arm and bend the working elbow to a right angle.'],
-  ['Rotate up around the upper arm', 'Keep the elbow at your side as the forearm turns from in front of you toward the ceiling.']);
+  ['Rotate up around the upper arm', 'Keep the elbow at your side as the forearm turns from in front of you toward the ceiling.'],
+  { supportGrip: supportTracks });
 
   add('Incline_Inner_Biceps_Curl', 'Incline Inner Biceps Curl', ['Biceps'], [], 'incline-bench-dumbbells', (a) => {
     curlIncline();
@@ -331,7 +341,8 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
     arm('L', 1, v(Math.sin(sweep), -Math.cos(sweep), 0), v(Math.sin(sweep), -Math.cos(sweep) * .58, .19),
       v(-Math.cos(sweep), -Math.sin(sweep), .15), { elbow: z });
   }, ['Lie chest down and brace with your free hand', 'Start with the working arm hanging beside the pad.'],
-  ['Lift directly to the side', 'Keep a soft elbow and stop when the arm reaches shoulder height.']);
+  ['Lift directly to the side', 'Keep a soft elbow and stop when the arm reaches shoulder height.'],
+  { supportGrip: supportTracks });
 
   const thirty = { benchTransform: { angle: Math.PI / 6 } };
   add('Middle_Back_Shrug', 'Middle Back Shrug', ['Upper back'], [], 'incline-bench-dumbbells', (a) => {
@@ -407,8 +418,8 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
     uprightBench();
     for (const [side, sign] of sides) {
       const shoulder = point('Arm' + side);
-      const end = shoulder.add(v(-sign * lerp(.238, -.004, a), lerp(.115, .500, a), lerp(-.075, -.042, a)));
-      armTo(side, sign, end, v(-sign * .68, -.59, .28), v(0, 0, -1));
+      const end = shoulder.add(v(-sign * lerp(.266, .044, a), lerp(.104, .503, a), -.036));
+      armTo(side, sign, end, v(-sign, -.50, .10), v(0, 0, -1));
     }
   }, ['Sit against the back pad', 'Start at shoulder height with the palms facing forward.'],
   ['Press up and slightly inward', 'Extend both arms and lower under control.'], upright);
@@ -430,11 +441,30 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
         bone(name).quaternion.clone().multiply(offset).toArray());
     })));
 
-  add('Seated_Triceps_Press', 'Seated Triceps Press', triceps, [], 'incline-bench-cradle-dumbbell', (a) => {
-    uprightBench();
-    const swing = pitch(lerp(.06, 1.58, a));
+  add('Plie_Dumbbell_Squat', 'Plie Dumbbell Squat', quads, ['Core', 'Calves', 'Glutes', 'Hamstrings'],
+    'cradle-dumbbell', (a) => {
+      torso(v(0, lerp(.85, .46, a), lerp(.01, -.16, a)), pitch(.13 * a), pitch(.04 * a));
+      const wristCenter = point('ArmL').add(point('ArmR')).multiplyScalar(.5).add(v(0, -.458, .195));
+
+      for (const [side, sign] of sides) {
+        const foot = rotation(y, sign * .57);
+        leg(side, v(sign * .34, .074, 0), z.clone().applyQuaternion(foot), foot, x);
+        armTo(side, sign, wristCenter.clone().add(v(sign * .095, 0, 0)), v(sign, 0, -.6), null,
+          { hand: openHand(sign, v(-sign * .15, -.94, .34), v(sign, 0, .15)) });
+      }
+      return { position: wristCenter.add(v(0, -.16, .055)), quaternion: rotation(z, flat) };
+    }, ['Take a wide stance with your toes turned out', 'Cup one end of a single dumbbell with both hands.'],
+    ['Lower between your knees', 'Keep your knees tracking over your toes and push through your feet to stand.'],
+    { phases: lower, customGrip });
+
+  add('Seated_Triceps_Press', 'Seated Triceps Press', triceps, [], 'bench-cradle-dumbbell', (a) => {
+    torso(v(0, .575, -.104), pitch(.12).multiply(reverse), reverse);
+    for (const [side, sign] of sides) {
+      leg(side, v(-sign * .225, .074, -.44), v(-sign * .10, .80, -1), reverse);
+    }
+    const swing = pitch(lerp(.04, 2.34, a));
     const shoulder = point('ArmL').add(point('ArmR')).multiplyScalar(.5);
-    const upper = v(.062, .25, .105).normalize().multiplyScalar(bone('ForearmL').position.length());
+    const upper = v(.052, .27, .025).normalize().multiplyScalar(bone('ForearmL').position.length());
     const elbowCenter = shoulder.add(v(0, upper.y, upper.z));
     const wristHalfWidth = .06365;
     const elbowHalfWidth = Math.abs(point('ArmL').x) - upper.x;
@@ -454,7 +484,13 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
     return { position, quaternion: swing.multiply(rotation(z, flat)) };
   }, ['Cradle one dumbbell overhead', 'Use both palms beneath the upper head with the thumbs wrapped inward.'],
   ['Lower behind the head', 'Keep the elbows high and extend them to return the weight overhead.'],
-  { ...upright, phases: lower, customGrip });
+  {
+    phases: lower, customGrip, benchTransform: { position: [0, 0, .40] },
+    fixtures: [
+      { kind: 'wall', position: [0, .615, .118], size: [.070, .390, .070] },
+      { kind: 'wall', position: [0, .735, .059], size: [.270, .340, .062], angle: .12 },
+    ],
+  });
 
   add('Split_Squat_with_Dumbbells', 'Split Squat with Dumbbells', quads, ['Glutes', 'Hamstrings'],
     'bench-dumbbells', (a) => {
@@ -470,10 +506,9 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
   add('Tate_Press', 'Tate Press', triceps, ['Chest', 'Shoulders'], 'bench-dumbbells', (a) => {
     supine();
     for (const [side, sign] of sides) {
-      const upper = v(sign * .80, .60, -.03);
-      const bend = lerp(.77, 1.90, a);
-      const lowerArm = upper.clone().applyAxisAngle(z, sign * bend);
-      arm(side, sign, upper, lowerArm, v(0, 0, 1), { elbow: v(-sign, 0, 0) });
+      const shoulder = point('Arm' + side);
+      const wrist = v(sign * lerp(.12, .115, a), shoulder.y + lerp(.515, .225, a), shoulder.z + lerp(.03, .06, a));
+      armTo(side, sign, wrist, v(sign, .32, -.05), v(0, 0, 1), { elbow: v(-sign, 0, 0) });
     }
   }, ['Start above your chest with the palms forward', 'Keep the elbows wide and the weights close together.'],
   ['Fold the weights inward toward the chest', 'Keep the upper arms still and reverse the arc before resting the weights.'],

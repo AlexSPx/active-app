@@ -139,7 +139,7 @@ function skates(root, scene) {
 }
 
 function sled(root, config, pelvis, hands, sample) {
-  const { ahead, pusher, harness, handleHeight } = config;
+  const { ahead, pusher, harness, towWidth = .13, handleHeight } = config;
   const prop = group(root, pusher ? 'Pushing sled' : 'Weight drag sled');
   const length = pusher ? .85 : .68;
   for (const sign of [-1, 1]) {
@@ -153,7 +153,8 @@ function sled(root, config, pelvis, hands, sample) {
   block(prop, 'Sled deck', [.65, .058, length - .12], [0, .070, 0], 'steel');
   drum(prop, 'Plate horn', .030, .38, [0, .24, 0], 'steel');
   for (let i = 0; i < 4; i++) drum(prop, 'Weight plate', .192, .039, [0, .110 + .040 * i, 0], 'dark');
-  for (const sign of [-1, 1]) drum(prop, 'Tow eye', .025, .042, [sign * .13, .11, ahead ? -.32 : .32], 'orange');
+  const towPoints = (harness ? [0] : [1, -1]).map((sign) => v(sign * towWidth, .11, ahead ? -.32 : .32));
+  for (const point of towPoints) drum(prop, 'Tow eye', .025, .042, point.toArray(), 'orange');
   const tethers = (pusher ? [] : harness ? [0] : [-1, 1]).map(() => cord(root, 'Sled tether', .010, 12));
   const waist = harness && mesh(root, 'Towing belt', new THREE.TorusGeometry(.139, .014, 10, 38), 'orange');
   return { animated: prop, update(t) {
@@ -166,8 +167,8 @@ function sled(root, config, pelvis, hands, sample) {
       waist.rotateX(Math.PI / 2);
     }
     tethers.forEach((line, i) => {
-      const start = waist ? center.clone().add(v(0, 0, -.135)) : hands[i]();
-      const end = prop.position.clone().add(v(waist ? 0 : (1 - i * 2) * .13, .11, ahead ? -.32 : .32));
+      const start = waist ? waist.localToWorld(v(0, -.139, 0)) : hands[i]();
+      const end = prop.localToWorld(towPoints[i].clone());
       line((u) => start.clone().lerp(end, u).add(v(0, -.025 * Math.sin(Math.PI * u), 0)));
     });
   } };
@@ -225,7 +226,7 @@ export function createFinalConditioningFixture(entry, scene, _bar) {
       tube(root, 'Rack crossbar', [-.49, 2.28, .41], [.49, 2.28, .41], .027, 'steel');
       const bands = hands.map(() => drum(root, 'Balance band', .011, 1, [0, 0, 0], 'rope'));
       return { root, update() {
-        bands.forEach((band, i) => segment(band, v((1 - 2 * i) * .10, 2.28, .41), hands[i]()));
+        bands.forEach((band, i) => segment(band, v((1 - 2 * i) * .27, 2.28, .41), hands[i]()));
       } };
     }
     case 'bike':

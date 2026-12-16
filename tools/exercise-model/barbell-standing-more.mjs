@@ -121,7 +121,7 @@ export function createAuthor({ scene, onlyExercises }, { createDumbbellGripTrack
     const { frame = q(), underhand = false, hands = 'LR', lanes, directions } = options;
     const axis = X.clone().applyQuaternion(frame);
     const anchors = sides.filter(([side]) => hands.includes(side)).map(([side, sign]) => {
-      const { hand, offset } = grip(side, axis.clone().multiplyScalar(underhand ? 1 : -1),
+      const { hand, offset } = grip(side, axis.clone().multiplyScalar(underhand === true || underhand === side ? 1 : -1),
         directions?.[side] ?? direction);
       const delta = axis.clone().multiplyScalar(lanes?.[side] ?? sign * width).sub(offset);
       return { side, sign, hand, delta, origin: point('Arm' + side).sub(delta) };
@@ -154,9 +154,14 @@ export function createAuthor({ scene, onlyExercises }, { createDumbbellGripTrack
 
   function crossedFrontRack() {
     const frame = rotation('Chest');
-    const center = v(0, .226, .105).applyQuaternion(frame).add(point('Chest'));
-    return bar(center, 0, v(0, -.35, -1).applyQuaternion(frame), (sign) => v(-sign * .17, .35, 1),
-      { frame, lanes: { L: -.162, R: .162 } });
+    const center = v(0, .221, .135).applyQuaternion(frame).add(point('Chest'));
+    // Stack the forearms so they can cross without occupying the same space.
+    const directions = {
+      L: v(0, .14, -1).applyQuaternion(frame),
+      R: v(0, .73, -1).applyQuaternion(frame),
+    };
+    return bar(center, 0, directions.L, (sign) => v(sign * .25, -.53 + sign * .24, 1).applyQuaternion(frame),
+      { frame, lanes: { L: -.162, R: .162 }, directions });
   }
 
   function add(id, phases, cues, pose, options = {}) {
@@ -210,7 +215,7 @@ export function createAuthor({ scene, onlyExercises }, { createDumbbellGripTrack
       clip: new THREE.AnimationClip(name, duration, [
         new THREE.VectorKeyframeTrack('Pelvis.position', times, positions),
         ...joints.map((joint, i) => new THREE.QuaternionKeyframeTrack(joint + '.quaternion', times, body[i])),
-        ...sides.flatMap(([side], i) => sockets[i].some((value, j) => value !== sockets[i][j % 3])
+        ...sides.flatMap(([side], i) => sockets[i].some((value, j) => value !== shoulders[i].getComponent(j % 3))
           ? [new THREE.VectorKeyframeTrack('Arm' + side + '.position', times, sockets[i])] : []),
         ...(fingers === 'dynamic'
           ? digits.map(({ name }, i) => new THREE.QuaternionKeyframeTrack(name + '.quaternion', times, fingerValues[i]))
@@ -233,7 +238,7 @@ export const cues = (phases, setup, peak, reset) => [setup, peak, reset].map(([t
 
 export function createEntries(asset, helpers) {
   const rig = createAuthor(asset, helpers, metadata);
-  const { add, entries, torso, world, point, rotation, stance, leg, arm, free, grip, bar, hangY,
+  const { add, entries, torso, world, point, rotation, stance, leg, arm, armLength, grip, bar, hangY,
     backRack, crossedFrontRack, pelvis, bone } = rig;
   const elbowsOut = (sign) => v(sign, -.6, -.2);
   const hangPole = (sign) => v(sign * .25, 0, -1);
@@ -353,9 +358,12 @@ export function createEntries(asset, helpers) {
       if (front) return crossedFrontRack();
       if (!frankenstein) return backRack();
       const frame = rotation('Chest');
-      const forward = Z.clone().applyQuaternion(frame);
-      const center = v(0, .226, .105).applyQuaternion(frame).add(point('Chest'));
-      for (const [side] of sides) free(side, point('Arm' + side).addScaledVector(forward, .513), forward);
+      const forward = v(0, .10, 1).normalize().applyQuaternion(frame);
+      const center = v(0, .245, .135).applyQuaternion(frame).add(point('Chest'));
+      for (const [side, sign] of sides) {
+        const wrist = point('Arm' + side).addScaledVector(forward, armLength - .006);
+        arm(side, wrist, v(0, -1, 0).applyQuaternion(frame), openHand(sign, forward, Y.clone().applyQuaternion(frame)));
+      }
       return [center, frame];
     }, { fingers: frankenstein ? '' : 'LR' });
   }
@@ -364,11 +372,17 @@ export function createEntries(asset, helpers) {
     ['Sit between your feet', 'Keep your arms long and the bar level.'],
     ['Stand without twisting', 'Drive through both feet.']), (t) => {
     const a = rep(down, t);
-    torso(v(0, lerp(.852, .56, a), -.035), pitch(.10 + .26 * a).multiply(yaw(-.28)));
-    leg('L', v(.243, ankleHeight, -.155), yaw(.43));
-    leg('R', v(-.244, ankleHeight, .13), yaw(-.25));
-    return bar(v(0, lerp(.713, .316, a), .032), .240, v(0, -1, .08), hangPole,
-      { frame: yaw(-Math.PI / 2), lanes: { L: -.24, R: .24 } });
+    const lean = pitch(.025 + .055 * a);
+    torso(v(0, lerp(.856, .47, a), -.01 - .08 * a), lean);
+    world('Lumbar', lean.clone().multiply(yaw(.47)));
+    world('Chest', lean.clone().multiply(yaw(.91)));
+    world('Head', pitch(.08 * a).multiply(yaw(.25)));
+    for (const [side, sign] of sides) {
+      bone('Arm' + side).position.y -= .028;
+      leg(side, v(sign * .265, ankleHeight, -sign * .075), yaw(sign * .42), v(sign * .65, 0, 1));
+    }
+    return bar(v(0, lerp(.715, .305, a), .025 - .055 * a), .184, v(0, -1, 0), hangPole,
+      { frame: yaw(Math.PI / 2), underhand: 'R' });
   });
 
   const push = [[0, 'Rack'], [.36, 'Dip'], [.66, 'Drive'], [1.25, 'Lockout'], [1.86, 'Lower'], [3.35, 'Rack']];
@@ -416,15 +430,21 @@ export function createEntries(asset, helpers) {
 
   const wrist = [[0, 'Neutral'], [.62, 'Right wrist extends'], [1.37, 'Left wrist extends'],
     [2.18, 'Right wrist flexes'], [2.90, 'Left wrist flexes'], [3.35, 'Neutral']];
-  add('Wrist_Rotations_with_Straight_Bar', wrist, [[0, 'Take an overhand grip', 'Keep your elbows bent and close to your sides.'],
+  add('Wrist_Rotations_with_Straight_Bar', wrist, [[0, 'Take an overhand grip', 'Let your arms hang straight in front of your thighs.'],
     [.62, 'Roll with alternating hands', 'Extend one wrist at a time as if rolling a newspaper.'],
-    [2.18, 'Reverse the roll', 'Alternate wrist flexion while keeping the upper arms still.']], (t) => {
-    torso(v(0, .865, 0));
+    [2.18, 'Reverse the roll', 'Alternate wrist flexion while keeping the arms straight.']], (t) => {
+    torso(v(0, .862, -.01), pitch(.10), pitch(.06));
     stance(.162);
-    const rotate = motion(wrist.map(([time]) => time), [0, .8, 1.35, -.62, -1.18, 0], t);
-    const stagger = motion(wrist.map(([time]) => time), [0, .3, -.3, -.3, .3, 0], t);
-    return bar(v(0, 1.04 + .015 * rotate, .342), .199, Z, hangPole, {
-      frame: pitch(rotate), directions: { L: v(0, .38 * rotate - stagger, 1), R: v(0, .38 * rotate + stagger, 1) },
+    const rotate = motion(wrist.map(([time]) => time), [0, .75, 1.25, -.60, -1.10, 0], t);
+    const stagger = motion(wrist.map(([time]) => time), [0, .28, -.28, -.28, .28, 0], t);
+    const down = v(0, -1, .16);
+    const y = hangY(.185, .199, down);
+    return bar(v(0, y + .012 * rotate, .185), .199, down, hangPole, {
+      frame: pitch(rotate),
+      directions: {
+        L: v(0, -1, .16 + .45 * rotate - stagger),
+        R: v(0, -1, .16 + .45 * rotate + stagger),
+      },
     });
   });
 

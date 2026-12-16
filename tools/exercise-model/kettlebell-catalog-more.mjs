@@ -1,5 +1,5 @@
 import {
-  X, ankleHeight, createAuthor, cues, down, frameFromDown, lerp, motion, pitch, rep, roll, sides, up, v, yaw,
+  X, ankleHeight, createAuthor, cues, down, frameFromDown, lerp, motion, pitch, rep, roll, sides, smoothstep, up, v, yaw,
 } from './barbell-standing-more.mjs';
 import { metadata } from './catalog-more.mjs';
 
@@ -22,13 +22,28 @@ export function createEntries(asset, helpers) {
     arm(side, center.clone().sub(offset), pole, hand);
     return [center, frameFromDown(axis, bellDown)];
   }
+  function turnover(side, center, axis, direction, pole, rising = 1) {
+    const { offset } = grip(side, axis, direction);
+    let seat;
+    arm(side, center.clone().sub(offset), pole, (forearm) => {
+      // Roll from the hanging forearm axis to its outside instead of through the wrist.
+      const handle = axis.clone().addScaledVector(forearm, -axis.dot(forearm)).normalize();
+      const gripFrame = grip(side, handle, forearm);
+      const nearRack = smoothstep(rising, .47, .98);
+      const cradle = handle.clone().cross(forearm).addScaledVector(forearm, -.45).normalize();
+      const bellDown = forearm.clone().lerp(cradle, nearRack);
+      seat = { offset: gripFrame.offset, frame: frameFromDown(handle, bellDown) };
+      return gripFrame.hand;
+    }, true);
+    return [point('Hand' + side).add(seat.offset), seat.frame];
+  }
   const two = (pose) => {
     const [right, left] = [sides[1], sides[0]].map(([side, sign]) => pose(side, sign));
     return [...right, undefined, left];
   };
   const form = (phases, setup, motion) => cues(phases, setup, motion,
     ['Reset with control', 'Keep your grip and bring the bells back to the starting position.']);
-  const elbow = (sign) => v(sign * .75, -.61, -.29);
+  const elbow = (sign) => v(sign * .33, -1, .95);
   const alternate = (s, t) => motion(split.map(([time]) => time), [0, s < 0 ? 1 : 0, 0, s > 0 ? 1 : 0, 0], t);
 
   for (const [id, type] of [
@@ -67,9 +82,9 @@ export function createEntries(asset, helpers) {
           : alt ? alternate(s, t)
             : drive ? motion(driveTimes, [0, 0, .45, 1, 1, 1, 0], t) : a;
         const shoulder = point('Arm' + side);
-        const center = shoulder.add(v(s * lerp(.064, .10, amount), lerp(.055, .586, amount), lerp(.245, .051, amount)));
+        const center = shoulder.add(v(s * .10, lerp(.083, .586, amount), lerp(.248, .051, amount)));
         const axis = X.clone().negate().applyQuaternion(yaw(s * lerp(-1.03, .06, amount)));
-        return hold(side, center, axis, v(s * .56, -.64, -.42 - .25 * amount), v(0, 1, .08), elbow(s));
+        return turnover(side, center, axis, v(0, 1, .15), elbow(s));
       });
     }, pair);
   }
@@ -109,22 +124,28 @@ export function createEntries(asset, helpers) {
           startsInRack ? 0 : .3, startsInRack ? 0 : .3]);
       const stagger = splits ? blend([0, 0, .3, 1, 0, 0, 0, 0, 0, 0, 0]) : 0;
       torso(v(0, .858 - .181 * hinge - .178 * stagger, -.22 * hinge), pitch(.04 + (startsInRack ? .10 : .72) * hinge));
-      for (const [side, s] of sides) leg(side, v(s * .171, ankleHeight + (s < 0 ? .091 * stagger : 0),
+      const footX = startsInRack ? .171 : lone ? lerp(.23, .171, stagger) : .255;
+      for (const [side, s] of sides) leg(side, v(s * footX, ankleHeight + (s < 0 ? .091 * stagger : 0),
         (s > 0 ? .35 : -.50) * stagger), pitch(s < 0 ? .72 * stagger : 0));
       const leftRack = switching ? motion(exchange.map(([time]) => time), [0, 0, 1, 1, 0, 0], t) : 0;
       function path(side, s) {
+        const doubleSnatch = mode === 'snatch';
         const rising = switching ? (s < 0 ? 1 - leftRack : leftRack) : alt ? alternate(s, t)
-          : startsInRack ? 1 : blend([0, 0, .54, 1, 1, 1, 1, 1, .46, 0, 0]);
+          : startsInRack ? 1
+            : doubleSnatch ? blend([0, 0, .40, 1, 1, 1, 1, 1, .56, 0, 0])
+              : mode === 'combo' ? blend([0, 0, .54, 1, 1, 1, 1, 1, 1, 0, 0])
+                : blend([0, 0, .54, 1, 1, 1, 1, 1, .46, 0, 0]);
         const top = alt ? 0 : snapped ? rising : startsInRack ? blend([0, 0, .45, 1, 1, 1, 1, 1, .38, 0, 0])
-          : mode === 'combo' ? blend([0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0]) : 0;
+          : mode === 'combo' ? blend([0, 0, 0, 0, 0, 1, 1, .55, 0, 0, 0]) : 0;
         const shoulder = point('Arm' + side);
-        const rack = shoulder.clone().add(v(s * .075, lerp(.055, .595, top), lerp(.216, .054, top)));
-        const hang = v(s * .19, .685 - .322 * hinge, .155 - .245 * hinge);
+        const rack = shoulder.clone().add(v(s * lerp(.03, .01, top), lerp(.06, .595, top), lerp(.248, .054, top)));
+        const hang = v(s * (lone ? .05 : .115), .64 - .28 * hinge, (lone ? .20 : .21) - (lone ? .18 : .14) * hinge);
         const center = hang.lerp(rack, rising);
+        if (snapped) center.z += .16 * Math.sin(Math.PI * rising);
         const axis = X.clone().negate().applyQuaternion(yaw(lerp(-s * .10, -s * .96, rising * (1 - top))));
-        const turnover = lerp(.13, Math.PI - .13, rising);
-        return hold(side, center, axis, v(s * .60 * rising, -1, -.78 * rising),
-          v(0, -Math.cos(turnover), Math.sin(turnover)), v(s * .56, -.65, -.92));
+        const turn = lerp(.13, Math.PI - .13, rising);
+        const pole = v(s * .75, -1, lerp(-.30, .25, rising));
+        return turnover(side, center, axis, v(0, -Math.cos(turn), Math.sin(turn)), pole, rising);
       }
       if (!lone) return two(path);
       const shoulder = point('ArmL');
@@ -165,7 +186,7 @@ export function createEntries(asset, helpers) {
           return [wrist.add(offset), frameFromDown(axis, v(s * Math.cos(turn), -.32, -Math.sin(turn)))];
         }
         const center = plank ? v(s * .253, lerp(.254, .55, a), lerp(.46, .12, a))
-          : shoulder.add(v(s * .08, lerp(-.55, -.19, a), lerp(.06, -.27, a)));
+          : shoulder.add(v(s * lerp(.105, .204, a), lerp(-.55, -.19, a), lerp(.06, -.19, a)));
         return hold(side, center, X.clone().negate().applyQuaternion(yaw(s * 1.32)),
           below, v(0, -1, .27), v(s * .3, .64, -1));
       });

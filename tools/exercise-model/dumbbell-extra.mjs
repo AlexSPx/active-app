@@ -121,8 +121,11 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   });
 
   add('Dumbbell_Raise', 'Dumbbell Raise', shoulders, ['Biceps'], (_, a) => ({
-    arms: (sign) => raise(sign, lerp(.44, 2.13, a), lerp(1.14, 1.39, a), lerp(.12, .78, a),
-      lerp(2.55, .27, a)),
+    arms: (sign) => [
+      v(sign * .22, -1, .04).lerp(v(sign * .96, .28, -.05), a).normalize(),
+      v(sign * .12, -1, .10).lerp(v(-sign * .58, -.78, .22), a).normalize(),
+      v(0, 0, -1).lerp(v(-sign * .75, -.35, -.55), a).normalize(),
+    ],
   }), [[0, 'Hold the weights by your thighs', 'Start with your palms facing back.'],
     [.2, 'Lead with your elbows', 'Keep your elbows higher than the weights as you lift toward chin height.']]);
 
@@ -202,10 +205,14 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
 
   add('Spell_Caster', 'Spell Caster', ['Core'], ['Glutes', 'Shoulders'], (time) => {
     const sweep = 2 * smoothstep(time, .2, 1.3) - 2 * smoothstep(time, 1.65, 2.8) - 1;
+    const lift = (sweep + 1) * .5;
     return {
       lumbar: rotation(up, .39 * sweep), chest: rotation(up, .31 * sweep),
-      arms: (sign) => [v(sign * .10, -1, .63), v(sign * .15, -1, .79), v(0, -.79, -1)]
-        .map((direction) => direction.applyAxisAngle(up, .21 * sweep)),
+      arms: (sign) => [
+        v(sign * .14, -.85, .52).lerp(v(sign * .18, .08, .98), lift).normalize(),
+        v(sign * .12, -.78, .62).lerp(v(sign * .15, .14, .98), lift).normalize(),
+        v(0, -.62, -.78).lerp(v(0, -1, .12), lift).normalize(),
+      ].map((direction) => direction.applyAxisAngle(up, .28 * sweep)),
     };
   }, [[0, 'Set a wide stance', 'Hold both weights overhand, off to one side, with your elbows soft.'],
     [.2, 'Turn from your torso', 'Guide both weights across to the other hip, then reverse the sweep.']], {

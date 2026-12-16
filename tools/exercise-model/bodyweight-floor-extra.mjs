@@ -137,7 +137,7 @@ export function createEntries({ scene, onlyExercises }) {
   add('Body-Up', 'Body-Up', ['Triceps'], ['Core', 'Forearms'],
     [[0, 'Forearm plank', [0]], [1.15, 'Arms extended', [1]], [1.65, 'Lower onto forearms', [1]], [2.8, '', [0]]],
     (a) => {
-      plank(lerp(.260, .398, a));
+      plank(lerp(.260, .402, a));
       plankFeet();
       for (const [side, s] of sides) palm(side, s, v(s * .192, palmHeight, .617), v(s * .10, -.13, -1));
     },
@@ -147,17 +147,33 @@ export function createEntries({ scene, onlyExercises }) {
   add('Butt-Ups', 'Butt-Ups', core, [],
     [[0, 'Forearm plank', [0]], [1.2, 'Hips high', [1]], [1.8, 'Lower hips', [1]], [3, '', [0]]],
     (a) => {
-      const hip = pitch(flat - .115 + .66 * a);
-      const waist = pitch(flat - .115 + .51 * a);
-      const upper = pitch(flat - .115 + .36 * a);
-      const shoulder = v(0, .317 + .005 * a, .481 - .115 * a);
-      const center = bone('ArmL').position.clone().setX(0);
-      const position = shoulder.sub(center.applyQuaternion(upper))
+      const hip = pitch(flat - .115 + .98 * a);
+      const waist = pitch(flat - .115 + .78 * a);
+      const upper = pitch(flat - .115 + .57 * a);
+      const shoulder = bone('ArmL').position.clone().applyQuaternion(upper);
+      const position = v(0, .317, 0).sub(shoulder.clone().setX(0))
         .sub(bone('Chest').position.clone().applyQuaternion(waist))
         .sub(bone('Lumbar').position.clone().applyQuaternion(hip));
       torso(position, hip, waist, upper, pitch(flat + .02 + .30 * a));
+      const foot = ankle('L', .094, -.824, toes);
+      const wristZ = .645;
+      const elbowHeight = .043;
+      const elbowZ = wristZ - Math.sqrt(bone('HandL').position.lengthSq() - (palmHeight - elbowHeight) ** 2);
+      const legReach = bone('ShinL').position.length() + bone('FootL').position.length() - .001;
+      // Fit the hip position to both fixed floor contacts.
+      for (let pass = 0; pass < 6; pass++) {
+        const offset = point('ThighL').sub(foot);
+        pelvis.position.z += Math.sqrt(legReach ** 2 - offset.x ** 2 - offset.y ** 2) - offset.z;
+        const arm = point('ArmL');
+        const shoulderHeight = elbowHeight + Math.sqrt(bone('ForearmL').position.lengthSq()
+          - (arm.x - .192) ** 2 - (arm.z - elbowZ) ** 2);
+        pelvis.position.y += shoulderHeight - arm.y;
+      }
       plankFeet();
-      for (const [side, s] of sides) palm(side, s, v(s * .192, palmHeight, .645), v(s * .10, -.13, -1));
+      for (const [side, s] of sides) {
+        const elbow = v(s * .192, elbowHeight, elbowZ);
+        palm(side, s, v(s * .192, palmHeight, wristZ), elbow.sub(point('Arm' + side)));
+      }
     },
     [[0, 'Set your forearms and toes', 'Keep your forearms on the floor throughout the rep.'],
       [.65, 'Pike your hips', 'Draw your ribs toward your pelvis, then lower to a straight plank.']]);
@@ -263,15 +279,15 @@ export function createEntries({ scene, onlyExercises }) {
   add('Side_Bridge', 'Side Bridge', core, ['Shoulders'],
     [[0, 'Set up on right forearm', [0]], [1.12, 'Lift hips', [1]], [2.62, 'Lower hips', [1]], [3.74, '', [0]]],
     (a) => {
-      torso(v(0, .202 + .130 * a, -.04), sideFrame(.20 + .07 * a),
-        sideFrame(.64 - .37 * a), sideFrame(.67 - .40 * a), sideFrame(.42 - .15 * a));
+      torso(v(0, lerp(.130, .255, a), -.04), sideFrame(lerp(.04, .16, a)),
+        sideFrame(lerp(.32, .16, a)), sideFrame(lerp(.36, .16, a)), sideFrame(lerp(.20, .14, a)));
       for (const [side, s] of sides) {
         const target = ankle(side, .005 + s * .024, -.805, sideAnkle, s === 1 ? .130 : 0);
         limb(legs, side, target, v(.95, .12, 0), v(1, 0, 0), sideAnkle);
       }
-      palm('R', -1, v(.246, palmHeight, .485), v(-.44, lerp(-1.19, -.84, a), -.94), v(1, 0, .17));
-      limb(arms, 'L', point('Pelvis').add(v(.057, .151, .03)), v(-1, .36, -.06), up,
-        openHand(1, v(0, -.10, -.99), up));
+      palm('R', -1, v(.235, palmHeight, .43), v(-.30, -1, 0), v(1, 0, 0));
+      limb(arms, 'L', point('Pelvis').add(v(.083, .182, .04)), v(.55, -.25, 1), up,
+        openHand(1, v(-.18, -.14, -1), up));
     },
     [[0, 'Set your right forearm and stack your feet', 'Keep your chest facing sideways.'],
       [1.12, 'Lift your hips into line', 'Hold briefly, then lower. Repeat on the left side after your reps.']]);

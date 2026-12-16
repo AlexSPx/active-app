@@ -135,9 +135,10 @@ export function createEntries({ scene, onlyExercises }, { createPowerGripTracks 
       const amount = progress(time, press);
       for (const [side, sign] of sides) {
         const shoulder = point('Arm' + side);
-        const wrist = shoulder.add(v(-sign * lerp(.055, neutral ? .18 : .245, amount),
-          lerp(.521, .275, amount), lerp(-.025, -.095, amount)));
-        arm(side, wrist, v(-sign, -.35, -.42), neutral ? v(sign, 0, 0) : v(0, 0, -1));
+        const wrist = shoulder.add(v(-sign * lerp(.055, neutral ? .197 : .245, amount),
+          lerp(.521, neutral ? .252 : .250, amount), lerp(-.025, neutral ? -.19 : -.13, amount)));
+        const elbow = neutral ? v(-sign * .65, -.35, -.70) : v(-sign, -.35, -.54);
+        arm(side, wrist, elbow, neutral ? v(sign, 0, 0) : v(0, 0, -1));
       }
     }, press, [[0, 'Set your base', 'Plant both feet and keep your hips and upper back supported.'],
       [.25, 'Lower beside your chest', neutral ? 'Keep your palms facing each other.' : 'Keep your palms facing forward.'],

@@ -28,7 +28,7 @@ function armRig(scene, side, sign, gripTransform) {
   const align = swing(shaft, axis);
   const tangent = along.applyQuaternion(align);
   const hand = new THREE.Quaternion().setFromAxisAngle(axis,
-    sign * (-Math.atan2(tangent.x, -tangent.y) + sign * .30)).multiply(align);
+    sign * -Math.atan2(tangent.x, -tangent.y) + .025).multiply(align);
   return {
     side, sign, hand,
     wrist: v(sign * .260, 1.150, .100).sub(seat.applyQuaternion(hand)),

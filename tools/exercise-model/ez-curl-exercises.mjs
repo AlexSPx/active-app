@@ -109,9 +109,17 @@ export function createEntries({ scene, onlyExercises }, { createPowerGripTracks,
       rotations.push(...roll.toArray());
 
       for (const { arm, forearm, hand, shoulder, upper, lower, fixed, sign, frame, samples } of arms) {
-        const { rotation, offset } = frame(roll, direction);
-        const target = center.clone().add(offset).sub(shoulder);
-        const first = press ? elbowIK(target, v(sign * .10, -.55, 1), upper, lower) : fixed;
+        const pole = v(sign * .10, -.55, 1);
+        let { rotation, offset } = frame(roll, direction);
+        let target = center.clone().add(offset).sub(shoulder);
+        let first = press ? elbowIK(target, pole, upper, lower) : fixed;
+        if (press) {
+          for (let pass = 0; pass < 3; pass++) {
+            ({ rotation, offset } = frame(roll, target.clone().sub(first)));
+            target = center.clone().add(offset).sub(shoulder);
+            first = elbowIK(target, pole, upper, lower);
+          }
+        }
         const upperWorld = swing(forearm.position, first);
         if (!standing) {
           const axis = first.clone().normalize();

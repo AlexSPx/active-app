@@ -77,9 +77,8 @@ export function createEntries({ scene, onlyExercises }) {
     limb(arms, side, wrist, pole, dorsal, hand);
   }
 
-  function floorHand(side, s, wide = false) {
-    const direction = wide ? v(s * .85, 0, .53) : v(s * .20, 0, 1);
-    arm(side, s, v(s * (wide ? .50 : .30), palmHeight, wide ? -.18 : -.025), direction,
+  function floorHand(side, s) {
+    arm(side, s, v(s * .30, palmHeight, -.025), v(s * .20, 0, 1),
       v(0, 1, 0), v(s, .1, 0), 1);
   }
 
@@ -207,7 +206,7 @@ export function createEntries({ scene, onlyExercises }) {
         const lift = Math.abs(a);
         const elevation = .11 + .31 * lift + .36 * a * s;
         pitchedLeg(side, elevation + .035, elevation - .035, -flat + .08 - elevation);
-        floorHand(side, s, true);
+        floorHand(side, s);
       }
     },
     [[0, 'Hover with hands still and palms down', 'Keep your lower back supported and both knees soft.'],

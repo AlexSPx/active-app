@@ -213,7 +213,8 @@ export function createEntries({ scene, onlyExercises }) {
       for (const [side, s] of sides) {
         const at = bone('Head').localToWorld(v(s * .030, .094, -.089));
         const reach = v(-s, .12, .11).applyQuaternion(bone('Head').getWorldQuaternion(new THREE.Quaternion()));
-        touch(side, s, at, v(s * (1 - a), -.08 - .61 * a, .58), reach, v(0, .35 + .25 * a, -.9));
+        reach.lerp(v(-s * .58, .77, -.33), a);
+        touch(side, s, at, v(s * (1 - .55 * a), -.08 - .61 * a, .58), reach, v(0, .35 + .25 * a, -.9));
       }
     },
     [[0, 'Sit tall with your soles together', 'Interlace your fingers behind your head.'],
@@ -314,15 +315,14 @@ export function createEntries({ scene, onlyExercises }) {
   add('Seated_Calf_Stretch', 'Seated Calf Stretch', ['Calves'], ['Hamstrings', 'Upper back'],
     hold('Sit with one knee bent', 'Draw toes toward shin', 10),
     (a) => {
-      torso(v(0, .133, 0), pitch(.56 + .19 * a), pitch(.82 + .19 * a),
-        pitch(1.07 + .12 * a), pitch(.96 + .12 * a));
-      leg('L', .100, .819, pitch(-.33 - .47 * a), 0, up);
+      torso(v(0, .133, 0), pitch(.16 + .43 * a), pitch(.19 + .54 * a),
+        pitch(.24 + .58 * a), pitch(.20 + .36 * a));
+      leg('L', .100, .819, pitch(-1.28 - .37 * a), 0, up);
       leg('R', -.195, .344, pitch(0), 0, v(-.55, 1, .19));
-      palm('R', -1, v(-.373, palmHeight, .270), v(-.75, -.11, -.18), v(.10, 0, 1));
+      palm('R', -1, v(-.47, palmHeight, .155), v(.10, -.11, -.85), v(-.88, 0, -.48));
       const foot = bone('FootL');
-      const attitude = foot.getWorldQuaternion(new THREE.Quaternion());
-      touch('L', 1, foot.localToWorld(v(.005, -.020, .138)),
-        v(.73, -.62, -.13), v(.02, -.34, .94).applyQuaternion(attitude), v(0, 1, 0).applyQuaternion(attitude));
+      const contact = v(.20, .176, .30).lerp(foot.localToWorld(v(.005, -.020, .165)), a);
+      touch('L', 1, contact, v(.73, -.62, -.13), v(0, -.40 * a, 1), up);
     },
     [[0, 'Bend one knee and plant that foot', 'Leave the other leg long with its heel on the floor.'],
       [1.2, 'Draw the toes of the long leg toward you', 'Use your hand if you can reach comfortably. Keep the knee straight and repeat on the other side.']]);
@@ -330,12 +330,12 @@ export function createEntries({ scene, onlyExercises }) {
   add('Seated_Overhead_Stretch', 'Seated Overhead Stretch', core, ['Upper back'],
     hold('Sit tall with soles together', 'Lift elbow and side bend', 10),
     (a) => {
-      torso(v(0, .132, 0), pitch(.06), roll(.21 * a), roll(.43 * a), roll(.47 * a));
+      torso(v(0, .132, 0), pitch(.06), roll(.15 + .06 * a), roll(.30 + .13 * a), roll(.10 + .37 * a));
       butterfly();
-      palm('R', -1, v(-.267, palmHeight, .040), v(-.86, -.28, -.61), v(-.91, 0, .39));
+      palm('R', -1, v(-.323, palmHeight, -.062), v(-.12, -.16, -1), v(-.16, 0, 1));
       const head = point('Head');
       touch('L', 1, head.add(v(-.04 * a, .080, -.105)), v(.92 - .40 * a, .18 + .75 * a, -.11),
-        v(-.79, .19, .17), v(0, 0, -1));
+        v(-.96 + .34 * a, -.09 - .57 * a, .04), v(0, 0, -1));
     },
     [[0, 'Put your right palm beside you and your left hand behind your head', 'Sit tall with your soles together.'],
       [1.2, 'Lift your left elbow and lean right', 'Keep both hips down. Hold, then repeat on the other side.']]);
@@ -388,20 +388,21 @@ export function createEntries({ scene, onlyExercises }) {
       [1.2, 'Reach the top arm past your ear', 'Gently draw the wrist farther overhead with your bottom hand, then switch sides.']]);
 
   add('Side_Lying_Groin_Stretch', 'Side Lying Groin Stretch', ['Adductors'], ['Hamstrings'],
-    hold('Lie on right side and hold top thigh', 'Draw top knee toward shoulder', 5),
+    hold('Lie on right side and hold top thigh', 'Lift top leg upward toward ceiling', 5),
     (a) => {
       sideLying(pitch(-.02).multiply(rightSide), pitch(.18).multiply(rightSide));
-      const shin = v(.213 + .098 * a, .431 + .019 * a, -.300 + .342 * a);
-      world('ThighL', align(bone('ShinL').position, shin.clone().sub(point('ThighL')), v(.86, .50, 0)));
-      world('ShinL', align(bone('FootL').position, v(.33, -.81 - .37 * a, -.76 + .90 * a), v(.97, .31, 0)));
-      world('FootL', roll(.70).multiply(pitch(-1.06)));
-      const at = point('ShinL').add(v(-.046, -.031, -.047));
-      touch('L', 1, at, v(.92, .27, -.34), v(.31, -.11, -.94), v(-.91, -.12, .39));
+      const thighDir = v(.08 - .04 * a, .28 + .70 * a, -.95 + 1.15 * a);
+      const shinDir = v(.06 - .04 * a, .18 + .79 * a, -.98 + 1.16 * a);
+      world('ThighL', align(bone('ShinL').position, thighDir, v(.86, .50, 0)));
+      world('ShinL', align(bone('FootL').position, shinDir, v(.86, .50, 0)));
+      world('FootL', align(v(0, -1, 0), shinDir, v(1, 0, 0)));
+      const at = point('ShinL').lerp(point('FootL'), .15 * a).add(v(.02, -.02, .05));
+      touch('L', 1, at, v(.45, .55, .30), at.clone().sub(point('ArmL')), v(-1, 0, 0));
       touch('R', -1, point('Head').add(v(.01, .013, .085)), v(.79, -.32, -.45),
         v(-.35, .19, .91), v(0, -1, 0));
     },
-    [[0, 'Bend your bottom knee and support your head', 'Use your top hand behind the top knee.'],
-      [1.2, 'Draw the top knee toward its shoulder', 'Let the top foot reach down. Hold, then repeat on the other side.']]);
+    [[0, 'Bend your bottom knee and support your head', 'Use your top hand behind the top knee or calf.'],
+      [1.2, 'Lift and straighten the top leg upward', 'Draw the leg gently toward your shoulder. Hold, then repeat on the other side.']]);
 
   const splitKeys = [[0, 'Stand with feet together', 0], [.30, 'Jump from parallel stance', 0],
     [.64, 'Land left foot forward', 1], [.81, 'Quick knee bend', 1], [.98, 'Take off to switch', 1],
@@ -431,11 +432,11 @@ export function createEntries({ scene, onlyExercises }) {
     hold('Bring right arm in front', 'Draw right elbow across', 5),
     (a) => {
       standing();
-      arm('R', -1, v(.097 + .055 * a, 1.432 + .048 * a, .207 - .072 * a),
-        v(.25 + .57 * a, -.74 + .22 * a, .76), v(.46, -.47, -.73), v(-.21, .9, .09));
+      arm('R', -1, v(.127 + .050 * a, 1.362 + .026 * a, .207 - .072 * a),
+        v(.25 + .57 * a, -.74 + .22 * a, .76), v(.84, .30, -.46), v(.10, .87, .43));
       const elbow = point('ForearmR');
-      touch('L', 1, elbow.add(v(.041, -.014, .019)), v(.91, -.62, -.27),
-        v(-.64, .65, -.33), v(.88, .03, .34));
+      touch('L', 1, elbow.add(v(.035, -.021, .036)), v(.86, -.62, -.32),
+        v(-.80, .41, .40), v(.46, -.08, .88));
     },
     [[0, 'Reach your right hand toward your left shoulder', 'Bend the right elbow in front of your chest and hold it with your left hand.'],
       [1.2, 'Draw the elbow gently farther across', 'Relax the right shoulder. Hold, then repeat with the other arm.']], standingFrame);
@@ -443,12 +444,14 @@ export function createEntries({ scene, onlyExercises }) {
   add('Upper_Back-Leg_Grab', 'Upper Back-Leg Grab', ['Hamstrings'], back,
     hold('Sit with legs long and together', 'Fold over thighs', 4),
     (a) => {
-      torso(v(0, .135, 0), pitch(.45 + .53 * a), pitch(.65 + .74 * a),
-        pitch(.83 + .68 * a), pitch(.91 + .65 * a));
-      for (const [side, s] of sides) leg(side, s * .079, .816, pitch(-.59), 0, v(0, 1, -.08));
+      torso(v(0, .135, 0), pitch(.42 + .40 * a), pitch(.58 + .52 * a),
+        pitch(.74 + .52 * a), pitch(.82 + .48 * a));
+      for (const [side, s] of sides) leg(side, s * .079, .755, pitch(-.55), 0, v(0, 1, -.08));
       for (const [side, s] of sides) {
-        const thigh = point('Thigh' + side).lerp(point('Shin' + side), .67 + .15 * a);
-        touch(side, s, thigh.add(v(-s * .047, -.038, .006)), v(s, -.64, .09), v(-s, .19, .04), v(0, -1, 0));
+        const thigh = point('Thigh' + side).lerp(point('Shin' + side), .74 + .14 * a);
+        const contact = thigh.add(v(-s * .038, -.032, .006));
+        contact.y = Math.max(contact.y, .062);
+        touch(side, s, contact, v(s, .55, -.25), v(-s, .19, .04), v(0, -1, 0));
       }
     },
     [[0, 'Keep your knees together and reach under your thighs', 'Sit with your legs extended in front of you.'],
