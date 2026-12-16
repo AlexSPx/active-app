@@ -270,13 +270,17 @@ export function createEntries({ scene, onlyExercises }) {
 
   add('90_90_Hamstring', '90/90 Hamstring', ['Hamstrings'], ['Calves'], rep, (a) => {
     torso(v(0, floorBack, 0), -flat, -flat, -flat, restingHead);
-    sideHands('L', 1);
-    sideHands('R', -1);
     const knee = point('ThighL').add(v(-.007, .443, .006));
     legs('L', knee.add(v(0, .376 * Math.sin(1.43 * a), .376 * Math.cos(1.43 * a))),
       v(0, 1, -.1), pitch(-1.31 * a));
     legs('R', v(-.096, .061, .815), v(0, 1, 0), pitch(-flat), v(0, 1, 0));
-  }, stretchPhases, [[0, 'Start at ninety degrees', 'Keep one leg down and bring your other knee above your hip.'],
+    // Brace the thigh, not the moving shin.
+    sides.forEach((side, i) => {
+      const s = i ? -1 : 1;
+      const wrist = point('ShinL').add(v(s * .090, -.141, -.037));
+      arms(side, wrist, v(s, -.68, -.2), openHand(s, v(-s, .23, .62), v(s, 0, 0)), null, true);
+    });
+  }, stretchPhases, [[0, 'Start at ninety degrees', 'Keep one leg down and brace the other thigh with both hands.'],
     [.8, 'Straighten the raised leg', 'Hold briefly, then bend your knee again. Switch legs after your reps.']]);
 
   function allFours(round, reach = 0) {

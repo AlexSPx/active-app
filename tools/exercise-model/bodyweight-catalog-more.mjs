@@ -64,6 +64,25 @@ export function createEntries(asset, helpers) {
     if (!reversed) handAdd(id, direction);
   }
 
+  const assisted = (contact) => ({ ...floor, mobilityBallFixture: { kind: 'assisted', contact } });
+  const strap = (options, fingers = 'LR') => ({
+    ...options, fingers, mobilityBallFixture: {
+      kind: 'strap', side: 'L', fingers,
+      gripOffsets: sides.map(([, s]) => helpers.dumbbellGripTransform(s).position.toArray()),
+    },
+  });
+  // Put both strap tails on the raised foot, then close each hand on its
+  // own tail. The groin stretch uses a single working hand on both tails.
+  function pullStrap(side, s, reach, pole, lateral = false) {
+    const start = point('Arm' + side);
+    const foot = bone('FootL').localToWorld(v(0, -.03, .101));
+    const direction = foot.sub(start).normalize();
+    const seat = start.clone().addScaledVector(direction, reach).add(v(s * .036, .037, 0));
+    const axis = v(-1, 0, 0).addScaledVector(direction, direction.x).normalize();
+    const { hand, offset } = grip(side, axis, direction);
+    arm(side, seat.sub(offset), pole, hand, true, lateral ? v(0, 0, 1) : undefined);
+  }
+
   for (const [id, mode] of [
     ['Lying_Crossover', 'cross'], ['Lying_Glute', 'glute'], ['Lying_Bent_Leg_Groin', 'groin'],
     ['Lying_Hamstring', 'hamstring'], ['Hamstring_Stretch', 'strap-hamstring'],
@@ -72,7 +91,6 @@ export function createEntries(asset, helpers) {
   ]) {
     const flutter = mode === 'flutter';
     const prone = flutter || mode === 'prone';
-    const bend = mode === 'glute' || mode === 'groin';
     const strapped = mode.startsWith('strap-');
     const phases = flutter ? alternating : up;
     const name = { cross: 'Cross your top knee over your body', glute: 'Draw the bent knee toward your trunk',
@@ -81,26 +99,29 @@ export function createEntries(asset, helpers) {
       quad: 'Draw the heel back next to your hip', flutter: 'Alternate small kicks above the floor',
       prone: 'Draw your heel toward your glutes' }[mode];
     add(id, phases, exerciseCues(phases, [prone ? 'Lie face down' : 'Lie on your back',
-      flutter ? 'Support your hips at the end of the bench and lengthen both legs.' : 'This solo demonstration shows the working leg’s path without partner pressure.'],
+      flutter ? 'Support your hips at the end of the bench and lengthen both legs.'
+        : strapped ? 'Loop the strap around the ball of one foot and take up the slack.'
+          : mode === 'quad' ? 'Let one leg hang off the side of the bench.' : 'Have a partner support the stretch. Communicate before moving.'],
     [name, flutter ? 'Move from your hips with soft knees.' : 'Stop at a comfortable stretch.']), (t) => {
       const a = flutter ? motion([0, .85, 1.62, 2.45, 3.35], [0, 1, 0, -1, 0], t) : rep(up, t);
       const tilt = prone ? 1.57 : -1.57;
       const overEdge = mode === 'quad';
-      torso(v(0, flutter || overEdge ? .561 : prone ? .175 : .142, 0), pitch(tilt).multiply(roll(mode === 'cross' ? .47 * a : 0)), pitch(tilt));
+      torso(v(0, flutter || overEdge ? .561 : prone ? .175 : .142, 0), pitch(tilt).multiply(roll(mode === 'cross' ? .60 + .23 * a : 0)), pitch(tilt));
+      if (mode === 'cross') world('Lumbar', pitch(tilt));
       for (const [side, s] of sides) {
         const working = s > 0;
         if (mode === 'prone') {
           world('Thigh' + side, pitch(1.47));
-          world('Shin' + side, pitch(1.56 + (working ? 1.77 * a : 0)));
-          world('Foot' + side, pitch(.41 + (working ? 1.28 * a : 0)));
+          world('Shin' + side, pitch(1.56 + (working ? 1.82 + .58 * a : 0)));
+          world('Foot' + side, pitch(.41 + (working ? 1.57 + .58 * a : 0)));
           continue;
         }
         if (strapped) {
-          const lift = mode === 'strap-hamstring' ? lerp(-2.06, -3.08, a) : -2.85;
-          const thigh = working ? roll(mode === 'strap-groin' ? -.87 * a : 0).multiply(pitch(lift)) : pitch(-1.53);
+          const lift = mode === 'strap-hamstring' ? lerp(-2.84, -3.17, a) : -2.98;
+          const thigh = working ? roll(mode === 'strap-groin' ? -.25 - .91 * a : 0).multiply(pitch(lift)) : pitch(-1.53);
           world('Thigh' + side, thigh);
           world('Shin' + side, thigh);
-          world('Foot' + side, pitch(working ? -.42 : -.26));
+          world('Foot' + side, pitch(working ? -1.32 - .20 * a : -1.36));
           continue;
         }
         if (overEdge) {
@@ -115,33 +136,38 @@ export function createEntries(asset, helpers) {
             v(s * (.45 + 1.05 * a), 1 - .72 * a, .08));
           continue;
         }
-        const x = s * .118 + (working && mode === 'cross' ? -.54 * a : working && mode === 'groin' ? .38 * a : 0);
-        const height = flutter ? .465 + s * .136 * a : working ? .074 +
-          ({ hamstring: .75, glute: .455, cross: .27, groin: .17 }[mode] * a) : .074;
-        const z = working && !flutter ? lerp(.79, {
-          cross: .245, glute: .19, groin: .33, hamstring: .12,
-        }[mode], a) : flutter ? .795 - .051 * Math.abs(a) : .81;
-        leg(side, v(x, height, (prone ? -1 : 1) * z),
-          pitch(prone ? 1.5 : -.27 - (working ? .65 * a : 0)),
-          v(s * (mode === 'groin' ? .89 : mode === 'cross' ? -.75 : .30), 1, -.17));
+        if (flutter) {
+          leg(side, v(s * .118, .465 + s * .136 * a, -.795 + .051 * Math.abs(a)), pitch(1.5), v(s * .30, 1, -.17));
+        } else if (!working) {
+          leg(side, v(-.118, .074, .818), pitch(-1.28), v(-.05, 1, -.17));
+        } else if (mode === 'cross') {
+          leg(side, v(-.335, .104, .429), pitch(-.78), v(-1, .34 - .28 * a, -.88));
+        } else if (mode === 'glute') {
+          leg(side, v(-.165, .533, .087 - .146 * a), yaw(-1.25).multiply(pitch(-.64)), v(1, .44, -.13));
+        } else {
+          world('ThighL', pitch(-2.94 - .32 * a));
+          world('ShinL', pitch(-2.94 - .32 * a));
+          world('FootL', pitch(-1.30 - .32 * a));
+        }
       }
       for (const [side, s] of sides) {
-        const foot = point('FootL');
-        const knee = point('ShinL');
+        if (strapped && (mode === 'strap-hamstring' || s > 0)) {
+          pullStrap(side, s, .494 - .066 * a, v(s, -.70, .12), mode === 'strap-groin');
+          continue;
+        }
         const target = flutter ? v(s * .153, .446, .88)
-          : prone ? (s > 0 ? foot.add(v(.04, .09, -.05)) : v(-.25, .123, .29))
-            : overEdge ? (s > 0 ? foot.add(v(.047, .053, -.109)) : v(-.26, .458, -.035))
-              : strapped ? knee.clone().lerp(foot, .21).add(v(s * .095, .03, -.075))
-                : mode === 'groin' ? point('Shin' + side).add(v(-s * .03, .02, -.06))
-                  : bend || mode === 'hamstring' ? knee.add(v(s * .09, -.058, -.05))
-                    : v(s * .62, .089, -.36);
+          : prone ? v(s * .25, .085, .36)
+            : overEdge ? (s > 0 ? point('FootL').add(v(.047, .053, -.109)) : v(-.26, .458, -.035))
+              : mode === 'cross' ? v(s * .65, .079, -.443)
+                : v(s * .248, .07, -.005);
         const along = target.clone().sub(point('Arm' + side));
         if (overEdge) arm(side, target, v(s, -.28, -.15), (forearm) =>
           openHand(s, s > 0 ? forearm.lerp(v(-.20, -.76, .68).normalize(), .5) : forearm, v(s, .17, 0)));
         else if (mode === 'cross' || prone) arm(side, target, v(s * .43, .55, -.1), openHand(s, along, v(0, 1, 0)));
-        else reach(side, target, along);
+        else arm(side, target, v(s, -.32, -.3), openHand(s, v(s * .16, 0, 1), v(0, 1, 0)));
       }
-    }, flutter || mode === 'quad' ? { ...bench, benchTransform: { position: [0, 0, flutter ? .366 : -.42] } } : floor);
+    }, flutter || mode === 'quad' ? { ...bench, benchTransform: { position: [0, 0, flutter ? .366 : -.42] } }
+      : strapped ? strap(floor, mode === 'strap-groin' ? 'L' : 'LR') : assisted(mode));
   }
 
   for (const [id, mode] of [
@@ -154,12 +180,13 @@ export function createEntries(asset, helpers) {
     const glute = mode === 'glute';
     add(id, down, exerciseCues(down, ['Sit tall on the floor',
       deltoid ? 'Reach both arms out and slightly behind you, with your palms facing down.'
-        : behind ? 'Set your hands behind you.' : glute ? 'Cross one ankle over the opposite knee.' : 'Set your working leg in front of you.'],
-    [behind ? 'Ease your torso away from your hands' : 'Lead the fold with your hips',
+        : behind ? 'Have your partner support your wrists behind you.' : glute ? 'Cross one ankle over the opposite knee.'
+          : mode === 'calf' ? 'Loop the strap over one forefoot.' : 'Have your partner brace your shoulders.'],
+    [behind ? 'Let your partner guide your straight arms back' : 'Lead the fold with your hips',
       'Keep the movement within a comfortable range.']), (t) => {
       const a = rep(down, t);
-      const bend = behind ? (mode === 'biceps' ? .11 : .29) * a : glute ? .08 + .42 * a : .15 + .67 * a;
-      torso(v(0, .135, behind ? .13 * a : .027), pitch(bend));
+      const bend = behind ? (deltoid ? 0 : .11 * a) : glute ? .08 + .42 * a : .15 + .67 * a;
+      torso(v(0, .135, deltoid ? 0 : behind ? .13 * a : .027), pitch(bend));
       if (glute) {
         leg('R', v(-.11, .074, .47), pitch(0), v(-.12, 1, .10));
         const rightKnee = point('ShinR');
@@ -171,17 +198,22 @@ export function createEntries(asset, helpers) {
       }
       for (const [side, s] of sides) {
         const x = s * .12;
-        const z = .76;
-        leg(side, v(x, .074, z), pitch(mode === 'calf' ? -.35 * a : 0), v(0, 1, .04));
-        const target = behind ? v(s * .214, palmHeight, mode === 'biceps' ? -.32 : -.43) :
-          v(x + s * .035, lerp(.165, .128, a), lerp(.27, z - .08, a));
+        const z = behind ? .56 : .847;
+        leg(side, v(x, .074, z), pitch(behind ? 0 : -1.24 - (mode === 'calf' && s > 0 ? .33 * a : 0)), v(0, 1, .04));
+        if (mode === 'calf') {
+          pullStrap(side, s, .54 - .17 * a, v(s, -.42, -.62));
+          continue;
+        }
+        const target = v(x + s * .035, lerp(.165, .128, a), lerp(.27, z - .08, a));
         if (deltoid) {
-          const along = v(s * (.481 - .047 * a), -.018, -.141 - .115 * a);
+          const along = v(s * (.49 - .09 * a), -.018, -.16 - .176 * a).setLength(.522);
           arm(side, point('Arm' + side).add(along), v(0, -1, .20), openHand(s, along, v(0, 1, 0)));
-        } else if (behind) palms(side, s, target, v(0, 0, -1));
-        else reach(side, target, target.clone().sub(point('Arm' + side)));
+        } else if (behind) {
+          const along = v(s * .08, -.52 + .50 * a, -1).setLength(.522);
+          arm(side, point('Arm' + side).add(along), v(s * .14, -1, .12), openHand(s, along, v(s, 0, 0)));
+        } else reach(side, target, target.clone().sub(point('Arm' + side)));
       }
-    }, floor);
+    }, mode === 'calf' ? strap(floor) : assisted('seated-' + mode));
   }
 
   const spinal = [[0, 'Sit tall'], [.35, 'Twist left three times'], [2.75, 'Fold toward the left knee'],
@@ -226,23 +258,30 @@ export function createEntries(asset, helpers) {
       const a = rep(down, t);
       const calf = mode === 'calf';
       const lean = upper ? .03 : calf ? .10 + 1.23 * a : .10 + .77 * a;
-      torso(v(mode === 'lat' ? -.066 * a : 0, seated ? .14 : upper ? .862 : calf ? .828 - .020 * a : .818 - .069 * a,
+      const heel = .35 + .10 * a;
+      const hipHeight = .083 + Math.sqrt(.823 ** 2 - (heel + .155) ** 2 - .038 ** 2);
+      torso(v(mode === 'lat' ? -.066 * a : 0, seated ? .14 : upper ? .862 : calf ? .828 - .020 * a : hipHeight,
         upper ? 0 : -.155), pitch(lean).multiply(roll(mode === 'lat' ? .38 * a : 0)));
       if (seated) {
         for (const [side, s] of sides) leg(side, v(s * .16, .074, .72));
       } else if (upper) {
         stance(.157);
       } else {
-        leg('L', v(.14, calf ? .381 : .123, calf ? .532 : .36), pitch(calf ? -.48 : -.41 - .16 * a));
+        leg('L', v(.14, calf ? .381 : .083, calf ? .532 : heel), pitch(calf ? -.48 : -.41 - .16 * a));
         leg('R', v(-.15, .074, calf ? -.14 : -.20), yaw(-.12));
       }
       for (const [side, s] of sides) {
         const shoulder = point('Arm' + side);
-        if (mode === 'triceps' && s > 0) {
-          const upper = v(-.11, 1, .025).setLength(bone('ForearmL').position.length());
-          const lower = v(-.08, -.64 - .54 * a, -.81 + .24 * a).setLength(bone('HandL').position.length());
+        if (mode === 'heel') {
+          pullStrap(side, s, .537 - .065 * a, v(s, -.32, -.42));
+          continue;
+        }
+        if (seated && s > 0) {
+          const tilt = roll(mode === 'lat' ? .48 * a : 0);
+          const upper = v(-.11, 1, .025).setLength(bone('ForearmL').position.length()).applyQuaternion(tilt);
+          const lower = v(-.34, -.64 - .54 * a, -.81 + .24 * a).setLength(bone('HandL').position.length()).applyQuaternion(tilt);
           const wrist = shoulder.add(upper).add(lower);
-          arm(side, wrist, upper, openHand(s, lower, v(.60, 0, -.80)));
+          arm(side, wrist, upper, openHand(s, lower, v(.60, 0, -.80)), true, v(1, 0, 0));
           continue;
         }
         if (mode === 'biceps') {
@@ -250,14 +289,13 @@ export function createEntries(asset, helpers) {
           arm(side, wrist, v(s * .35, -.25, -.90), openHand(s, wrist.clone().sub(shoulder), v(0, -1, 0)));
           continue;
         }
-        const wrist = mode === 'triceps' ? point('ShinR').add(v(-.035, .065, -.052))
-          : mode === 'lat' ? shoulder.clone().add(s > 0 ? v(-.13 * a, .39 - .08 * a, -.12 * a)
-            : v(.02, -.33, .205))
-              : s > 0 ? point('ShinL').lerp(point('FootL'), .35 + .64 * a).add(v(.08, .11, .055))
+        const wrist = seated ? point('ShinR').add(v(-.035, .065, -.052))
+          : s > 0 ? point('ShinL').lerp(point('FootL'), .35 + .64 * a).add(v(.08, .11, .055))
                 : point('ShinR').add(v(-.04, .185, -.02));
         reach(side, wrist, wrist.clone().sub(shoulder));
       }
-    }, seated ? floor : mode === 'calf' ? { ...upright, equipment: 'step-platform-bodyweight' } : upright);
+    }, seated ? assisted(mode) : mode === 'heel' ? strap(upright)
+      : mode === 'calf' ? { ...upright, equipment: 'step-platform-bodyweight' } : upright);
   }
 
   const jumping = [[0, 'Ready'], [.43, 'Load'], [.74, 'Flight'], [1.08, 'Land softly'], [1.69, 'Stand'], [2.4, 'Reset']];

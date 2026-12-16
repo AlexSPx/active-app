@@ -111,7 +111,7 @@ export function createEntries(asset, helpers) {
       }
       freeLeft(seated ? .23 : .14, -.48, .20);
       const shoulder = point('ArmR');
-      const start = v(side ? -.196 : -.154, .09, .275);
+      const start = arnold ? v(.032, .086, .241) : v(side ? -.196 : -.154, .09, .275);
       const end = v(side ? -.308 : -.084, side ? .518 : .598, side ? .02 : .065);
       const center = shoulder.add(mix(start, end, a));
       if (arnold) center.x -= .08 * Math.sin(Math.PI * a);
@@ -185,7 +185,9 @@ export function createEntries(asset, helpers) {
       world('Head', roll(-.80 * a).multiply(yaw(-.66 * a)).multiply(pitch(-.20)));
       for (const [side, sign] of sides) leg(side, v(sign * .281, ankleHeight, sign * .047), yaw(.70));
       if (advanced) {
-        free('L', v(.10, -.36, -.19).applyQuaternion(tilt).add(point('ArmL')), v(0, -1, -.35));
+        const wrist = point('ArmL').add(v(-.102, -.349, -.194).applyQuaternion(tilt));
+        arm('L', wrist, v(1, -.05, -.68).applyQuaternion(tilt),
+          openHand(1, v(-1, .14, .025).applyQuaternion(tilt), v(0, 0, 1).applyQuaternion(tilt)), true);
       } else {
         free('L', mix(point('ArmL').add(v(.18, -.47, .02)), v(.315, bentPress ? .181 : .143, .134), a),
           v(0, -.62, .78), v(.30, .15, .42));
@@ -199,18 +201,22 @@ export function createEntries(asset, helpers) {
   }
 
   for (const [id, extension] of [['Kettlebell_Halo', false], ['Kettlebell_Halo_With_Overhead_Extension', true]]) {
-    const duration = extension ? 4.8 : 3.6;
+    const lap = extension ? 4.8 : 3.6;
+    const duration = 2 * lap;
     const times = extension ? [0, .60, 1.32, 2.10, 2.29, 3.20, 3.92, 4.60] : orbitTimes;
     const labels = extension ? ['Chest', 'First ear', 'Behind head', 'Extend overhead', 'Lower', 'Behind head', 'Opposite ear', 'Chest']
       : ['Chest', 'First ear', 'Behind head', 'Opposite ear', 'Chest', 'Reset'];
-    const phases = times.map((time, i) => [time, labels[i]]);
+    const phases = [0, lap].flatMap((start) => times.map((time, i) =>
+      [start + time, start && !i ? 'Reverse direction' : labels[i]]));
     add(id, phases, [[0, 'Grip both horns', 'Start with the bell inverted at your chest and keep your head still.'],
     [times[2], 'Circle behind your head', extension
       ? 'Pause, extend both elbows overhead, then lower to the pause position.'
       : 'Pass one ear, then the back of your head, then the other ear.'],
-    [times.at(-2), 'Complete the circle', 'Return the bell to your chest without twisting your hips.']], (t) => {
+    [times.at(-2), 'Complete the circle', 'Return the bell to your chest without twisting your hips.'],
+    [lap, 'Reverse direction', 'Lead with the opposite ear and repeat the same movement.']], (time) => {
       stand();
-      const theta = motion(times, extension ? [0, Math.PI / 2, Math.PI, Math.PI, Math.PI, Math.PI, Math.PI * 1.5, Math.PI * 2]
+      const t = time % lap;
+      const theta = (time < lap ? 1 : -1) * motion(times, extension ? [0, Math.PI / 2, Math.PI, Math.PI, Math.PI, Math.PI, Math.PI * 1.5, Math.PI * 2]
         : [0, Math.PI / 2, Math.PI, Math.PI * 1.5, Math.PI * 2, Math.PI * 2], t);
       const lift = extension ? motion(times, [0, 0, 0, 1, 1, 0, 0, 0], t) : 0;
       const foreAft = Math.cos(theta);

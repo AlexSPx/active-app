@@ -355,7 +355,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       [1.30, 'Bend your elbows behind your head', 'Keep your upper arms beside your ears and your elbows close.'],
       [1.49, 'Extend your elbows', 'Raise the towel back overhead against your partner’s resistance.']], {
       closedGrip: true,
-      resistance: { mode: 'towel', anchors: [], links: [['L', 'R'], ['R', [0, 1.12, -.48]]] },
+      resistance: { mode: 'towel', support: 'partner', anchors: [], links: [['L', 'R']] },
     });
 
   return entries;

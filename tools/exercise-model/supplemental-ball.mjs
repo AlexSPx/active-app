@@ -26,13 +26,9 @@ export function createEntries(asset, helpers) {
   function planted(side, s, x, z, pole = v(s * .42, -.14, -.81)) {
     arm(side, v(s * x, palmHeight + .004, z), pole, support.pose(s, v(0, 0, 1), v(0, 1, 0)));
   }
-  function crossed(side, s, raised) {
+  function crossed(side, s) {
     const chest = point('Arm' + side).lerp(point('Arm' + (s > 0 ? 'R' : 'L')), .68);
-    if (raised) {
-      free(side, chest.add(v(0, .095, .072 + .022 * s)), v(-s, -.15, .08), v(s * .72, -.55, .15));
-    } else {
-      free(side, chest.add(v(0, .095, .124 + .027 * s)), v(-s, .46, .11), elbows(s));
-    }
+    free(side, chest.add(v(0, .095, .072 + .022 * s)), v(-s, -.15, .08), v(s * .72, -.55, .15));
   }
 
   for (const [id, mode] of [
@@ -57,7 +53,14 @@ export function createEntries(asset, helpers) {
       for (const [side, s] of sides) {
         leg(side, v(s * (legsOn ? .081 : .198), legsOn ? .683 : .074, legsOn ? .477 : bridge ? .558 : .508),
           pitch(legsOn ? -.18 : 0), feet);
-        crossed(side, s, !legsOn);
+        if (legsOn) {
+          // Light contact at the sides of the head, not crossed hands on the chest.
+          const frame = pitch(base + .47 * a);
+          free(side, point('Head').add(v(s * .116, .005, .115).applyQuaternion(frame)),
+            v(-s * .20, .87, -.19).applyQuaternion(frame), v(s * .47, -.16, .83).applyQuaternion(frame));
+        } else {
+          crossed(side, s);
+        }
       }
     }, { fixtures: [ball(legsOn ? .453 : bridge ? -.283 : -.14, legsOn ? .289 : radius)] });
   }

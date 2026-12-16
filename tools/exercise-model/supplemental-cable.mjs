@@ -175,7 +175,7 @@ export function createEntries(asset, helpers) {
     const twist = mode === 'twist';
     const phases = kneeling || twist ? up : [[0, 'Center'], [.3, 'First side'], [1.12, 'First peak'], [1.77, 'Center'],
       [2.56, 'Second peak'], [3.35, 'Center']];
-    const anchors = kneeling ? [high] : twist ? [[.99, 1.03, -.29]] : [[1.06, .49, -.46], [-1.06, .49, -.46]];
+    const anchors = kneeling ? [high] : twist ? [[.99, 1.295, -.29]] : [[1.06, .49, -.46], [-1.06, .49, -.46]];
     exercise(id, kneeling ? 'rope' : twist ? 'shared' : 'stirrup', anchors,
       [kneeling ? 'Kneel with the rope by your temples' : twist ? 'Bridge with upper back supported by the ball' :
         'Support your lower back on the dome', 'Brace before moving against the cable.'],
@@ -188,17 +188,26 @@ export function createEntries(asset, helpers) {
         for (const [side, s] of sides) leg(side, v(s * .15, .093, -.515), pitch(2.94), v(0, -.93, .4));
         world('Chest', pitch(.15 + .91 * a));
       } else {
-        const stance = twist ? .617 : .225;
-        torso(v(0, stance, twist ? .114 : .068), pitch(twist ? -1.48 : lerp(-1.74, -1.02, Math.abs(a))));
+        const stance = twist ? lerp(.673, .617, -a) : .225;
+        const bridge = pitch(-1.48 - .28 * a).multiply(roll(-.57 * a));
+        torso(v(0, stance, twist ? .114 : .068), twist ? bridge : pitch(lerp(-1.74, -1.02, Math.abs(a))));
         for (const [side, s] of sides) leg(side, v(s * .195, .074, twist ? .493 : .57), pitch(0), v(s * .13, 1, .21));
         const base = twist ? -1.52 : lerp(-1.74, -.95, Math.abs(a));
-        world('Chest', pitch(base).multiply(yaw(twist ? .77 * a : .12 * a)).multiply(roll(twist ? 0 : .34 * a)));
+        if (twist) {
+          // Share the turn across the trunk while the hips stay planted on the bridge.
+          world('Lumbar', pitch(-1.50 - .28 * a).multiply(roll(-.57 * a)).multiply(yaw(.55 * a)));
+          world('Chest', pitch(base - .19 * a).multiply(roll(-.42 * a)).multiply(yaw(1.46 * a)));
+          world('Head', pitch(base - .19 * a).multiply(roll(-.42 * a)).multiply(yaw(1.18 * a)));
+        } else {
+          world('Chest', pitch(base).multiply(yaw(.12 * a)).multiply(roll(.34 * a)));
+        }
       }
       if (twist) {
         const middle = point('ArmL').lerp(point('ArmR'), .5);
-        const turn = roll(-.84 * a);
-        const target = middle.add(v(.29 * a, .51 - .05 * Math.abs(a), .091));
-        barAligned(target, .045, v(0, 1, .16), (s) => v(s * .78, .10, -1), { frame: turn });
+        const turn = roll(-1.33 * a);
+        const reach = v(0, .61, .154).applyQuaternion(turn);
+        barAligned(middle.add(reach), .045, reach.clone().normalize(),
+          (s) => v(s * .78, .10, -.25).applyQuaternion(turn), { frame: turn });
         return;
       }
       for (const [side, s] of sides) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeAssistant } from './final-apparatus-fixtures.mjs';
 
 const up = new THREE.Vector3(0, 1, 0);
 const x = new THREE.Vector3(1, 0, 0);
@@ -123,6 +124,18 @@ export function createResistanceFixture({ mode, anchors, links, attachment, supp
       cuff.scale.y = .042;
       segments.push(() => cuff.position.copy(point(to)()));
     }
+  }
+  if (mode === 'towel' && support === 'partner') {
+    // The lower grip follows the athlete; the towel itself does not stretch.
+    const tip = new THREE.Vector3();
+    const towel = box(root, 'Partner towel', [.052, 1, .023], [0, 0, 0], towelMaterial);
+    const partner = makeAssistant(root, figure, 'towel', { position: tip });
+    segments.push(() => {
+      const top = hand('L').at().lerp(hand('R').at(), .5);
+      tip.set(0, 1.08, -.72).sub(top).setLength(.63).add(top);
+      span(towel, top, tip);
+      partner();
+    });
   }
   if (mode === 'band') {
     const sides = new Set(links.flat().filter((ref) => typeof ref === 'string'));

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { handAlong } from './hand-frame.mjs';
+import { makeAssistant } from './final-apparatus-fixtures.mjs';
 
 const foam = new THREE.MeshStandardMaterial({ color: 0x237d83, roughness: .91 });
 const trim = new THREE.MeshStandardMaterial({ color: 0x113d44, roughness: .81 });
@@ -54,9 +55,9 @@ function medicineBall(root, radius) {
   }
 }
 
-function ankleStrap(root, scene, side) {
+function ankleStrap(root, scene, { side, fingers = 'LR', gripOffsets }) {
   const foot = scene.getObjectByName('Foot' + side);
-  const wrists = ['L', 'R'].map((s) => scene.getObjectByName('Hand' + s));
+  const wrists = [0, 1].map((i) => scene.getObjectByName('Hand' + (fingers[i] ?? fingers[0])));
   const wrap = mesh(root, 'Strap loop around forefoot', new THREE.TorusGeometry(.058, .006, 8, 24), belt);
   const tails = wrists.map(() => mesh(root, 'Strap tail', new THREE.BoxGeometry(.018, 1, .003), belt));
   return () => {
@@ -64,7 +65,8 @@ function ankleStrap(root, scene, side) {
     wrap.quaternion.copy(foot.getWorldQuaternion(new THREE.Quaternion()));
     tails.forEach((tail, i) => {
       const attach = wrap.localToWorld(new THREE.Vector3((1 - 2 * i) * .051, .02, 0));
-      const hand = wrists[i].localToWorld(handAlong(1 - 2 * i).multiplyScalar(.079));
+      const seat = gripOffsets ? new THREE.Vector3(...gripOffsets[i % fingers.length]) : handAlong(1 - 2 * i).multiplyScalar(.079);
+      const hand = wrists[i].localToWorld(seat);
       const direction = hand.sub(attach);
       tail.position.copy(attach).addScaledVector(direction, .5);
       tail.scale.y = direction.length();
@@ -82,15 +84,18 @@ export function createMobilityBallFixture(entry, scene, _bar) {
     wall(root, config);
     return { root, update() {} };
   }
-  if (config.kind === 'strap') return { root, update: ankleStrap(root, scene, config.side) };
+  if (config.kind === 'strap') return { root, update: ankleStrap(root, scene, config) };
+  if (config.kind === 'assisted') return { root, update: makeAssistant(root, scene, config.contact) };
   if (config.wall) wall(root, config.wall);
   const prop = new THREE.Group();
   root.add(prop);
   if (config.kind === 'ball') medicineBall(prop, config.radius);
   else roller(prop, config.radius);
+  const partner = config.handoff && makeAssistant(root, scene, 'pass', prop, config.handoff);
   const [position, quaternion] = entry.propClip.tracks.map((track) => track.createInterpolant());
   return { root, animated: prop, update(time) {
     prop.position.fromArray(position.evaluate(time));
     prop.quaternion.fromArray(quaternion.evaluate(time));
+    partner?.(time);
   } };
 }

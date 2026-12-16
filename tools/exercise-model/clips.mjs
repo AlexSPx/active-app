@@ -58,7 +58,7 @@ const support = ['Glutes', 'Hamstrings'];
 export const exercises = {
   'local:exercise:Bodyweight_Squat': {
     name: 'Bodyweight Squat', primary: ['Quadriceps'], phases: squatPhases, supporting: support,
-    cues: [[0, 'Set your stance', 'Stand with feet about shoulder-width apart.'],
+    cues: [[0, 'Set your stance', 'Set your feet shoulder-width apart and rest your hands behind your head.'],
       [1.15, 'Lower with control', 'Bend at the hips and knees.'],
       [2, 'Reach the bottom', 'Keep your whole foot planted.'],
       [2.9, 'Stand back up', 'Extend your hips and knees together.']],
@@ -160,11 +160,15 @@ function orient(from, direction, normal, target) {
   return attitude.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, yaw));
 }
 
-function crossedArms(arm, forearm, hand, sign) {
-  const wrist = vector(-sign * .078, .142 + sign * .027, .193 + sign * .025).sub(arm.position);
+// Both squat variants use chest-local targets. For the unweighted squat,
+// follow the head track instead of letting the hands drift during descent.
+function bentArms(arm, forearm, hand, sign, head, headRotation) {
+  const wrist = (head
+    ? vector(sign * .106, .076 + sign * .018, -.094).applyQuaternion(headRotation).add(head.position)
+    : vector(-sign * .078, .142 + sign * .027, .193 + sign * .025)).sub(arm.position);
   const distance = wrist.length();
   const axis = wrist.clone().normalize();
-  const pole = vector(sign * .68, -.67, .83);
+  const pole = head ? vector(sign, .25, .21) : vector(sign * .68, -.67, .83);
   pole.addScaledVector(axis, -pole.dot(axis)).normalize();
   const upper = forearm.position.length();
   const lower = hand.position.length();
@@ -173,8 +177,9 @@ function crossedArms(arm, forearm, hand, sign) {
   const upperRotation = rotation(forearm.position, elbow);
   const distal = wrist.sub(elbow);
   const lowerRotation = rotation(hand.position, distal);
-  const handRotation = openHand(sign, distal.clone().normalize().lerp(vector(-sign, .24, -.22), .38),
-    vector(0, .2, 1));
+  const handRotation = head
+    ? openHand(sign, vector(-sign, .13, -.20).applyQuaternion(headRotation), vector(0, 0, -1).applyQuaternion(headRotation))
+    : openHand(sign, distal.clone().normalize().lerp(vector(-sign, .24, -.22), .38), vector(0, .2, 1));
   forearmRoll(hand.name.at(-1), lowerRotation, distal, handRotation);
   return [upperRotation, upperRotation.clone().invert().multiply(lowerRotation),
     lowerRotation.clone().invert().multiply(handRotation)];
@@ -205,7 +210,7 @@ function jumpPose(time) {
   return [THREE.MathUtils.lerp(startPose, endPose, fraction), 4.9 * flight];
 }
 
-function variant(figure, base, name, jumping) {
+function variant(figure, base, name, jumping, head) {
   const duration = jumping ? 3.1 : base.duration;
   const frameCount = Math.round(duration * 100);
   const times = Array.from({ length: frameCount + 1 }, (_, frame) => frame / 100);
@@ -224,7 +229,8 @@ function variant(figure, base, name, jumping) {
     }
     arms.forEach(([arm, forearm, hand], index) => {
       const sign = index === 0 ? 1 : -1;
-      const quaternions = jumping ? crossedArms(arm, forearm, hand, sign)
+      const quaternions = head || jumping
+        ? bentArms(arm, forearm, hand, sign, head, head && new THREE.Quaternion().fromArray(sources.get('Head.quaternion').evaluate(pose)))
         : hangingArms(forearm, hand, sign, chest);
       [arm, forearm, hand].forEach((bone, i) =>
         armTracks.get(bone.name + '.quaternion').push(...quaternions[i].toArray()));
@@ -238,14 +244,14 @@ function variant(figure, base, name, jumping) {
   return new THREE.AnimationClip(name, duration,
     [...tracks.map(({ track, values }) => new track.constructor(track.name, times, values)),
       ...Array.from(armTracks, ([name, values]) => new THREE.QuaternionKeyframeTrack(name, times, values)),
-      ...(jumping ? relaxedFingerTracks(figure, .23) : createDumbbellGripTracks(figure))]);
+      ...(head || jumping ? relaxedFingerTracks(figure, .23) : createDumbbellGripTracks(figure))]);
 }
 
 export function createExerciseClips({ scene, animations }, onlyId) {
   const base = THREE.AnimationClip.findByName(animations, 'Bodyweight Squat');
   if (!base) throw new Error('Missing Bodyweight Squat animation');
   const builders = {
-    'local:exercise:Bodyweight_Squat': () => base,
+    'local:exercise:Bodyweight_Squat': () => variant(scene, base, base.name, false, scene.getObjectByName('Head')),
     'local:exercise:Freehand_Jump_Squat': () => variant(scene, base, 'Freehand Jump Squat', true),
     'local:exercise:Dumbbell_Squat': () => variant(scene, base, 'Dumbbell Squat', false),
   };
