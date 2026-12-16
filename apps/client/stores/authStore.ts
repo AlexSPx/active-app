@@ -892,6 +892,7 @@ const ERASED_ASYNC_STORAGE_KEYS = new Set([
   'user_refresh_token',
   'user_data',
   'manual-offline-v1',
+  'coach-notice-accepted-v1',
   activeSelfHostedProfileKey,
 ])
 const ERASED_ASYNC_STORAGE_PREFIXES = [

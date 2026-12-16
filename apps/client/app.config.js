@@ -3,6 +3,9 @@ const { execFileSync } = require('node:child_process')
 
 const promoteCoach = process.env.EXPO_PUBLIC_COACH_PROMOTE === '1'
 const developCoach = process.env.EXPO_PUBLIC_COACH_DEV === '1'
+const coachReportFirebaseProjectId = (
+  process.env.EXPO_PUBLIC_COACH_REPORT_FIREBASE_PROJECT_ID ?? 'activeaicoach-61fbf'
+).trim()
 execFileSync(
   process.execPath,
   [require.resolve('./scripts/coach/gate.mjs'), promoteCoach ? 'release' : 'local'],
@@ -131,6 +134,7 @@ export default {
         : developCoach
           ? 'development'
           : 'disabled',
+      coachReportFirebaseProjectId,
       router: {},
       eas: {
         projectId: '8dee9569-7b46-47df-b72f-21833f59e85c',

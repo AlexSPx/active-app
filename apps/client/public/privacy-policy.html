@@ -16,7 +16,7 @@
       <article>
           <header class="legal-hero">
             <h1 id="privacy-policy">Privacy Policy</h1>
-            <p><strong>Effective Date:</strong> October 15, 2026</p>
+            <p><strong>Effective Date:</strong> December 16, 2026</p>
           </header>
           <div class="legal-body">
             <p>
@@ -109,6 +109,37 @@
               message. This information is used solely to respond to your inquiry and is not shared
               with third parties.
             </p>
+            <h3 id="e-ai-coach">E. AI Coach</h3>
+            <p>
+              AI Coach generates responses on your device. It uses what you type and the current
+              conversation, and may read relevant workout history or saved workouts and routines
+              to answer your request. Coach does not send prompts, responses, or workout history
+              to a remote AI service.
+            </p>
+            <p>
+              Coach conversations and drafts are stored on your device. You can delete a
+              conversation from Coach history. Workouts and routines you save from Coach become
+              separate entries in your workout library and can be deleted there.
+            </p>
+            <p>
+              An internet connection is required to download model files. The download host
+              receives the requested file URL and standard connection information such as your
+              IP address. Model download requests do not include Coach conversations or workout
+              records. Once the files are installed, Coach can generate responses offline. You can
+              remove downloaded models from Coach history.
+            </p>
+            <p>
+              <strong>Optional Response Reporting:</strong> You may optionally report an unsafe,
+              inaccurate, or offensive AI Coach response inside the Application. Nothing is sent
+              automatically. When you tap <em>Send report</em>, the Application transmits only the
+              reason you select, any optional note you write, the flagged Coach reply—or, if you
+              explicitly opt in, the conversation transcript from that chat—(which you can edit or
+              omit before sending), and technical metadata (Coach model identifier, Application
+              version, platform, and timestamp) to Google Cloud Firestore. Your prompts are not
+              included unless you opt in to share the full conversation, and your workout library
+              and other chats are never automatically included. If you are offline, the report
+              stays on your device as a local draft until you choose to send or delete it.
+            </p>
             <hr />
             <h2 id="3-do-third-parties-have-access-to-your-information">
               3. Do Third Parties Have Access to Your Information?
@@ -118,8 +149,9 @@
               personal data with third-party advertisers, analytics brokers, or marketing platforms.
             </p>
             <p>
-              The only third-party infrastructure providers involved in distributing and updating
-              the Application are:
+              Third-party infrastructure providers involved in distributing and updating
+              the Application, delivering Coach model files, and receiving optional Coach
+              response reports include:
             </p>
             <ul>
               <li>
@@ -133,6 +165,21 @@
                 >
                 As the distribution platform, Google collects standard OS-level installation and
                 crash telemetry governed by your Google account settings.
+              </li>
+              <li>
+                <strong>UploadThing:</strong>
+                Hosts the model files used by AI Coach and receives the connection information
+                needed to deliver those files.
+              </li>
+              <li>
+                <strong
+                  ><a href="https://policies.google.com/privacy"
+                    >Google Cloud Firestore (Google LLC)</a
+                  >:</strong
+                >
+                Stores optional, user-submitted AI Coach response reports and receives the report
+                fields you choose to submit along with standard connection metadata (such as IP
+                address) required to process the request.
               </li>
             </ul>
             <hr />
@@ -151,6 +198,15 @@
                 address at any time by writing to <code>alexspx.dev@gmail.com</code>. The Service
                 Provider will process deletion requests within the timeframes required by applicable
                 law (within 30 days under GDPR).
+              </li>
+              <li>
+                <strong>AI Coach Response Reports:</strong> Submitted Coach reports are used solely
+                to review and improve AI Coach safety and quality and are deleted once no longer
+                needed for review. Reports are not linked to an account or user profile. You can
+                delete unsent report drafts directly on your device; if you wish to request
+                deletion of a report you already submitted, email
+                <code>alexspx.dev@gmail.com</code> with enough detail (such as the approximate date
+                and text submitted) to locate it.
               </li>
             </ul>
             <hr />
@@ -208,9 +264,9 @@
             </p>
             <p>
               In the unlikely event of a security breach affecting any personal data voluntarily
-              provided to the Service Provider (such as support emails), the Service Provider will
-              notify affected individuals and relevant supervisory authorities as required by
-              applicable law.
+              provided to the Service Provider (such as support emails or optional AI Coach
+              response reports), the Service Provider will notify affected individuals and relevant
+              supervisory authorities as required by applicable law.
             </p>
             <hr />
             <h2 id="8-changes-to-this-privacy-policy">8. Changes to This Privacy Policy</h2>
