@@ -11,18 +11,22 @@ export function WorkoutBannerPicker({
   value,
   onChange,
   disabled,
+  hideHeading = false,
 }: {
   value: WorkoutBannerId
   onChange: (choice: WorkoutBannerId) => void
   disabled: boolean
+  hideHeading?: boolean
 }) {
   const colors = useCadenceColors()
   return (
     <View className="gap-compact">
-      <View className="flex-row flex-wrap items-center justify-between gap-compact">
-        <UiText textRole="bodyEmphasis">Workout banner</UiText>
-        <UiText textRole="caption">On this device</UiText>
-      </View>
+      {!hideHeading && (
+        <View className="flex-row flex-wrap items-center justify-between gap-compact">
+          <UiText textRole="bodyEmphasis">Workout banner</UiText>
+          <UiText textRole="caption">On this device</UiText>
+        </View>
+      )}
       <View
         className="flex-row gap-2"
         accessibilityRole="radiogroup"
@@ -65,6 +69,7 @@ export function WorkoutBannerPicker({
           )
         })}
       </View>
+      {hideHeading && <UiText textRole="caption">Saved on this device.</UiText>}
     </View>
   )
 }

@@ -5,7 +5,14 @@ import { Keyboard, Pressable, View } from 'react-native'
 import { AddStrengthSetButton } from '../../../components/ui/AddStrengthSetButton'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
-import { ArrowDown, ArrowUp, MoreHorizontal, Trash2 } from '../../../components/ui/icons'
+import {
+  ArrowDown,
+  ArrowUp,
+  Dumbbell,
+  MoreHorizontal,
+  Timer,
+  Trash2,
+} from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { SwipeToDeleteRow } from '../../../components/ui/SwipeToDeleteRow'
 import { DurationTargetInput, StrengthTargetInput } from '../../../components/ui/WorkoutSetFields'
@@ -13,6 +20,7 @@ import type { WorkoutDraftSetType, WorkoutExercise, WorkoutSet } from '../../../
 
 interface ExerciseEditorProps {
   exercise: WorkoutExercise
+  compact?: boolean
   onUpdateSets: (exerciseId: string, sets: WorkoutSet[]) => void
   onAddSet: (exerciseId: string, setType?: WorkoutDraftSetType) => void
   onRemoveSet: (exerciseId: string, setIndex: number) => void
@@ -24,6 +32,7 @@ interface ExerciseEditorProps {
 
 export default function ExerciseEditor({
   exercise,
+  compact = false,
   onUpdateSets,
   onAddSet,
   onRemoveSet,
@@ -33,13 +42,14 @@ export default function ExerciseEditor({
   onRemove,
 }: ExerciseEditorProps) {
   const unit = useSettingsStore((s) => s.bodyWeightUnit)
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, setExpanded] = useState(!compact)
   const [actionsOpen, setActionsOpen] = useState(false)
   const [dropKeysBySet, setDropKeysBySet] = useState<Record<number, string[]>>({})
   const nextDropKey = useRef(0)
   const cardio =
     exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
   const colors = useCadenceColors()
+  const Badge = cardio ? Timer : Dumbbell
   let workingSetNumber = 0
 
   const updateSet = <Field extends 'reps' | 'weight' | 'durationSeconds'>(
@@ -58,20 +68,62 @@ export default function ExerciseEditor({
   }
 
   return (
-    <View className="gap-field border-b border-divider pb-field">
-      <View className="flex-row items-start gap-compact">
+    <View className={compact ? undefined : 'gap-field border-b border-divider pb-field'}>
+      <View
+        className={
+          compact
+            ? 'min-h-[52px] flex-row items-center gap-compact pl-[9px]'
+            : 'flex-row items-start gap-compact'
+        }
+      >
         <Pressable
-          className="min-h-touch flex-1 justify-center"
+          className={
+            compact
+              ? 'min-h-[52px] min-w-0 flex-1 flex-row items-center gap-[9px] rounded-control px-compact focus:bg-raised active:bg-raised'
+              : 'min-h-touch flex-1 justify-center'
+          }
           onPress={() => setExpanded((value) => !value)}
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           accessibilityLabel={`${exercise.name}, ${expanded ? 'hide' : 'edit'} sets`}
         >
-          <UiText textRole="compactScreenTitle">{exercise.name}</UiText>
-          <UiText textRole="caption">
-            {exercise.primaryMuscles[0] || (cardio ? 'Cardio' : 'Other')} · {exercise.sets.length}{' '}
-            {cardio ? 'intervals' : 'sets'} · {expanded ? 'Hide sets' : 'Edit sets'}
-          </UiText>
+          {compact ? (
+            <>
+              <View
+                className="size-[38px] shrink-0 items-center justify-center rounded-[13px] bg-raised"
+                aria-hidden
+              >
+                <Badge size={17} color={colors.accent} aria-hidden />
+              </View>
+              <View className="min-w-0 flex-1">
+                <UiText textRole="bodyEmphasis">{exercise.name}</UiText>
+                <UiText textRole="caption">
+                  {exercise.sets.length}{' '}
+                  {cardio
+                    ? exercise.sets.length === 1
+                      ? 'interval'
+                      : 'intervals'
+                    : exercise.sets.length === 1
+                      ? 'set'
+                      : 'sets'}
+                  {exercise.sets.some((set) =>
+                    cardio ? !set.durationSeconds : set.weight == null || (!set.amrap && !set.reps)
+                  )
+                    ? ' · Targets needed'
+                    : ''}
+                </UiText>
+              </View>
+            </>
+          ) : (
+            <>
+              <UiText textRole="compactScreenTitle">{exercise.name}</UiText>
+              <UiText textRole="caption">
+                {exercise.primaryMuscles[0] || (cardio ? 'Cardio' : 'Other')} ·{' '}
+                {exercise.sets.length} {cardio ? 'intervals' : 'sets'} ·{' '}
+                {expanded ? 'Hide sets' : 'Edit sets'}
+              </UiText>
+            </>
+          )}
         </Pressable>
         <Button
           variant="ghost"
@@ -89,7 +141,11 @@ export default function ExerciseEditor({
       </View>
 
       {expanded && (
-        <View className="gap-compact">
+        <View
+          className={
+            compact ? 'gap-compact border-t border-divider px-field py-field' : 'gap-compact'
+          }
+        >
           {exercise.coachPrescription?.guidance?.effort && (
             <UiText textRole="caption">
               Effort: {exercise.coachPrescription.guidance.effort.value}{' '}

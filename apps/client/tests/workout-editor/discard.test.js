@@ -8,10 +8,13 @@ let mockPreventRemoveEnabled
 
 jest.mock('react-native', () => ({
   Alert: { alert: mockAlert },
+  BackHandler: { addEventListener: () => ({ remove: jest.fn() }) },
+  Keyboard: { dismiss: jest.fn() },
   KeyboardAvoidingView: 'KeyboardAvoidingView',
   Platform: { OS: 'ios' },
   ScrollView: 'ScrollView',
   Pressable: 'Pressable',
+  Text: 'Text',
   View: 'View',
 }))
 jest.mock('expo-router/react-navigation', () => ({
@@ -24,6 +27,7 @@ jest.mock('expo-router/react-navigation', () => ({
 jest.mock('expo-router', () => ({
   Stack: { Screen: 'Screen' },
   useRouter: () => mockRouter,
+  useFocusEffect: () => {},
 }))
 jest.mock('../../components/ui/Controls', () => ({
   Button: 'Button',
@@ -35,7 +39,15 @@ jest.mock('../../features/workouts/components/WorkoutBannerArt', () => ({
   WorkoutBannerArt: 'WorkoutBannerArt',
   bannerColors: () => ({ paper: '#c9e8dc' }),
 }))
-jest.mock('../../components/ui/icons', () => ({ Check: 'Check' }))
+jest.mock('../../components/ui/icons', () => ({
+  Check: 'Check',
+  ChevronLeft: 'ChevronLeft',
+  ChevronRight: 'ChevronRight',
+  Plus: 'Plus',
+}))
+jest.mock('../../components/ui/CadenceOverlay', () => ({
+  CadenceOverlay: ({ children, open }) => (open ? children : null),
+}))
 jest.mock('../../components/ui/useCadenceColors', () => ({ useCadenceColors: () => ({}) }))
 jest.mock('../../features/exercises', () => ({ ExerciseEditor: 'ExerciseEditor' }))
 jest.mock('../../navigation/BackHeaderButton', () => ({ BackHeaderButton: 'BackHeaderButton' }))
@@ -138,26 +150,30 @@ test('artwork behaves as a draft: named choices, dirty-state guard and save', as
       })
     )
   })
-  const radios = () =>
-    tree.root.findAllByType('Pressable').filter((n) => n.props.accessibilityRole === 'radio')
-  const selected = () =>
-    radios()
-      .filter((n) => n.props.accessibilityState.checked)
-      .map((n) => n.props.accessibilityLabel)
-  expect(selected()).toEqual(['No banner'])
+  const option = (label) =>
+    tree.root.findAllByType('Pressable').find((n) => n.props.accessibilityLabel === label)
+  const open = async (label) => act(async () => option('Workout banner, ' + label).props.onPress())
+  const button = (label) =>
+    tree.root.findAllByType('Button').find((n) => n.props.children === label)
+  await open('None')
+  expect(option('No banner').props.accessibilityState.checked).toBe(true)
   expect(mockPreventRemoveEnabled).toBe(false)
-  await act(async () => radios()[1].props.onPress())
-  expect(selected()).toEqual(['Kettlebell banner'])
+  await act(async () => option('Kettlebell banner').props.onPress())
+  expect(option('Workout banner, Kettlebell')).toBeDefined()
   expect(mockPreventRemoveEnabled).toBe(true)
-  await act(async () => radios()[2].props.onPress())
+  await open('Kettlebell')
+  await act(async () => option('No banner').props.onPress())
   expect(mockPreventRemoveEnabled).toBe(false)
-  await act(async () => radios()[0].props.onPress())
-  await act(async () =>
-    tree.root
-      .findAllByType('Button')
-      .find((n) => n.props.children === 'Save workout')
-      .props.onPress()
-  )
+  await open('None')
+  await act(async () => option('Plates banner').props.onPress())
+  await act(async () => button('Next: Exercises').props.onPress())
+  expect(tree.root.findAllByType('TextField')).toHaveLength(0)
+  const header = tree.root.findByType('Screen').props.options.headerLeft()
+  await act(async () => header.props.onPress())
+  expect(tree.root.findAllByType('TextField')[0].props.value).toBe('Leg day')
+  expect(option('Workout banner, Plates')).toBeDefined()
+  await act(async () => button('Next: Exercises').props.onPress())
+  await act(async () => button('Save workout').props.onPress())
   expect(onSave).toHaveBeenCalledWith('Leg day', 'Light', 'plates')
   await act(async () => tree.unmount())
 })

@@ -13,13 +13,15 @@ import { useWorkoutIdRemap } from '../../features/workouts/hooks/useWorkoutIdRem
 import { exerciseCatalogById } from '../../lib/data/exercises'
 import { workoutBanner, type WorkoutBannerId } from '../../types/workoutBanner'
 import { syncEngine } from '../../lib/sync'
+import { recordWorkoutPickerReturn } from '../../features/routines/workoutPickerReturn'
 
 export default function NewWorkoutScreen() {
   const router = useRouter()
-  const { returnTo, duplicateId, exerciseId } = useLocalSearchParams<{
+  const { returnTo, duplicateId, exerciseId, pickerTicket } = useLocalSearchParams<{
     returnTo?: string
     exerciseId?: string
     duplicateId?: string
+    pickerTicket?: string
   }>()
   useWorkoutIdRemap(duplicateId, 'duplicateId')
   const store = useWorkoutStore()
@@ -86,8 +88,10 @@ export default function NewWorkoutScreen() {
       )
       if (!result) throw new Error('Please try again.')
       store.clearExercises()
-      if (returnTo === 'routine') router.back()
-      else router.replace('/(tabs)/(workouts)')
+      if (returnTo === 'routine') {
+        if (result.id) recordWorkoutPickerReturn(pickerTicket, result.id)
+        router.back()
+      } else router.replace('/(tabs)/(workouts)')
     } catch (err) {
       setError(`Failed to create workout: ${err instanceof Error ? err.message : String(err)}`)
       setSaving(false)

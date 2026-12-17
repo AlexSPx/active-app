@@ -6,7 +6,8 @@ appId: com.alexspx.activenext
 - tapOn: 'Create workout'
 - tapOn: 'Workout name, required'
 - inputText: 'Maestro persisted workout'
-- tapOn: 'Create workout.'
+- hideKeyboard
+- tapOn: 'Next: Exercises'
 - tapOn: 'Add exercises'
 - tapOn: 'Search exercises'
 - inputText: 'Dumbbell Bench Press'
@@ -14,6 +15,7 @@ appId: com.alexspx.activenext
 - assertVisible: 'Dumbbell Bench Press, chest, equipment: DUMBBELL'
 - tapOn: 'Dumbbell Bench Press, chest, equipment: DUMBBELL'
 - tapOn: 'Done, 1 selected'
+- tapOn: 'Dumbbell Bench Press, edit sets'
 - scrollUntilVisible:
     element:
       text: 'Set 1 weight in kilograms'
