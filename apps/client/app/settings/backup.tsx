@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { Alert, View } from 'react-native'
 import { Directory, File } from 'expo-file-system'
 import { useQueryClient } from '@tanstack/react-query'
+import { ArrowDown, ChevronRight, ScrollText } from '../../components/ui/icons'
+import { useCadenceColors } from '../../components/ui/useCadenceColors'
 import { SettingsPage } from '../../components/settings/SettingsPage'
 import { Button, UiText } from '../../components/ui/Controls'
 import { launchFacade } from '../../features/launch/launchFacade'
@@ -26,6 +28,7 @@ import { useWidgetStore } from '../../stores/widgetStore'
 
 export default function Backup() {
   const db = useProfileDatabase()
+  const colors = useCadenceColors()
   const queries = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<{ current: Snapshot; data: Snapshot } | null>(null)
@@ -222,27 +225,65 @@ export default function Backup() {
           </Button>
         </View>
       ) : local ? (
-        <View className="gap-field">
-          <UiText textRole="bodyEmphasis">Keep the file private</UiText>
-          <UiText textRole="bodyMuted">
-            This unencrypted file contains sensitive health and training data. Choose a secure local
-            folder.
-          </UiText>
-          <UiText textRole="bodyMuted">
-            Includes your profile, measurements, units, preferences, widgets, routines, workouts,
-            embedded exercises, records, sets and notes.
-          </UiText>
-          <UiText textRole="bodyMuted">
-            Excludes unfinished workouts, Coach conversations and draft saves, the built-in exercise
-            library, credentials, device IDs, sync data, models and caches.
-          </UiText>
-          <Button disabled={busy} onPress={() => void run(save)}>
-            Export backup
-          </Button>
-          <Button disabled={busy} variant="surface" onPress={() => void run(open)}>
-            Import backup
-          </Button>
-        </View>
+        <>
+          <View className="gap-compact">
+            <UiText textRole="sectionHeading" accessibilityRole="header">
+              Keep a safe copy
+            </UiText>
+            <UiText textRole="bodyMuted">
+              Backups contain unencrypted health and training data. Choose a private folder outside
+              the app.
+            </UiText>
+          </View>
+          <View className="gap-field rounded-card bg-surface p-card">
+            <UiText textRole="rowTitle">Device profile</UiText>
+            <UiText textRole="bodyMuted">
+              Includes your profile, measurements, units, preferences, widgets, routines, workouts,
+              embedded exercises, records, sets and notes.
+            </UiText>
+            <UiText textRole="rowSummary">
+              Excludes unfinished workouts, Coach conversations and draft saves, the built-in
+              exercise library, credentials, device IDs, sync data, models and caches.
+            </UiText>
+            <Button
+              className="min-h-action"
+              disabled={busy}
+              onPress={() => void run(save)}
+              accessibilityLabel="Export backup"
+            >
+              <View className="flex-row items-center gap-field">
+                <ArrowDown color={colors.onAccent} size={20} aria-hidden />
+                <UiText textRole="buttonOnAccent">Export backup</UiText>
+              </View>
+            </Button>
+          </View>
+          <View className="gap-field">
+            <UiText textRole="sectionHeading" accessibilityRole="header">
+              Restore
+            </UiText>
+            <UiText textRole="bodyMuted">
+              A backup replaces this profile. It does not merge entries.
+            </UiText>
+            <Button
+              variant="surface"
+              shape="control"
+              disabled={busy}
+              onPress={() => void run(open)}
+              accessibilityLabel="Import backup, preview replacement"
+            >
+              <View className="min-h-[72px] w-full flex-row items-center gap-field py-field">
+                <View className="h-10 w-10 items-center justify-center rounded-control bg-raised">
+                  <ScrollText size={20} color={colors.accent} aria-hidden />
+                </View>
+                <View className="min-w-0 flex-1 gap-compact">
+                  <UiText textRole="rowTitle">Import backup</UiText>
+                  <UiText textRole="rowSummary">Preview replacement</UiText>
+                </View>
+                <ChevronRight size={18} color={colors.muted} aria-hidden />
+              </View>
+            </Button>
+          </View>
+        </>
       ) : (
         <UiText textRole="bodyMuted">Available for device profiles only.</UiText>
       )}

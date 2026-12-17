@@ -91,6 +91,9 @@ jest.mock('../../components/ui/icons', () => {
     Calendar: icon('Calendar'),
     Check: icon('Check'),
     ChevronLeft: icon('ChevronLeft'),
+    ChevronRight: icon('ChevronRight'),
+    ScrollText: icon('ScrollText'),
+    ShieldCheck: icon('ShieldCheck'),
     Clock: icon('Clock'),
     Clock3: icon('Clock3'),
     Dumbbell: icon('Dumbbell'),
@@ -211,6 +214,9 @@ test('the local profile agreement is required before training preferences', asyn
     accessibilityLabel: 'I agree to the Terms of Service and Privacy Policy.',
   })
   expect(agreement.props.accessibilityRole).toBe('checkbox')
+  expect(agreement.props['aria-checked']).toBe(false)
+  expect(findText(root, 'Terms of Service')).toBeTruthy()
+  expect(findText(root, 'Privacy Policy')).toBeTruthy()
   await act(async () => agreement.props.onPress())
   expect(findButton(root, 'Continue').props.disabled).toBe(false)
 
@@ -387,7 +393,8 @@ test('quick profile setup requires agreement and does not invent measurements', 
   await act(async () => consent.props.onPress())
   await act(async () => quick().props.onPress())
   expect(mockUpdateUserProfile.mock.calls[0][0]).toMatchObject({
-    measurements: {weightKg: null, heightCm:null}, registrationCompleted:true
+    measurements: { weightKg: null, heightCm: null },
+    registrationCompleted: true,
   })
   expect(mockReplace).toHaveBeenCalledWith('/(tabs)')
   await act(async () => root.unmount())
