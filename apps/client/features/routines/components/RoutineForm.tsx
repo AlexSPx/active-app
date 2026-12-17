@@ -16,8 +16,8 @@ import {
   GuidedCreationFrame,
   GuidedDetailsBack,
   GuidedNotes,
-  useGuidedCreation,
 } from '../../../components/ui/GuidedCreation'
+import { useGuidedCreation } from '../../../navigation/useGuidedCreation'
 import { GuidedRoutinePattern } from './GuidedRoutinePattern'
 
 interface RoutineFormProps {

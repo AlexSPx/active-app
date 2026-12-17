@@ -14,8 +14,8 @@ import {
   GuidedCreationFrame,
   GuidedDetailsBack,
   GuidedNotes,
-  useGuidedCreation,
 } from '../../../components/ui/GuidedCreation'
+import { useGuidedCreation } from '../../../navigation/useGuidedCreation'
 import { GuidedWorkoutBanner } from './GuidedWorkoutBanner'
 import { Plus } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
