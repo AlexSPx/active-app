@@ -59,6 +59,7 @@ export function useCadenceColors(): CadenceColors {
     CadenceHexColor,
     CadenceHexColor,
     CadenceHexColor,
+    CadenceHexColor,
   ]
 
   return {

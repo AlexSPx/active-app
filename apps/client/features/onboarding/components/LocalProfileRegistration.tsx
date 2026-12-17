@@ -113,6 +113,7 @@ export default function LocalProfileRegistration() {
         firstName: values.firstName ?? '',
         lastName: values.lastName ?? '',
         timezone: values.timezone,
+        ...(quick ? { weight: values.weight, height: values.height } : {}),
         notificationFrequency: values.notificationFrequency,
       })
       const saved = await updateUserProfile(update, {
@@ -205,12 +206,12 @@ export default function LocalProfileRegistration() {
                   accessible={false}
                 />
               ) : (
-              <View
-                className="h-[70px] w-[70px] items-center justify-center rounded-[25px] bg-featured"
-                style={{ transform: [{ rotate: '-8deg' }] }}
-              >
-                <Badge size={36} color={colors.featuredMuted} aria-hidden />
-              </View>
+                <View
+                  className="h-[70px] w-[70px] items-center justify-center rounded-[25px] bg-featured"
+                  style={{ transform: [{ rotate: '-8deg' }] }}
+                >
+                  <Badge size={36} color={colors.featuredMuted} aria-hidden />
+                </View>
               )}
               <UiText
                 accessibilityRole="header"
