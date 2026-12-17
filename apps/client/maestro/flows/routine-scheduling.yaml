@@ -14,7 +14,6 @@ appId: com.alexspx.activenext
 - hideKeyboard
 - tapOn: 'Dumbbell Bench Press, chest, equipment: DUMBBELL'
 - tapOn: 'Done, 1 selected'
-- tapOn: 'Dumbbell Bench Press, edit sets'
 - scrollUntilVisible:
     element:
       text: 'Set 1 weight in kilograms'

@@ -124,23 +124,18 @@ export function WorkoutDraftEditor({
 
   if (!editing) {
     const details = guided.step === 1
+    const targetCount = exercises.reduce((total, exercise) => total + exercise.sets.length, 0)
     const nameIssue = name.trim() ? null : 'Enter a workout name.'
     const addAction = (
       <Button
-        variant={exercises.length ? 'ghost' : 'secondary'}
+        variant="secondary"
         shape="control"
-        className="flex-row gap-compact"
+        className="w-full min-h-action flex-row gap-compact"
         accessibilityLabel="Add exercises"
         onPress={addExercises}
       >
-        <Plus
-          size={16}
-          color={exercises.length ? colors.accent : colors.onSecondaryContainer}
-          aria-hidden
-        />
-        <UiText textRole={exercises.length ? 'captionEmphasis' : 'captionOnSecondary'}>
-          Add exercises
-        </UiText>
+        <Plus size={16} color={colors.onSecondaryContainer} aria-hidden />
+        <UiText textRole="captionOnSecondary">Add exercises</UiText>
       </Button>
     )
     return (
@@ -185,49 +180,34 @@ export function WorkoutDraftEditor({
               <GuidedNotes value={notes} onChange={setNotes} limit={1000} label="Notes, optional" />
             </>
           ) : (
-            <View className="gap-compact">
-              <View className="flex-row items-center justify-between gap-field">
-                <View className="min-w-0 flex-1 flex-row flex-wrap items-baseline gap-compact">
-                  <UiText textRole="bodyEmphasis" accessibilityRole="header">
-                    Exercises
+            <View className="gap-field">
+              <View className="min-w-0 flex-row flex-wrap items-baseline gap-compact">
+                <UiText textRole="bodyEmphasis" accessibilityRole="header">
+                  Exercises
+                </UiText>
+                {!!exercises.length && (
+                  <UiText textRole="caption">
+                    {exercises.reduce((total, exercise) => total + exercise.sets.length, 0)} targets
                   </UiText>
-                  {!!exercises.length && (
-                    <UiText textRole="caption">
-                      {exercises.reduce((total, exercise) => total + exercise.sets.length, 0)}{' '}
-                      targets
-                    </UiText>
-                  )}
-                </View>
-                {!!exercises.length && addAction}
-              </View>
-              <View className="overflow-hidden rounded-[20px] bg-surface">
-                {exercises.length ? (
-                  exercises.map((exercise, index) => (
-                    <View
-                      key={exercise.id}
-                      className={index > 0 ? 'border-t border-divider' : undefined}
-                    >
-                      <ExerciseEditor
-                        compact
-                        exercise={exercise}
-                        onUpdateSets={updateExerciseSets}
-                        onAddSet={addSetToExercise}
-                        onRemoveSet={removeSetFromExercise}
-                        onMove={(direction) =>
-                          setExercises(moveWorkoutExercise(exercises, index, direction))
-                        }
-                        canMoveUp={index > 0}
-                        canMoveDown={index < exercises.length - 1}
-                        onRemove={() =>
-                          setExercises(exercises.filter((item) => item.id !== exercise.id))
-                        }
-                      />
-                    </View>
-                  ))
-                ) : (
-                  <View className="items-center p-card">{addAction}</View>
                 )}
               </View>
+              {addAction}
+              {exercises.map((exercise, index) => (
+                <ExerciseEditor
+                  key={exercise.id}
+                  compact
+                  exercise={exercise}
+                  onUpdateSets={updateExerciseSets}
+                  onAddSet={addSetToExercise}
+                  onRemoveSet={removeSetFromExercise}
+                  onMove={(direction) =>
+                    setExercises(moveWorkoutExercise(exercises, index, direction))
+                  }
+                  canMoveUp={index > 0}
+                  canMoveDown={index < exercises.length - 1}
+                  onRemove={() => setExercises(exercises.filter((item) => item.id !== exercise.id))}
+                />
+              ))}
             </View>
           )}
         </GuidedCreationFrame>

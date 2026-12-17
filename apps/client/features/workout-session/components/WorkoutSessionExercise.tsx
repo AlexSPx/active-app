@@ -1,6 +1,7 @@
 import { CirclePlay } from '../../../components/ui/icons'
 import { AddStrengthSetButton } from '../../../components/ui/AddStrengthSetButton'
 import { Button, UiText } from '../../../components/ui/Controls'
+import { WorkoutExerciseCard } from '../../../components/ui/WorkoutExerciseCard'
 import { exerciseCatalog } from '../../../lib/data/exercises'
 import type { WorkoutRecordExercise } from '../../../types/api'
 import type { WorkoutSessionActions } from '../hooks/useWorkoutSession'
@@ -60,42 +61,35 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
     return exercise.sets.map((set) => (set.setType === 'warmup' ? null : ++workingSetCount))
   }, [exercise.sets])
 
+  const summary = [
+    exercise.primaryMuscles[0] || (isCardio ? 'Cardio' : 'Strength'),
+    equipment
+      ? equipment.charAt(0).toUpperCase() + equipment.slice(1).toLowerCase().replace(/_/g, ' ')
+      : null,
+    exercise.sets.some((set) => set.amrap) ? 'A = AMRAP' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const demo = onDemo && equipmentById.has(exercise.id) && (
+    <Button
+      variant="ghost"
+      density="compact"
+      className="w-touch rounded-full bg-surface"
+      accessibilityLabel={'Watch demonstration of ' + exercise.name}
+      onPress={() => onDemo(exercise)}
+    >
+      <CirclePlay size={18} aria-hidden />
+    </Button>
+  )
+
   return (
-    <View className="w-full gap-compact border-b border-divider pb-[10px]">
-      <View className="flex-row items-center gap-compact">
-        <View className="min-w-0 flex-1 gap-[2px]">
-          <UiText
-            accessibilityRole="header"
-            textRole="cardTitle"
-            style={{ fontSize: width < 366 ? 17 : 19, letterSpacing: -0.55 }}
-          >
-            {exercise.name}
-          </UiText>
-          <UiText textRole="caption">
-            {[
-              exercise.primaryMuscles[0] || (isCardio ? 'Cardio' : 'Strength'),
-              equipment
-                ? equipment.charAt(0).toUpperCase() +
-                  equipment.slice(1).toLowerCase().replace(/_/g, ' ')
-                : null,
-              exercise.sets.some((set) => set.amrap) ? 'A = AMRAP' : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </UiText>
-        </View>
-        {onDemo && equipmentById.has(exercise.id) && (
-          <Button
-            variant="ghost"
-            density="compact"
-            className="w-touch rounded-full bg-surface"
-            accessibilityLabel={`Watch demonstration of ${exercise.name}`}
-            onPress={() => onDemo(exercise)}
-          >
-            <CirclePlay size={18} aria-hidden />
-          </Button>
-        )}
-      </View>
+    <WorkoutExerciseCard
+      variant="logger"
+      title={exercise.name}
+      summary={summary}
+      titleSize={width < 366 ? 17 : 19}
+      actions={demo}
+    >
       {exercise.coachPrescription?.guidance?.effort && (
         <UiText textRole="caption">
           Effort: {exercise.coachPrescription.guidance.effort.value}{' '}
@@ -237,6 +231,6 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
           />
         )}
       </View>
-    </View>
+    </WorkoutExerciseCard>
   )
 })

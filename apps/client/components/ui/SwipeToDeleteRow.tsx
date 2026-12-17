@@ -16,11 +16,14 @@ export function SwipeToDeleteRow({
   children,
   onDelete,
   canDelete = true,
+  presentation = 'setRow',
 }: {
   children: ReactNode
   onDelete: () => void
   canDelete?: boolean
+  presentation?: 'setRow' | 'exerciseHeader'
 }) {
+  const header = presentation === 'exerciseHeader'
   const translateX = useSharedValue(0)
   const onDeleteRef = useRef(onDelete)
   onDeleteRef.current = onDelete
@@ -39,6 +42,9 @@ export function SwipeToDeleteRow({
           const shouldDelete = canDelete && translateX.value < -DELETE_DISTANCE
           translateX.value = withSpring(0)
           if (shouldDelete) runOnJS(handleDelete)()
+        })
+        .onFinalize((_event, success) => {
+          if (!success) translateX.value = withSpring(0)
         }),
     [canDelete, handleDelete, translateX]
   )
@@ -49,7 +55,11 @@ export function SwipeToDeleteRow({
   }))
 
   return (
-    <View className="mb-compact overflow-hidden rounded-control">
+    <View
+      className={
+        header ? 'overflow-hidden rounded-t-[20px]' : 'mb-compact overflow-hidden rounded-control'
+      }
+    >
       <Animated.View
         className="absolute inset-0 items-end justify-center rounded-control bg-destructive px-field"
         style={[StyleSheet.absoluteFill, deleteStyle]}
@@ -58,9 +68,9 @@ export function SwipeToDeleteRow({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <UiText textRole="buttonOnAccent">Delete</UiText>
+        <UiText textRole="buttonOnAccent">{header ? 'Remove exercise' : 'Delete'}</UiText>
       </Animated.View>
-      <GestureDetector gesture={gesture}>
+      <GestureDetector gesture={gesture} touchAction={header ? 'pan-y' : undefined}>
         <Animated.View style={rowStyle}>{children}</Animated.View>
       </GestureDetector>
     </View>
