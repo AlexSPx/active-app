@@ -1,7 +1,9 @@
-Active Next 2.2.1
+Active Next 2.3.0
 
-- Improved home widgets and detailed exercise progress charts.
-- Refreshed Settings and added an About screen.
-- Simplified the history calendar header and legend.
-- Improved bottom tab press feedback.
-- Fixed exercise search flicker in widgets.
+- On-device AI Coach for workout planning and fitness questions after a one-time model download.
+- Redesigned onboarding and training location settings.
+- Guided workout and routine creation with selectable workout banners.
+- Warm-up sets, AMRAP targets, reps in reserve, drop sets, and a plate calculator.
+- 3D exercise demos and improved exercise search.
+- Faster startup and improved workout recovery and local backups.
+- Refreshed Home, History, and Progress.
