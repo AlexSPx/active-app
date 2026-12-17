@@ -15,9 +15,14 @@ function SetValueInput({
     <View className="min-w-0 flex-1 items-center justify-center">
       <View
         pointerEvents="none"
-        className={`absolute h-[39px] w-full rounded-[10px] border ${completed ? 'bg-background border-transparent' : 'bg-field border-outline'}`}
+        className={`absolute h-[39px] w-full rounded-[10px] border ${completed ? 'bg-session-complete border-session-complete-outline' : 'bg-field border-outline'}`}
       />
-      <TextField ref={inputRef} {...props} appearance="compactSet" />
+      <TextField
+        ref={inputRef}
+        {...props}
+        appearance="compactSet"
+        tone={completed ? 'session-complete' : 'default'}
+      />
     </View>
   )
 }

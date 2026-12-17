@@ -33,3 +33,36 @@ test('session duration keeps digit entry and commits before blur', async () => {
   expect(onChange).toHaveBeenCalledTimes(1)
   await act(async () => renderer.unmount())
 })
+
+test('completed state wins over next and uses the same semantic row tone', () => {
+  const {
+    sessionSetAppearance,
+  } = require('../../features/workout-session/components/sessionSetAppearance')
+  expect(sessionSetAppearance(false, false)).toEqual({
+    background: 'bg-background',
+    highlighted: false,
+  })
+  expect(sessionSetAppearance(false, true)).toEqual({ background: 'bg-raised', highlighted: true })
+  expect(sessionSetAppearance(true, true)).toEqual({
+    background: 'bg-session-complete',
+    highlighted: false,
+  })
+})
+
+test('completed duration fields use the completion tone instead of the default text', async () => {
+  let renderer
+  await act(async () => {
+    renderer = create(
+      React.createElement(DurationTargetInput, {
+        mode: 'session',
+        index: 0,
+        seconds: 90,
+        completed: true,
+        isNext: false,
+        onChange: jest.fn(),
+      })
+    )
+  })
+  expect(renderer.root.findByType('TextField').props.tone).toBe('session-complete')
+  await act(async () => renderer.unmount())
+})

@@ -5,14 +5,7 @@ import { Keyboard, Pressable, View } from 'react-native'
 import { AddStrengthSetButton } from '../../../components/ui/AddStrengthSetButton'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
-import {
-  ArrowDown,
-  ArrowUp,
-  Dumbbell,
-  MoreHorizontal,
-  Timer,
-  Trash2,
-} from '../../../components/ui/icons'
+import { ArrowDown, ArrowUp, MoreHorizontal, Trash2 } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { SwipeToDeleteRow } from '../../../components/ui/SwipeToDeleteRow'
 import { WorkoutExerciseCard } from '../../../components/ui/WorkoutExerciseCard'
@@ -50,7 +43,6 @@ export default function ExerciseEditor({
   const cardio =
     exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
   const colors = useCadenceColors()
-  const Badge = cardio ? Timer : Dumbbell
   let workingSetNumber = 0
 
   const updateSet = <Field extends 'reps' | 'weight' | 'durationSeconds'>(
@@ -425,14 +417,7 @@ export default function ExerciseEditor({
               : undefined
           }
           actions={actions}
-          leading={
-            <View
-              className="size-[38px] shrink-0 items-center justify-center rounded-[13px] bg-raised"
-              aria-hidden
-            >
-              <Badge size={17} color={colors.accent} aria-hidden />
-            </View>
-          }
+          kind={cardio ? 'cardio' : 'strength'}
         >
           {setEditor}
         </WorkoutExerciseCard>

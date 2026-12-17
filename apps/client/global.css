@@ -69,6 +69,10 @@
       --color-featured-muted: #38594f;
       --color-featured-divider: #a4c5ba;
       --color-destructive: #a12549;
+      /* Completed sets use the logger's semantic mint pair, not decorative featured art. */
+      --color-session-complete: #d4ede1;
+      --color-on-session-complete: #183f35;
+      --color-session-complete-outline: #567d6e;
     }
 
     @variant dark {
@@ -91,6 +95,9 @@
       --color-featured-muted: #bedbd0;
       --color-featured-divider: #50776b;
       --color-destructive: #ffabbf;
+      --color-session-complete: #234d42;
+      --color-on-session-complete: #d6f6e8;
+      --color-session-complete-outline: #81a99a;
     }
 
     /* Uniwind requires baseline values before applying runtime palettes. */
@@ -114,6 +121,9 @@
       --color-featured-muted: #5e3a63;
       --color-featured-divider: #cbc3d5;
       --color-destructive: #ba1a1a;
+      --color-session-complete: #d4ede1;
+      --color-on-session-complete: #183f35;
+      --color-session-complete-outline: #567d6e;
     }
 
     @variant material-dark {
@@ -136,6 +146,9 @@
       --color-featured-muted: #fed6ff;
       --color-featured-divider: #4a4453;
       --color-destructive: #ffb4ab;
+      --color-session-complete: #234d42;
+      --color-on-session-complete: #d6f6e8;
+      --color-session-complete-outline: #81a99a;
     }
   }
 }

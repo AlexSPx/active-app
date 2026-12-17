@@ -87,7 +87,7 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
       variant="logger"
       title={exercise.name}
       summary={summary}
-      titleSize={width < 366 ? 17 : 19}
+      kind={isCardio ? 'cardio' : 'strength'}
       actions={demo}
     >
       {exercise.coachPrescription?.guidance?.effort && (
@@ -129,19 +129,16 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
             Last
           </UiText>
           {!isCardio && stackFields && <View className="w-full" />}
-          <UiText
-            textRole="caption"
-            className={!isCardio && !stackFields ? 'flex-[1.2] text-center' : 'flex-1 text-center'}
-          >
+          <UiText textRole="caption" className="min-w-0 flex-1 text-center">
             {isCardio ? 'Duration (min:sec)' : unit}
           </UiText>
           {!isCardio && (
-            <UiText textRole="caption" className="flex-1 text-center">
+            <UiText textRole="caption" className="min-w-0 flex-1 text-center">
               Reps
             </UiText>
           )}
           {!isCardio && showRir && (
-            <UiText textRole="caption" className="flex-1 text-center">
+            <UiText textRole="caption" className="min-w-0 flex-1 text-center">
               RIR
             </UiText>
           )}

@@ -39,7 +39,18 @@ jest.mock('../../components/ui/CadenceOverlay', () => {
     },
   }
 })
-jest.mock('../../components/ui/icons', () => ({ Check: 'Check', ChevronDown: 'ChevronDown' }))
+jest.mock('../../components/ui/icons', () => ({
+  Check: 'Check',
+  ChevronDown: 'ChevronDown',
+  Dumbbell: 'Dumbbell',
+  Timer: 'Timer',
+}))
+jest.mock('../../components/ui/useCadenceColors', () => ({
+  useCadenceColors: () => ({ accent: '#6549a9' }),
+}))
+jest.mock('uniwind', () => ({
+  useCSSVariable: () => '#d4ede1',
+}))
 
 const { addSessionSet } = require('../../features/workout-session/utils')
 const React = require('react')
@@ -67,6 +78,7 @@ function SessionExerciseWithAddSet({
   exerciseName,
   previousExercise,
   empty = false,
+  completed = false,
   stagedSet,
   onPlateKeyboardAction,
 }) {
@@ -76,7 +88,7 @@ function SessionExerciseWithAddSet({
       reps: category === 'CARDIO' || empty ? null : 8,
       weight: category === 'CARDIO' || empty ? null : 50,
       durationSeconds: category === 'CARDIO' ? (empty ? 0 : 600) : undefined,
-      completed: false,
+      completed,
       stagedSet,
     },
   ])
@@ -467,5 +479,32 @@ test.each([1, 1.45])(
       size.mockRestore()
       setShowRir(false)
     }
+  }
+)
+
+test.each([
+  ['STRENGTH', 'Working set 1 completed'],
+  ['CARDIO', 'Interval 1 completed'],
+])(
+  '%s checked rows use the completion container and matching check colors',
+  async (category, label) => {
+    let renderer
+    await act(async () => {
+      renderer = create(
+        React.createElement(SessionExerciseWithAddSet, { category, completed: true })
+      )
+    })
+    const checked = renderer.root
+      .findAllByProps({ accessibilityLabel: label })
+      .filter((node) => node.props.accessibilityRole === 'checkbox')
+    expect(checked[0].props.accessibilityState.checked).toBe(true)
+    expect(
+      renderer.root.findAll((node) => node.props.className?.includes('bg-session-complete')).length
+    ).toBeGreaterThan(0)
+    expect(
+      checked[0].findAll((node) => node.props.className?.includes('bg-on-session-complete')).length
+    ).toBeGreaterThan(0)
+    expect(checked[0].findAllByType('Check')[0].props.color).toBe('#d4ede1')
+    await act(async () => renderer.unmount())
   }
 )

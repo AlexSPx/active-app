@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { UiText } from './Controls'
+import { Dumbbell, Timer } from './icons'
+import { useCadenceColors } from './useCadenceColors'
 
 type ExerciseCardProps = {
   title: string
   summary: string
   children?: ReactNode
   actions?: ReactNode
-  leading?: ReactNode
+  kind?: 'strength' | 'cardio'
   variant: 'builder' | 'logger'
-  titleSize?: number
   expanded?: boolean
   onToggle?: () => void
   onRemove?: () => void
@@ -22,30 +23,36 @@ export function WorkoutExerciseCard({
   summary,
   children,
   actions,
-  leading,
+  kind = 'strength',
   variant,
-  titleSize,
   expanded,
   onToggle,
   onRemove,
   wrapHeader,
 }: ExerciseCardProps) {
   const builder = variant === 'builder'
-  const titleAndSummary = (
-    <View className="min-w-0 flex-1 gap-[2px]">
-      <UiText
-        accessibilityRole={onToggle ? undefined : 'header'}
-        textRole={builder ? 'bodyEmphasis' : 'cardTitle'}
-        style={titleSize ? { fontSize: titleSize, letterSpacing: -0.55 } : undefined}
+  const { accent } = useCadenceColors()
+  const Glyph = kind === 'cardio' ? Timer : Dumbbell
+  const headerContent = (
+    <>
+      <View
+        className="size-[38px] shrink-0 items-center justify-center rounded-[13px] bg-raised"
+        aria-hidden
       >
-        {title}
-      </UiText>
-      <UiText textRole="caption">{summary}</UiText>
-    </View>
+        <Glyph size={17} color={accent} aria-hidden />
+      </View>
+      <View className="min-w-0 flex-1 gap-[2px]">
+        <UiText accessibilityRole={onToggle ? undefined : 'header'} textRole="bodyEmphasis">
+          {title}
+        </UiText>
+        <UiText textRole="caption">{summary}</UiText>
+      </View>
+    </>
   )
+  const headerLayout = 'min-h-[52px] min-w-0 flex-1 flex-row items-center gap-[9px] px-compact'
   const header = (
     <View
-      testID={builder ? 'draft-exercise-card-header' : undefined}
+      testID={builder ? 'draft-exercise-card-header' : 'logger-exercise-card-header'}
       className={
         'min-h-touch min-w-0 flex-row items-center gap-compact px-2 ' +
         (builder ? 'bg-surface' : '')
@@ -53,7 +60,7 @@ export function WorkoutExerciseCard({
     >
       {onToggle ? (
         <Pressable
-          className="min-h-[52px] min-w-0 flex-1 flex-row items-center gap-[9px] rounded-control px-compact focus:bg-raised active:bg-raised"
+          className={headerLayout + ' rounded-control focus:bg-raised active:bg-raised'}
           onPress={onToggle}
           accessibilityRole="button"
           accessibilityLabel={title + (expanded ? ', hide sets' : ', edit sets')}
@@ -68,14 +75,10 @@ export function WorkoutExerciseCard({
             if (event.nativeEvent.actionName === 'delete') onRemove?.()
           }}
         >
-          {leading}
-          {titleAndSummary}
+          {headerContent}
         </Pressable>
       ) : (
-        <>
-          {leading}
-          {titleAndSummary}
-        </>
+        <View className={headerLayout}>{headerContent}</View>
       )}
       {actions}
     </View>
@@ -86,7 +89,7 @@ export function WorkoutExerciseCard({
       className={
         builder
           ? 'w-full min-w-0 overflow-hidden rounded-[20px] bg-surface'
-          : 'w-full min-w-0 gap-compact rounded-[20px] bg-surface pb-[10px]'
+          : 'w-full min-w-0 rounded-[20px] bg-surface pb-[10px]'
       }
       testID={builder ? 'draft-exercise-card' : 'logger-exercise-card'}
     >
@@ -96,7 +99,7 @@ export function WorkoutExerciseCard({
           className={
             builder
               ? 'min-w-0 gap-compact border-t border-divider px-field py-field'
-              : 'min-w-0 gap-compact'
+              : 'min-w-0 gap-compact border-t border-divider'
           }
         >
           {children}

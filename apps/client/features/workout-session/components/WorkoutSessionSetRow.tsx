@@ -6,6 +6,7 @@ import { SetCompletionButton } from './SetCompletionButton'
 import { Button, StrengthTargetInput, SwipeToDeleteRow, UiText } from '../../../components/ui'
 import type { Set, DropEffort } from '../../../types/workout-session'
 import { EMPTY_DROP, isCompleteDrop } from '../utils'
+import { sessionSetAppearance } from './sessionSetAppearance'
 
 type PreviousStrengthSet = { weight: number; reps: number }
 
@@ -66,8 +67,10 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
     dropKeysRef.current.length = effortCount
   }
   const isDropSet = Boolean(stagedSet)
-  const highlightRow = isNext
-  const rowBackground = highlightRow ? 'bg-raised' : set.completed ? 'bg-featured' : 'bg-background'
+  const { background: rowBackground, highlighted: highlightRow } = sessionSetAppearance(
+    set.completed,
+    isNext
+  )
   const rowClassName = `min-h-touch w-full min-w-0 flex-row ${stackFields ? 'flex-wrap' : ''} gap-compact rounded-[11px] items-center ${rowBackground}`
 
   function updateEffort(effortIndex: number, values: Partial<DropEffort>) {
@@ -97,7 +100,10 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
     if (!valid || set.completed || (!fillWeight && !fillReps))
       return (
         <View className="min-h-touch w-[58px] justify-center">
-          <UiText textRole="caption" className="text-center">
+          <UiText
+            textRole={set.completed ? 'captionOnSessionComplete' : 'caption'}
+            className="text-center"
+          >
             {text}
           </UiText>
         </View>
@@ -138,24 +144,22 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
       setCalculator({ setId: set.id, effortIndex })
     }
     return (
-      <View className={stackFields ? 'flex-1 flex-row' : 'flex-[1.2] flex-row'}>
-        <StrengthTargetInput
-          mode="session"
-          field="weight"
-          index={index}
-          inputRef={
-            effortIndex === -1 && (set.weight == null || set.reps != null) ? inputRef : undefined
-          }
-          weightUnit={unit}
-          accessibilityLabel={`${label} in ${unitName}`}
-          value={weight == null ? null : displayWeight(weight)}
-          completed={set.completed}
-          isNext={highlightRow}
-          onChange={(value) => onChange(canonicalLoad(value, unit))}
-          onFocus={barbellExerciseId ? () => onPlateKeyboardAction?.(openCalculator) : undefined}
-          onBlur={barbellExerciseId ? () => onPlateKeyboardAction?.(null) : undefined}
-        />
-      </View>
+      <StrengthTargetInput
+        mode="session"
+        field="weight"
+        index={index}
+        inputRef={
+          effortIndex === -1 && (set.weight == null || set.reps != null) ? inputRef : undefined
+        }
+        weightUnit={unit}
+        accessibilityLabel={`${label} in ${unitName}`}
+        value={weight == null ? null : displayWeight(weight)}
+        completed={set.completed}
+        isNext={highlightRow}
+        onChange={(value) => onChange(canonicalLoad(value, unit))}
+        onFocus={barbellExerciseId ? () => onPlateKeyboardAction?.(openCalculator) : undefined}
+        onBlur={barbellExerciseId ? () => onPlateKeyboardAction?.(null) : undefined}
+      />
     )
   }
 
@@ -185,7 +189,7 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
             variant="ghost"
             density="compact"
             className="w-touch px-0"
-            accessibilityLabel={`${setName}${set.amrap ? ', AMRAP' : ''}${isNext ? ', up next' : ''}, change set type`}
+            accessibilityLabel={`${setName}${set.amrap ? ', AMRAP' : ''}${highlightRow ? ', up next' : ''}, change set type`}
             onPress={() => {
               const changeType = () =>
                 Alert.alert(
@@ -245,7 +249,12 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
               if (canDelete && event.nativeEvent.actionName === 'delete') onDelete()
             }}
           >
-            <UiText textRole={warmup ? 'caption' : 'captionEmphasis'} className="text-center">
+            <UiText
+              textRole={
+                set.completed ? 'captionOnSessionComplete' : warmup ? 'caption' : 'captionEmphasis'
+              }
+              className="text-center"
+            >
               {isDropSet ? 'Start' : warmup ? 'W' : workingSetNumber}
               {set.amrap && ' A'}
             </UiText>
@@ -280,7 +289,7 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
           )}
           <SetCompletionButton
             completed={set.completed}
-            isNext={isNext}
+            isNext={highlightRow}
             label={`${setName} completed`}
             onPress={onToggleComplete}
           />
@@ -301,7 +310,7 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
                 <View className={rowClassName}>
                   <View className="min-h-action w-touch justify-center">
                     <UiText
-                      textRole="captionEmphasis"
+                      textRole={set.completed ? 'captionOnSessionComplete' : 'captionEmphasis'}
                       className="text-center"
                       accessibilityHint="Swipe left or use the Delete action to remove this drop."
                       accessibilityActions={[{ name: 'delete', label: 'Delete drop' }]}
