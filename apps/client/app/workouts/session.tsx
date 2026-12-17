@@ -1,3 +1,5 @@
+import { CadenceOverlay } from '../../components/ui/CadenceOverlay'
+import { ExerciseDemo } from '../../features/exercises/components/ExerciseDemo'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Keyboard,
@@ -5,9 +7,9 @@ import {
   Platform,
   Pressable,
   View,
-  type LayoutChangeEvent,
+  useWindowDimensions,
 } from 'react-native'
-import { Stack } from 'expo-router'
+import { router, Stack } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { FlashList } from '@shopify/flash-list'
 import { Button, UiText } from '../../components/ui/Controls'
@@ -22,24 +24,25 @@ import {
   RestTimerOverlay,
   useRunningWorkoutStore,
 } from '../../features/workout-session'
-import { getCurrentDate } from '../../utils/date'
 import { useAppNavigation } from '../../navigation/useAppNavigation'
 import type { Exercise } from '../../types/workout-session'
 import { useWorkoutCompletion } from '../../features/workout-session/hooks/useWorkoutCompletion'
 import { getRestTimerNextStepText, hasSetValues } from '../../features/workout-session/utils'
 
 import { useWorkoutRecords } from '../../features/workouts/hooks/useWorkoutRecords'
-import type { WorkoutRecordExercise } from '../../types/api'
+import { previousByExercise } from '../../features/workout-session/previous'
 
 function SessionExerciseSeparator() {
-  return <View style={{ height: 16 }} />
+  return <View style={{ height: 12 }} />
 }
 
 export default function WorkoutSessionScreen() {
   const { goBack } = useAppNavigation()
+  const [demo, setDemo] = useState<Exercise | null>(null)
   const headerHeight = useHeaderHeight()
+  const { width } = useWindowDimensions()
   const { accent } = useCadenceColors()
-  const [footerHeight, setFooterHeight] = useState(0)
+
   const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible())
   const [plateKeyboardAction, setPlateKeyboardAction] = useState<(() => void) | null>(null)
   const onPlateKeyboardAction = useCallback((open: (() => void) | null) => {
@@ -118,21 +121,18 @@ export default function WorkoutSessionScreen() {
   )
 
   const { workoutRecords } = useWorkoutRecords()
-  const previousSets = useMemo(() => {
-    const byId = new Map<string, WorkoutRecordExercise>()
-    const byLegacyName = new Map<string, WorkoutRecordExercise>()
-    for (const record of workoutRecords) {
-      for (const exercise of record.exerciseRecords) {
-        if (exercise.exerciseId) {
-          if (!byId.has(exercise.exerciseId)) byId.set(exercise.exerciseId, exercise)
-        } else {
-          const name = exercise.exerciseName.trim().toLowerCase()
-          if (!byLegacyName.has(name)) byLegacyName.set(name, exercise)
-        }
-      }
-    }
-    return { byId, byLegacyName }
-  }, [workoutRecords])
+  const previousSets = useMemo(
+    () => previousByExercise(workoutRecords, startTime),
+    [workoutRecords, startTime]
+  )
+  const occurrence = useMemo(() => {
+    const counts = new Map<string, number>()
+    return exercises.map(({ id }) => {
+      const index = counts.get(id) ?? 0
+      counts.set(id, index + 1)
+      return index
+    })
+  }, [exercises])
 
   const renderExercise = useCallback(
     ({ item: exercise, index }: { item: Exercise; index: number }) => (
@@ -140,10 +140,8 @@ export default function WorkoutSessionScreen() {
         exercise={exercise}
         index={index}
         nextSetId={exercise.sessionId === nextExerciseId ? nextSetId : undefined}
-        previousExercise={
-          previousSets.byId.get(exercise.id) ??
-          previousSets.byLegacyName.get(exercise.name.trim().toLowerCase())
-        }
+        previousExercise={previousSets.get(exercise.id)?.get(occurrence[index])}
+        onDemo={setDemo}
         onUpdateSet={updateSet}
         onToggleSetComplete={toggle}
         onAddSet={addSet}
@@ -158,6 +156,7 @@ export default function WorkoutSessionScreen() {
       nextSetId,
       onPlateKeyboardAction,
       previousSets,
+      occurrence,
       removeSet,
       startRestTimer,
       toggle,
@@ -165,7 +164,11 @@ export default function WorkoutSessionScreen() {
     ]
   )
 
-  const sessionDate = useMemo(() => getCurrentDate(), [])
+  const sessionDate = useMemo(
+    () =>
+      new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
+    []
+  )
   const listHeader = useMemo(
     () => <WorkoutSessionHeader startTime={startTime} date={sessionDate} />,
     [sessionDate, startTime]
@@ -179,7 +182,7 @@ export default function WorkoutSessionScreen() {
         keyExtractor={(item) => item.sessionId}
         ItemSeparatorComponent={SessionExerciseSeparator}
         ListHeaderComponent={listHeader}
-        ListHeaderComponentStyle={{ marginBottom: 16 }}
+        ListHeaderComponentStyle={{ marginBottom: 12 }}
         showsVerticalScrollIndicator={false}
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         keyboardShouldPersistTaps="handled"
@@ -215,7 +218,7 @@ export default function WorkoutSessionScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={headerHeight}
     >
-      <View className="flex-1 bg-background px-page">
+      <View className="flex-1 bg-background" style={{ paddingHorizontal: width < 366 ? 10 : 18 }}>
         <Stack.Screen
           options={{
             title: workoutName || 'Workout',
@@ -226,12 +229,34 @@ export default function WorkoutSessionScreen() {
           }}
         />
         {sessionList}
-        <View
-          className="bg-transparent"
-          onLayout={(event: LayoutChangeEvent) => setFooterHeight(event.nativeEvent.layout.height)}
-        >
-          <View className="flex-row flex-wrap items-center justify-between gap-compact">
-            <UiText textRole="captionEmphasis" accessibilityLiveRegion="polite">
+        {demo && (
+          <CadenceOverlay
+            title={demo.name}
+            open
+            onOpenChange={(open) => {
+              if (!open) setDemo(null)
+            }}
+          >
+            <View className="h-[248px] overflow-hidden rounded-card bg-raised">
+              <ExerciseDemo exerciseId={demo.id} exerciseName={demo.name} />
+            </View>
+            <Button variant="secondary" onPress={() => setDemo(null)}>
+              Back to workout
+            </Button>
+          </CadenceOverlay>
+        )}
+        <RestTimerOverlay
+          active={!!activeTimer}
+          deadlineMs={restDeadlineMs}
+          total={restTime}
+          nextStepText={nextStepText}
+          onExtend={extendRestTimer}
+          onSkip={skipRestTimer}
+          onFinish={finishRestTimer}
+        />
+        <View className="border-t border-divider pb-compact">
+          <View className="min-h-8 flex-row flex-wrap items-center justify-between gap-compact">
+            <UiText textRole="rowSummary" accessibilityLiveRegion="polite">
               {completed} of {sets.length} sets complete
             </UiText>
             {undoExercise && undoIndex >= 0 && lastCompletion && (
@@ -261,21 +286,16 @@ export default function WorkoutSessionScreen() {
             )}
           </View>
           <WorkoutActions
+            completed={completed}
+            total={sets.length}
+            onAddExercise={() =>
+              router.push({ pathname: '/exercises/search', params: { ctx: 'session' } })
+            }
             onFinishWorkout={finishWorkoutWithFeedback}
             onCancelWorkout={cancelWorkout}
             onGoBack={goBack}
           />
         </View>
-        <RestTimerOverlay
-          active={!!activeTimer}
-          deadlineMs={restDeadlineMs}
-          total={restTime}
-          nextStepText={nextStepText}
-          onExtend={extendRestTimer}
-          onSkip={skipRestTimer}
-          onFinish={finishRestTimer}
-          bottomOffset={footerHeight}
-        />
       </View>
     </KeyboardAvoidingView>
   )

@@ -2,11 +2,13 @@ import { ActionMenu } from './ActionMenu'
 
 export function AddStrengthSetButton({
   exerciseName,
+  compact,
   onAddSet,
   onAddAmrapSet,
   onAddDropSet,
 }: {
   exerciseName: string
+  compact?: boolean
   onAddSet: (setType?: 'warmup') => void
   onAddAmrapSet?: () => void
   onAddDropSet?: () => void
@@ -14,6 +16,7 @@ export function AddStrengthSetButton({
   return (
     <ActionMenu
       label={`Choose set type for ${exerciseName}`}
+      compact={compact}
       primaryAction={{
         label: '+ Add set',
         accessibilityLabel: `Add set to ${exerciseName}`,

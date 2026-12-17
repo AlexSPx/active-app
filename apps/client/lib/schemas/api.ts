@@ -182,6 +182,8 @@ export const workoutsArraySchema = z.array(workoutSchema)
 // ==========================================
 
 export const workoutRecordExerciseSchema = z.object({
+  occurrence: z.number().int().nonnegative().optional(),
+  warmupSetIndices: z.array(z.number().int().nonnegative()).optional(),
   rir: z.array(z.number().int().nonnegative().nullable()).optional(),
   amrapSetIndices: z.array(z.number().int().nonnegative()).optional(),
   exerciseId: z.string().optional(),

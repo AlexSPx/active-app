@@ -1,14 +1,29 @@
 jest.mock('react-native', () => {
   const React = require('react')
-  return Object.fromEntries(
-    ['View', 'Text', 'Pressable', 'ScrollView', 'TextInput', 'ActivityIndicator'].map((name) => [
-      name,
-      React.forwardRef((props, ref) =>
-        React.createElement(name, { ...props, ref }, props.children)
-      ),
-    ])
-  )
+  return {
+    useWindowDimensions: () => ({ width: 390 }),
+    ...Object.fromEntries(
+      ['View', 'Text', 'Pressable', 'ScrollView', 'TextInput', 'ActivityIndicator'].map((name) => [
+        name,
+        React.forwardRef((props, ref) =>
+          React.createElement(name, { ...props, ref }, props.children)
+        ),
+      ])
+    ),
+  }
 })
+jest.mock('react-native-svg', () => ({
+  __esModule: true,
+  default: 'Svg',
+  Circle: 'Circle',
+  Defs: 'Defs',
+  G: 'G',
+  LinearGradient: 'LinearGradient',
+  Path: 'Path',
+  RadialGradient: 'RadialGradient',
+  Stop: 'Stop',
+  Text: 'SvgText',
+}))
 jest.mock('uniwind', () => ({
   useCSSVariable: () => ['#faf7fc', '#2d2235', '#76627e', '#dcd0e4', '#624572', '#faf5fc'],
 }))
@@ -103,7 +118,11 @@ function texts(renderer) {
 function button(renderer, label) {
   return renderer.root
     .findAll((node) => node.type === 'Button' || node.type === 'Pressable')
-    .find((node) => node.findAllByType('Text').some((text) => text.children.join('') === label))
+    .find(
+      (node) =>
+        node.props.accessibilityLabel === label ||
+        node.findAllByType('Text').some((text) => text.children.join('') === label)
+    )
 }
 
 it('summarizes strength and cardio sets', () => {
@@ -123,11 +142,13 @@ it('summarizes strength and cardio sets', () => {
   }
   const renderer = render(WorkoutCard, {
     workout: mixed,
+    onPress: jest.fn(),
     onStartWorkout: jest.fn(),
     isWorkoutRunning: false,
   })
-  expect(texts(renderer)).toEqual(
-    expect.arrayContaining(['2 exercises / 5 sets', 'Bench press\nStationary bike'])
+  expect(texts(renderer)).toContain('2 exercises · 5 sets')
+  expect(button(renderer, 'View workout Upper body').props.accessibilityHint).toContain(
+    'Bench press, Stationary bike'
   )
 })
 
@@ -143,7 +164,7 @@ it('keeps workout detail navigation separate from start, edit, and delete', () =
     renderer.root.findByProps({ accessibilityLabel: 'View workout Upper body' }).props.onPress()
   )
   expect(handlers.onPress).toHaveBeenCalledWith(workout)
-  act(() => button(renderer, 'Start workout').props.onPress())
+  act(() => button(renderer, 'Start workout: Upper body').props.onPress())
   expect(handlers.onStartWorkout).toHaveBeenCalledWith(workout)
   act(() => button(renderer, 'Edit').props.onPress())
   expect(handlers.onEdit).toHaveBeenCalledWith(workout)
@@ -159,8 +180,8 @@ it('disables starting another workout while one is running', () => {
     onStartWorkout,
     isWorkoutRunning: true,
   })
-  expect(button(renderer, 'Workout in Progress').props.disabled).toBe(true)
-  act(() => button(renderer, 'Workout in Progress').props.onPress())
+  expect(button(renderer, 'Workout in Progress: Upper body').props.disabled).toBe(true)
+  act(() => button(renderer, 'Workout in Progress: Upper body').props.onPress())
   expect(onStartWorkout).not.toHaveBeenCalled()
 })
 
@@ -181,8 +202,8 @@ it('updates edited sets and callbacks even when exercise IDs and names are uncha
       })
     )
   )
-  expect(texts(renderer)).toContain('1 exercise / 5 sets')
-  act(() => button(renderer, 'Start workout').props.onPress())
+  expect(texts(renderer)).toContain('1 exercise · 5 sets')
+  act(() => button(renderer, 'Start workout: Upper body').props.onPress())
   expect(latest).toHaveBeenCalledWith(edited)
   expect(first).not.toHaveBeenCalled()
 })
@@ -261,12 +282,13 @@ it('bounds exercise summaries and preserves every day in long cycles', () => {
   }
   const workoutRenderer = render(WorkoutCard, {
     workout: manyExercises,
+    onPress: jest.fn(),
     onStartWorkout: jest.fn(),
     isWorkoutRunning: false,
   })
-  expect(texts(workoutRenderer)).toContain('6 exercises / 18 sets')
-  expect(texts(workoutRenderer)).toContain(
-    'Exercise 1\nExercise 2\nExercise 3\nExercise 4\n+2 more'
+  expect(texts(workoutRenderer)).toContain('6 exercises · 18 sets')
+  expect(button(workoutRenderer, 'View workout Upper body').props.accessibilityHint).toContain(
+    'Exercise 1, Exercise 2, Exercise 3, Exercise 4, +2 more'
   )
   const longCycle = {
     ...routine,
@@ -296,7 +318,8 @@ it('counts only training days in flexible weekly summaries', () => {
   ).toHaveLength(0)
 })
 
-it('shows session exercise rows with saved targets and starts the selected workout', () => {
+it('opens saved targets from Preview without starting, and starts the selected workout from Start', () => {
+  const onPress = jest.fn()
   const onStartWorkout = jest.fn()
   const sessionWorkout = {
     ...workout,
@@ -311,23 +334,55 @@ it('shows session exercise rows with saved targets and starts the selected worko
   const renderer = render(WorkoutCard, {
     workout: sessionWorkout,
     sessionLabel: "Today's session",
+    onPress,
     onStartWorkout,
     isWorkoutRunning: false,
   })
   expect(texts(renderer)).toEqual(
-    expect.arrayContaining([
-      "Today's session",
-      'Upper body',
-      '3 exercises',
-      '7 sets',
-      'Bench press',
-      '3 × 8',
-      'Row',
-      '3 sets',
-      'Bike',
-      '1 interval',
-    ])
+    expect.arrayContaining(["Today's session", 'Upper body', '3 exercises · 7 sets'])
   )
+  expect(renderer.root.findAllByType('SvgText').map((n) => n.children[0])).toEqual([
+    '20 KG',
+    '20 KG',
+  ])
+  expect(button(renderer, 'View workout Upper body').props.accessibilityHint).toContain(
+    'Bench press, Row, Bike'
+  )
+  act(() => button(renderer, 'Preview workout').props.onPress())
+  expect(onPress).toHaveBeenCalledWith(sessionWorkout)
+  expect(onStartWorkout).not.toHaveBeenCalled()
   act(() => button(renderer, 'Start workout').props.onPress())
   expect(onStartWorkout).toHaveBeenCalledWith(sessionWorkout)
+})
+
+it('shows the chosen art in the library and on Home without replacing Resume', () => {
+  const onResume = jest.fn()
+  const onStartWorkout = jest.fn()
+  const props = {
+    workout: {
+      ...workout,
+      workoutTemplate: { ...workout.workoutTemplate, bannerId: 'kettlebell' },
+    },
+    onResume,
+    onStartWorkout,
+    isWorkoutRunning: true,
+  }
+  const tree = render(WorkoutCard, props)
+  expect(tree.root.findAllByType('SvgText').map((n) => n.children[0])).toEqual(['16', 'KG'])
+  expect(tree.root.findByType('Svg').props.viewBox).toBe('6 0 210 235')
+  act(() => tree.update(React.createElement(WorkoutCard, { ...props, sessionLabel: 'Today' })))
+  expect(tree.root.findAllByType('SvgText').map((n) => n.children[0])).toEqual(['16', 'KG'])
+  expect(tree.root.findByType('Svg').props.viewBox).toBe('0 0 210 250')
+  act(() => button(tree, 'Resume workout').props.onPress())
+  expect(onResume).toHaveBeenCalledTimes(1)
+  expect(onStartWorkout).not.toHaveBeenCalled()
+  act(() =>
+    tree.update(
+      React.createElement(WorkoutCard, {
+        ...props,
+        workout: { ...workout, workoutTemplate: { ...workout.workoutTemplate, bannerId: 'none' } },
+      })
+    )
+  )
+  expect(tree.root.findAllByType('Svg')).toHaveLength(0)
 })

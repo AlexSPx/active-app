@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useRouter } from 'expo-router'
 import {
   BackHandler,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -17,6 +18,7 @@ import {
   Clock3,
   Dumbbell,
   ShieldCheck,
+  ScrollText,
   UserRound,
 } from '../../../components/ui/icons'
 import { Button, TextField, UiText } from '../../../components/ui/Controls'
@@ -97,8 +99,8 @@ export default function LocalProfileRegistration() {
     else router.replace('/welcome')
   }
 
-  const continueSetup = async (openCoach = false) => {
-    const result = await registration.next()
+  const continueSetup = async (openCoach = false, quick = false) => {
+    const result = quick ? await registration.quickStart() : await registration.next()
     if (result.kind !== 'complete') return
     if (saveInProgress.current) return
 
@@ -111,6 +113,7 @@ export default function LocalProfileRegistration() {
         firstName: values.firstName ?? '',
         lastName: values.lastName ?? '',
         timezone: values.timezone,
+        ...(quick ? { weight: values.weight, height: values.height } : {}),
         notificationFrequency: values.notificationFrequency,
       })
       const saved = await updateUserProfile(update, {
@@ -169,7 +172,11 @@ export default function LocalProfileRegistration() {
               <View className="flex-1 items-end" />
             </View>
 
-            <View className="mb-section mt-compact">
+            <View
+              className={
+                registration.step === 'agreement' ? 'mb-field mt-compact' : 'mb-section mt-compact'
+              }
+            >
               <View
                 className="mb-compact flex-row gap-compact"
                 accessibilityRole="progressbar"
@@ -191,16 +198,24 @@ export default function LocalProfileRegistration() {
             </View>
 
             <View className="gap-field">
-              <View
-                className="h-[70px] w-[70px] items-center justify-center rounded-[25px] bg-featured"
-                style={{ transform: [{ rotate: '-8deg' }] }}
-              >
-                <Badge size={36} color={colors.featuredMuted} aria-hidden />
-              </View>
+              {registration.step === 'agreement' ? (
+                <Image
+                  source={require('../../../assets/icons/splash-icon-light.png')}
+                  resizeMode="contain"
+                  style={{ width: 64, height: 64, alignSelf: 'center' }}
+                  accessible={false}
+                />
+              ) : (
+                <View
+                  className="h-[70px] w-[70px] items-center justify-center rounded-[25px] bg-featured"
+                  style={{ transform: [{ rotate: '-8deg' }] }}
+                >
+                  <Badge size={36} color={colors.featuredMuted} aria-hidden />
+                </View>
+              )}
               <UiText
                 accessibilityRole="header"
-                textRole="screenTitle"
-                style={{ fontSize: 31, lineHeight: 35, letterSpacing: -1 }}
+                textRole={registration.step === 'agreement' ? 'heroHeading' : 'screenTitle'}
               >
                 {stepTitles[registration.step]}
               </UiText>
@@ -209,48 +224,59 @@ export default function LocalProfileRegistration() {
               {registration.step === 'agreement' && (
                 <>
                   <UiText textRole="bodyMuted">
-                    Active saves your profile and workouts on this device. Uninstalling the app can
-                    erase them.
+                    Start without an account. Your training data stays on this device.
                   </UiText>
-                  <UiText textRole="body">
-                    Go to Settings &gt; Backup and restore to save a copy outside the app before
-                    uninstalling or switching devices.
-                  </UiText>
-                  <View className="mt-field gap-1">
-                    <Link href="/legal/terms-of-service" asChild>
-                      <Button
-                        variant="surface"
-                        density="card"
-                        shape="cardTop"
-                        className="flex-row justify-between"
-                      >
-                        <UiText textRole="bodyEmphasis">Terms of Service</UiText>
-                        <ChevronRight size={20} aria-hidden />
-                      </Button>
-                    </Link>
-                    <Link href="/legal/privacy-policy" asChild>
-                      <Button
-                        variant="surface"
-                        density="card"
-                        shape="cardBottom"
-                        className="flex-row justify-between"
-                      >
-                        <UiText textRole="bodyEmphasis">Privacy Policy</UiText>
-                        <ChevronRight size={20} aria-hidden />
-                      </Button>
-                    </Link>
+                  <View className="flex-row items-center gap-field rounded-[18px] bg-featured p-card">
+                    <ShieldCheck size={20} color={colors.featuredMuted} aria-hidden />
+                    <UiText textRole="featuredBody" className="min-w-0 flex-1">
+                      Uninstalling can erase your history. Save a private copy outside the app in
+                      Settings → Backup and restore.
+                    </UiText>
+                  </View>
+                  <View className="rounded-card bg-surface px-card">
+                    {(
+                      [
+                        {
+                          label: 'Terms of Service',
+                          href: '/legal/terms-of-service',
+                          Icon: ScrollText,
+                        },
+                        {
+                          label: 'Privacy Policy',
+                          href: '/legal/privacy-policy',
+                          Icon: ShieldCheck,
+                        },
+                      ] as const
+                    ).map(({ label, href, Icon }, index) => (
+                      <Link key={href} href={href} asChild>
+                        <Pressable
+                          accessibilityRole="link"
+                          accessibilityLabel={label}
+                          className={`min-h-16 flex-row items-center gap-field active:bg-raised ${index ? 'border-t border-divider' : ''}`}
+                        >
+                          <View className="h-10 w-10 items-center justify-center rounded-control bg-raised">
+                            <Icon size={20} color={colors.accent} aria-hidden />
+                          </View>
+                          <UiText textRole="rowTitle" className="min-w-0 flex-1">
+                            {label}
+                          </UiText>
+                          <ChevronRight size={18} color={colors.muted} aria-hidden />
+                        </Pressable>
+                      </Link>
+                    ))}
                   </View>
                   <Pressable
-                    className="mt-section w-full flex-row items-start gap-field rounded-[16px] bg-surface p-field"
+                    className="min-h-touch w-full flex-row items-center gap-field rounded-control px-compact py-compact active:bg-surface"
                     accessibilityRole="checkbox"
                     accessibilityLabel="I agree to the Terms of Service and Privacy Policy."
+                    aria-checked={registration.agreementAccepted}
                     accessibilityState={{ checked: registration.agreementAccepted }}
                     onPress={() =>
                       registration.setAgreementAccepted(!registration.agreementAccepted)
                     }
                   >
                     <View
-                      className={`mt-0.5 h-5 w-5 items-center justify-center rounded-[5px] border ${registration.agreementAccepted ? 'border-accent bg-accent' : 'border-divider bg-background'}`}
+                      className={`mt-0.5 h-5 w-5 items-center justify-center rounded-[5px] border ${registration.agreementAccepted ? 'border-accent bg-accent' : 'border-outline bg-background'}`}
                     >
                       {registration.agreementAccepted && (
                         <Check size={14} color={colors.onAccent} aria-hidden />
@@ -390,6 +416,15 @@ export default function LocalProfileRegistration() {
             {coachStep && (
               <Button variant="ghost" disabled={isUpdating} onPress={() => void continueSetup()}>
                 Not now
+              </Button>
+            )}
+            {registration.step === 'agreement' && (
+              <Button
+                variant="secondary"
+                disabled={isUpdating || !registration.agreementAccepted}
+                onPress={() => void continueSetup(false, true)}
+              >
+                Start now · set details and reminders later
               </Button>
             )}
           </View>

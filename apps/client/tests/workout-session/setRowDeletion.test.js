@@ -39,7 +39,18 @@ jest.mock('../../components/ui/CadenceOverlay', () => {
     },
   }
 })
-jest.mock('../../components/ui/icons', () => ({ Check: 'Check', ChevronDown: 'ChevronDown' }))
+jest.mock('../../components/ui/icons', () => ({
+  Check: 'Check',
+  ChevronDown: 'ChevronDown',
+  Dumbbell: 'Dumbbell',
+  Timer: 'Timer',
+}))
+jest.mock('../../components/ui/useCadenceColors', () => ({
+  useCadenceColors: () => ({ accent: '#6549a9' }),
+}))
+jest.mock('uniwind', () => ({
+  useCSSVariable: () => '#d4ede1',
+}))
 
 const { addSessionSet } = require('../../features/workout-session/utils')
 const React = require('react')
@@ -67,6 +78,7 @@ function SessionExerciseWithAddSet({
   exerciseName,
   previousExercise,
   empty = false,
+  completed = false,
   stagedSet,
   onPlateKeyboardAction,
 }) {
@@ -76,7 +88,7 @@ function SessionExerciseWithAddSet({
       reps: category === 'CARDIO' || empty ? null : 8,
       weight: category === 'CARDIO' || empty ? null : 50,
       durationSeconds: category === 'CARDIO' ? (empty ? 0 : 600) : undefined,
-      completed: false,
+      completed,
       stagedSet,
     },
   ])
@@ -163,7 +175,7 @@ test('copying a previous result updates both fields without completing the set',
       React.createElement(SessionExerciseWithAddSet, {
         category: 'STRENGTH',
         empty: true,
-        previousExercise: { weight: [60], reps: [7] },
+        previousExercise: { warmupSetIndices: [], weight: [60], reps: [7] },
       })
     )
   })
@@ -348,6 +360,7 @@ test('copy keeps typed weight and fills reps without touching drop efforts', asy
         previousExercise: {
           weight: [60],
           reps: [7],
+          warmupSetIndices: [],
           stagedSets: [{ setIndex: 0, technique: 'drop-set', efforts: [{ weight: 40, reps: 9 }] }],
         },
         stagedSet: { technique: 'drop-set', efforts: [{ weight: null, reps: null }] },
@@ -406,7 +419,7 @@ test('pound display preserves exact previous kilograms and converts manual loads
         React.createElement(SessionExerciseWithAddSet, {
           category: 'STRENGTH',
           empty: true,
-          previousExercise: { weight: [50], reps: [5] },
+          previousExercise: { warmupSetIndices: [], weight: [50], reps: [5] },
         })
       )
     })
@@ -429,3 +442,77 @@ test('pound display preserves exact previous kilograms and converts manual loads
     setBodyWeightUnit('kg')
   }
 })
+
+test.each([
+  [290, 1, 4],
+  [320, 1, 4],
+  [360, 1, 12],
+  [360, 1.45, 12],
+])(
+  '%ipx set grid keeps RIR, load, and Last addressable at %sx font scale',
+  async (gridWidth, fontScale, gutter) => {
+    const size = jest
+      .spyOn(require('react-native'), 'useWindowDimensions')
+      .mockReturnValue({ width: gridWidth + 30, height: 680, scale: 1, fontScale })
+    const { useSettingsStore } = require('../../features/settings/stores/settingsStore')
+    const { setShowRir } = useSettingsStore.getState()
+    let renderer
+    try {
+      setShowRir(true)
+      await act(async () => {
+        renderer = create(
+          React.createElement(SessionExerciseWithAddSet, {
+            category: 'STRENGTH',
+            empty: true,
+            previousExercise: { warmupSetIndices: [0], weight: [20, 60], reps: [10, 8] },
+          })
+        )
+      })
+      const grid = renderer.root.findAllByProps({ testID: 'logger-set-grid' })[0]
+      await act(async () => grid.props.onLayout({ nativeEvent: { layout: { width: gridWidth } } }))
+      expect(grid.props.style.paddingHorizontal).toBe(gutter)
+      const control = (label) => renderer.root.findByProps({ accessibilityLabel: label })
+      expect(control('Copy previous result for Working set 1, 60 kilograms, 8 reps')).toBeTruthy()
+      await act(async () => control('Working set 1 weight in kilograms').props.onChange(102.5))
+      await act(async () => control('Working set 1 reps in reserve').props.onChange(0))
+      await act(async () =>
+        control('Copy previous result for Working set 1, 60 kilograms, 8 reps').props.onPress()
+      )
+      expect(control('Working set 1 weight in kilograms').props.value).toBe(102.5)
+      expect(control('Working set 1 reps in reserve').props.value).toBe(0)
+      expect(control('Working set 1 reps').props.value).toBe(8)
+      expect(control('Working set 1 completed').props.accessibilityState.checked).toBe(false)
+    } finally {
+      await act(async () => renderer?.unmount())
+      size.mockRestore()
+      setShowRir(false)
+    }
+  }
+)
+
+test.each([
+  ['STRENGTH', 'Working set 1 completed'],
+  ['CARDIO', 'Interval 1 completed'],
+])(
+  '%s checked rows use the completion container and matching check colors',
+  async (category, label) => {
+    let renderer
+    await act(async () => {
+      renderer = create(
+        React.createElement(SessionExerciseWithAddSet, { category, completed: true })
+      )
+    })
+    const checked = renderer.root
+      .findAllByProps({ accessibilityLabel: label })
+      .filter((node) => node.props.accessibilityRole === 'checkbox')
+    expect(checked[0].props.accessibilityState.checked).toBe(true)
+    expect(
+      renderer.root.findAll((node) => node.props.className?.includes('bg-session-complete')).length
+    ).toBeGreaterThan(0)
+    expect(
+      checked[0].findAll((node) => node.props.className?.includes('bg-on-session-complete')).length
+    ).toBeGreaterThan(0)
+    expect(checked[0].findAllByType('Check')[0].props.color).toBe('#d4ede1')
+    await act(async () => renderer.unmount())
+  }
+)

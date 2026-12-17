@@ -1,3 +1,5 @@
+import { displayLoad } from '../utils/load'
+import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { useEffect, useState } from 'react'
 import { Platform, ScrollView, Vibration, View } from 'react-native'
 import { Button, UiText } from './ui/Controls'
@@ -18,6 +20,7 @@ export function FinishedWorkoutCongrats({
   visible = true,
   onClose,
 }: FinishedWorkoutCongratsProps) {
+  const unit = useSettingsStore((s) => s.bodyWeightUnit)
   const colors = useCadenceColors()
   // Start the sheet at the middle snap point (50%).
   const [position, setPosition] = useState(1)
@@ -83,7 +86,7 @@ export function FinishedWorkoutCongrats({
     },
     {
       label: 'Volume',
-      value: `${(derived.totalVolume ?? 0).toLocaleString()} kg`,
+      value: `${displayLoad(derived.totalVolume ?? 0, unit, 0).toLocaleString()} ${unit}·reps`,
       icon: <Dumbbell size={14} color={colors.muted} aria-hidden />,
     },
     {
@@ -153,11 +156,11 @@ export function FinishedWorkoutCongrats({
                       <View className="min-w-0 flex-1 gap-compact">
                         <UiText textRole="bodyEmphasis">
                           {achievement.type === '1RM'
-                            ? `${achievement.value.toLocaleString()} kg 1RM` +
+                            ? `${displayLoad(achievement.value, unit).toLocaleString()} ${unit} 1RM` +
                               (typeof achievement.setIndex === 'number'
                                 ? ` (set ${achievement.setIndex + 1})`
                                 : '')
-                            : `${achievement.value.toLocaleString()} kg volume`}
+                            : `${displayLoad(achievement.value, unit, 0).toLocaleString()} ${unit}·reps volume`}
                         </UiText>
                         <UiText textRole="meta">{achievement.exercise}</UiText>
                       </View>

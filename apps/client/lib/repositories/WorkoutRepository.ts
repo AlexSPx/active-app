@@ -1,4 +1,5 @@
 import { progressionSql } from '../db/historyIndex'
+import type { WorkoutBannerId } from '../../types/workoutBanner'
 import type { WorkoutExercise } from '../../types/workout'
 /**
  * WorkoutRepository - Centralized data access for workouts & workout records.
@@ -33,6 +34,7 @@ interface WorkoutRow {
   updated_at: string | null
   workout_template: string | null
   is_synced: number
+  is_deleted?: number
   synced_at: string | null
   server_version: number | null
 }
@@ -86,13 +88,15 @@ export class WorkoutRepository extends BaseRepository {
   async create(
     workout: CreateWorkoutRequest,
     selectedExercises: (ApiExercise &
-      Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription'>>)[]
+      Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription'>>)[],
+    bannerId?: WorkoutBannerId
   ): Promise<ApiWorkout> {
     const localId = this.generateLocalId()
     const now = new Date().toISOString()
 
     const templatePayload: ApiWorkoutTemplate = {
       id: localId,
+      bannerId,
       exercises: this.withExerciseMetadata(workout.template.exercises, selectedExercises),
       createdAt: now,
       updatedAt: now,
@@ -137,7 +141,8 @@ export class WorkoutRepository extends BaseRepository {
     workoutId: string,
     payload: UpdateWorkoutRequest,
     selectedExercises: (ApiExercise &
-      Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription'>>)[]
+      Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription'>>)[],
+    bannerId?: WorkoutBannerId
   ): Promise<void> {
     return this.commitMutation(async (tx) => {
       const resolvedWorkoutId = syncEngine.resolveId('workouts', workoutId)
@@ -165,11 +170,29 @@ export class WorkoutRepository extends BaseRepository {
         vals.push(
           JSON.stringify({
             id: current?.workoutTemplate.id || resolvedWorkoutId,
+            bannerId: bannerId ?? current?.workoutTemplate.bannerId,
             exercises: this.withExerciseMetadata(payload.template.exercises, selectedExercises),
             createdAt: current?.workoutTemplate.createdAt || now,
             updatedAt: now,
           })
         )
+      } else if (bannerId !== undefined) {
+        // A visual change must not rebuild exercises from the editor, drop Coach
+        // metadata, or publish a version-only update to the strict remote API.
+        if (!row?.workout_template || row.is_deleted) throw new Error('Workout not found')
+        const stored = JSON.parse(row.workout_template)
+        if (!Array.isArray(stored?.exercises)) throw new Error('Invalid workout template')
+        const template = JSON.stringify({ ...stored, bannerId })
+        if (!sets.length) {
+          await tx.runAsync(
+            'UPDATE workouts SET workout_template = ? WHERE id = ?',
+            template,
+            resolvedWorkoutId
+          )
+          return { value: undefined, job: null }
+        }
+        sets.push('workout_template = ?')
+        vals.push(template)
       }
 
       sets.push('is_synced = ?')
@@ -282,7 +305,15 @@ export class WorkoutRepository extends BaseRepository {
       const recordRequest = {
         ...request,
         exerciseRecords: request.exerciseRecords.map(
-          ({ rir: _rir, amrapSetIndices: _amrap, stagedSets: _stagedSets, ...exercise }) => exercise
+          ({
+            exerciseName: _name,
+            occurrence: _occurrence,
+            warmupSetIndices: _warmups,
+            rir: _rir,
+            amrapSetIndices: _amrap,
+            stagedSets: _stagedSets,
+            ...exercise
+          }) => exercise
         ),
         workoutId: syncEngine.resolveId('workouts', request.workoutId),
       }
@@ -308,7 +339,10 @@ export class WorkoutRepository extends BaseRepository {
       // Build the exercise records array for local storage
       const exerciseRecords: WorkoutRecordExercise[] = request.exerciseRecords.map((er) => ({
         exerciseId: er.exerciseId,
+        ...(er.occurrence != null ? { occurrence: er.occurrence } : {}),
+        ...(er.warmupSetIndices ? { warmupSetIndices: er.warmupSetIndices } : {}),
         exerciseName:
+          er.exerciseName ||
           exercises.find((exercise) => exercise.exerciseId === er.exerciseId)?.exerciseTitle ||
           er.exerciseId,
         ...(er.rir ? { rir: er.rir } : {}),
@@ -322,7 +356,11 @@ export class WorkoutRepository extends BaseRepository {
 
       const localSetDetails = exerciseRecords.some(
         (exercise) =>
-          exercise.rir || exercise.amrapSetIndices?.length || exercise.stagedSets?.length
+          exercise.occurrence != null ||
+          exercise.warmupSetIndices ||
+          exercise.rir ||
+          exercise.amrapSetIndices?.length ||
+          exercise.stagedSets?.length
       )
         ? JSON.stringify(exerciseRecords)
         : null
@@ -402,7 +440,10 @@ export class WorkoutRepository extends BaseRepository {
              title = excluded.title,
              notes = excluded.notes,
              updated_at = excluded.updated_at,
-             workout_template = excluded.workout_template,
+             workout_template = CASE WHEN json_valid(workouts.workout_template)
+               THEN json_patch(excluded.workout_template,
+                 json_object('bannerId', json_extract(workouts.workout_template, '$.bannerId')))
+               ELSE excluded.workout_template END,
              server_version = excluded.server_version,
              is_synced = 1,
              synced_at = excluded.synced_at WHERE workouts.is_deleted = 0`,
@@ -543,6 +584,9 @@ export class WorkoutRepository extends BaseRepository {
           const index = localExercises.findIndex(
             (local) =>
               local.exerciseId === exercise.exerciseId &&
+              (exercise.occurrence == null || local.occurrence === exercise.occurrence) &&
+              JSON.stringify(local.durationSeconds ?? []) ===
+                JSON.stringify(exercise.durationSeconds ?? []) &&
               local.reps.length === exercise.reps.length &&
               local.reps.every(
                 (reps, set) =>
@@ -553,6 +597,8 @@ export class WorkoutRepository extends BaseRepository {
           const [local] = localExercises.splice(index, 1)
           return {
             ...exercise,
+            ...(local.occurrence != null ? { occurrence: local.occurrence } : {}),
+            ...(local.warmupSetIndices ? { warmupSetIndices: local.warmupSetIndices } : {}),
             ...(!exercise.stagedSets && local.stagedSets ? { stagedSets: local.stagedSets } : {}),
             ...(!exercise.rir && local.rir ? { rir: local.rir } : {}),
             ...(!exercise.amrapSetIndices && local.amrapSetIndices

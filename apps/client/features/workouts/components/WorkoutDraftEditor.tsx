@@ -7,7 +7,18 @@ import { ExerciseEditor } from '../../exercises'
 import { validateWorkoutData } from '../../../utils/workoutUtils'
 import type { WorkoutDraftSetType, WorkoutExercise, WorkoutSet } from '../../../types/workout'
 import { BackHeaderButton } from '../../../navigation/BackHeaderButton'
+import type { WorkoutBannerId } from '../../../types/workoutBanner'
+import { WorkoutBannerPicker } from './WorkoutBannerPicker'
 import { moveWorkoutExercise } from '../workoutDraftUtils'
+import {
+  GuidedCreationFrame,
+  GuidedDetailsBack,
+  GuidedNotes,
+} from '../../../components/ui/GuidedCreation'
+import { useGuidedCreation } from '../../../navigation/useGuidedCreation'
+import { GuidedWorkoutBanner } from './GuidedWorkoutBanner'
+import { Plus } from '../../../components/ui/icons'
+import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 
 interface Props {
   editing?: boolean
@@ -15,6 +26,7 @@ interface Props {
   backFallback?: Href
   initialName?: string
   initialNotes?: string
+  initialBanner?: WorkoutBannerId
   initialSignature?: string
   exercises: WorkoutExercise[]
   setExercises: (exercises: WorkoutExercise[]) => void
@@ -24,7 +36,7 @@ interface Props {
   clearExercises: () => void
   saving: boolean
   error: string | null
-  onSave: (name: string, notes: string) => Promise<void>
+  onSave: (name: string, notes: string, banner: WorkoutBannerId) => Promise<void>
 }
 
 export function WorkoutDraftEditor({
@@ -33,6 +45,7 @@ export function WorkoutDraftEditor({
   backFallback = '/(tabs)/(workouts)',
   initialName = '',
   initialNotes = '',
+  initialBanner = 'plates',
   initialSignature = '[]',
   exercises,
   setExercises,
@@ -45,19 +58,26 @@ export function WorkoutDraftEditor({
   onSave,
 }: Props) {
   const router = useRouter()
+  const colors = useCadenceColors()
+  const guided = useGuidedCreation(!editing, saving)
   const headerHeight = useHeaderHeight()
   const [name, setName] = useState(initialName)
   const [notes, setNotes] = useState(initialNotes)
+  const [banner, setBanner] = useState(initialBanner)
   const [discarded, setDiscarded] = useState(false)
 
   useEffect(() => {
     setName(initialName)
     setNotes(initialNotes)
-  }, [initialName, initialNotes])
+    setBanner(initialBanner)
+  }, [initialName, initialNotes, initialBanner])
 
   const exercisesSignature = useMemo(() => JSON.stringify(exercises), [exercises])
   const dirty =
-    name !== initialName || notes !== initialNotes || exercisesSignature !== initialSignature
+    name !== initialName ||
+    notes !== initialNotes ||
+    banner !== initialBanner ||
+    exercisesSignature !== initialSignature
   usePreventRemove(dirty && !saving && !discarded, ({ repeat }) => {
     Alert.alert('Discard workout?', 'Your changes will be lost.', [
       { text: 'Keep editing', style: 'cancel' },
@@ -81,26 +101,123 @@ export function WorkoutDraftEditor({
       params: { ctx: editing ? 'edit' : 'create', workoutName: name.trim() },
     })
 
+  const header = (
+    <Stack.Screen
+      options={{
+        title: '',
+        headerBackTitle: backLabel,
+        headerBackVisible: false,
+        headerLeft: () =>
+          !editing && guided.step === 2 ? (
+            <GuidedDetailsBack onPress={() => guided.change(1)} disabled={saving} />
+          ) : (
+            <BackHeaderButton label={backLabel} fallback={backFallback} />
+          ),
+        headerRight: () => (
+          <Button variant="ghost" density="compact" onPress={() => router.back()} disabled={saving}>
+            <UiText textRole="captionEmphasis">Cancel</UiText>
+          </Button>
+        ),
+      }}
+    />
+  )
+
+  if (!editing) {
+    const details = guided.step === 1
+    const targetCount = exercises.reduce((total, exercise) => total + exercise.sets.length, 0)
+    const nameIssue = name.trim() ? null : 'Enter a workout name.'
+    const addAction = (
+      <Button
+        variant="secondary"
+        shape="control"
+        className="w-full min-h-action flex-row gap-compact"
+        accessibilityLabel="Add exercises"
+        onPress={addExercises}
+      >
+        <Plus size={16} color={colors.onSecondaryContainer} aria-hidden />
+        <UiText textRole="captionOnSecondary">Add exercises</UiText>
+      </Button>
+    )
+    return (
+      <View className="flex-1 bg-background">
+        {header}
+        <GuidedCreationFrame
+          step={guided.step}
+          stepLabel={details ? 'Details' : 'Exercises'}
+          title={details ? 'Create workout' : 'Add exercises'}
+          action={details ? 'Next: Exercises' : 'Save workout'}
+          onAction={() => {
+            if (details) {
+              if (nameIssue) guided.setAttempted(true)
+              else guided.change(2)
+            } else if (validation) guided.setAttempted(true)
+            else void onSave(name.trim(), notes, banner)
+          }}
+          issue={guided.attempted ? (details ? nameIssue : validation) : null}
+          saving={saving}
+          keyboardOffset={headerHeight}
+        >
+          {!!error && (
+            <UiText textRole="bodyDestructive" accessibilityRole="alert">
+              {error}
+            </UiText>
+          )}
+          {details ? (
+            <>
+              <View className="gap-compact">
+                <UiText textRole="bodyEmphasis">Workout name</UiText>
+                <TextField
+                  accessibilityLabel="Workout name, required"
+                  placeholder="e.g. Upper body A"
+                  value={name}
+                  onChangeText={setName}
+                  maxLength={100}
+                  returnKeyType="next"
+                  onSubmitEditing={() => (nameIssue ? guided.setAttempted(true) : guided.change(2))}
+                />
+              </View>
+              <GuidedWorkoutBanner value={banner} onChange={setBanner} />
+              <GuidedNotes value={notes} onChange={setNotes} limit={1000} label="Notes, optional" />
+            </>
+          ) : (
+            <View className="gap-field">
+              <View className="min-w-0 flex-row flex-wrap items-baseline gap-compact">
+                <UiText textRole="bodyEmphasis" accessibilityRole="header">
+                  Exercises
+                </UiText>
+                {!!exercises.length && (
+                  <UiText textRole="caption">
+                    {exercises.reduce((total, exercise) => total + exercise.sets.length, 0)} targets
+                  </UiText>
+                )}
+              </View>
+              {addAction}
+              {exercises.map((exercise, index) => (
+                <ExerciseEditor
+                  key={exercise.id}
+                  compact
+                  exercise={exercise}
+                  onUpdateSets={updateExerciseSets}
+                  onAddSet={addSetToExercise}
+                  onRemoveSet={removeSetFromExercise}
+                  onMove={(direction) =>
+                    setExercises(moveWorkoutExercise(exercises, index, direction))
+                  }
+                  canMoveUp={index > 0}
+                  canMoveDown={index < exercises.length - 1}
+                  onRemove={() => setExercises(exercises.filter((item) => item.id !== exercise.id))}
+                />
+              ))}
+            </View>
+          )}
+        </GuidedCreationFrame>
+      </View>
+    )
+  }
+
   return (
     <View className="flex-1 bg-background">
-      <Stack.Screen
-        options={{
-          title: '',
-          headerBackTitle: backLabel,
-          headerBackVisible: false,
-          headerLeft: () => <BackHeaderButton label={backLabel} fallback={backFallback} />,
-          headerRight: () => (
-            <Button
-              variant="ghost"
-              density="compact"
-              onPress={() => router.back()}
-              disabled={saving}
-            >
-              <UiText textRole="captionEmphasis">Cancel</UiText>
-            </Button>
-          ),
-        }}
-      />
+      {header}
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -131,6 +248,7 @@ export function WorkoutDraftEditor({
                   returnKeyType="next"
                 />
               </View>
+              <WorkoutBannerPicker value={banner} onChange={setBanner} disabled={saving} />
               <View className="gap-compact">
                 <View className="flex-row items-center justify-between">
                   <UiText textRole="bodyEmphasis">Notes</UiText>
@@ -223,7 +341,7 @@ export function WorkoutDraftEditor({
               disabled={!canSave}
               loading={saving}
               accessibilityHint={validation ?? undefined}
-              onPress={() => void onSave(name.trim(), notes)}
+              onPress={() => void onSave(name.trim(), notes, banner)}
             >
               {saving ? 'Saving…' : editing ? 'Save changes' : 'Save workout'}
             </Button>

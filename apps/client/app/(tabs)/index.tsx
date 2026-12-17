@@ -1,3 +1,5 @@
+import { FirstWorkout } from '../../features/training/components/FirstWorkout'
+import { WorkoutCard } from '../../features/workouts/components/WorkoutCard'
 import { useTabContentInset } from '../../navigation/TabContentInset'
 import { ScrollView, View } from 'react-native'
 import { Button, UiText } from '../../components/ui/Controls'
@@ -23,10 +25,13 @@ export default function HomeScreen() {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: bottomInset }}
     >
-      <View className="mx-auto w-full max-w-3xl gap-section px-page pb-section">
-        <UiText textRole="meta" className="pt-page">
-          {home.todayLabel}
-        </UiText>
+      <View className="mx-auto w-full max-w-3xl gap-[14px] px-page pb-section">
+        <View className="flex-row flex-wrap items-center justify-between gap-compact">
+          <UiText textRole="heroHeading" accessibilityRole="header">
+            Today
+          </UiText>
+          <UiText textRole="bodyMuted">{home.todayLabel}</UiText>
+        </View>
 
         {home.state.kind === 'loading' ? (
           <View className="items-center py-section">
@@ -40,28 +45,44 @@ export default function HomeScreen() {
           />
         ) : home.state.kind === 'setup' ? (
           <View className="gap-section">
-            <WeeklyView plan={home.state.weekPlan} onSelectDate={home.selectDate} />
+            {home.quickWorkout ? (
+              <WorkoutCard
+                workout={home.quickWorkout}
+                sessionLabel="Ready to train"
+                onStartWorkout={home.startWorkout}
+                isWorkoutRunning={home.isWorkoutRunning}
+                onResume={home.resumeWorkout}
+                onPress={() => home.quickWorkout && home.openWorkout(home.quickWorkout.id)}
+              />
+            ) : home.isWorkoutRunning ? (
+              <Button onPress={home.resumeWorkout}>Resume workout</Button>
+            ) : (
+              <FirstWorkout onStart={home.startWorkout} />
+            )}
             <View className="gap-field rounded-card bg-raised p-card">
               <View className="gap-compact">
                 <UiText textRole="cardTitle" accessibilityRole="header">
                   {home.state.setup.title}
                 </UiText>
-                <UiText textRole="bodyMuted">{home.state.setup.description}</UiText>
               </View>
-              <Button onPress={home.state.setup.onAction} className="flex-row gap-compact">
+              <Button
+                variant="secondary"
+                onPress={home.state.setup.onAction}
+                className="flex-row gap-compact"
+              >
                 {home.state.setup.kind === 'choose-routine' ? (
-                  <ArrowRight size={18} color={colors.onAccent} aria-hidden />
+                  <ArrowRight size={18} color={colors.accent} aria-hidden />
                 ) : (
-                  <Plus size={18} color={colors.onAccent} aria-hidden />
+                  <Plus size={18} color={colors.accent} aria-hidden />
                 )}
-                <UiText textRole="buttonOnAccent" className="shrink">
+                <UiText textRole="captionOnSecondary" className="shrink">
                   {home.state.setup.actionLabel}
                 </UiText>
               </Button>
             </View>
           </View>
         ) : (
-          <View className="gap-section">
+          <View className="gap-[14px]">
             {home.state.weekPlan.kind === 'flexible' ? (
               <FlexibleRoutineView
                 plan={home.state.weekPlan}
@@ -80,6 +101,7 @@ export default function HomeScreen() {
               <TodayView
                 session={home.state.selectedSession}
                 isWorkoutRunning={home.isWorkoutRunning}
+                onResume={home.resumeWorkout}
                 onStartWorkout={home.startWorkout}
                 onOpenWorkout={home.openWorkout}
                 onBrowseWorkouts={home.browseWorkouts}

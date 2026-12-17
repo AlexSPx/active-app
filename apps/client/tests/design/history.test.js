@@ -1,3 +1,7 @@
+jest.mock('../../features/history/components/CorrectSet', () => ({ CorrectSet: 'CorrectSet' }))
+jest.mock('../../features/settings/stores/settingsStore', () => ({
+  useSettingsStore: (selector) => selector({ bodyWeightUnit: 'kg' }),
+}))
 const React = require('react')
 const { act, create } = require('react-test-renderer')
 
@@ -300,7 +304,7 @@ test('record details follow the mock header, summary and recorded-set order', ()
     '6',
     'sets',
     '2,280',
-    'kg lifted',
+    'kg·reps volume',
     'Recorded sets',
   ])
   const squatStart = text.indexOf('Barbell full squat')
@@ -402,7 +406,7 @@ test('date selection filters records; Show all and record navigation work', () =
   pressLabel(tree, completedDay)
   expect(hasText(tree, '1 completed session')).toBe(true)
   expect(hasText(tree, 'Mixed session')).toBe(true)
-  expect(hasText(tree, '60 min / 2 sets / 2 intervals / 870 kg')).toBe(true)
+  expect(hasText(tree, '60 min · 2 sets · 2 intervals · 870 kg·reps')).toBe(true)
   expect(hasText(tree, 'elapsed')).toBe(false)
   expect(hasText(tree, 'Squat · Run')).toBe(false)
   expect(hasText(tree, 'Today run')).toBe(false)
@@ -410,7 +414,7 @@ test('date selection filters records; Show all and record navigation work', () =
   expect(hasText(tree, '2 completed sessions')).toBe(true)
   pressLabel(tree, `${longDate(new Date(2026, 9, 1))}, today, completed session`)
   expect(hasText(tree, 'Today run')).toBe(true)
-  expect(hasText(tree, '60 min / 2 intervals')).toBe(true)
+  expect(hasText(tree, '60 min · 2 intervals')).toBe(true)
   expect(hasText(tree, 'Mixed session')).toBe(false)
   const todayLabel = `${longDate(new Date(2026, 9, 1))}, today, completed session`
   expect(findLabel(tree, todayLabel)).toBeTruthy()
@@ -440,7 +444,7 @@ test('history cards show the compact title and summary from the mock', () => {
   ]
   const tree = mount(React.createElement(HistoryPage))
   expect(hasText(tree, 'Lower body foundations')).toBe(true)
-  expect(hasText(tree, '38 min / 6 sets / 2,280 kg')).toBe(true)
+  expect(hasText(tree, '38 min · 6 sets · 2,280 kg·reps')).toBe(true)
   expect(hasText(tree, 'Squat')).toBe(false)
   const card = tree.root.findAll((node) =>
     node.props.accessibilityLabel?.startsWith('View Lower body foundations,')
@@ -465,7 +469,7 @@ test('history summaries use singular labels for one set and one interval', () =>
     },
   ]
   const tree = mount(React.createElement(HistoryPage))
-  expect(hasText(tree, '60 min / 1 set / 1 interval / 500 kg')).toBe(true)
+  expect(hasText(tree, '60 min · 1 set · 1 interval · 500 kg·reps')).toBe(true)
   expect(hasText(tree, '1 sets')).toBe(false)
   expect(hasText(tree, '1 intervals')).toBe(false)
   act(() => tree.unmount())
@@ -493,14 +497,14 @@ test('empty, loading, and error states keep the calendar usable and history refr
   expect(tree.root.findAllByProps({ accessibilityLabel: 'Go to today' })).toHaveLength(0)
   expect(hasText(tree, 'Every session adds up.')).toBe(false)
   expect(hasText(tree, 'Completed session · outlined date is today')).toBe(false)
-  expect(findLabel(tree, 'Next month')).toBeTruthy()
+  expect(findLabel(tree, 'Next week')).toBeTruthy()
   expect(hasText(tree, 'Loading history…')).toBe(true)
   act(() => tree.unmount())
 
   mockLoading = false
   mockError = 'offline'
   tree = mount(React.createElement(HistoryPage))
-  expect(findLabel(tree, 'Previous month')).toBeTruthy()
+  expect(findLabel(tree, 'Previous week')).toBeTruthy()
   expect(hasText(tree, 'Could not load history: offline')).toBe(true)
   await act(async () => {
     await findLabel(tree, 'Try again').props.onPress()

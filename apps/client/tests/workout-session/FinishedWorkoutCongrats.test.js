@@ -1,3 +1,6 @@
+jest.mock('../../features/settings/stores/settingsStore', () => ({
+  useSettingsStore: (selector) => selector({ bodyWeightUnit: 'kg' }),
+}))
 jest.mock('../../components/ui/CadenceOverlay', () => ({
   CadenceOverlay: ({ children, ...props }) =>
     require('react').createElement('CadenceOverlay', props, props.open ? children : null),

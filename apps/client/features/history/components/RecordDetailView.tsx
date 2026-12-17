@@ -1,3 +1,5 @@
+import { displayLoad } from '../../../utils/load'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { Fragment, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { useTabContentInset } from '../../../navigation/TabContentInset'
@@ -110,6 +112,7 @@ export function RecordDetailView({
   onCancelConfirmation,
   onConfirmDelete,
 }: Props) {
+  const unit = useSettingsStore((s) => s.bodyWeightUnit)
   const bottomInset = useTabContentInset()
   if (loading && !record) {
     return (
@@ -128,7 +131,11 @@ export function RecordDetailView({
         <UiText textRole="cardTitle" accessibilityRole="header">
           Record not found
         </UiText>
-        <UiText textRole="bodyMuted">It may have been deleted or not yet synced.</UiText>
+        <UiText textRole="bodyMuted">
+          {launchFacade.auth.getStartupPlan().kind === 'local-profile'
+            ? 'This workout is no longer on this device. Check your training backup.'
+            : 'It may have been deleted or not yet synced.'}
+        </UiText>
       </View>
     )
   }
@@ -199,8 +206,8 @@ export function RecordDetailView({
               }
             />
             <SummaryMetric
-              label="kg lifted"
-              value={strengthSets > 0 ? totalVolume.toLocaleString() : '—'}
+              label={unit + '·reps volume'}
+              value={strengthSets > 0 ? displayLoad(totalVolume, unit, 0).toLocaleString() : '—'}
             />
           </View>
 
@@ -230,7 +237,7 @@ export function RecordDetailView({
                     </RecordTableCell>
                     {!cardio && (
                       <RecordTableCell column="weight" header>
-                        Weight (kg)
+                        {`Weight (${unit})`}
                       </RecordTableCell>
                     )}
                     <RecordTableCell column="value" header>
@@ -251,11 +258,14 @@ export function RecordDetailView({
                           </RecordTableCell>
                           {!cardio && (
                             <RecordTableCell column="weight">
-                              {(exercise.weight?.[rowIndex] ?? 0).toLocaleString()}
+                              {displayLoad(exercise.weight?.[rowIndex] ?? 0, unit).toLocaleString()}
                             </RecordTableCell>
                           )}
                           <RecordTableCell column="value">
                             {cardio ? formatSeconds(value) : value}
+                            {!cardio &&
+                              exercise.warmupSetIndices?.includes(rowIndex) &&
+                              ' · Warm-up'}
                             {staged && ' · Drop set'}
                             {!cardio && exercise.amrapSetIndices?.includes(rowIndex) && ' · AMRAP'}
                             {!cardio &&
@@ -271,7 +281,7 @@ export function RecordDetailView({
                           >
                             <RecordTableCell column="set">↳ {effortIndex + 1}</RecordTableCell>
                             <RecordTableCell column="weight">
-                              {effort.weight.toLocaleString()}
+                              {displayLoad(effort.weight, unit).toLocaleString()}
                             </RecordTableCell>
                             <RecordTableCell column="value">
                               {effort.reps}
@@ -289,12 +299,20 @@ export function RecordDetailView({
                       <UiBadge variant="pill">Personal record</UiBadge>
                       {oneRm && (
                         <UiText textRole="captionEmphasis">
-                          Est. 1RM record · {exercise.achievedOneRmValue?.toLocaleString()} kg
+                          Est. 1RM record ·{' '}
+                          {displayLoad(exercise.achievedOneRmValue ?? 0, unit).toLocaleString()}{' '}
+                          {unit}
                         </UiText>
                       )}
                       {volumePr && (
                         <UiText textRole="captionEmphasis">
-                          Volume record · {exercise.achievedTotalVolumeValue?.toLocaleString()} kg
+                          Volume record ·{' '}
+                          {displayLoad(
+                            exercise.achievedTotalVolumeValue ?? 0,
+                            unit,
+                            0
+                          ).toLocaleString()}{' '}
+                          {unit}·reps
                         </UiText>
                       )}
                     </View>

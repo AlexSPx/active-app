@@ -7,6 +7,7 @@ import { useEditWorkoutStore, useWorkout, useWorkoutMutations } from '../../feat
 import { apiWorkoutToEditableExercises, buildUpdateWorkoutRequest } from '../../utils/workoutUtils'
 import { WorkoutDraftEditor } from '../../features/workouts/components/WorkoutDraftEditor'
 import { useWorkoutIdRemap } from '../../features/workouts/hooks/useWorkoutIdRemap'
+import { workoutBanner, type WorkoutBannerId } from '../../types/workoutBanner'
 import { syncEngine } from '../../lib/sync'
 
 export default function EditWorkoutScreen() {
@@ -17,7 +18,12 @@ export default function EditWorkoutScreen() {
   const { workout, loading, error: workoutError } = useWorkout(id)
   const { updateWorkout } = useWorkoutMutations()
   const initializedId = useRef<string | null>(null)
-  const [initial, setInitial] = useState({ name: '', notes: '', signature: '[]' })
+  const [initial, setInitial] = useState({
+    name: '',
+    notes: '',
+    signature: '[]',
+    banner: workoutBanner(),
+  })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const hasHydratedWorkout = Boolean(
@@ -43,11 +49,12 @@ export default function EditWorkoutScreen() {
       name: workout.title,
       notes: workout.notes || '',
       signature: JSON.stringify(exercises),
+      banner: workoutBanner(workout.workoutTemplate.bannerId),
     })
     initializedId.current = workout.id
   }, [workout, loading, workoutError, store.setExercises])
 
-  const save = async (name: string, notes: string) => {
+  const save = async (name: string, notes: string, banner: WorkoutBannerId = initial.banner) => {
     if (saving) return
     const initializedWorkoutId = initializedId.current
     if (!initializedWorkoutId) {
@@ -65,9 +72,15 @@ export default function EditWorkoutScreen() {
           : undefined,
     })
     const workoutId = syncEngine.resolveId('workouts', initializedWorkoutId)
+    const bannerChanged = banner !== initial.banner
     if (
-      Object.keys(payload).length &&
-      !(await updateWorkout(workoutId, payload, store.selectedExercises))
+      (bannerChanged || Object.keys(payload).length) &&
+      !(await updateWorkout(
+        workoutId,
+        payload,
+        store.selectedExercises,
+        bannerChanged ? banner : undefined
+      ))
     ) {
       setError('Failed to update workout. Please try again.')
       setSaving(false)
@@ -102,6 +115,7 @@ export default function EditWorkoutScreen() {
       editing
       initialName={initial.name}
       initialNotes={initial.notes}
+      initialBanner={initial.banner}
       initialSignature={initial.signature}
       exercises={store.selectedExercises}
       saving={saving}

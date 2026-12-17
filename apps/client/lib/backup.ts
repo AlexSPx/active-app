@@ -10,6 +10,11 @@ import {
   workoutRecordExerciseSchema,
   workoutTemplateSchema,
 } from './schemas/api'
+import { workoutBannerIds } from '../types/workoutBanner'
+
+const localTemplate = workoutTemplateSchema.extend({
+  bannerId: z.enum(workoutBannerIds).optional(),
+})
 
 export const maxBackupBytes = 16 * 1024 * 1024
 const id = z.string().min(1).max(512)
@@ -126,7 +131,7 @@ function validate(value: unknown) {
   unique(data.preferences.widgets)
   if (data.user.activeRoutineId && !routines.has(data.user.activeRoutineId))
     throw Error('Missing routine')
-  for (const row of data.workouts) workoutTemplateSchema.parse(JSON.parse(row.workout_template))
+  for (const row of data.workouts) localTemplate.parse(JSON.parse(row.workout_template))
   for (const row of data.routines) {
     for (const day of routinePatternItemSchema.array().parse(JSON.parse(row.pattern))) {
       if (
@@ -189,6 +194,34 @@ export async function capture(db: SQLiteDatabase, prefs: unknown) {
     preferences: prefs,
     owner: LOCAL_PROFILE_OWNER,
     createdAt: new Date().toISOString(),
+  })
+}
+
+export function restoreImpact(current: Snapshot, incoming: Snapshot) {
+  return names.map((name) => {
+    const existing = current[name].filter((item) => !item.is_deleted)
+    const next = new Set(incoming[name].filter((item) => !item.is_deleted).map((item) => item.id))
+    const missing = existing.filter((item) => !next.has(item.id))
+    const examples = missing
+      .slice(0, 3)
+      .map(
+        (item) =>
+          ('title' in item
+            ? item.title
+            : 'name' in item
+              ? item.name
+              : [item.workout_title, item.created_at?.slice(0, 10)].filter(Boolean).join(' · ')
+          )
+            .trim()
+            .slice(0, 64) || 'Untitled'
+      )
+    return {
+      name,
+      current: existing.length,
+      incoming: next.size,
+      missing: missing.length,
+      examples,
+    }
   })
 }
 

@@ -1,5 +1,6 @@
 import type { Exercise, workoutDropSetSchema } from '../lib/schemas/api'
 import type { z } from 'zod'
+import type { WorkoutBannerId } from './workoutBanner'
 
 // ==========================================
 // API Types - All API-related interfaces
@@ -141,6 +142,8 @@ export interface ApiWorkoutExercise {
 }
 
 export interface ApiWorkoutTemplate {
+  /** Device-only artwork. Included in backups, never sent to the server. */
+  bannerId?: WorkoutBannerId
   id: string
   exercises: ApiWorkoutExercise[]
   coachSchedule?: { preparation: { kind: 'warmup' | 'cooldown'; description: string; durationSeconds: number }[]; estimatedSeconds: number; transitionSeconds: number }
@@ -199,6 +202,11 @@ export interface RecordedDropSet {
 }
 
 export interface ExerciseRecord {
+  exerciseName?: string
+  /** Local set metadata. Missing indices mean the old record has unknown set types. */
+  warmupSetIndices?: number[]
+  /** Zero-based occurrence in the session, including earlier skipped exercises. */
+  occurrence?: number
   stagedSets?: RecordedDropSet[]
   rir?: (number | null)[]
   amrapSetIndices?: number[]
@@ -218,6 +226,10 @@ export interface WorkoutRecordRequest {
 }
 
 export interface WorkoutRecordExercise {
+  /** Local set metadata. Missing indices mean the old record has unknown set types. */
+  warmupSetIndices?: number[]
+  /** Zero-based occurrence in the session, including earlier skipped exercises. */
+  occurrence?: number
   stagedSets?: RecordedDropSet[]
   rir?: (number | null)[]
   amrapSetIndices?: number[]

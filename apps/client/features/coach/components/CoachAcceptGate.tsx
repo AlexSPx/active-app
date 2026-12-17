@@ -108,25 +108,38 @@ export function CoachAcceptGate({
           maxWidth: 680,
           alignSelf: 'center',
           flexGrow: 1,
-          justifyContent: 'center',
-          paddingHorizontal: 22,
+          paddingHorizontal: 20,
           paddingTop: 10,
           paddingBottom: 18,
-          gap: 20,
+          gap: 14,
         }}
       >
-        <View style={{ alignItems: 'center', gap: 8 }}>
+        <View style={{ gap: 8 }}>
+          <Text
+            style={{
+              alignSelf: 'flex-start',
+              backgroundColor: c.surface,
+              color: c.ink,
+              borderRadius: 18,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              fontFamily: 'DM Sans Semibold',
+              fontSize: 12,
+            }}
+          >
+            Optional setup
+          </Text>
           <Text
             accessibilityRole="header"
             style={{
               color: c.ink,
               fontFamily: 'DM Sans Semibold',
-              fontSize: 25,
-              lineHeight: 30,
-              textAlign: 'center',
+              fontSize: 30,
+              lineHeight: 34,
+              letterSpacing: -1.3,
             }}
           >
-            Before you use AI Coach
+            On-device Coach
           </Text>
           <Text
             style={{
@@ -134,19 +147,17 @@ export function CoachAcceptGate({
               fontFamily: 'DM Sans',
               fontSize: 14,
               lineHeight: 20,
-              textAlign: 'center',
             }}
           >
-            AI Coach generates workout drafts and training guidance using on-device AI.
+            Download a model for offline workout drafts and training guidance. Training works
+            without Coach.
           </Text>
         </View>
 
         <View
           style={{
             backgroundColor: c.surface,
-            borderColor: c.line,
-            borderWidth: 1,
-            borderRadius: 20,
+            borderRadius: 22,
             padding: 17,
             gap: 15,
           }}
@@ -190,48 +201,42 @@ export function CoachAcceptGate({
               </View>
             </View>
           ))}
-        </View>
-
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 20 }}>
-          <Text
-            accessibilityRole="link"
-            onPress={onOpenPrivacyPolicy}
-            style={{
-              color: c.plum,
-              fontFamily: 'DM Sans Medium',
-              fontSize: 13,
-              textDecorationLine: 'underline',
-            }}
+          <View
+            style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}
           >
-            Privacy Policy
-          </Text>
-          <Text
-            accessibilityRole="link"
-            onPress={onOpenTerms}
-            style={{
-              color: c.plum,
-              fontFamily: 'DM Sans Medium',
-              fontSize: 13,
-              textDecorationLine: 'underline',
-            }}
-          >
-            Terms of Service
-          </Text>
+            <Text
+              accessibilityRole="link"
+              onPress={onOpenPrivacyPolicy}
+              style={{
+                color: c.plum,
+                fontFamily: 'DM Sans Medium',
+                fontSize: 13,
+                minHeight: 44,
+                paddingVertical: 12,
+              }}
+            >
+              Privacy Policy
+            </Text>
+            <Text
+              accessibilityRole="link"
+              onPress={onOpenTerms}
+              style={{
+                color: c.plum,
+                fontFamily: 'DM Sans Medium',
+                fontSize: 13,
+                minHeight: 44,
+                paddingVertical: 12,
+              }}
+            >
+              Terms of Service
+            </Text>
+          </View>
         </View>
+        <Button className="min-h-[50px]" onPress={onAccept}>
+          I understand, continue
+        </Button>
+        <View style={{ height: insets.bottom }} />
       </ScrollView>
-
-      <View
-        style={{
-          width: '100%',
-          maxWidth: 680,
-          alignSelf: 'center',
-          paddingHorizontal: 22,
-          paddingTop: 12,
-          paddingBottom: Math.max(insets.bottom, 16) + 6,
-        }}
-      >
-        <Button onPress={onAccept}>I understand, continue</Button>
-      </View>
     </View>
   )
 }

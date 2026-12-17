@@ -7,6 +7,7 @@ import type { TrainingHomeSession } from '../features/training/hooks/useTraining
 type TodayViewProps = {
   session: TrainingHomeSession
   isWorkoutRunning: boolean
+  onResume?: () => void
   onStartWorkout: (workout: ApiWorkout) => void
   onOpenWorkout: (workoutId: string) => void
   onBrowseWorkouts: () => void
@@ -18,13 +19,14 @@ function sessionHeading(date: Date, dateLabel: string): string {
   return today.getFullYear() === date.getFullYear() &&
     today.getMonth() === date.getMonth() &&
     today.getDate() === date.getDate()
-    ? "Today's session"
+    ? 'Today’s workout'
     : dateLabel
 }
 
 export function TodayView({
   session,
   isWorkoutRunning,
+  onResume,
   onStartWorkout,
   onOpenWorkout,
   onBrowseWorkouts,
@@ -43,6 +45,7 @@ export function TodayView({
           sessionLabel={sessionHeading(session.date, dateLabel)}
           workout={session.workout}
           isWorkoutRunning={isWorkoutRunning}
+          onResume={onResume}
           onStartWorkout={onStartWorkout}
           onPress={() => onOpenWorkout(session.workout.id)}
         />
@@ -67,12 +70,17 @@ export function TodayView({
                   ? 'This date is before the start of your active routine.'
                   : 'Your active routine has no workout assigned to this date.'}
           </UiText>
-          {session.kind !== 'unavailable' && (
+          {isWorkoutRunning && onResume && (
+            <Button variant="featured" onPress={onResume}>
+              <UiText textRole="featuredButton">Resume workout</UiText>
+            </Button>
+          )}
+          {!(isWorkoutRunning && onResume) && session.kind !== 'unavailable' && (
             <Button variant="featured" onPress={onManageRoutines}>
               <UiText textRole="featuredButton">View your routine</UiText>
             </Button>
           )}
-          {session.kind === 'unavailable' && (
+          {!(isWorkoutRunning && onResume) && session.kind === 'unavailable' && (
             <View className="gap-compact">
               <Button variant="featured" onPress={onBrowseWorkouts}>
                 <UiText textRole="featuredButton">Browse workouts</UiText>

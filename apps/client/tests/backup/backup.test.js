@@ -11,12 +11,21 @@ const {
   replace,
   finishRestore,
   maxBackupBytes,
+  restoreImpact,
 } = require('../../lib/backup')
 
 function profile() {
   const base = { created_at: null, is_deleted: 0 }
   const exercises = JSON.stringify([
-    { exerciseId: 'press', exerciseName: 'Press', reps: [8], weight: [40], rir: [2] },
+    {
+      exerciseId: 'press',
+      exerciseName: 'Press',
+      occurrence: 0,
+      warmupSetIndices: [],
+      reps: [8],
+      weight: [40],
+      rir: [2],
+    },
   ])
   return {
     owner: 'local:device',
@@ -242,3 +251,31 @@ test('startup retries a failed scoped write without applying it to an account', 
   })
   expect(useWidgetStore.setState).toHaveBeenCalledWith({ widgets: data.preferences.widgets })
 })
+
+test('preview lists removed names, excludes deleted entries, and treats incoming tombstones as removals', () => {
+  const local = profile()
+  const incoming = profile()
+  incoming.workouts[0].is_deleted = 1
+  const lines = restoreImpact(local, incoming)
+  expect(lines.find((line) => line.name === 'workouts')).toMatchObject({
+    missing: 1,
+    current: 1,
+    incoming: 0,
+    examples: ['Lift'],
+  })
+  expect(lines.find((line) => line.name === 'routines').missing).toBe(0)
+})
+
+test.each(['plates', 'kettlebell', 'none'])(
+  'device backups restore the selected %s banner',
+  async (bannerId) => {
+    const db = database()
+    const data = profile()
+    const row = data.workouts[0]
+    row.workout_template = JSON.stringify({ ...JSON.parse(row.workout_template), bannerId })
+    await replace(db, await decodeBackup(await encodeBackup(data)), () => {})
+    await finishRestore(db, () => {})
+    const restored = await capture(db, data.preferences)
+    expect(JSON.parse(restored.workouts[0].workout_template).bannerId).toBe(bannerId)
+  }
+)

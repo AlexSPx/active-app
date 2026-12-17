@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ApiExercise, CreateWorkoutRequest, UpdateWorkoutRequest } from '../../../types/api'
+import type { WorkoutBannerId } from '../../../types/workoutBanner'
 import type { Workout } from '../../../types/workout'
 import { useProfileQueryKeys } from '../../../lib/hooks/useProfileQueryKeys'
 import { useWorkoutRepository } from '../../../lib/hooks/useRepository'
@@ -19,11 +20,13 @@ export function useWorkoutMutations() {
     mutationFn: async ({
       workout,
       exercises,
+      bannerId,
     }: {
       workout: CreateWorkoutRequest
+      bannerId?: WorkoutBannerId
       exercises: ApiExercise[]
     }): Promise<Workout> => {
-      const created = await repo.create(workout, exercises)
+      const created = await repo.create(workout, exercises, bannerId)
 
       return {
         id: created.id,
@@ -43,11 +46,13 @@ export function useWorkoutMutations() {
       workoutId,
       payload,
       exercises,
+      bannerId,
     }: {
       workoutId: string
       payload: UpdateWorkoutRequest
+      bannerId?: WorkoutBannerId
       exercises: ApiExercise[]
-    }) => repo.update(workoutId, payload, exercises),
+    }) => repo.update(workoutId, payload, exercises, bannerId),
     retry: false,
     onSuccess: invalidateWorkouts,
   })
@@ -83,10 +88,11 @@ export function useWorkoutMutations() {
 
   const createWorkout = async (
     workout: CreateWorkoutRequest,
-    exercises: ApiExercise[]
+    exercises: ApiExercise[],
+    bannerId?: WorkoutBannerId
   ): Promise<Workout | null> => {
     try {
-      return await createMutation.mutateAsync({ workout, exercises })
+      return await createMutation.mutateAsync({ workout, exercises, bannerId })
     } catch (error: any) {
       console.error('Error creating workout:', error)
       // Throw error to let the caller handle it and show exact message
@@ -97,10 +103,11 @@ export function useWorkoutMutations() {
   const updateWorkout = async (
     workoutId: string,
     payload: UpdateWorkoutRequest,
-    exercises: ApiExercise[]
+    exercises: ApiExercise[],
+    bannerId?: WorkoutBannerId
   ): Promise<boolean> => {
     try {
-      await updateMutation.mutateAsync({ workoutId, payload, exercises })
+      await updateMutation.mutateAsync({ workoutId, payload, exercises, bannerId })
       return true
     } catch (error) {
       console.error('Error updating workout:', error)

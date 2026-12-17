@@ -1,3 +1,6 @@
+jest.mock('../../features/training/components/FirstWorkout', () => ({
+  FirstWorkout: 'FirstWorkout',
+}))
 jest.mock('expo-router', () => ({ useRouter: jest.fn() }))
 jest.mock('../../components/ui/Controls', () => {
   const React = require('react')
@@ -184,21 +187,20 @@ beforeEach(() => {
 })
 
 describe('Home setup states', () => {
-  it('shows a first-workout state and a disabled week, then opens workout creation', () => {
+  it('offers a starter rather than a disabled week and still opens workout creation', () => {
     setHomeData()
     const renderer = renderHome()
 
     expect(visibleText(renderer)).toEqual(
       expect.arrayContaining([
-        'Your training rhythm',
-        'Make room for your routine.',
-        'Choose exercises and set your sets and reps to create your first workout.',
+        'Build your own workout.',
         'Create workout',
-        'Your progress',
-        'Keep an eye on your lifts',
+        'Progress',
+        'No progress widgets',
       ])
     )
-    expect(getDayButton(renderer, 'no routine set up').props.disabled).toBe(true)
+    expect(renderer.root.findByType('FirstWorkout').props.onStart).toBeDefined()
+    expect(visibleText(renderer)).not.toContain('Your training rhythm')
     act(() => getButton(renderer, 'Create workout').props.onPress())
     expect(mockPush).toHaveBeenCalledWith('/workouts/new')
   })
@@ -225,13 +227,13 @@ describe('Home setup states', () => {
     setHomeData({ loading: true })
     const loadingScreen = renderHome()
     expect(visibleText(loadingScreen)).toContain('Loading your plan...')
-    expect(visibleText(loadingScreen)).not.toContain('Make room for your routine.')
+    expect(visibleText(loadingScreen)).not.toContain('Build your own workout.')
     act(() => loadingScreen.unmount())
 
     const requests = setHomeData({ workoutsError: 'Offline' })
     const errorScreen = renderHome()
     expect(visibleText(errorScreen)).toContain('Failed to load your plan')
-    expect(visibleText(errorScreen)).not.toContain('Make room for your routine.')
+    expect(visibleText(errorScreen)).not.toContain('Build your own workout.')
 
     await act(async () => getButton(errorScreen, 'Try Again').props.onPress())
     expect(requests.refetchActiveRoutine).toHaveBeenCalledTimes(1)
@@ -271,8 +273,8 @@ describe('Home schedule and workout actions', () => {
     expect(data.startWorkout).toHaveBeenCalledWith(scheduledWorkout)
     act(() => card.props.onPress(scheduledWorkout))
     expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/(tabs)/(workouts)',
-      params: { focusId: scheduledWorkout.id },
+      pathname: '/workouts/[id]',
+      params: { id: scheduledWorkout.id },
     })
   })
 
@@ -335,7 +337,7 @@ describe('Home schedule and workout actions', () => {
     const renderer = renderHome()
 
     expect(renderer.root.findAllByType(TodayView)).toHaveLength(0)
-    expect(visibleText(renderer)).toContain('1 of 2 complete')
+    expect(visibleText(renderer)).toContain('1/2')
     expect(visibleText(renderer)).not.toContain('Unavailable workout')
     act(() => getButton(renderer, 'Choose a workout').props.onPress())
     expect(visibleText(renderer)).toContain('Unavailable workout')
@@ -380,6 +382,12 @@ describe('Home progression widget actions', () => {
 })
 
 describe('Flexible Home', () => {
+  function openFlexibleChooser(tree) {
+    act(() =>
+      (getDayButton(tree, 'View all') ?? getButton(tree, 'Choose a workout')).props.onPress()
+    )
+  }
+
   function setupFlexible(count, completedCount = 0, extra = {}) {
     const workouts = Array.from({ length: count }, (_, index) =>
       workout(`workout-${index}`, `Workout ${index}`)
@@ -409,9 +417,10 @@ describe('Flexible Home', () => {
     (count) => {
       for (const done of [0, 1, count]) {
         const tree = setupFlexible(count, done)
-        expect(visibleText(tree)).toContain(`${done} of ${count} complete`)
+        expect(visibleText(tree)).toContain(`${done}/${count}`)
         expect(visibleText(tree)).toContain('Strength plan')
-        expect(visibleText(tree)).not.toContain('Workout 0')
+        expect(visibleText(tree).includes('Workout 0')).toBe(done === 0)
+        expect(Boolean(getDayButton(tree, 'Preview Workout 2'))).toBe(count === 5 && done === 1)
         expect(tree.root.findAllByType('WorkoutCard')).toHaveLength(0)
         const progress = tree.root.findAll(
           (node) => node.props.accessibilityRole === 'progressbar'
@@ -419,9 +428,16 @@ describe('Flexible Home', () => {
         expect(progress.props.accessibilityValue).toMatchObject({ min: 0, max: count, now: done })
         const ring = progress.findAll((node) => node.props.strokeDashoffset !== undefined)[0]
         expect(ring.props.strokeDashoffset).toBeCloseTo(2 * Math.PI * 26 * (1 - done / count))
-        act(() =>
-          getButton(tree, done === count ? 'View this week' : 'Choose a workout').props.onPress()
-        )
+        expect(visibleText(tree).join(' ')).not.toContain('resets Monday')
+        if (done === count) {
+          expect(getButton(tree, 'View week')).toBeUndefined()
+          expect(getButton(tree, 'Choose a workout')).toBeUndefined()
+          act(() => getDayButton(tree, 'Manage routine Strength plan').props.onPress())
+          expect(mockPush).toHaveBeenLastCalledWith('/(tabs)/(workouts)/routines')
+          act(() => tree.unmount())
+          continue
+        }
+        openFlexibleChooser(tree)
         expect(visibleText(tree)).toContain(
           `${count - done} remaining this week. Choose any order.`
         )
@@ -438,17 +454,30 @@ describe('Flexible Home', () => {
     }
   )
 
+  it('previews a banner workout directly without starting it or opening the chooser', () => {
+    const tree = setupFlexible(5, 1)
+    expect(getDayButton(tree, 'Preview Workout 0')).toBeUndefined()
+    expect(getDayButton(tree, 'Preview Workout 3')).toBeUndefined()
+    expect(getDayButton(tree, 'View all 5 workouts')).toBeDefined()
+    act(() => getDayButton(tree, 'Preview Workout 1').props.onPress())
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/workouts/[id]',
+      params: { id: 'workout-1' },
+    })
+    expect(tree.root.findByType('Overlay').props.open).toBe(false)
+  })
+
   it('routes remaining workouts through the existing preview and completed sessions by record ID after closing', () => {
     const tree = setupFlexible(2, 1)
-    act(() => getButton(tree, 'Choose a workout').props.onPress())
+    openFlexibleChooser(tree)
     act(() => getDayButton(tree, 'View workout Workout 1').props.onPress())
     expect(mockPush).not.toHaveBeenCalled()
     act(() => tree.root.findByType('Overlay').props.onClosed())
     expect(mockPush).toHaveBeenLastCalledWith({
-      pathname: '/(tabs)/(workouts)',
-      params: { focusId: 'workout-1' },
+      pathname: '/workouts/[id]',
+      params: { id: 'workout-1' },
     })
-    act(() => getButton(tree, 'Choose a workout').props.onPress())
+    openFlexibleChooser(tree)
     act(() => getDayButton(tree, 'Completed this week').props.onPress())
     act(() => getDayButton(tree, 'View completed session Finished 0').props.onPress())
     act(() => tree.root.findByType('Overlay').props.onClosed())
@@ -497,8 +526,8 @@ describe('Flexible Home', () => {
         record('unrelated', 'other', monday),
       ],
     })
-    expect(visibleText(tree)).toContain('1 of 2 complete')
-    act(() => getButton(tree, 'Choose a workout').props.onPress())
+    expect(visibleText(tree)).toContain('1/2')
+    openFlexibleChooser(tree)
     act(() => getDayButton(tree, 'Completed this week').props.onPress())
     expect(visibleText(tree)).toContain('repeat')
     expect(visibleText(tree)).not.toContain('first')
@@ -524,8 +553,8 @@ describe('Flexible Home', () => {
         },
       ],
     })
-    expect(visibleText(tree)).toContain('1 of 2 complete')
-    act(() => getButton(tree, 'Choose a workout').props.onPress())
+    expect(visibleText(tree)).toContain('1/2')
+    openFlexibleChooser(tree)
     act(() => getDayButton(tree, 'Completed this week').props.onPress())
     act(() => getDayButton(tree, 'View completed session Deleted template session').props.onPress())
     act(() => tree.root.findByType('Overlay').props.onClosed())
@@ -538,7 +567,7 @@ describe('Flexible Home', () => {
   it('shows loading progress without treating completed workouts as remaining', () => {
     const tree = setupFlexible(2, 1, { recordsLoading: true })
     expect(visibleText(tree)).toContain('Loading progress…')
-    act(() => getButton(tree, 'Choose a workout').props.onPress())
+    openFlexibleChooser(tree)
     expect(visibleText(tree)).toContain('Loading weekly progress…')
     expect(getDayButton(tree, 'View workout')).toBeUndefined()
   })
@@ -546,7 +575,7 @@ describe('Flexible Home', () => {
   it('keeps unknown completion out of the remaining list and offers retry on failure', () => {
     const tree = setupFlexible(2, 0, { recordsError: 'Offline' })
     expect(visibleText(tree)).toContain('Progress unavailable')
-    act(() => getButton(tree, 'Choose a workout').props.onPress())
+    openFlexibleChooser(tree)
     expect(visibleText(tree)).toContain('Could not load weekly progress.')
     expect(visibleText(tree)).not.toContain('Workout 0')
     act(() => getButton(tree, 'Try again').props.onPress())

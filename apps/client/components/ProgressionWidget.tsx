@@ -1,3 +1,5 @@
+import { displayLoad } from '../utils/load'
+import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'expo-router'
 import { ActivityIndicator, I18nManager, Pressable, useWindowDimensions, View } from 'react-native'
@@ -24,6 +26,7 @@ interface ProgressionWidgetProps {
   preview?: boolean
   onOpen?: () => void
   detail?: boolean
+  compactHome?: boolean
   onManage?: () => void
   onRemove?: () => void
 }
@@ -59,7 +62,7 @@ function formatProgressionDate(date: string, year = false): string {
   return (year ? progressionDateWithYearFormatter : progressionDateFormatter).format(parsed)
 }
 
-type ChartPoint = { value: number; label: string; spacing?: number }
+type ChartPoint = { value: number; label: string; spacing?: number; dataPointRadius?: number }
 type DateTick = { date: string; x: number }
 
 const yAxisLabelContainerStyle = {
@@ -154,7 +157,14 @@ const ProgressionChart = memo(function ProgressionChart({
           width={chartWidth}
           height={(detail ? 160 : 48) * chartScale}
           color={accentColor}
-          thickness={2}
+          thickness={2.5}
+          areaChart
+          startFillColor={accentColor}
+          endFillColor={accentColor}
+          startOpacity={0.19}
+          endOpacity={0}
+          dashWidth={3}
+          dashGap={5}
           dataPointsColor={accentColor}
           dataPointsRadius={3}
           spacing={
@@ -194,6 +204,7 @@ export function ProgressionWidget({
   preview = false,
   onOpen,
   detail = false,
+  compactHome = false,
   onManage,
   onRemove,
 }: ProgressionWidgetProps) {
@@ -203,12 +214,13 @@ export function ProgressionWidget({
   )
   const router = useRouter()
   const reduceMotion = useReducedMotion()
+  const unit = useSettingsStore((s) => s.bodyWeightUnit)
   const colors = useCadenceColors()
   const [width, setWidth] = useState(0)
   const [pressed, setPressed] = useState(false)
-  const [range, setRange] = useState<'1M' | '3M' | '6M' | 'All'>('3M')
+  const [range, setRange] = useState<'1M' | '3M' | '6M' | 'All'>('All')
   const [rangeWidth, setRangeWidth] = useState(0)
-  const selectedIndex = useSharedValue(1)
+  const selectedIndex = useSharedValue(RANGES.indexOf(range))
   const rangeButtonWidth = Math.max(0, (rangeWidth - 8) / RANGES.length)
   const isRTL = I18nManager.isRTL
   useEffect(() => {
@@ -228,6 +240,7 @@ export function ProgressionWidget({
   const { fontScale } = useWindowDimensions()
   const chartScale = Math.max(1, fontScale)
   const yAxisLabelWidth = Y_AXIS_LABEL_WIDTH * chartScale
+  const axisUnitLabel = getMetricUnit(config.metric).replace('kg', unit)
   const points =
     config.metric === 'oneRm'
       ? data?.oneRmProgression
@@ -249,12 +262,16 @@ export function ProgressionWidget({
     initialSpacing,
     dateRangeLabel,
   } = useMemo(() => {
-    const source = points ?? []
+    const source = (points ?? []).map((point) => ({
+      ...point,
+      value: displayLoad(point.value, unit, config.metric === 'volume' ? 0 : 2),
+    }))
     const domain = progressionDomain(source, range)
     const filtered = detail ? filterProgression(source, range) : source
     const computedData: ChartPoint[] = filtered.map((point, index) => ({
       value: point.value,
       label: '',
+      ...(index === filtered.length - 1 ? { dataPointRadius: 5 } : {}),
       ...(detail && index < filtered.length - 1 ? { spacing: 0 } : {}),
     }))
     const decimals = computedData.some((point) => !Number.isInteger(point.value))
@@ -330,97 +347,126 @@ export function ProgressionWidget({
       initialSpacing: initSpacing,
       dateRangeLabel: rangeLabel,
     }
-  }, [points, detail, range, sections, chartWidth, chartScale])
-  const value =
+  }, [points, unit, config.metric, detail, range, sections, chartWidth, chartScale])
+  const value = visiblePoints.at(-1)?.value
+  const best =
     detail && visiblePoints.length
       ? Math.max(...visiblePoints.map((point) => point.value))
-      : detail
-        ? undefined
-        : data?.personalRecords[config.metric]
+      : undefined
+  const delta =
+    value === undefined || visiblePoints.length < 2
+      ? undefined
+      : Number((value - visiblePoints[0].value).toFixed(2))
   const noHistory = error === 'No exercise data available'
 
   return (
     <View className="w-full gap-field">
-      <View
-        className={`w-full gap-compact rounded-card border border-divider p-field ${pressed ? 'bg-raised' : 'bg-surface'}`}
-      >
-        <View className="flex-row items-start justify-between gap-field">
-          <Pressable
-            className="min-h-touch min-w-0 flex-1 flex-row items-center gap-compact"
-            disabled={!onOpen || preview}
-            accessibilityRole={onOpen && !preview ? 'button' : undefined}
-            accessibilityLabel={
-              onOpen && !preview
-                ? `Open ${config.exerciseName} ${getMetricLabel(config.metric)} progress`
-                : undefined
-            }
-            onPress={onOpen}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-          >
-            <View className="min-w-0 flex-1 gap-compact">
-              <UiText textRole="bodyEmphasis" accessibilityRole="header">
-                {data?.exerciseName ?? config.exerciseName}
-              </UiText>
-              <UiText textRole="meta">{getMetricLabel(config.metric)}</UiText>
-            </View>
-            {onOpen && !preview && <ChevronRight size={18} color={colors.muted} aria-hidden />}
-          </Pressable>
-          {!preview && (onManage || onRemove) && (
-            <ActionMenu
-              label={`Actions for ${config.exerciseName} progression widget`}
-              actions={[
-                ...(onManage ? [{ label: 'Manage widgets', onPress: onManage }] : []),
-                ...(onRemove
-                  ? [{ label: 'Remove widget', destructive: true, onPress: onRemove }]
-                  : []),
-              ]}
+      {detail && (
+        <View className="gap-compact">
+          <UiText textRole="heroHeading" accessibilityRole="header">
+            {data?.exerciseName ?? config.exerciseName}
+          </UiText>
+          <UiText textRole="bodyMuted">{getMetricLabel(config.metric)} by session</UiText>
+        </View>
+      )}
+      {detail && (
+        <View
+          className="flex-row rounded-[19px] bg-surface p-1"
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Progress period"
+          onLayout={(event) => setRangeWidth(event.nativeEvent.layout.width)}
+        >
+          {rangeWidth > 0 && (
+            <Animated.View
+              testID="progress-range-highlight"
+              pointerEvents="none"
+              accessible={false}
+              className="absolute rounded-control bg-accent"
+              style={[{ start: 4, top: 4, bottom: 4, width: rangeButtonWidth }, highlightStyle]}
             />
           )}
+          {RANGES.map((period) => (
+            <Pressable
+              key={period}
+              className="h-8 min-h-touch min-w-0 flex-1 items-center justify-center rounded-control"
+              accessibilityRole="radio"
+              accessibilityState={{ checked: range === period }}
+              onPress={() => setRange(period)}
+            >
+              <UiText textRole={range === period ? 'bodyOnAccent' : 'bodyMuted'}>{period}</UiText>
+            </Pressable>
+          ))}
         </View>
+      )}
 
-        {detail && (
-          <View
-            className="flex-row rounded-control bg-raised p-1"
-            accessibilityRole="radiogroup"
-            accessibilityLabel="Progress period"
-            onLayout={(event) => setRangeWidth(event.nativeEvent.layout.width)}
-          >
-            {rangeWidth > 0 && (
-              <Animated.View
-                testID="progress-range-highlight"
-                pointerEvents="none"
-                accessible={false}
-                className="absolute rounded-control bg-accent"
-                style={[{ start: 4, top: 4, bottom: 4, width: rangeButtonWidth }, highlightStyle]}
+      <View
+        className={`w-full gap-compact rounded-card px-card ${compactHome ? 'pb-field' : 'pb-card'} ${detail ? 'pt-card' : 'pt-compact'} ${pressed ? 'bg-raised' : 'bg-surface'}`}
+      >
+        {!detail && (
+          <View className="flex-row items-start justify-between gap-compact">
+            <Pressable
+              className="min-h-touch min-w-0 flex-1 flex-row items-center gap-compact"
+              disabled={!onOpen || preview}
+              accessibilityRole={onOpen && !preview ? 'button' : undefined}
+              accessibilityLabel={
+                onOpen && !preview
+                  ? `Open ${config.exerciseName} ${getMetricLabel(config.metric)} progress`
+                  : undefined
+              }
+              onPress={onOpen}
+              onPressIn={() => setPressed(true)}
+              onPressOut={() => setPressed(false)}
+            >
+              <View className="min-w-0 flex-1 flex-row flex-wrap items-baseline justify-between gap-compact">
+                <UiText textRole="rowTitle" accessibilityRole="header">
+                  {data?.exerciseName ?? config.exerciseName}
+                </UiText>
+                <UiText textRole="rowSummary">{getMetricLabel(config.metric)}</UiText>
+              </View>
+              {onOpen && !preview && <ChevronRight size={18} color={colors.muted} aria-hidden />}
+            </Pressable>
+            {!preview && (onManage || onRemove) && (
+              <ActionMenu
+                label={`Actions for ${config.exerciseName} progression widget`}
+                actions={[
+                  ...(onManage ? [{ label: 'Manage widgets', onPress: onManage }] : []),
+                  ...(onRemove
+                    ? [{ label: 'Remove widget', destructive: true, onPress: onRemove }]
+                    : []),
+                ]}
               />
             )}
-            {RANGES.map((period) => (
-              <Pressable
-                key={period}
-                className="h-8 min-w-0 flex-1 items-center justify-center rounded-control"
-                hitSlop={{ top: 6, bottom: 6 }}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: range === period }}
-                onPress={() => setRange(period)}
-              >
-                <UiText textRole={range === period ? 'captionOnAccent' : 'caption'}>
-                  {period}
-                </UiText>
-              </Pressable>
-            ))}
           </View>
-        )}
-        {detail && value !== undefined && (
-          <UiText textRole="caption">Best in selected period</UiText>
         )}
         {value !== undefined && (
-          <View className="flex-row items-baseline gap-compact">
-            <UiText textRole="bodyEmphasis">{value.toLocaleString()}</UiText>
-            <UiText textRole="meta">{getMetricUnit(config.metric)}</UiText>
+          <View className="flex-row flex-wrap items-center justify-between gap-compact">
+            <View>
+              {detail && <UiText textRole="rowSummary">Latest</UiText>}
+              <View className="flex-row items-baseline gap-compact">
+                <UiText textRole="metric">{value.toLocaleString()}</UiText>
+                <UiText textRole="sectionHeading">{axisUnitLabel}</UiText>
+              </View>
+            </View>
+            {best !== undefined ? (
+              <View className="items-end">
+                <UiText textRole="rowSummary">Best in selected period</UiText>
+                <View className="flex-row items-baseline gap-compact">
+                  <UiText textRole="rowTitle">{best.toLocaleString()}</UiText>
+                  <UiText textRole="rowTitle">{axisUnitLabel}</UiText>
+                </View>
+              </View>
+            ) : delta !== undefined ? (
+              <UiText
+                textRole="rowSummary"
+                style={{ color: delta >= 0 ? colors.trend : colors.muted }}
+              >
+                {delta > 0 ? '+' : ''}
+                {delta.toLocaleString()} {axisUnitLabel}
+                {compactHome ? '' : ' since start'}
+              </UiText>
+            ) : null}
           </View>
         )}
-
         {isLoading && (
           <View className="items-center gap-compact py-field">
             <ActivityIndicator size="small" color={colors.accent} />
@@ -462,7 +508,7 @@ export function ProgressionWidget({
               detail={detail}
               preview={preview}
               reduceMotion={!!reduceMotion}
-              accentColor={colors.accent}
+              accentColor={colors.trend ?? colors.accent}
               dividerColor={colors.divider}
               mutedColor={colors.muted}
               yAxisLabelWidth={yAxisLabelWidth}
@@ -529,42 +575,46 @@ export function ProgressionWidget({
           <UiText textRole="caption">
             {detail && data
               ? 'No progress recorded in this period.'
-              : 'No recorded progress yet. Complete a workout with this exercise to see your trend.'}
+              : compactHome
+                ? 'No history yet.'
+                : 'No recorded progress yet. Complete a workout with this exercise to see your trend.'}
           </UiText>
         )}
       </View>
       {detail && data && (
-        <View className="gap-compact rounded-card border border-divider bg-surface p-field">
-          <UiText textRole="bodyEmphasis" accessibilityRole="header">
-            Workout records
+        <View className="gap-field">
+          <UiText textRole="sectionHeading" accessibilityRole="header">
+            By session
           </UiText>
-          {[...visiblePoints]
-            .reverse()
-            .filter((point) => point.workoutRecord)
-            .map((point, index) => (
-              <Pressable
-                key={`${point.workoutRecord?.id}-${index}`}
-                className="min-h-touch flex-row items-center justify-between gap-field rounded-control px-compact py-compact active:bg-raised"
-                accessibilityRole="button"
-                accessibilityLabel={`${point.workoutRecord?.name}, ${formatProgressionDate(point.date, true)}, ${point.value} ${getMetricUnit(config.metric)}`}
-                onPress={() =>
-                  point.workoutRecord &&
-                  router.push({
-                    pathname: '/(tabs)/(history)/record/[id]',
-                    params: { id: point.workoutRecord.id },
-                  })
-                }
-              >
-                <View className="min-w-0 flex-1">
-                  <UiText textRole="body">{point.workoutRecord?.name}</UiText>
-                  <UiText textRole="meta">{formatProgressionDate(point.date, true)}</UiText>
-                </View>
-                <UiText textRole="bodyEmphasis">
-                  {point.value.toLocaleString()} {getMetricUnit(config.metric)}
-                </UiText>
-                <ChevronRight size={18} color={colors.muted} aria-hidden />
-              </Pressable>
-            ))}
+          <View className="rounded-card bg-surface px-card">
+            {[...visiblePoints]
+              .reverse()
+              .filter((point) => point.workoutRecord)
+              .map((point, index) => (
+                <Pressable
+                  key={`${point.workoutRecord?.id}-${index}`}
+                  className={`min-h-16 flex-row items-center justify-between gap-field py-compact active:bg-raised ${index ? 'border-t border-divider' : ''}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${point.workoutRecord?.name}, ${formatProgressionDate(point.date, true)}, ${point.value} ${axisUnitLabel}`}
+                  onPress={() =>
+                    point.workoutRecord &&
+                    router.push({
+                      pathname: '/(tabs)/(history)/record/[id]',
+                      params: { id: point.workoutRecord.id },
+                    })
+                  }
+                >
+                  <View className="min-w-0 flex-1">
+                    <UiText textRole="rowTitle">{point.workoutRecord?.name}</UiText>
+                    <UiText textRole="rowSummary">{formatProgressionDate(point.date, true)}</UiText>
+                  </View>
+                  <UiText textRole="bodyEmphasis">
+                    {point.value.toLocaleString()} {axisUnitLabel}
+                  </UiText>
+                  <ChevronRight size={18} color={colors.muted} aria-hidden />
+                </Pressable>
+              ))}
+          </View>
           {!visiblePoints.some((point) => point.workoutRecord) && (
             <UiText textRole="caption">No linked workout records available for this period.</UiText>
           )}

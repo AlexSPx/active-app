@@ -12,9 +12,9 @@ import {
 } from '../../../utils/date'
 
 const shortWeekdayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
-const todayLabelFormatter = new Intl.DateTimeFormat('en-US', {
-  weekday: 'long',
-  month: 'long',
+const todayLabelFormatter = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  month: 'short',
   day: 'numeric',
 })
 
@@ -23,6 +23,7 @@ type WeekDayBase = {
   weekday: string
   isToday: boolean
   isSelected: boolean
+  completed?: boolean
 }
 
 export type TrainingHomeWeekDay =
@@ -146,6 +147,11 @@ function getWeekPlan(input: {
   }
 
   const monday = startOfWeek(today)
+  const completedDays = new Set<number>()
+  for (const record of records ?? []) {
+    const date = parseServerUtcDate(record.createdAt)
+    if (Number.isFinite(date.getTime())) completedDays.add(date.setHours(0, 0, 0, 0))
+  }
   const days = Array.from({ length: routine ? 14 : 7 }, (_, index): TrainingHomeWeekDay => {
     const date = new Date(monday)
     date.setDate(monday.getDate() + index)
@@ -154,6 +160,7 @@ function getWeekPlan(input: {
       weekday: shortWeekdayFormatter.format(date),
       isToday: sameDay(date, today),
       isSelected: sameDay(date, selectedDate),
+      completed: completedDays.has(new Date(date).setHours(0, 0, 0, 0)),
     }
 
     if (!routine) return { ...base, kind: 'setup' }
@@ -253,7 +260,7 @@ export function useTrainingHomeController() {
   })
 
   const openWorkout = (workoutId: string) => {
-    router.push({ pathname: '/(tabs)/(workouts)', params: { focusId: workoutId } })
+    router.push({ pathname: '/workouts/[id]', params: { id: workoutId } })
   }
   const browseWorkouts = () => router.push('/(tabs)/(workouts)')
   const manageRoutines = () => router.push('/(tabs)/(workouts)/routines')
@@ -276,7 +283,7 @@ export function useTrainingHomeController() {
     const setup: TrainingHomeSetup = !hasWorkouts
       ? {
           kind: 'first-workout',
-          title: 'Make room for your routine.',
+          title: 'Build your own workout.',
           description: 'Choose exercises and set your sets and reps to create your first workout.',
           actionLabel: 'Create workout',
           onAction: () => router.push('/workouts/new'),
@@ -319,6 +326,7 @@ export function useTrainingHomeController() {
 
   return {
     state,
+    quickWorkout: workouts.find((workout) => workout.workoutTemplate?.exercises?.length > 0),
     todayLabel: todayLabelFormatter.format(today),
     selectedDate,
     selectDate: setSelectedDate,

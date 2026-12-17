@@ -11,14 +11,17 @@ import { WorkoutDraftEditor } from '../../features/workouts/components/WorkoutDr
 import { LoadingSpinner, ErrorDisplay, UiText, Button } from '../../components/ui'
 import { useWorkoutIdRemap } from '../../features/workouts/hooks/useWorkoutIdRemap'
 import { exerciseCatalogById } from '../../lib/data/exercises'
+import { workoutBanner, type WorkoutBannerId } from '../../types/workoutBanner'
 import { syncEngine } from '../../lib/sync'
+import { recordWorkoutPickerReturn } from '../../features/routines/workoutPickerReturn'
 
 export default function NewWorkoutScreen() {
   const router = useRouter()
-  const { returnTo, duplicateId, exerciseId } = useLocalSearchParams<{
+  const { returnTo, duplicateId, exerciseId, pickerTicket } = useLocalSearchParams<{
     returnTo?: string
     exerciseId?: string
     duplicateId?: string
+    pickerTicket?: string
   }>()
   useWorkoutIdRemap(duplicateId, 'duplicateId')
   const store = useWorkoutStore()
@@ -29,7 +32,12 @@ export default function NewWorkoutScreen() {
   } = useWorkout(duplicateId)
   const { createWorkout } = useWorkoutMutations()
   const initializedSourceId = useRef<string | null>(null)
-  const [initial, setInitial] = useState({ name: '', notes: '', signature: '[]' })
+  const [initial, setInitial] = useState({
+    name: '',
+    notes: '',
+    signature: '[]',
+    banner: workoutBanner(),
+  })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const hasHydratedSource = Boolean(
@@ -62,24 +70,28 @@ export default function NewWorkoutScreen() {
       name: `${sourceName.slice(0, 95).trimEnd()} copy`,
       notes: sourceWorkout.notes || '',
       signature: JSON.stringify(exercises),
+      banner: workoutBanner(sourceWorkout.workoutTemplate.bannerId),
     })
     store.setExercises(exercises)
     initializedSourceId.current = sourceWorkout.id
   }, [sourceWorkout, sourceLoading, sourceError, store.setExercises])
 
-  const save = async (name: string, notes: string) => {
+  const save = async (name: string, notes: string, banner: WorkoutBannerId = initial.banner) => {
     if (saving) return
     setSaving(true)
     setError(null)
     try {
       const result = await createWorkout(
         convertToCreateWorkoutRequest(name, store.selectedExercises, notes),
-        store.selectedExercises
+        store.selectedExercises,
+        banner
       )
       if (!result) throw new Error('Please try again.')
       store.clearExercises()
-      if (returnTo === 'routine') router.back()
-      else router.replace('/(tabs)/(workouts)')
+      if (returnTo === 'routine') {
+        if (result.id) recordWorkoutPickerReturn(pickerTicket, result.id)
+        router.back()
+      } else router.replace('/(tabs)/(workouts)')
     } catch (err) {
       setError(`Failed to create workout: ${err instanceof Error ? err.message : String(err)}`)
       setSaving(false)
@@ -112,6 +124,7 @@ export default function NewWorkoutScreen() {
       backFallback={returnTo === 'routine' ? '/(tabs)/(workouts)/routines' : '/(tabs)/(workouts)'}
       initialName={initial.name}
       initialNotes={initial.notes}
+      initialBanner={initial.banner}
       initialSignature={initial.signature}
       exercises={store.selectedExercises}
       saving={saving}

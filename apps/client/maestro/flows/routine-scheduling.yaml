@@ -6,7 +6,8 @@ appId: com.alexspx.activenext
 - tapOn: 'Create workout'
 - tapOn: 'Workout name, required'
 - inputText: 'Maestro routine workout'
-- tapOn: 'Create workout.'
+- hideKeyboard
+- tapOn: 'Next: Exercises'
 - tapOn: 'Add exercises'
 - tapOn: 'Search exercises'
 - inputText: 'Dumbbell Bench Press'
@@ -28,26 +29,22 @@ appId: com.alexspx.activenext
 - tapOn: 'Create routine'
 - tapOn: 'Routine name'
 - inputText: 'Maestro weekly cycle'
-- tapOn: 'Create routine.'
+- hideKeyboard
+- tapOn: 'Next: Training plan'
 - scrollUntilVisible:
     element:
       text: 'Add first day'
     direction: DOWN
 - tapOn: 'Add first day'
-- tapOn: 'Choose a saved workout for day 1'
-- assertVisible: 'Choose a workout.'
+- tapOn: 'Choose workout'
+- assertVisible: 'Choose workouts'
 - tapOn: 'Maestro routine workout'
 - tapOn: 'Done'
 - assertVisible: 'Maestro routine workout'
 - tapOn: 'Add day'
-- scrollUntilVisible:
-    element:
-      text: 'Day 2 rest'
-    direction: DOWN
-- tapOn: 'Day 2 rest'
-- assertVisible:
-    text: 'Day 2 rest'
-    checked: true
+- tapOn: 'Rest day'
+- assertVisible: 'Day 2: Rest'
+- assertNotVisible: 'Start date'
 - scrollUntilVisible:
     element:
       text: 'Set as active routine'
@@ -56,6 +53,7 @@ appId: com.alexspx.activenext
 - assertVisible:
     text: 'Set as active routine'
     checked: true
+- assertVisible: 'Start date'
 - tapOn: 'Save & set active'
 - assertVisible: 'Maestro weekly cycle'
 - assertVisible: 'Repeating cycle'

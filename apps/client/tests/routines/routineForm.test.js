@@ -6,6 +6,7 @@ jest.mock('react-native', () => {
     }
   return {
     Alert: { alert: jest.fn() },
+    BackHandler: { addEventListener: () => ({ remove: jest.fn() }) },
     KeyboardAvoidingView: primitive('KeyboardAvoidingView'),
     Keyboard: { dismiss: jest.fn() },
     Platform: { OS: 'android' },
@@ -17,6 +18,7 @@ jest.mock('react-native', () => {
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn() },
   useNavigation: () => global.__routineNavigation,
+  useFocusEffect: () => {},
 }))
 jest.mock('expo-router/react-navigation', () => ({
   usePreventRemove: (...args) => global.__routinePreventRemove.push(args),
@@ -52,7 +54,7 @@ jest.mock('../../components/ui/CadenceOverlay', () => ({
 }))
 jest.mock('../../components/ui/icons', () => {
   const Icon = () => null
-  return { Check: Icon, Plus: Icon }
+  return { Check: Icon, ChevronLeft: Icon, ChevronRight: Icon, Plus: Icon }
 })
 jest.mock('../../navigation/BackHeaderButton', () => ({ BackHeaderButton: () => null }))
 jest.mock('../../features/workouts', () => ({
@@ -87,6 +89,9 @@ jest.mock('../../features/routines/components/RoutinePatternEditor', () => ({
         : null
     )
   },
+}))
+jest.mock('../../features/routines/components/GuidedRoutinePattern', () => ({
+  GuidedRoutinePattern: (props) => require('react').createElement('GuidedPattern', props),
 }))
 jest.mock('../../lib/sync', () => ({ syncEngine: { resolveId: (_table, id) => id } }))
 
@@ -229,5 +234,42 @@ test('create-workout detour leaves the routine form draft mounted and intact', (
 
   expect(router.push).toHaveBeenCalledWith('/workouts/new?returnTo=routine')
   expect(renderer.root.findAllByType('Input')[0].props.value).toBe('Draft to keep')
+  act(() => renderer.unmount())
+})
+
+test('guided creation gates Details, preserves cycle and flexible drafts, and only shows activation date on demand', async () => {
+  const { renderer } = renderForm({ guided: true, initialValues: undefined })
+  expect(renderer.root.findAllByType('GuidedPattern')).toHaveLength(0)
+  act(() => button(renderer, 'Next: Training plan').props.onPress())
+  expect(renderer.root.findAllByType('GuidedPattern')).toHaveLength(0)
+  act(() => renderer.root.findAllByType('Input')[0].props.onChangeText('Strength week'))
+  act(() => button(renderer, 'Next: Training plan').props.onPress())
+  expect(renderer.root.findAllByType('Input')).toHaveLength(0)
+  const day = { dayIndex: 1, dayType: 'WORKOUT', workoutId: 'upper' }
+  const rest = { dayIndex: 2, dayType: 'REST', workoutId: null }
+  act(() => renderer.root.findByType('GuidedPattern').props.onChange([day, rest]))
+  expect(
+    renderer.root
+      .findAllByType('Button')
+      .some((item) => item.props.accessibilityLabel?.startsWith('Start date,'))
+  ).toBe(false)
+  act(() => renderer.root.findByType('Switch').props.onValueChange(true))
+  expect(
+    renderer.root
+      .findAllByType('Button')
+      .some((item) => item.props.accessibilityLabel?.startsWith('Start date,'))
+  ).toBe(true)
+  act(() => renderer.root.findByType('Switch').props.onValueChange(false))
+  const back = () =>
+    global.__routineNavigation.setOptions.mock.calls.at(-1)[0].headerLeft().props.onPress()
+  act(back)
+  expect(renderer.root.findAllByType('Input')[0].props.value).toBe('Strength week')
+  act(() => button(renderer, 'Flexible week').props.onPress())
+  act(() => button(renderer, 'Next: Training plan').props.onPress())
+  expect(renderer.root.findByType('GuidedPattern').props.pattern).toEqual([day])
+  act(back)
+  act(() => button(renderer, 'Repeating cycle').props.onPress())
+  act(() => button(renderer, 'Next: Training plan').props.onPress())
+  expect(renderer.root.findByType('GuidedPattern').props.pattern).toEqual([day, rest])
   act(() => renderer.unmount())
 })

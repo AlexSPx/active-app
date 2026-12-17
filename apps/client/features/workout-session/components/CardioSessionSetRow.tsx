@@ -1,8 +1,9 @@
 import { memo } from 'react'
-import { View } from 'react-native'
+import { Alert, Pressable, View } from 'react-native'
 import { SetCompletionButton } from './SetCompletionButton'
 import { Button, DurationTargetInput, SwipeToDeleteRow, UiText } from '../../../components/ui'
 import type { Set } from '../../../types/workout-session'
+import { sessionSetAppearance } from './sessionSetAppearance'
 
 interface CardioSessionSetRowProps {
   inputRef?: React.Ref<import('react-native').TextInputInstance>
@@ -27,15 +28,44 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
   onToggleComplete,
   onDelete,
 }: CardioSessionSetRowProps) {
+  const { background, highlighted } = sessionSetAppearance(set.completed, isNext)
   return (
     <SwipeToDeleteRow onDelete={onDelete} canDelete={canDelete}>
       <View
-        className={`w-full min-w-0 flex-row items-center gap-compact rounded-control ${isNext ? 'bg-raised' : set.completed ? 'bg-surface' : 'bg-background'}`}
+        className={`w-full min-w-0 flex-row items-center gap-compact rounded-[11px] ${background}`}
       >
-        <View className="w-7 items-center">
+        {highlighted && (
+          <View
+            pointerEvents="none"
+            className="absolute inset-0 rounded-[11px] border-l-2 border-accent"
+          />
+        )}
+        <Pressable
+          className="min-h-touch w-touch items-center justify-center"
+          accessibilityRole="button"
+          accessibilityLabel={`Options for interval ${index + 1}`}
+          onPress={() => {
+            const seconds = set.target && 'seconds' in set.target ? set.target.seconds : undefined
+            Alert.alert(`Interval ${index + 1}`, seconds ? `Plan: ${seconds} seconds` : undefined, [
+              { text: 'Close', style: 'cancel' },
+              ...(seconds && !set.completed && !set.durationSeconds
+                ? [{ text: 'Use planned time', onPress: () => onUpdateDuration(seconds) }]
+                : []),
+              ...(canDelete
+                ? [{ text: 'Remove interval', style: 'destructive' as const, onPress: onDelete }]
+                : []),
+            ])
+          }}
+        >
           <UiText
-            textRole={isNext ? 'captionEmphasis' : 'caption'}
-            accessibilityLabel={`Interval ${index + 1}${isNext ? ', up next' : ''}`}
+            textRole={
+              set.completed
+                ? 'captionOnSessionComplete'
+                : highlighted
+                  ? 'captionEmphasis'
+                  : 'caption'
+            }
+            accessibilityLabel={`Interval ${index + 1}${highlighted ? ', up next' : ''}`}
             accessibilityHint={
               canDelete
                 ? 'Swipe left or use the Delete action to remove this interval.'
@@ -48,8 +78,16 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
           >
             {index + 1}
           </UiText>
-        </View>
-        {previous != null && Number.isSafeInteger(previous) && previous > 0 ? (
+        </Pressable>
+        {previous != null && Number.isSafeInteger(previous) && previous > 0 && set.completed ? (
+          <UiText
+            textRole="captionOnSessionComplete"
+            className="w-[72px] text-center"
+            accessibilityLabel={`Previous interval, ${previous} seconds`}
+          >
+            {Math.floor(previous / 60)}:{String(previous % 60).padStart(2, '0')}
+          </UiText>
+        ) : previous != null && Number.isSafeInteger(previous) && previous > 0 ? (
           <Button
             variant="ghost"
             density="compact"
@@ -67,7 +105,10 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
             </UiText>
           </Button>
         ) : (
-          <UiText textRole="caption" className="w-[72px] text-center">
+          <UiText
+            textRole={set.completed ? 'captionOnSessionComplete' : 'caption'}
+            className="w-[72px] text-center"
+          >
             —
           </UiText>
         )}
@@ -77,12 +118,12 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
           index={index}
           seconds={set.durationSeconds ?? 0}
           completed={set.completed}
-          isNext={isNext}
+          isNext={highlighted}
           onChange={onUpdateDuration}
         />
         <SetCompletionButton
           completed={set.completed}
-          isNext={isNext}
+          isNext={highlighted}
           label={`Interval ${index + 1} completed`}
           onPress={onToggleComplete}
         />

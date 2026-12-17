@@ -12,6 +12,8 @@ import {
   ChevronDown as ChevronDownIcon,
   ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,
+  CirclePlay as CirclePlayIcon,
+  Heart as HeartIcon,
   Clock as ClockIcon,
   Clock3 as Clock3Icon,
   Database as DatabaseIcon,
@@ -70,6 +72,8 @@ export const CheckCircle2 = cadenceIcon(CheckCircle2Icon)
 export const ChevronDown = cadenceIcon(ChevronDownIcon)
 export const ChevronLeft = cadenceIcon(ChevronLeftIcon)
 export const ChevronRight = cadenceIcon(ChevronRightIcon)
+export const CirclePlay = cadenceIcon(CirclePlayIcon)
+export const Heart = cadenceIcon(HeartIcon)
 export const Clock = cadenceIcon(ClockIcon)
 export const Clock3 = cadenceIcon(Clock3Icon)
 export const Database = cadenceIcon(DatabaseIcon)

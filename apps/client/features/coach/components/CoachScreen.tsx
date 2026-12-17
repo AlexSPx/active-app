@@ -2099,6 +2099,7 @@ function CoachChatScreen() {
             }}
             onDownload={() => void coach.prepare(true)}
             onCancel={coach.cancel}
+            retryDownload={coach.retryDownload}
             onRetry={() => {
               const lastItem = coach.items.at(-1)
               if (!coach.draft.trim() && lastItem?.kind === 'user') {

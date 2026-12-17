@@ -6,7 +6,8 @@ appId: com.alexspx.activenext
 - tapOn: 'Create workout'
 - tapOn: 'Workout name, required'
 - inputText: 'Keep Original'
-- tapOn: 'Create workout.'
+- hideKeyboard
+- tapOn: 'Next: Exercises'
 - tapOn: 'Add exercises'
 - tapOn: 'Search exercises'
 - inputText: 'Dumbbell Bench Press'

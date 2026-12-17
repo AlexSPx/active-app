@@ -8,9 +8,13 @@ let mockPreventRemoveEnabled
 
 jest.mock('react-native', () => ({
   Alert: { alert: mockAlert },
+  BackHandler: { addEventListener: () => ({ remove: jest.fn() }) },
+  Keyboard: { dismiss: jest.fn() },
   KeyboardAvoidingView: 'KeyboardAvoidingView',
   Platform: { OS: 'ios' },
   ScrollView: 'ScrollView',
+  Pressable: 'Pressable',
+  Text: 'Text',
   View: 'View',
 }))
 jest.mock('expo-router/react-navigation', () => ({
@@ -23,6 +27,7 @@ jest.mock('expo-router/react-navigation', () => ({
 jest.mock('expo-router', () => ({
   Stack: { Screen: 'Screen' },
   useRouter: () => mockRouter,
+  useFocusEffect: () => {},
 }))
 jest.mock('../../components/ui/Controls', () => ({
   Button: 'Button',
@@ -30,6 +35,20 @@ jest.mock('../../components/ui/Controls', () => ({
   TextField: 'TextField',
   UiText: 'UiText',
 }))
+jest.mock('../../features/workouts/components/WorkoutBannerArt', () => ({
+  WorkoutBannerArt: 'WorkoutBannerArt',
+  bannerColors: () => ({ paper: '#c9e8dc' }),
+}))
+jest.mock('../../components/ui/icons', () => ({
+  Check: 'Check',
+  ChevronLeft: 'ChevronLeft',
+  ChevronRight: 'ChevronRight',
+  Plus: 'Plus',
+}))
+jest.mock('../../components/ui/CadenceOverlay', () => ({
+  CadenceOverlay: ({ children, open }) => (open ? children : null),
+}))
+jest.mock('../../components/ui/useCadenceColors', () => ({ useCadenceColors: () => ({}) }))
 jest.mock('../../features/exercises', () => ({ ExerciseEditor: 'ExerciseEditor' }))
 jest.mock('../../navigation/BackHeaderButton', () => ({ BackHeaderButton: 'BackHeaderButton' }))
 
@@ -105,4 +124,56 @@ test('explicit discard clears the draft and continues the blocked navigation act
   expect(repeat).toHaveBeenCalledTimes(1)
   expect(mockPreventRemoveEnabled).toBe(false)
   await act(async () => renderer.unmount())
+})
+
+test('artwork behaves as a draft: named choices, dirty-state guard and save', async () => {
+  const exercise = {
+    id: 'squat',
+    name: 'Squat',
+    category: 'STRENGTH',
+    primaryMuscles: [],
+    sets: [{ weight: 60, reps: 8 }],
+  }
+  const onSave = jest.fn()
+  let tree
+  await act(async () => {
+    tree = create(
+      mockReact.createElement(WorkoutDraftEditor, {
+        initialName: 'Leg day',
+        initialNotes: 'Light',
+        initialBanner: 'none',
+        initialSignature: JSON.stringify([exercise]),
+        exercises: [exercise],
+        saving: false,
+        error: null,
+        onSave,
+      })
+    )
+  })
+  const option = (label) =>
+    tree.root.findAllByType('Pressable').find((n) => n.props.accessibilityLabel === label)
+  const open = async (label) => act(async () => option('Workout banner, ' + label).props.onPress())
+  const button = (label) =>
+    tree.root.findAllByType('Button').find((n) => n.props.children === label)
+  await open('None')
+  expect(option('No banner').props.accessibilityState.checked).toBe(true)
+  expect(mockPreventRemoveEnabled).toBe(false)
+  await act(async () => option('Kettlebell banner').props.onPress())
+  expect(option('Workout banner, Kettlebell')).toBeDefined()
+  expect(mockPreventRemoveEnabled).toBe(true)
+  await open('Kettlebell')
+  await act(async () => option('No banner').props.onPress())
+  expect(mockPreventRemoveEnabled).toBe(false)
+  await open('None')
+  await act(async () => option('Plates banner').props.onPress())
+  await act(async () => button('Next: Exercises').props.onPress())
+  expect(tree.root.findAllByType('TextField')).toHaveLength(0)
+  const header = tree.root.findByType('Screen').props.options.headerLeft()
+  await act(async () => header.props.onPress())
+  expect(tree.root.findAllByType('TextField')[0].props.value).toBe('Leg day')
+  expect(option('Workout banner, Plates')).toBeDefined()
+  await act(async () => button('Next: Exercises').props.onPress())
+  await act(async () => button('Save workout').props.onPress())
+  expect(onSave).toHaveBeenCalledWith('Leg day', 'Light', 'plates')
+  await act(async () => tree.unmount())
 })

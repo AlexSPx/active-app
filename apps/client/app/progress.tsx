@@ -1,7 +1,7 @@
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { ScrollView } from 'react-native'
 import { ProgressionWidget } from '../components/ProgressionWidget'
-import { UiText } from '../components/ui/Controls'
+import { Button, UiText } from '../components/ui/Controls'
 import { useWidgetStore } from '../stores/widgetStore'
 
 export default function ProgressScreen() {
@@ -13,11 +13,16 @@ export default function ProgressScreen() {
   )
 
   return (
-    <ScrollView contentContainerClassName="p-card">
+    <ScrollView className="bg-background" contentContainerClassName="px-page py-field">
       {widget ? (
         <ProgressionWidget config={widget} detail />
       ) : (
-        <UiText textRole="body">This progress widget is no longer available.</UiText>
+        <>
+          <UiText textRole="body">This progress widget is no longer available.</UiText>
+          <Button variant="secondary" onPress={() => router.replace('/(tabs)/(history)')}>
+            View workout history
+          </Button>
+        </>
       )}
     </ScrollView>
   )

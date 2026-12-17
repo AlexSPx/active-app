@@ -32,13 +32,71 @@ describe('running workout ID remapping', () => {
         id: 'local_workout_active',
         name: 'Workout',
         startTime: '2026-09-26T10:00:00.000Z',
-        exercises: [],
+        exercises: [
+          {
+            id: 'squat',
+            name: 'Squat',
+            sessionId: 'squat-1',
+            category: 'STRENGTH',
+            sessionSets: [{ id: 'set-1', reps: 8, weight: 60, completed: true }],
+          },
+        ],
         currentExerciseIndex: 0,
         completedExercises: 0,
       },
       isRecording: false,
       recordingError: null,
     })
+  })
+
+  it('refuses to persist an empty session, even with values typed', async () => {
+    const store = useRunningWorkoutStore.getState()
+    store.completeSet('squat-1', 'set-1')
+    await store.stopWorkout()
+    expect(getDatabase).not.toHaveBeenCalled()
+    expect(useRunningWorkoutStore.getState().runningWorkout).not.toBeNull()
+    expect(useRunningWorkoutStore.getState().isRecording).toBe(false)
+  })
+
+  it('keeps instance identity when the first occurrence is skipped, including session additions', async () => {
+    const store = useRunningWorkoutStore.getState()
+    const recordWorkout = jest.fn().mockResolvedValue({ kind: 'local', workoutRecord: { id: 'r' } })
+    getDatabase.mockResolvedValue({})
+    WorkoutRepository.mockImplementation(() => ({ recordWorkout }))
+    store.startWorkout({
+      id: 's',
+      name: 'Test',
+      exercises: [
+        { id: 'press', sessionId: 'a', category: 'STRENGTH', sets: 1 },
+        {
+          id: 'press',
+          sessionId: 'b',
+          category: 'STRENGTH',
+          sets: 3,
+          sessionSets: [{}, { setType: 'warmup' }, {}],
+        },
+      ],
+    })
+    const start = useRunningWorkoutStore.getState().runningWorkout.startTime
+    const row = { id: 'press', name: 'Bench', category: 'STRENGTH' }
+    expect(store.appendExercises('expired', [row])).toBe(false)
+    expect(store.appendExercises(start, [row])).toBe(true)
+    const extra = useRunningWorkoutStore.getState().runningWorkout.exercises[2]
+    expect(extra.sessionSets[0].completed).toBe(false)
+    store.updateExerciseSet('b', 'b-set-2', 10, 20)
+    store.completeSet('b', 'b-set-2')
+    store.updateExerciseSet('b', 'b-set-3', 8, 60)
+    store.completeSet('b', 'b-set-3')
+    await store.stopWorkout()
+    expect(recordWorkout.mock.calls[0][0].exerciseRecords).toEqual([
+      expect.objectContaining({
+        exerciseId: 'press',
+        occurrence: 1,
+        weight: [20, 60],
+        reps: [10, 8],
+        warmupSetIndices: [0],
+      }),
+    ])
   })
 
   it('clears the rest alert on discard', () => {
@@ -127,6 +185,8 @@ describe('running workout ID remapping', () => {
         exerciseRecords: [
           {
             exerciseId: 'squat',
+            occurrence: 0,
+            warmupSetIndices: [],
             reps: [8],
             weight: [80],
             stagedSets: [{ setIndex: 0, ...stagedSet }],
@@ -193,6 +253,8 @@ describe('running workout ID remapping', () => {
         exerciseRecords: [
           {
             exerciseId: 'squat',
+            occurrence: 0,
+            warmupSetIndices: [],
             reps: [8, 9],
             weight: [60, 65],
             rir: [null, 0],
@@ -267,8 +329,10 @@ describe('running workout ID remapping', () => {
     useRunningWorkoutStore.getState().startWorkout({
       id: 'replacement_workout',
       name: 'Replacement',
-      exercises: [],
+      exercises: [{ id: 'squat', sessionId: 'replacement', category: 'STRENGTH', sets: 1 }],
     })
+    useRunningWorkoutStore.getState().updateExerciseSet('replacement', 'replacement-set-1', 8, 60)
+    useRunningWorkoutStore.getState().completeSet('replacement', 'replacement-set-1')
     const replacementStartTime = useRunningWorkoutStore.getState().runningWorkout.startTime
     const replacementFinish = useRunningWorkoutStore.getState().stopWorkout()
     await Promise.resolve()

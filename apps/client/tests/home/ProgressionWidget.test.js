@@ -1,3 +1,6 @@
+jest.mock('../../features/settings/stores/settingsStore', () => ({
+  useSettingsStore: (selector) => selector({ bodyWeightUnit: 'kg' }),
+}))
 const mockPush = jest.fn()
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,

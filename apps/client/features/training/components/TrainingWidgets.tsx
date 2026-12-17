@@ -21,10 +21,10 @@ export function TrainingWidgets() {
 
   return (
     <>
-      <View className="gap-field border-t border-divider pt-section">
+      <View className="gap-[6px]">
         <View className="flex-row items-center justify-between gap-field">
-          <UiText textRole="bodyEmphasis" accessibilityRole="header">
-            Your progress
+          <UiText textRole="sectionHeading" accessibilityRole="header">
+            Progress
           </UiText>
           <Button
             variant="ghost"
@@ -44,6 +44,7 @@ export function TrainingWidgets() {
               <ProgressionWidget
                 key={widget.id}
                 config={widget}
+                compactHome
                 onOpen={() => router.push({ pathname: '/progress', params: { id: widget.id } })}
                 onManage={() => setWidgetMode('manage')}
                 onRemove={() => removeWidget(widget.id)}
@@ -55,10 +56,7 @@ export function TrainingWidgets() {
             <View className="flex-row items-center gap-field">
               <BarChart2 size={22} color={colors.muted} aria-hidden />
               <View className="flex-1 gap-compact">
-                <UiText textRole="bodyEmphasis">Keep an eye on your lifts</UiText>
-                <UiText textRole="caption">
-                  Choose an exercise and metric. Your progress will show up here.
-                </UiText>
+                <UiText textRole="bodyEmphasis">No progress widgets</UiText>
               </View>
             </View>
             <Button variant="ghost" className="w-full" onPress={() => setWidgetMode('add')}>

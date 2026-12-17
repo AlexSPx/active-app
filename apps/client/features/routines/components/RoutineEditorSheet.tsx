@@ -3,6 +3,7 @@ import { Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, View } fro
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, TextField, UiText } from '../../../components/ui/Controls'
+import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
 import { Check, ChevronLeft, Plus, Search } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import type { ApiWorkout } from '../../../types/api'
@@ -16,6 +17,8 @@ export interface RoutineEditorSheetProps {
   selected: string[]
   single: boolean
   context: string
+  queryOnOpen?: string
+  onCreateWorkout?: (pending: string[], query: string) => void
   onApply: (selection: string[]) => void
 }
 
@@ -30,6 +33,8 @@ function WorkoutPicker({
   selected,
   single,
   context,
+  queryOnOpen,
+  onCreateWorkout,
   onApply,
 }: RoutineEditorSheetProps) {
   const colors = useCadenceColors()
@@ -37,6 +42,8 @@ function WorkoutPicker({
   const wasOpen = useRef(false)
   const [pending, setPending] = useState(selected)
   const [query, setQuery] = useState('')
+  const [detourClosing, setDetourClosing] = useState(false)
+  const detourSelection = useRef<{ selection: string[]; query: string } | null>(null)
   const selection = pending.map((id) => syncEngine.resolveId('workouts', id))
   const results = workouts.filter((workout) =>
     workout.title.toLowerCase().includes(query.trim().toLowerCase())
@@ -45,10 +52,11 @@ function WorkoutPicker({
   useEffect(() => {
     if (open && !wasOpen.current) {
       setPending(selected)
-      setQuery('')
+      setQuery(queryOnOpen ?? '')
     }
+    if (!open) setDetourClosing(false)
     wasOpen.current = open
-  }, [open, selected])
+  }, [open, queryOnOpen, selected])
 
   const changeOpen = (next: boolean) => {
     if (!next) Keyboard.dismiss()
@@ -62,6 +70,103 @@ function WorkoutPicker({
   const help = single
     ? 'Choose one workout for this training day.'
     : `${selection.length} selected across all searches.`
+
+  if (onCreateWorkout) {
+    const ids = new Set(workouts.map((workout) => workout.id))
+    const allAvailable = selection.every((id) => ids.has(id))
+    return (
+      <CadenceOverlay
+        open={open && !detourClosing}
+        snapPoints={[84]}
+        onOpenChange={changeOpen}
+        onClosed={() => {
+          const pending = detourSelection.current
+          detourSelection.current = null
+          if (pending) onCreateWorkout(pending.selection, pending.query)
+        }}
+        title="Choose workouts"
+      >
+        <TextField
+          accessibilityLabel="Search saved workouts"
+          value={query}
+          onChangeText={setQuery}
+          returnKeyType="done"
+          onSubmitEditing={Keyboard.dismiss}
+          placeholder="Search workouts"
+        />
+        <ScrollView
+          className="min-h-0 flex-1"
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <View className="gap-compact">
+            {results.map((workout) => {
+              const checked = selection.includes(workout.id)
+              const count = workout.workoutTemplate.exercises.length
+              return (
+                <Button
+                  key={workout.id}
+                  variant={checked ? 'selected' : 'surface'}
+                  shape="control"
+                  className="min-h-[52px] flex-row justify-between p-field"
+                  accessibilityRole={single ? 'radio' : 'checkbox'}
+                  accessibilityLabel={workout.title}
+                  accessibilityState={{ checked }}
+                  onPress={() => setPending(toggleWorkoutSelection(selection, workout.id, single))}
+                >
+                  <View className="min-w-0 flex-1">
+                    <UiText textRole="bodyEmphasis">{workout.title}</UiText>
+                    <UiText textRole="caption">
+                      {count} {count === 1 ? 'exercise' : 'exercises'}
+                    </UiText>
+                  </View>
+                  {checked ? (
+                    <Check size={18} color={colors.accent} aria-hidden />
+                  ) : (
+                    <Plus size={18} color={colors.muted} aria-hidden />
+                  )}
+                </Button>
+              )
+            })}
+            {!results.length && (
+              <UiText textRole="caption">
+                {workouts.length ? 'No matches.' : 'No saved workouts yet.'}
+              </UiText>
+            )}
+          </View>
+        </ScrollView>
+        <View className="gap-compact border-t border-divider pt-field">
+          {!allAvailable && (
+            <UiText textRole="caption" accessibilityLiveRegion="polite">
+              Refreshing workout list…
+            </UiText>
+          )}
+          <Button
+            shape="pill"
+            className="min-h-[50px]"
+            disabled={!allAvailable || (single && !selection.length)}
+            onPress={() => {
+              onApply(selection)
+              changeOpen(false)
+            }}
+          >
+            {single || !selection.length ? 'Done' : `Done · ${selection.length} selected`}
+          </Button>
+          <Button
+            variant="ghost"
+            accessibilityLabel="Create workout"
+            onPress={() => {
+              Keyboard.dismiss()
+              detourSelection.current = { selection, query }
+              setDetourClosing(true)
+            }}
+          >
+            ＋ Create workout
+          </Button>
+        </View>
+      </CadenceOverlay>
+    )
+  }
 
   return (
     <Modal

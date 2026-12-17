@@ -75,8 +75,8 @@ test('saved and system appearance update navigation and Uniwind themes', async (
   expect(probe()).toMatchObject({ navigationDark: true })
   expect(Uniwind.setTheme).toHaveBeenLastCalledWith('dark')
   expect(global.document.body.style).toMatchObject({
-    backgroundColor: '#2D2235',
-    color: '#FAF5FC',
+    backgroundColor: '#211927',
+    color: '#FBF6FD',
   })
 
   await act(async () => useSettingsStore.getState().setTheme('system'))
@@ -91,7 +91,7 @@ test('saved and system appearance update navigation and Uniwind themes', async (
   await act(async () => useSettingsStore.getState().setTheme('system'))
   expect(probe()).toMatchObject({ navigationDark: true })
   expect(Uniwind.setTheme).toHaveBeenLastCalledWith('system')
-  expect(global.document.body.style.backgroundColor).toBe('#2D2235')
+  expect(global.document.body.style.backgroundColor).toBe('#211927')
 
   await act(async () => useSettingsStore.getState().setColorScheme('vibrant'))
   expect(Uniwind.setTheme).toHaveBeenLastCalledWith('material-dark')

@@ -13,7 +13,6 @@ interface RestTimerOverlayProps {
   onSkip: () => void
   onFinish: () => void
   nextStepText: string
-  bottomOffset?: number
 }
 
 export function RestTimerOverlay(props: RestTimerOverlayProps) {
@@ -27,7 +26,6 @@ function ActiveRest({
   onSkip,
   onFinish,
   nextStepText,
-  bottomOffset = 0,
 }: RestTimerOverlayProps) {
   const [expanded, setExpanded] = useState(false)
   const colors = useCadenceColors()
@@ -41,18 +39,14 @@ function ActiveRest({
   const formatted = formatSeconds(remaining)
   const progress = total <= 0 ? 0 : Math.max(0, Math.min(1, 1 - remaining / total))
   return (
-    <View
-      pointerEvents="box-none"
-      className="absolute left-0 right-0 px-page pb-section"
-      style={{ bottom: bottomOffset }}
-    >
-      <View className="rounded-card border border-accent bg-raised px-card shadow-lg">
-        <View className="min-h-touch flex-row items-center gap-field">
+    <View pointerEvents="box-none" className="py-compact">
+      <View className="rounded-card border border-accent bg-raised px-field">
+        <View className="min-h-touch flex-row items-center gap-compact">
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded }}
             accessibilityLabel={`Rest ${formatted}, ${expanded ? 'collapse' : 'expand'} controls`}
-            className="min-h-touch flex-1 flex-row items-center gap-field"
+            className="min-h-touch flex-1 flex-row items-center gap-compact"
             onPress={() => setExpanded((value) => !value)}
           >
             <UiText textRole="bodyEmphasis">{formatted}</UiText>
@@ -68,6 +62,16 @@ function ActiveRest({
               />
             </View>
           </Pressable>
+          {!expanded && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Extend rest timer by 15 seconds"
+              className="min-h-touch min-w-touch items-center justify-center"
+              onPress={onExtend}
+            >
+              <UiText textRole="captionEmphasis">+15s</UiText>
+            </Pressable>
+          )}
           {!expanded && (
             <Pressable
               accessibilityRole="button"
@@ -89,8 +93,8 @@ function ActiveRest({
           </Pressable>
         </View>
         {expanded && (
-          <View className="gap-field pb-card">
-            <View className="flex-row gap-field">
+          <View className="gap-compact pb-card">
+            <View className="flex-row gap-compact">
               <Button
                 variant="surface"
                 shape="control"

@@ -60,6 +60,11 @@ export function useWorkoutManagement(): UseWorkoutManagementActions {
             const dropSet = exercise.dropSets?.find((set) => set.setIndex === setIndex)
             return {
               id: `${workout.id}-ex-${index}-set-${setIndex}`,
+              target: exercise.durationSeconds?.[setIndex]
+                ? { seconds: exercise.durationSeconds[setIndex] }
+                : exercise.weight?.[setIndex] != null && exercise.reps?.[setIndex] != null
+                  ? { weight: exercise.weight[setIndex], reps: exercise.reps[setIndex] }
+                  : undefined,
               reps:
                 dropSet || exercise.coachPrescription?.sets[setIndex]?.kind === 'strength'
                   ? exercise.reps[setIndex]

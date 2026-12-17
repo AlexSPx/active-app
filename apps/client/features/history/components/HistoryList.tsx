@@ -1,3 +1,5 @@
+import { displayLoad } from '../../../utils/load'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { FlashList } from '@shopify/flash-list'
 import { memo, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
@@ -6,7 +8,6 @@ import { Button, UiText } from '../../../components/ui/Controls'
 import { LoadingSpinner } from '../../../components/ui/LoadingSpinner'
 import { ChevronRight } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
-import { formatWeekRange, startOfWeek } from './date'
 
 export type HistoryListItem = {
   id: string
@@ -67,18 +68,19 @@ const shortMonthFormatter = new Intl.DateTimeFormat(undefined, {
   month: 'short',
 })
 
-function HistoryItemSeparator() {
-  return <View className="h-compact" />
-}
-
 const HistoryRecordCard = memo(function HistoryRecordCard({
   item,
+  first,
+  last,
   onPressItem,
 }: {
   item: HistoryListItem
+  first: boolean
+  last: boolean
   onPressItem: (item: HistoryListItem) => void
 }) {
   const colors = useCadenceColors()
+  const unit = useSettingsStore((s) => s.bodyWeightUnit)
   const dateLabel = fullDateFormatter.format(item.date)
   const timeLabel = timeFormatter.format(item.date)
   const metrics = [
@@ -89,29 +91,33 @@ const HistoryRecordCard = memo(function HistoryRecordCard({
     ...(item.intervals > 0
       ? [`${item.intervals} ${item.intervals === 1 ? 'interval' : 'intervals'}`]
       : []),
-    ...(item.strengthSets > 0 ? [`${item.totalVolume.toLocaleString()} kg`] : []),
+    ...(item.strengthSets > 0
+      ? [`${displayLoad(item.totalVolume, unit, 0).toLocaleString()} ${unit}·reps`]
+      : []),
   ]
 
   return (
     <Pressable
-      className="min-h-[76px] flex-row items-center gap-field rounded-card bg-surface p-3.5 active:bg-raised"
+      className={`min-h-[68px] flex-row items-center gap-field bg-surface px-card py-field active:bg-raised ${first ? 'rounded-t-[22px]' : ''} ${last ? 'rounded-b-[22px]' : ''}`}
       accessibilityRole="button"
       accessibilityLabel={`View ${item.name}, ${dateLabel} at ${timeLabel}`}
       onPress={() => onPressItem(item)}
     >
-      <View className="w-[42px] shrink-0 items-center justify-center rounded-[11px] bg-background py-1.5">
-        <UiText textRole="meta" style={{ fontSize: 10, lineHeight: 17 }}>
-          {shortMonthFormatter.format(item.date)}
+      {!first && (
+        <View
+          pointerEvents="none"
+          className="absolute left-card right-card top-0 h-px bg-divider"
+        />
+      )}
+      <View className="min-w-0 flex-1 gap-[3px]">
+        <UiText textRole="rowTitle">{item.name}</UiText>
+        <UiText textRole="rowSummary">
+          {shortMonthFormatter.format(item.date)} {item.date.getDate()}
+          {item.date.getFullYear() !== new Date().getFullYear()
+            ? ', ' + item.date.getFullYear()
+            : ''}{' '}
+          · {metrics.join(' · ')}
         </UiText>
-        <UiText textRole="cardTitle" style={{ lineHeight: 22 }}>
-          {item.date.getDate()}
-        </UiText>
-      </View>
-      <View className="min-w-0 flex-1 gap-compact">
-        <UiText textRole="bodyEmphasis" style={{ lineHeight: 20 }}>
-          {item.name}
-        </UiText>
-        <UiText textRole="meta">{metrics.join(' / ')}</UiText>
       </View>
       <ChevronRight size={16} color={colors.muted} opacity={0.65} />
     </Pressable>
@@ -135,16 +141,14 @@ export default function HistoryList({
   const listHeader = (
     <View className="w-full max-w-3xl self-center gap-field">
       {screenHeader}
-      <View className="gap-field px-page pb-field pt-section">
-        <View className="flex-row items-start justify-between gap-field">
-          <View className="min-w-0 flex-1 gap-compact">
-            <UiText textRole="bodyEmphasis" accessibilityRole="header">
-              {dateTitle ?? 'Your sessions'}
-            </UiText>
-            <UiText textRole="meta">
-              {data.length} completed {data.length === 1 ? 'session' : 'sessions'}
-            </UiText>
-          </View>
+      <View className="gap-field px-page pb-field pt-compact">
+        <View className="flex-row flex-wrap items-center justify-between gap-compact">
+          <UiText textRole="sectionHeading" accessibilityRole="header">
+            {dateTitle ?? 'All sessions'}
+          </UiText>
+          <UiText textRole="rowSummary">
+            {data.length} completed {data.length === 1 ? 'session' : 'sessions'}
+          </UiText>
           {filterDate && (
             <Button
               variant="ghost"
@@ -204,27 +208,16 @@ export default function HistoryList({
   return (
     <FlashList
       data={data}
-      renderItem={({ item, index }) => {
-        const showWeek =
-          index === 0 ||
-          startOfWeek(item.date).getTime() !== startOfWeek(data[index - 1].date).getTime()
-        return (
-          <View>
-            {showWeek && (
-              <UiText
-                textRole="captionEmphasis"
-                accessibilityRole="header"
-                className="mx-page mb-field mt-section"
-              >
-                {formatWeekRange(item.date)}
-              </UiText>
-            )}
-            <View className="px-page">
-              <HistoryRecordCard item={item} onPressItem={onPressItem} />
-            </View>
-          </View>
-        )
-      }}
+      renderItem={({ item, index }) => (
+        <View className="px-page">
+          <HistoryRecordCard
+            item={item}
+            first={index === 0}
+            last={index === data.length - 1}
+            onPressItem={onPressItem}
+          />
+        </View>
+      )}
       keyExtractor={(item) => item.id}
       style={{ flex: 1 }}
       contentInsetAdjustmentBehavior="automatic"
@@ -235,7 +228,6 @@ export default function HistoryList({
       }}
       ListHeaderComponent={listHeader}
       ListEmptyComponent={<View className="flex-1 px-page">{emptyState}</View>}
-      ItemSeparatorComponent={HistoryItemSeparator}
       ListFooterComponent={data.length > 0 ? <View className="h-field" /> : null}
       refreshing={refreshing}
       onRefresh={onRefresh}

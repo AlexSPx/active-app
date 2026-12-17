@@ -46,6 +46,7 @@ export default {
         backgroundColor: '#000000',
       },
       package: 'com.alexspx.activenext',
+      predictiveBackGestureEnabled: true,
       permissions: ['POST_NOTIFICATIONS', 'VIBRATE', 'android.permission.SCHEDULE_EXACT_ALARM'],
     },
     web: {

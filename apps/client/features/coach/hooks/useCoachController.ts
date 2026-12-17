@@ -75,6 +75,7 @@ export function useCoachController() {
   const transitioning = useAuthStore((s) => s.isProfileTransitioning || s.isDeviceDataErasing)
   const [status, setStatus] = useState<Status>('checking')
   const [notice, setNotice] = useState('')
+  const [retryDownload, setRetryDownload] = useState(false)
   const [progress, setProgress] = useState(0)
   const [progressPhase, setProgressPhase] = useState<'download' | 'verify'>('verify')
   const [items, setItems] = useState<Item[]>([])
@@ -209,6 +210,7 @@ export function useCoachController() {
   const prepare = useCallback(
     (download = false) => {
       clear()
+      setRetryDownload(false)
       setNotice('')
       setProgress(0)
       setProgressPhase('verify')
@@ -229,7 +231,7 @@ export function useCoachController() {
             setStatus('unavailable')
             return
           }
-          if (download) pruneUnusedCoachModels?.(manifests)
+
           let checkedBytes = 0
           let lastReportedProgress = -1
           const report = (bytes: number, total: number, manifest: CoachArtifactManifest) => {
@@ -268,7 +270,17 @@ export function useCoachController() {
             const file = await getFile(manifest)
             if (!current()) return
             if (file.kind === 'failure') {
-              setNotice(file.message)
+              setRetryDownload(download && file.code !== 'cancelled')
+              setNotice(
+                file.code === 'insufficient_space'
+                  ? 'Free up storage, then retry. Coach needs space for both the download and verification.'
+                  : file.code === 'invalid_artifact'
+                    ? 'The model failed verification. Download a fresh copy on a reliable connection.'
+                    : file.code === 'io_error' &&
+                        /network|offline|connect|download/i.test(file.message)
+                      ? 'Download interrupted. Check your connection, then retry the download.'
+                      : file.message
+              )
               setStatus(
                 file.code === 'unavailable'
                   ? 'unavailable'
@@ -281,13 +293,22 @@ export function useCoachController() {
             checkedBytes += manifest.byteSize
             verified.set(manifest.sha256, file.artifact)
           }
-          if (!download) pruneUnusedCoachModels?.(manifests)
+          // Never reclaim the current installation to fund a replacement. Only
+          // clean up once all new artifacts have been verified and accepted.
+          const cleanup = () => {
+            try {
+              pruneUnusedCoachModels?.(manifests)
+            } catch {
+              /* Cleanup can retry on next setup. */
+            }
+          }
           const base = progressionFiles && verified.get(progressionFiles.base.sha256)
           const adapter = progressionFiles && verified.get(progressionFiles.adapter.sha256)
           const progression = base && adapter ? { base, adapter } : undefined
           if (!generalFiles) {
             if (!progression) throw new Error('Progression model files were not verified.')
             artifacts.current = { progression }
+            cleanup()
             setStatus('ready')
             return
           }
@@ -312,6 +333,7 @@ export function useCoachController() {
           await session.session.appendSystemMessage(coachInstructions)
           if (current()) {
             artifacts.current = { general, progression }
+            cleanup()
             setStatus('ready')
           }
         } catch {
@@ -891,6 +913,7 @@ export function useCoachController() {
   return {
     status,
     notice,
+    retryDownload,
     progress,
     progressPhase,
     canReviewProgression,

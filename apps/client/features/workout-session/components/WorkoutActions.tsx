@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { Alert, View } from 'react-native'
 import { Button, UiText } from '../../../components/ui/Controls'
-import { Plus } from '../../../components/ui/icons'
-import { useCadenceColors } from '../../../components/ui/useCadenceColors'
+import { ActionMenu } from '../../../components/ui/ActionMenu'
 
 export interface WorkoutActionsProps {
+  completed: number
+  total: number
   onAddExercise?: () => void
   onFinishWorkout: (notes?: string) => Promise<boolean>
   onCancelWorkout?: () => void
@@ -12,12 +13,13 @@ export interface WorkoutActionsProps {
 }
 
 export function WorkoutActions({
+  completed,
+  total,
   onAddExercise,
   onFinishWorkout,
   onCancelWorkout,
   onGoBack,
 }: WorkoutActionsProps) {
-  const colors = useCadenceColors()
   const finishingRef = useRef(false)
   const [isFinishing, setIsFinishing] = useState(false)
 
@@ -41,60 +43,73 @@ export function WorkoutActions({
     setIsFinishing(false)
   }
 
+  const review = () => {
+    if (finishingRef.current) return
+    if (!completed) {
+      Alert.alert(
+        'No sets checked',
+        'Check off at least one set or interval to save this workout. Your entries are still here.',
+        [{ text: 'Keep training' }]
+      )
+      return
+    }
+    if (completed === total) return handleFinishWorkout()
+    Alert.alert(
+      'Finish a partial workout?',
+      `${completed} of ${total} checked. The other ${total - completed} won’t be saved, even if you typed values.`,
+      [
+        { text: 'Keep training', style: 'cancel' },
+        { text: `Save ${completed} checked`, onPress: handleFinishWorkout },
+      ],
+      { cancelable: true }
+    )
+  }
+
+  const discard = () =>
+    Alert.alert(
+      'Discard workout?',
+      'All sets in this workout will be lost.',
+      [
+        { text: 'Keep training', style: 'cancel' },
+        {
+          text: 'Discard workout',
+          style: 'destructive',
+          onPress: () => {
+            if (finishingRef.current || !onCancelWorkout) return
+            onCancelWorkout()
+            onGoBack()
+          },
+        },
+      ],
+      { cancelable: true }
+    )
+
   return (
-    <View className="gap-compact border-t border-divider pt-field">
-      {onAddExercise && (
-        <Button
-          variant="secondary"
-          className="h-action flex-row gap-compact"
-          accessibilityLabel="Add exercise"
-          onPress={onAddExercise}
-        >
-          <Plus size={18} color={colors.accent} aria-hidden />
-          <UiText textRole="captionEmphasis">Add exercise</UiText>
-        </Button>
-      )}
-
-      <View className="flex-row items-center gap-field">
-        <Button
-          className="min-h-action flex-1 rounded-full"
-          onPress={handleFinishWorkout}
-          loading={isFinishing}
-          accessibilityLabel="Finish workout"
-        >
-          <UiText textRole="buttonOnAccent">{isFinishing ? 'Saving…' : 'Finish'}</UiText>
-        </Button>
-
-        {onCancelWorkout && (
-          <Button
-            variant="ghost"
-            className="min-h-action flex-1"
-            accessibilityLabel="Cancel workout"
+    <View className="flex-row items-center gap-[10px] py-compact">
+      <Button
+        className="min-h-action flex-1"
+        onPress={review}
+        loading={isFinishing}
+        accessibilityLabel="Finish workout"
+      >
+        <UiText textRole="buttonOnAccent" style={{ fontSize: 15 }}>
+          {isFinishing ? 'Saving…' : 'Finish'}
+        </UiText>
+      </Button>
+      {(onCancelWorkout || onAddExercise) && (
+        <View className="rounded-full bg-surface">
+          <ActionMenu
+            label="Workout options"
             disabled={isFinishing}
-            onPress={() => {
-              Alert.alert(
-                'Discard workout?',
-                'All sets in this workout will be lost.',
-                [
-                  { text: 'Keep training', style: 'cancel' },
-                  {
-                    text: 'Discard workout',
-                    style: 'destructive',
-                    onPress: () => {
-                      if (finishingRef.current) return
-                      onCancelWorkout()
-                      onGoBack()
-                    },
-                  },
-                ],
-                { cancelable: true }
-              )
-            }}
-          >
-            <UiText textRole="captionDestructive">Cancel</UiText>
-          </Button>
-        )}
-      </View>
+            actions={[
+              ...(onAddExercise ? [{ label: 'Add exercise', onPress: onAddExercise }] : []),
+              ...(onCancelWorkout
+                ? [{ label: 'Discard workout…', destructive: true, onPress: discard }]
+                : []),
+            ]}
+          />
+        </View>
+      )}
     </View>
   )
 }

@@ -17,6 +17,11 @@ export type TextRole =
   | 'featuredBody'
   | 'featuredMeta'
   | 'featuredButton'
+  | 'heroHeading'
+  | 'sectionHeading'
+  | 'rowTitle'
+  | 'rowSummary'
+  | 'metric'
   | 'screenTitle'
   | 'compactScreenTitle'
   | 'cardTitle'
@@ -29,6 +34,7 @@ export type TextRole =
   | 'metaPill'
   | 'captionEmphasis'
   | 'captionOnAccent'
+  | 'captionOnSessionComplete'
   | 'captionOnSecondary'
   | 'buttonOnAccent'
   | 'captionDestructive'
@@ -40,6 +46,11 @@ const textClasses: Record<TextRole, string> = {
   featuredBody: 'text-body font-dm-regular text-on-featured',
   featuredMeta: 'text-caption font-dm-regular text-featured-muted',
   featuredButton: 'text-body font-dm-semibold text-on-accent',
+  heroHeading: 'text-[30px] leading-[34px] tracking-[-1.4px] font-dm-semibold text-foreground',
+  sectionHeading: 'text-[20px] leading-[25px] tracking-[-0.65px] font-dm-semibold text-foreground',
+  rowTitle: 'text-[16px] leading-[21px] tracking-[-0.25px] font-dm-semibold text-foreground',
+  rowSummary: 'text-[13px] leading-[18px] font-dm-regular text-muted',
+  metric: 'text-[28px] leading-[34px] tracking-[-1px] font-dm-semibold text-foreground',
   screenTitle: 'text-screen-title font-dm-semibold text-foreground',
   compactScreenTitle: 'text-screen-title-compact font-dm-semibold text-foreground',
   cardTitle: 'text-card-title font-dm-semibold text-foreground',
@@ -52,6 +63,7 @@ const textClasses: Record<TextRole, string> = {
   metaPill: 'text-meta-pill font-dm-medium text-accent',
   captionEmphasis: 'text-caption font-dm-semibold text-accent',
   captionOnAccent: 'text-caption font-dm-medium text-on-accent',
+  captionOnSessionComplete: 'text-caption font-dm-medium text-on-session-complete',
   captionOnSecondary: 'text-caption font-dm-medium text-on-secondary-container',
   buttonOnAccent: 'text-button-label font-dm-semibold text-on-accent',
   captionDestructive: 'text-caption font-dm-regular text-destructive',
@@ -152,6 +164,7 @@ export const Button = forwardRef<ViewInstance, ButtonProps>(function Button(
       className={`${buttonClasses[variant]} ${buttonShapeClasses[shape]} ${buttonDensityClasses[density]} ${isDisabled ? 'opacity-50' : ''} ${className}`}
       disabled={isDisabled}
       accessibilityRole={accessibilityRole}
+      aria-checked={props['aria-checked'] ?? accessibilityState?.checked}
       accessibilityState={{ ...(accessibilityState ?? {}), busy: loading, disabled: isDisabled }}
     >
       {loading ? (
@@ -307,6 +320,7 @@ export function TextField({
   invalid = false,
   backgroundTone = 'raised',
   appearance = 'standard',
+  tone = 'default',
   id,
   editable,
   ...props
@@ -318,15 +332,17 @@ export function TextField({
   backgroundTone?: 'raised' | 'background'
   ref?: React.Ref<import('react-native').TextInputInstance>
   appearance?: 'standard' | 'measurement' | 'compactSet'
+  tone?: 'default' | 'session-complete'
 }) {
   const isCompactSet = appearance === 'compactSet'
+  const complete = isCompactSet && tone === 'session-complete'
   const appearanceClasses =
     appearance === 'measurement'
       ? 'min-h-[65px] py-field pr-9 text-center text-[26px] font-dm-medium'
       : 'h-action px-field text-body font-dm-regular'
 
   const fieldClasses = isCompactSet
-    ? 'min-h-action w-full p-0 text-center font-dm-medium text-body text-foreground focus:text-accent'
+    ? `relative min-h-touch w-full rounded-[10px] p-0 text-center font-dm-semibold text-[16px] tracking-[-0.4px] focus:border focus:border-accent ${complete ? 'text-on-session-complete' : 'text-foreground'}`
     : `rounded-control border ${invalid ? 'border-destructive' : 'border-divider'} ${backgroundTone === 'background' ? 'bg-background' : 'bg-raised'} ${appearanceClasses} text-foreground focus:border-accent`
 
   return (
@@ -334,7 +350,7 @@ export function TextField({
       {...props}
       nativeID={id}
       editable={disabled ? false : editable}
-      placeholderTextColorClassName="accent-muted"
+      placeholderTextColorClassName={complete ? 'accent-on-session-complete' : 'accent-muted'}
       cursorColorClassName="accent-accent"
       underlineColorAndroid={isCompactSet ? 'transparent' : props.underlineColorAndroid}
       className={`${fieldClasses} ${disabled ? 'opacity-50' : ''} ${className}`}

@@ -1,3 +1,4 @@
+import { router } from 'expo-router'
 import { Alert, View } from 'react-native'
 import { SettingsPage } from '../../components/settings/SettingsPage'
 import { Button, UiText } from '../../components/ui/Controls'
@@ -44,7 +45,10 @@ export default function DeviceDataSettingsScreen() {
           measurements, and preferences saved on this device, and cancel local notifications. The
           app will return to profile setup.
         </UiText>
-        <UiText textRole="bodyMuted">This cannot be undone.</UiText>
+        <Button variant="secondary" onPress={() => router.push('/settings/backup')}>
+          Save a backup first
+        </Button>
+        <UiText textRole="bodyMuted">Erasure cannot be undone.</UiText>
         <Button
           variant="surface"
           accessibilityLabel="Erase data on this device"

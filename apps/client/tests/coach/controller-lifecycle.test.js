@@ -1,4 +1,5 @@
 const mockPrune = jest.fn(() => 0)
+let mockDownloadFailure
 let mockEvents = []
 let mockOutputs = []
 let mockDb
@@ -26,7 +27,7 @@ jest.mock('@tanstack/react-query', () => ({
 }))
 jest.mock('../../features/coach/runtime/modelFiles', () => ({
   getVerifiedModel: async ({ sha256 }) => ({ kind: 'ready', artifact: { sha256, path: `file:///${sha256}.gguf`, byteSize: 1, verified: true } }),
-  downloadCoachModel: async ({ sha256 }) => ({ kind: 'ready', artifact: { sha256, path: `file:///${sha256}.gguf`, byteSize: 1, verified: true } }),
+  downloadCoachModel: async ({ sha256 }) => mockDownloadFailure ?? ({ kind: 'ready', artifact: { sha256, path: `file:///${sha256}.gguf`, byteSize: 1, verified: true } }),
   deleteCoachModel: () => {},
   pruneUnusedCoachModels: (...args) => mockPrune(...args),
 }))
@@ -179,5 +180,39 @@ test('cancels pending draft and scroll timers on profile transition so old profi
     expect(writes).toEqual([])
   } finally {
     if (tree) await act(async () => tree.unmount())
+  }
+})
+
+
+test('failed replacement leaves the verified installation alone and offers the right recovery action', async () => {
+  let controller
+  let tree
+  try {
+    await act(async () => {
+      tree = create(React.createElement(Harness, { onController: (c) => { controller = c } }))
+      await flush()
+    })
+    expect(controller.status).toBe('ready')
+    mockPrune.mockClear()
+    for (const [code, message, instruction] of [
+      ['insufficient_space', 'storage', 'Free up storage'],
+      ['invalid_artifact', 'invalid', 'fresh copy'],
+      ['io_error', 'offline', 'Check your connection'],
+    ]) {
+      mockDownloadFailure={kind:'failure',code,message}
+      await act(async()=>{await controller.prepare(true);await flush()})
+      expect(controller.status).toBe('error')
+      expect(controller.notice).toContain(instruction)
+      expect(controller.retryDownload).toBe(true)
+      expect(mockPrune).not.toHaveBeenCalled()
+    }
+    mockDownloadFailure=undefined
+    await act(async()=>{await controller.prepare(true);await flush()})
+    expect(controller.status).toBe('ready')
+    expect(controller.retryDownload).toBe(false)
+    expect(mockPrune).toHaveBeenCalledTimes(1)
+  } finally {
+    mockDownloadFailure=undefined
+    await act(async()=>tree?.unmount())
   }
 })
