@@ -237,12 +237,13 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
             <UiText textRole="captionEmphasis">+ Add interval</UiText>
           </Button>
         ) : (
-          <AddStrengthSetButton
-            compact
-            exerciseName={exercise.name}
-            onAddSet={(setType) => onAddSet(exercise.sessionId, setType)}
-            onAddDropSet={() => onAddSet(exercise.sessionId, 'drop-set')}
-          />
+          <View style={{ marginHorizontal: gutter }}>
+            <AddStrengthSetButton
+              exerciseName={exercise.name}
+              onAddSet={(setType) => onAddSet(exercise.sessionId, setType)}
+              onAddDropSet={() => onAddSet(exercise.sessionId, 'drop-set')}
+            />
+          </View>
         )}
       </View>
     </WorkoutExerciseCard>
