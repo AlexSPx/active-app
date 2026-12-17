@@ -55,3 +55,18 @@ test('rejects an invalid timezone before saving', async () => {
   expect(mockUpdateUser).not.toHaveBeenCalled()
   expect(hook.error).toBe('Invalid timezone.')
 })
+
+test('a failed onboarding settings write leaves registration incomplete for retry', async () => {
+  const { saveSettingsProfile } = require('../../features/settings/stores/settingsStore')
+  const { emptyTrainingPreferences } = require('../../features/settings/trainingPreferences')
+  saveSettingsProfile.mockRejectedValueOnce(new Error('Storage unavailable'))
+  await act(async () => {
+    const saved = await hook.updateUserProfile(
+      { registrationCompleted: true },
+      { trainingPreferences: emptyTrainingPreferences() }
+    )
+    expect(saved).toBeNull()
+  })
+  expect(mockUpdateUser).not.toHaveBeenCalled()
+  expect(hook.error).toBe('Storage unavailable')
+})

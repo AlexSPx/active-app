@@ -1,3 +1,5 @@
+import { suggestedWorkout } from '../../settings/trainingPreferences'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { cancelStartingLoad, confirmStartingLoad, startingLoadPrompt } from '../startingLoad'
 import { progressionReviewLines } from '../progressionReview'
 import {
@@ -1422,6 +1424,7 @@ export function CoachScreen() {
 function CoachChatScreen() {
   const coach = useCoachController()
   const reports = useCoachReports()
+  const trainingPreferences = useSettingsStore((state) => state.trainingPreferences)
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const c = useCoachColors()
@@ -1969,7 +1972,7 @@ function CoachChatScreen() {
               </Text>
               <PromptChips
                 choices={coach.progressionOnly ? ['Review exercise progression'] : [
-                  'Build me a workout',
+                  suggestedWorkout(trainingPreferences),
                   'Build me a plan',
                   startingLoadPrompt,
                   'How long should I rest?',

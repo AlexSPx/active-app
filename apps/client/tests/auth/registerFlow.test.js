@@ -1,5 +1,10 @@
 const mockUser = { id: 'local:device', registrationCompleted: false }
 const mockReplace = jest.fn()
+const mockPush = jest.fn()
+const mockCoachAvailable = jest.fn(() => false)
+jest.mock('../../features/coach/availability', () => ({
+  isCoachAvailable: () => mockCoachAvailable(),
+}))
 const mockBack = jest.fn()
 const mockCanGoBack = jest.fn(() => true)
 const mockUpdateUserProfile = jest.fn()
@@ -12,7 +17,12 @@ jest.mock('../../config/launchPolicy', () => ({
 jest.mock('expo-router', () => {
   const React = require('react')
   return {
-    useRouter: () => ({ replace: mockReplace, back: mockBack, canGoBack: mockCanGoBack }),
+    useRouter: () => ({
+      replace: mockReplace,
+      push: mockPush,
+      back: mockBack,
+      canGoBack: mockCanGoBack,
+    }),
     Link: ({ children }) => React.createElement(React.Fragment, null, children),
   }
 })
@@ -74,6 +84,9 @@ jest.mock('../../components/ui/icons', () => {
   const icon = (name) => (props) => React.createElement(name, props)
   return {
     BarChart2: icon('BarChart2'),
+    ChevronRight: icon('ChevronRight'),
+    ShieldCheck: icon('ShieldCheck'),
+    UserRound: icon('UserRound'),
     Bell: icon('Bell'),
     Calendar: icon('Calendar'),
     Check: icon('Check'),
@@ -105,7 +118,9 @@ jest.mock('../../components/feedback/FeedbackProvider', () => ({
 }))
 
 jest.mock('lucide-react-native', () =>
-  jest.requireActual(require.resolve('lucide-react-native').replace(/dist\/.*$/, 'dist/cjs/lucide-react-native.js'))
+  jest.requireActual(
+    require.resolve('lucide-react-native').replace(/dist\/.*$/, 'dist/cjs/lucide-react-native.js')
+  )
 )
 
 jest.mock('react-native-reanimated', () => {
@@ -141,6 +156,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   mockReplace.mockReset()
+  mockPush.mockReset()
+  mockCoachAvailable.mockReturnValue(false)
   mockBack.mockReset()
   mockCanGoBack.mockReset().mockReturnValue(true)
   mockUpdateUserProfile.mockReset()
@@ -174,15 +191,20 @@ function findText(root, text) {
   return root.root.findAllByType('UiText').find((node) => node.props.children === text)
 }
 
-test('the local profile agreement is required before personal details', async () => {
+async function proceed(root, count = 1) {
+  for (let i = 0; i < count; i++)
+    await act(async () => findButton(root, 'Continue').props.onPress())
+}
+
+test('the local profile agreement is required before training preferences', async () => {
   const root = await renderRegistration()
 
-  expect(findText(root, 'Your local profile.')).toBeTruthy()
+  expect(findText(root, 'Your local profile')).toBeTruthy()
   const continueButton = findButton(root, 'Continue')
   expect(continueButton.props.disabled).toBe(true)
 
   await act(async () => continueButton.props.onPress())
-  expect(findText(root, 'Your local profile.')).toBeTruthy()
+  expect(findText(root, 'Your local profile')).toBeTruthy()
   expect(mockUpdateUserProfile).not.toHaveBeenCalled()
 
   const agreement = root.root.findByProps({
@@ -193,136 +215,161 @@ test('the local profile agreement is required before personal details', async ()
   expect(findButton(root, 'Continue').props.disabled).toBe(false)
 
   await act(async () => findButton(root, 'Continue').props.onPress())
-  expect(findText(root, 'About you.')).toBeTruthy()
+  expect(findText(root, 'Where do you train?')).toBeTruthy()
   await act(async () => root.unmount())
 })
 
-test('values and unit conversion survive back and forward, including a failed save', async () => {
+test('personal details survive navigation and retry without writing measurements', async () => {
   mockUpdateUserProfile
     .mockResolvedValueOnce(null)
     .mockResolvedValueOnce({ id: 'local:device', registrationCompleted: true })
   const root = await renderRegistration()
-
-  const agreement = root.root.findByProps({
-    accessibilityLabel: 'I agree to the Terms of Service and Privacy Policy.',
-  })
-  await act(async () => agreement.props.onPress())
-  await act(async () => findButton(root, 'Continue').props.onPress())
-
-  await act(async () => findField(root, 'Username').props.onChangeText('cadence'))
+  await act(async () =>
+    root.root
+      .findByProps({ accessibilityLabel: 'I agree to the Terms of Service and Privacy Policy.' })
+      .props.onPress()
+  )
+  await proceed(root, 2)
+  expect(findText(root, 'About you')).toBeTruthy()
   await act(async () => findField(root, 'First name').props.onChangeText('Ava'))
-  await act(async () => findField(root, 'Last name').props.onChangeText('Stone'))
-  await act(async () => findButton(root, 'Continue').props.onPress())
-
-  expect(findText(root, 'Your starting point.')).toBeTruthy()
-  expect(findField(root, 'Weight').props.value).toBe('70')
-  expect(findField(root, 'Height').props.value).toBe('170')
-
-  await act(async () => findAccessibleButton(root, 'Increase weight').props.onPress())
-  expect(findField(root, 'Weight').props.value).toBe('70.5')
-  await act(async () => findAccessibleButton(root, 'Decrease weight').props.onPress())
-  expect(findField(root, 'Weight').props.value).toBe('70')
-  await act(async () => findAccessibleButton(root, 'Increase height').props.onPress())
-  expect(findField(root, 'Height').props.value).toBe('171')
-  await act(async () => findAccessibleButton(root, 'Decrease height').props.onPress())
-  expect(findField(root, 'Height').props.value).toBe('170')
-
-  const weightUnits = root.root.findByProps({
-    accessibilityRole: 'radio',
-    accessibilityLabel: 'lb',
-  })
-  await act(async () => weightUnits.props.onPress())
-  expect(findField(root, 'Weight').props.value).toBe('154.3')
-  await act(async () => findAccessibleButton(root, 'Increase weight').props.onPress())
-  expect(findField(root, 'Weight').props.value).toBe('155.3')
-  await act(async () => findAccessibleButton(root, 'Decrease weight').props.onPress())
-  expect(findField(root, 'Weight').props.value).toBe('154.3')
-  await act(async () => findField(root, 'Weight').props.onChangeText('999'))
-  await act(async () => findButton(root, 'Continue').props.onPress())
-  expect(findText(root, 'Your starting point.')).toBeTruthy()
-  await act(async () => findField(root, 'Weight').props.onChangeText(''))
-  await act(async () => findField(root, 'Height').props.onChangeText(''))
-  await act(async () => findButton(root, 'Continue').props.onPress())
-  expect(findText(root, 'A timely reminder.')).toBeTruthy()
-  await act(async () => findAccessibleButton(root, 'Back to Body measurements').props.onPress())
-  expect(findField(root, 'Weight').props.value).toBe('')
-  expect(findField(root, 'Height').props.value).toBe('')
-  await act(async () => findField(root, 'Weight').props.onChangeText('176'))
-  await act(async () => findField(root, 'Height').props.onChangeText('180'))
-
-  await act(async () => findButton(root, 'Continue').props.onPress())
-  expect(findText(root, 'A timely reminder.')).toBeTruthy()
-
-  await act(async () => findAccessibleButton(root, 'Back to Body measurements').props.onPress())
-  expect(findField(root, 'Weight').props.value).toBe('176')
-  expect(findField(root, 'Height').props.value).toBe('180')
+  await proceed(root)
+  expect(findText(root, 'Between sets')).toBeTruthy()
   await act(async () => findAccessibleButton(root, 'Back to Personal details').props.onPress())
-  expect(findField(root, 'Username').props.value).toBe('cadence')
   expect(findField(root, 'First name').props.value).toBe('Ava')
-  await act(async () => findButton(root, 'Continue').props.onPress())
-  await act(async () => findButton(root, 'Continue').props.onPress())
-
+  await proceed(root, 2)
+  expect(findText(root, 'Rest alerts and reminders')).toBeTruthy()
   await act(async () => findButton(root, 'Finish setup').props.onPress())
-  expect(mockUpdateUserProfile).toHaveBeenCalledTimes(1)
-  const [update, preferences] = mockUpdateUserProfile.mock.calls[0]
-  expect(update).toMatchObject({
-    username: 'cadence',
-    firstName: 'Ava',
-    lastName: 'Stone',
-    measurements: { weightKg: 176 / 2.2046226218, heightCm: 180 },
-    registrationCompleted: true,
-  })
-  expect(preferences).toEqual({ bodyWeightUnit: 'lb', heightUnit: 'cm' })
   expect(mockReplace).not.toHaveBeenCalled()
   expect(
     root.root
       .findAllByType('UiText')
       .some((node) => String(node.props.children).includes('Your profile could not be saved'))
   ).toBe(true)
-
-  await act(async () => findAccessibleButton(root, 'Back to Body measurements').props.onPress())
-  expect(findField(root, 'Weight').props.value).toBe('176')
-  expect(findField(root, 'Height').props.value).toBe('180')
-
-  await act(async () => findField(root, 'Weight').props.onChangeText(''))
-  await act(async () => findField(root, 'Height').props.onChangeText(''))
-  await act(async () => findButton(root, 'Continue').props.onPress())
-  expect(findText(root, 'A timely reminder.')).toBeTruthy()
   await act(async () => findButton(root, 'Finish setup').props.onPress())
-
-  expect(mockUpdateUserProfile).toHaveBeenCalledTimes(2)
-  const [optionalUpdate, optionalPreferences] = mockUpdateUserProfile.mock.calls[1]
-  expect(optionalUpdate).toMatchObject({
-    measurements: { weightKg: null, heightCm: null },
-    registrationCompleted: true,
-  })
-  expect(optionalPreferences).toEqual({ bodyWeightUnit: 'lb', heightUnit: 'cm' })
+  const [update, preferences] = mockUpdateUserProfile.mock.calls[1]
+  expect(update.firstName).toBe('Ava')
+  expect(update).not.toHaveProperty('measurements')
+  expect(preferences).not.toHaveProperty('bodyWeightUnit')
   expect(mockReplace).toHaveBeenCalledWith('/(tabs)')
   await act(async () => root.unmount())
 })
 
-test('Skip clears both measurements and advances to notifications', async () => {
-  mockUpdateUserProfile.mockResolvedValue({ id: 'local:device', registrationCompleted: true })
-  const root = await renderRegistration()
+test.each(['Set up Coach', 'Not now'])(
+  'training choices personalize the optional Coach step and respect %s',
+  async (action) => {
+    mockCoachAvailable.mockReturnValue(true)
+    mockUpdateUserProfile.mockResolvedValue({ id: 'local:device', registrationCompleted: true })
+    const root = await renderRegistration()
+    const select = async (label) =>
+      act(async () => root.root.findByProps({ accessibilityLabel: label }).props.onPress())
+    await select('I agree to the Terms of Service and Privacy Policy.')
+    await proceed(root)
+    expect(findText(root, 'Where do you train?')).toBeTruthy()
+    await select('Home')
+    await select('Dumbbells')
+    expect(
+      root.root.findByProps({ accessibilityLabel: 'Dumbbells' }).findAllByType('Check')
+    ).toHaveLength(1)
+    await proceed(root)
+    expect(findText(root, 'About you')).toBeTruthy()
+    await proceed(root)
+    await select('120 s')
+    await act(async () =>
+      root.root.findByProps({ accessibilityLabel: 'Reps in reserve' }).props.onValueChange(true)
+    )
+    await proceed(root, 2)
+    expect(findText(root, 'Meet your AI Coach')).toBeTruthy()
+    expect(
+      root.root
+        .findAllByType('UiText')
+        .some((node) =>
+          String(node.props.children).includes('Build me a workout at home using dumbbells')
+        )
+    ).toBe(true)
+    expect(mockUpdateUserProfile).not.toHaveBeenCalled()
+    await act(async () => findButton(root, action).props.onPress())
+    expect(mockUpdateUserProfile.mock.calls[0][1]).toMatchObject({
+      trainingPreferences: {
+        goals: [],
+        experience: null,
+        place: 'Home',
+        equipment: ['Dumbbells'],
+        duration: null,
+        days: [],
+      },
+      showRir: true,
+      restTimerEnabled: true,
+      restTimerDefaultSeconds: 120,
+    })
+    expect(mockReplace).toHaveBeenCalledWith('/(tabs)')
+    if (action === 'Set up Coach') expect(mockPush).toHaveBeenCalledWith('/coach')
+    else expect(mockPush).not.toHaveBeenCalled()
+    await act(async () => root.unmount())
+  }
+)
 
-  const agreement = root.root.findByProps({
-    accessibilityLabel: 'I agree to the Terms of Service and Privacy Policy.',
+test('Android hardware back navigates to the previous step instead of exiting', async () => {
+  const { BackHandler, Platform } = require('react-native')
+  const originalOs = Platform.OS
+  const listeners = []
+  const originalAdd = BackHandler.addEventListener
+  Platform.OS = 'android'
+  BackHandler.addEventListener = jest.fn((event, handler) => {
+    listeners.push(handler)
+    return { remove: jest.fn() }
   })
-  await act(async () => agreement.props.onPress())
-  await act(async () => findButton(root, 'Continue').props.onPress())
-  await act(async () => findField(root, 'Username').props.onChangeText('cadence'))
-  await act(async () => findField(root, 'First name').props.onChangeText('Ava'))
-  await act(async () => findField(root, 'Last name').props.onChangeText('Stone'))
-  await act(async () => findButton(root, 'Continue').props.onPress())
-  await act(async () => findField(root, 'Weight').props.onChangeText('80'))
-  await act(async () => findField(root, 'Height').props.onChangeText('180'))
 
-  await act(async () => findAccessibleButton(root, 'Skip measurements').props.onPress())
-  expect(findText(root, 'A timely reminder.')).toBeTruthy()
-  await act(async () => findButton(root, 'Finish setup').props.onPress())
+  try {
+    const root = await renderRegistration()
+    expect(listeners).toHaveLength(1)
 
-  const [update] = mockUpdateUserProfile.mock.calls[0]
-  expect(update.measurements).toEqual({ weightKg: null, heightCm: null })
-  expect(mockReplace).toHaveBeenCalledWith('/(tabs)')
-  await act(async () => root.unmount())
+    // On step 0, hardware back should let navigation exit
+    let handledOnFirstStep
+    await act(async () => {
+      handledOnFirstStep = listeners[0]()
+    })
+    expect(handledOnFirstStep).toBe(false)
+
+    await act(async () =>
+      root.root
+        .findByProps({ accessibilityLabel: 'I agree to the Terms of Service and Privacy Policy.' })
+        .props.onPress()
+    )
+    await proceed(root)
+    expect(findText(root, 'Where do you train?')).toBeTruthy()
+
+    // On step 1, hardware back should move to step 0 and consume the event
+    let handled
+    await act(async () => {
+      handled = listeners[0]()
+    })
+    expect(handled).toBe(true)
+    expect(findText(root, 'Your local profile')).toBeTruthy()
+    await act(async () => root.unmount())
+  } finally {
+    Platform.OS = originalOs
+    BackHandler.addEventListener = originalAdd
+  }
+})
+
+test('suggestedWorkout formats equipment lists, bodyweight, and flexible locations naturally', () => {
+  const {
+    emptyTrainingPreferences,
+    suggestedWorkout,
+  } = require('../../features/settings/trainingPreferences')
+
+  expect(suggestedWorkout(emptyTrainingPreferences())).toBe('Build me a full-body workout')
+  expect(suggestedWorkout({ ...emptyTrainingPreferences(), place: 'It varies' })).toBe(
+    'Build me a flexible workout'
+  )
+  expect(
+    suggestedWorkout({ ...emptyTrainingPreferences(), place: 'Home', equipment: ['Bodyweight'] })
+  ).toBe('Build me a bodyweight workout at home')
+  expect(
+    suggestedWorkout({
+      ...emptyTrainingPreferences(),
+      place: 'Home',
+      equipment: ['Dumbbells', 'Kettlebells', 'Bodyweight'],
+    })
+  ).toBe('Build me a workout at home using dumbbells, kettlebells, and bodyweight exercises')
 })

@@ -213,3 +213,26 @@ test('RIR is off for existing profiles until enabled and stays enabled after reo
   await reopened.hydrateProfileStores(OWNER, OWNER)
   expect(reopened.useSettingsStore.getState().showRir).toBe(true)
 })
+
+test('onboarding training choices and logging settings survive a restart', async () => {
+  const app = boot()
+  await app.hydrateProfileStores(OWNER, OWNER)
+  const choices = {
+    trainingPreferences: {
+      goals: ['Get stronger', 'Build muscle'],
+      experience: 'Intermediate',
+      place: 'Home',
+      equipment: ['Dumbbells'],
+      days: ['Monday', 'Friday'],
+      duration: '30 min',
+    },
+    restTimerEnabled: true,
+    restTimerDefaultSeconds: 120,
+    showRir: true,
+  }
+  await app.saveSettingsProfile(app.scope, choices)
+
+  const restarted = boot()
+  await restarted.hydrateProfileStores(OWNER, OWNER)
+  expect(restarted.useSettingsStore.getState()).toMatchObject(choices)
+})

@@ -80,6 +80,15 @@ export default function SettingsMenuScreen() {
           </Link>
 
           <SettingsGroup title="Training">
+            {localProfile && (
+              <Link href="/settings/training-location" asChild>
+                <SettingsRow
+                  title="Location and equipment"
+                  icon={<Library size={22} color={colors.accent} />}
+                  trailing={<ChevronRight size={20} color={colors.muted} />}
+                />
+              </Link>
+            )}
             <Link href="/settings/body" asChild>
               <SettingsRow
                 title="Body measurements"

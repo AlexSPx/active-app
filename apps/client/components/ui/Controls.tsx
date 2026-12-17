@@ -70,8 +70,8 @@ export function UiText({
 }
 
 type ButtonVariant = 'primary' | 'featured' | 'surface' | 'secondary' | 'selected' | 'ghost'
-type ButtonShape = 'button' | 'control' | 'card'
-type ButtonDensity = 'regular' | 'compact' | 'card'
+type ButtonShape = 'button' | 'control' | 'card' | 'pill' | 'cardTop' | 'cardBottom'
+type ButtonDensity = 'regular' | 'compact' | 'card' | 'none'
 
 const buttonClasses: Record<ButtonVariant, string> = {
   featured:
@@ -92,12 +92,16 @@ const buttonShapeClasses: Record<ButtonShape, string> = {
   button: 'rounded-button',
   control: 'rounded-control',
   card: 'rounded-card',
+  pill: 'rounded-full',
+  cardTop: 'rounded-t-[22px] rounded-b-[6px]',
+  cardBottom: 'rounded-t-[6px] rounded-b-[22px]',
 }
 
 const buttonDensityClasses: Record<ButtonDensity, string> = {
   regular: 'px-field',
   compact: 'px-compact',
   card: 'p-card',
+  none: 'px-0',
 }
 
 export type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
