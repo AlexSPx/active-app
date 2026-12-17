@@ -1,9 +1,9 @@
 const mockUser = { id: 'local:device', registrationCompleted: false }
 const mockReplace = jest.fn()
 const mockPush = jest.fn()
-const mockCoachAvailable = jest.fn(() => false)
-jest.mock('../../features/coach/availability', () => ({
-  isCoachAvailable: () => mockCoachAvailable(),
+jest.mock('../../features/coach/runtime/modelManifest', () => ({
+  ...jest.requireActual('../../features/coach/runtime/modelManifest'),
+  progressionOnly: false,
 }))
 const mockBack = jest.fn()
 const mockCanGoBack = jest.fn(() => true)
@@ -160,7 +160,6 @@ beforeAll(() => {
 beforeEach(() => {
   mockReplace.mockReset()
   mockPush.mockReset()
-  mockCoachAvailable.mockReturnValue(false)
   mockBack.mockReset()
   mockCanGoBack.mockReset().mockReturnValue(true)
   mockUpdateUserProfile.mockReset()
@@ -244,14 +243,15 @@ test('personal details survive navigation and retry without writing measurements
   expect(findField(root, 'First name').props.value).toBe('Ava')
   await proceed(root, 2)
   expect(findText(root, 'Rest alerts and reminders')).toBeTruthy()
-  await act(async () => findButton(root, 'Finish setup').props.onPress())
+  await proceed(root)
+  await act(async () => findButton(root, 'Not now').props.onPress())
   expect(mockReplace).not.toHaveBeenCalled()
   expect(
     root.root
       .findAllByType('UiText')
       .some((node) => String(node.props.children).includes('Your profile could not be saved'))
   ).toBe(true)
-  await act(async () => findButton(root, 'Finish setup').props.onPress())
+  await act(async () => findButton(root, 'Not now').props.onPress())
   const [update, preferences] = mockUpdateUserProfile.mock.calls[1]
   expect(update.firstName).toBe('Ava')
   expect(update).not.toHaveProperty('measurements')
@@ -263,7 +263,6 @@ test('personal details survive navigation and retry without writing measurements
 test.each(['Set up Coach', 'Not now'])(
   'training choices personalize the optional Coach step and respect %s',
   async (action) => {
-    mockCoachAvailable.mockReturnValue(true)
     mockUpdateUserProfile.mockResolvedValue({ id: 'local:device', registrationCompleted: true })
     const root = await renderRegistration()
     const select = async (label) =>

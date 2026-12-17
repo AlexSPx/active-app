@@ -2,7 +2,6 @@ const React = require('react')
 const { act, create } = require('react-test-renderer')
 
 jest.mock('lucide-react-native', () => ({ MessageCircle: () => null }))
-jest.mock('../../features/coach/availability', () => ({ isCoachAvailable: () => false }))
 
 jest.mock('react-native', () => ({
   Pressable: (props) => require('react').createElement('Pressable', props, props.children),

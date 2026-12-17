@@ -5,7 +5,6 @@ import { launchFacade } from '../launch/launchFacade'
 import { registrationFormSchema, type RegistrationFormData } from '../../lib/schemas/forms'
 import type { User } from '../../types/api'
 
-import { isCoachAvailable } from '../coach/availability'
 import { progressionOnly } from '../coach/runtime/modelManifest'
 import { emptyTrainingPreferences } from '../settings/trainingPreferences'
 
@@ -26,7 +25,7 @@ export type RegistrationAdvanceResult =
 
 export function useRegistrationController(user: User | null) {
   const [step, setStep] = useState<RegistrationStep>('agreement')
-  const coachAvailable = isCoachAvailable() && !progressionOnly
+  const coachAvailable = !progressionOnly
   const stepCount = registrationSteps.length - (coachAvailable ? 0 : 1)
   const [training, setTraining] = useState(emptyTrainingPreferences)
   const [restSeconds, setRestSeconds] = useState(90)
