@@ -64,90 +64,88 @@ export function FlexibleRoutineView({
           accessibilityLabel={`Manage routine ${plan.routineName}`}
           onPress={onManageRoutine}
         >
-          <View
-            accessibilityRole="progressbar"
-            accessibilityLabel="Weekly workouts completed"
-            accessibilityValue={{
-              min: 0,
-              max: plan.workouts.length,
-              now: plan.completedCount ?? undefined,
-              text:
-                plan.completedCount === null
-                  ? 'Progress unavailable'
-                  : `${plan.completedCount} of ${plan.workouts.length} complete`,
-            }}
-          >
-            <Svg width={46} height={46} viewBox="0 0 64 64" aria-hidden>
-              <Circle cx={32} cy={32} r={26} fill="none" stroke={colors.divider} strokeWidth={6} />
-              <Circle
-                cx={32}
-                cy={32}
-                r={26}
-                fill="none"
-                stroke={colors.accent}
-                strokeWidth={6}
-                strokeLinecap="round"
-                strokeDasharray={`${2 * Math.PI * 26}`}
-                strokeDashoffset={
-                  2 *
-                  Math.PI *
-                  26 *
-                  (1 -
-                    Math.max(
-                      0,
-                      Math.min(1, (plan.completedCount ?? 0) / (plan.workouts.length || 1))
-                    ))
-                }
-                rotation={-90}
-                origin="32, 32"
-              />
-            </Svg>
-          </View>
-          <View className="min-w-0 flex-1">
-            <UiText textRole="cardTitle" accessibilityRole="header">
-              {plan.routineName}
-            </UiText>
-            <UiText textRole="caption">
+          <UiText textRole="cardTitle" accessibilityRole="header" className="min-w-0 flex-1">
+            {plan.routineName}
+          </UiText>
+          <View className="shrink flex-row flex-wrap items-center justify-end gap-1">
+            <View
+              accessibilityRole="progressbar"
+              accessibilityLabel="Weekly workouts completed"
+              accessibilityValue={{
+                min: 0,
+                max: plan.workouts.length,
+                now: plan.completedCount ?? undefined,
+                text:
+                  plan.completedCount === null
+                    ? 'Progress unavailable'
+                    : `${plan.completedCount} of ${plan.workouts.length} complete`,
+              }}
+            >
+              <Svg width={20} height={20} viewBox="0 0 64 64" aria-hidden>
+                <Circle
+                  cx={32}
+                  cy={32}
+                  r={26}
+                  fill="none"
+                  stroke={colors.divider}
+                  strokeWidth={6}
+                />
+                <Circle
+                  cx={32}
+                  cy={32}
+                  r={26}
+                  fill="none"
+                  stroke={colors.accent}
+                  strokeWidth={6}
+                  strokeLinecap="round"
+                  strokeDasharray={`${2 * Math.PI * 26}`}
+                  strokeDashoffset={
+                    2 *
+                    Math.PI *
+                    26 *
+                    (1 -
+                      Math.max(
+                        0,
+                        Math.min(1, (plan.completedCount ?? 0) / (plan.workouts.length || 1))
+                      ))
+                  }
+                  rotation={-90}
+                  origin="32, 32"
+                />
+              </Svg>
+            </View>
+            <UiText textRole="captionEmphasis">
               {plan.completedCount === null
                 ? recordsError
                   ? 'Progress unavailable'
                   : 'Loading progress…'
-                : `${plan.completedCount} of ${plan.workouts.length} complete this week`}
+                : `${plan.completedCount}/${plan.workouts.length}`}
             </UiText>
           </View>
           <ChevronRight size={18} color={colors.muted} aria-hidden />
         </Pressable>
-        {complete && (
-          <UiText textRole="caption">
-            All required workouts are complete. Your week resets Monday.
-          </UiText>
-        )}
-        {featured.length === 0 && (
-          <Button
-            ref={actionRef}
-            className="flex-row gap-compact"
-            onPress={isWorkoutRunning ? onResume : openChooser}
-          >
-            {isWorkoutRunning ? (
-              <Play size={18} color={colors.onAccent} aria-hidden />
-            ) : (
-              <Dumbbell size={18} color={colors.onAccent} aria-hidden />
-            )}
-            <UiText textRole="buttonOnAccent">
-              {isWorkoutRunning
-                ? 'Resume workout'
-                : complete
-                  ? 'View this week'
-                  : 'Choose a workout'}
-            </UiText>
-          </Button>
-        )}
       </View>
+      {featured.length === 0 && (
+        <Button
+          ref={actionRef}
+          className="flex-row gap-compact"
+          onPress={isWorkoutRunning ? onResume : openChooser}
+        >
+          {isWorkoutRunning ? (
+            <Play size={18} color={colors.onAccent} aria-hidden />
+          ) : (
+            <Dumbbell size={18} color={colors.onAccent} aria-hidden />
+          )}
+          <UiText textRole="buttonOnAccent">
+            {isWorkoutRunning ? 'Resume workout' : complete ? 'View week' : 'Choose a workout'}
+          </UiText>
+        </Button>
+      )}
       {featured.length > 0 && (
         <View>
           <View className="flex-row items-center justify-between gap-2">
             <UiText textRole="bodyEmphasis" className="min-w-0 flex-1">
-              Choose any order
+              Workouts
             </UiText>
             <Pressable
               ref={actionRef}
@@ -183,7 +181,7 @@ export function FlexibleRoutineView({
                   key={id}
                   className="relative justify-center overflow-hidden bg-surface active:opacity-75"
                   style={{
-                    minHeight: compact ? 84 : 90,
+                    minHeight: compact ? 75 : 78,
                     borderRadius: 22,
                     paddingHorizontal: compact ? 14 : 18,
                     paddingVertical: 8,
@@ -220,8 +218,8 @@ export function FlexibleRoutineView({
                         numberOfLines={2}
                         style={{
                           color: ink,
-                          fontSize: compact ? 21 : 24,
-                          lineHeight: compact ? 25 : 28,
+                          fontSize: compact ? 20 : 22,
+                          lineHeight: compact ? 24 : 26,
                           letterSpacing: -1,
                         }}
                       >

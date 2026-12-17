@@ -64,7 +64,6 @@ export default function HomeScreen() {
                 <UiText textRole="cardTitle" accessibilityRole="header">
                   {home.state.setup.title}
                 </UiText>
-                <UiText textRole="bodyMuted">{home.state.setup.description}</UiText>
               </View>
               <Button
                 variant="secondary"

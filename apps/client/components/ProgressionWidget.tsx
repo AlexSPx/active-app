@@ -26,6 +26,7 @@ interface ProgressionWidgetProps {
   preview?: boolean
   onOpen?: () => void
   detail?: boolean
+  compactHome?: boolean
   onManage?: () => void
   onRemove?: () => void
 }
@@ -203,6 +204,7 @@ export function ProgressionWidget({
   preview = false,
   onOpen,
   detail = false,
+  compactHome = false,
   onManage,
   onRemove,
 }: ProgressionWidgetProps) {
@@ -398,7 +400,7 @@ export function ProgressionWidget({
       )}
 
       <View
-        className={`w-full gap-compact rounded-card px-card pb-card ${detail ? 'pt-card' : 'pt-compact'} ${pressed ? 'bg-raised' : 'bg-surface'}`}
+        className={`w-full gap-compact rounded-card px-card ${compactHome ? 'pb-field' : 'pb-card'} ${detail ? 'pt-card' : 'pt-compact'} ${pressed ? 'bg-raised' : 'bg-surface'}`}
       >
         {!detail && (
           <View className="flex-row items-start justify-between gap-compact">
@@ -459,7 +461,8 @@ export function ProgressionWidget({
                 style={{ color: delta >= 0 ? colors.trend : colors.muted }}
               >
                 {delta > 0 ? '+' : ''}
-                {delta.toLocaleString()} {axisUnitLabel} since start
+                {delta.toLocaleString()} {axisUnitLabel}
+                {compactHome ? '' : ' since start'}
               </UiText>
             ) : null}
           </View>
@@ -572,7 +575,9 @@ export function ProgressionWidget({
           <UiText textRole="caption">
             {detail && data
               ? 'No progress recorded in this period.'
-              : 'No recorded progress yet. Complete a workout with this exercise to see your trend.'}
+              : compactHome
+                ? 'No history yet.'
+                : 'No recorded progress yet. Complete a workout with this exercise to see your trend.'}
           </UiText>
         )}
       </View>

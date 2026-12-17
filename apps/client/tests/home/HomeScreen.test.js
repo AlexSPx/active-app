@@ -194,10 +194,9 @@ describe('Home setup states', () => {
     expect(visibleText(renderer)).toEqual(
       expect.arrayContaining([
         'Build your own workout.',
-        'Choose exercises and set your sets and reps to create your first workout.',
         'Create workout',
-        'Your progress',
-        'Keep an eye on your lifts',
+        'Progress',
+        'No progress widgets',
       ])
     )
     expect(renderer.root.findByType('FirstWorkout').props.onStart).toBeDefined()
@@ -338,7 +337,7 @@ describe('Home schedule and workout actions', () => {
     const renderer = renderHome()
 
     expect(renderer.root.findAllByType(TodayView)).toHaveLength(0)
-    expect(visibleText(renderer)).toContain('1 of 2 complete this week')
+    expect(visibleText(renderer)).toContain('1/2')
     expect(visibleText(renderer)).not.toContain('Unavailable workout')
     act(() => getButton(renderer, 'Choose a workout').props.onPress())
     expect(visibleText(renderer)).toContain('Unavailable workout')
@@ -418,7 +417,7 @@ describe('Flexible Home', () => {
     (count) => {
       for (const done of [0, 1, count]) {
         const tree = setupFlexible(count, done)
-        expect(visibleText(tree)).toContain(`${done} of ${count} complete this week`)
+        expect(visibleText(tree)).toContain(`${done}/${count}`)
         expect(visibleText(tree)).toContain('Strength plan')
         expect(visibleText(tree).includes('Workout 0')).toBe(done === 0)
         expect(Boolean(getDayButton(tree, 'Preview Workout 2'))).toBe(count === 5 && done === 1)
@@ -429,7 +428,8 @@ describe('Flexible Home', () => {
         expect(progress.props.accessibilityValue).toMatchObject({ min: 0, max: count, now: done })
         const ring = progress.findAll((node) => node.props.strokeDashoffset !== undefined)[0]
         expect(ring.props.strokeDashoffset).toBeCloseTo(2 * Math.PI * 26 * (1 - done / count))
-        if (done === count) act(() => getButton(tree, 'View this week').props.onPress())
+        expect(visibleText(tree).join(' ')).not.toContain('resets Monday')
+        if (done === count) act(() => getButton(tree, 'View week').props.onPress())
         else openFlexibleChooser(tree)
         expect(visibleText(tree)).toContain(
           `${count - done} remaining this week. Choose any order.`
@@ -519,7 +519,7 @@ describe('Flexible Home', () => {
         record('unrelated', 'other', monday),
       ],
     })
-    expect(visibleText(tree)).toContain('1 of 2 complete this week')
+    expect(visibleText(tree)).toContain('1/2')
     openFlexibleChooser(tree)
     act(() => getDayButton(tree, 'Completed this week').props.onPress())
     expect(visibleText(tree)).toContain('repeat')
@@ -546,7 +546,7 @@ describe('Flexible Home', () => {
         },
       ],
     })
-    expect(visibleText(tree)).toContain('1 of 2 complete this week')
+    expect(visibleText(tree)).toContain('1/2')
     openFlexibleChooser(tree)
     act(() => getDayButton(tree, 'Completed this week').props.onPress())
     act(() => getDayButton(tree, 'View completed session Deleted template session').props.onPress())

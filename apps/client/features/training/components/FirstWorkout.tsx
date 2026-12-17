@@ -66,9 +66,6 @@ export function FirstWorkout({ onStart }: { onStart: (workout: ApiWorkout) => vo
         Bodyweight starter
       </UiText>
       <UiText textRole="featuredBody">{starter.map((item) => item.name).join(' · ')}</UiText>
-      <UiText textRole="featuredMeta">
-        Two sets of eight each. Save to Workouts and adjust as you train. No routine needed.
-      </UiText>
       {error && (
         <UiText accessibilityRole="alert" textRole="featuredBody">
           Couldn’t start. Check Workouts before trying again.
