@@ -1,74 +1,63 @@
 import type { ScrollViewInstance } from 'react-native'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useRouter } from 'expo-router'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native'
-import { Check, ChevronLeft, Plus, Ruler, Weight } from '../../../components/ui/icons'
+import {
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from 'react-native'
+import {
+  Bell,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Dumbbell,
+  ShieldCheck,
+  UserRound,
+} from '../../../components/ui/icons'
 import { Button, TextField, UiText } from '../../../components/ui/Controls'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import NotificationPermissions from '../../../components/NotificationPermissions'
 import { useUpdateUser } from '../../settings'
 import { launchFacade } from '../../launch/launchFacade'
-import { useRegistrationController } from '../useRegistrationController'
+import { Sparkles } from 'lucide-react-native'
+import { TrainingSteps } from './TrainingSteps'
+import {
+  registrationSteps,
+  useRegistrationController,
+  type RegistrationStep,
+} from '../useRegistrationController'
 import { useAuthStore } from '../../../stores/authStore'
 
 const stepTitles = {
-  agreement: 'Your local profile.',
-  personal: 'About you.',
-  body: 'Your starting point.',
-  notifications: 'A timely reminder.',
-} as const
-
-const backLabels = {
-  agreement: 'Welcome',
-  personal: 'Terms',
-  body: 'Personal details',
-  notifications: 'Body measurements',
+  agreement: 'Your local profile',
+  equipment: 'Where do you train?',
+  personal: 'About you',
+  logging: 'Between sets',
+  notifications: 'Rest alerts and reminders',
+  coach: 'Meet your AI Coach',
 } as const
 
 const progressLabels = {
   agreement: 'Terms',
-  personal: 'Personal',
-  body: 'Body',
+  equipment: 'Equipment',
+  personal: 'Personal details',
+  logging: 'Workout logging',
   notifications: 'Notifications',
+  coach: 'AI Coach',
 } as const
 
-type UnitOption<T extends string> = { value: T; label: string }
-
-function UnitSelector<T extends string>({
-  value,
-  options,
-  onValueChange,
-  accessibilityLabel,
-}: {
-  value: T
-  options: readonly UnitOption<T>[]
-  onValueChange: (value: T) => void
-  accessibilityLabel: string
-}) {
-  return (
-    <View
-      className="min-w-[88px] flex-row gap-1 rounded-control bg-background p-1"
-      accessibilityRole="radiogroup"
-      accessibilityLabel={accessibilityLabel}
-    >
-      {options.map((option) => {
-        const selected = value === option.value
-        return (
-          <Button
-            key={option.value}
-            variant={selected ? 'primary' : 'ghost'}
-            className="min-h-[34px] flex-1 px-compact"
-            accessibilityRole="radio"
-            accessibilityLabel={option.label}
-            accessibilityState={{ checked: selected }}
-            onPress={() => onValueChange(option.value)}
-          >
-            <UiText textRole={selected ? 'buttonOnAccent' : 'caption'}>{option.label}</UiText>
-          </Button>
-        )
-      })}
-    </View>
-  )
+const badges: Record<RegistrationStep, typeof ShieldCheck | typeof Sparkles> = {
+  agreement: ShieldCheck,
+  equipment: Dumbbell,
+  personal: UserRound,
+  logging: Clock3,
+  notifications: Bell,
+  coach: Sparkles,
 }
 
 export default function LocalProfileRegistration() {
@@ -80,18 +69,35 @@ export default function LocalProfileRegistration() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const saveInProgress = useRef(false)
   const scrollRef = useRef<ScrollViewInstance>(null)
+  const backRef = useRef(registration.back)
+  backRef.current = registration.back
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false })
   }, [registration.step])
 
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !BackHandler?.addEventListener) return
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSaveError(null)
+      return backRef.current()
+    })
+    return () => subscription.remove()
+  }, [])
+
+  const previousStep = registrationSteps[registration.stepIndex - 1]
+  const backLabel = previousStep ? progressLabels[previousStep] : 'Welcome'
+  const Badge = badges[registration.step]
+  const coachStep = registration.step === 'coach'
+  const lastStep = registration.stepIndex === registration.stepCount - 1
   const goBack = () => {
+    setSaveError(null)
     if (registration.back()) return
     if (router.canGoBack()) router.back()
     else router.replace('/welcome')
   }
 
-  const continueSetup = async () => {
+  const continueSetup = async (openCoach = false) => {
     const result = await registration.next()
     if (result.kind !== 'complete') return
     if (saveInProgress.current) return
@@ -101,33 +107,29 @@ export default function LocalProfileRegistration() {
     try {
       const values = result.values
       const update = launchFacade.onboarding.createProfileUpdate({
-        username: values.username ?? '',
+        username: values.username?.trim() ?? '',
         firstName: values.firstName ?? '',
         lastName: values.lastName ?? '',
         timezone: values.timezone,
-        weight: values.weight,
-        height: values.height,
         notificationFrequency: values.notificationFrequency,
       })
       const saved = await updateUserProfile(update, {
-        bodyWeightUnit: values.weightUnit,
-        heightUnit: values.heightUnit,
+        trainingPreferences: registration.training,
+        showRir: registration.showRir,
+        restTimerEnabled: registration.restSeconds > 0,
+        ...(registration.restSeconds ? { restTimerDefaultSeconds: registration.restSeconds } : {}),
       })
       if (!saved) {
         setSaveError('Your profile could not be saved. Your answers are still here; try again.')
         return
       }
       router.replace('/(tabs)')
+      if (openCoach && coachStep) router.push('/coach')
     } catch {
       setSaveError('Your profile could not be saved. Your answers are still here; try again.')
     } finally {
       saveInProgress.current = false
     }
-  }
-
-  const skipMeasurements = () => {
-    setSaveError(null)
-    registration.skipBody()
   }
 
   const clearSaveError = () => setSaveError(null)
@@ -147,31 +149,24 @@ export default function LocalProfileRegistration() {
         >
           <View className="mx-auto w-full max-w-[480px] flex-1 px-page pb-section pt-compact">
             <View className="h-12 flex-row items-center justify-between gap-field">
-              <Button
-                variant="ghost"
-                density="compact"
-                className="min-h-[44px] self-start px-0"
-                accessibilityLabel={`Back to ${backLabels[registration.step]}`}
-                onPress={goBack}
-              >
-                <View className="flex-row items-center gap-compact">
-                  <ChevronLeft size={18} aria-hidden />
-                  <UiText textRole="captionEmphasis">{backLabels[registration.step]}</UiText>
-                </View>
-              </Button>
-              {registration.step === 'body' ? (
+              <View className="flex-1 items-start">
                 <Button
                   variant="ghost"
-                  density="compact"
-                  className="min-h-[44px] px-0"
-                  accessibilityLabel="Skip measurements"
-                  onPress={skipMeasurements}
+                  density="none"
+                  className="min-h-[44px] self-start"
+                  accessibilityLabel={`Back to ${backLabel}`}
+                  onPress={goBack}
                 >
-                  <UiText textRole="captionEmphasis">Skip</UiText>
+                  <View className="flex-row items-center gap-compact">
+                    <ChevronLeft size={18} color={colors.accent} aria-hidden />
+                    <UiText textRole="captionEmphasis">Back</UiText>
+                  </View>
                 </Button>
-              ) : (
-                <View className="h-11 w-11" />
-              )}
+              </View>
+              <UiText textRole="caption">
+                {registration.stepIndex + 1} of {registration.stepCount}
+              </UiText>
+              <View className="flex-1 items-end" />
             </View>
 
             <View className="mb-section mt-compact">
@@ -189,22 +184,27 @@ export default function LocalProfileRegistration() {
                 {Array.from({ length: registration.stepCount }, (_, index) => (
                   <View
                     key={index}
-                    className={`h-[3px] flex-1 rounded-full ${index <= registration.stepIndex ? 'bg-accent' : 'bg-divider'}`}
+                    className={`h-[6px] flex-1 rounded-full ${index <= registration.stepIndex ? 'bg-accent' : 'bg-divider'}`}
                   />
                 ))}
-              </View>
-              <View className="flex-row items-center justify-between gap-field">
-                <UiText textRole="caption">{progressLabels[registration.step]}</UiText>
-                <UiText textRole="caption">
-                  Step {registration.stepIndex + 1} of {registration.stepCount}
-                </UiText>
               </View>
             </View>
 
             <View className="gap-field">
-              <UiText accessibilityRole="header" textRole="screenTitle">
+              <View
+                className="h-[70px] w-[70px] items-center justify-center rounded-[25px] bg-featured"
+                style={{ transform: [{ rotate: '-8deg' }] }}
+              >
+                <Badge size={36} color={colors.featuredMuted} aria-hidden />
+              </View>
+              <UiText
+                accessibilityRole="header"
+                textRole="screenTitle"
+                style={{ fontSize: 31, lineHeight: 35, letterSpacing: -1 }}
+              >
                 {stepTitles[registration.step]}
               </UiText>
+              <TrainingSteps registration={registration} />
 
               {registration.step === 'agreement' && (
                 <>
@@ -216,23 +216,27 @@ export default function LocalProfileRegistration() {
                     Go to Settings &gt; Backup and restore to save a copy outside the app before
                     uninstalling or switching devices.
                   </UiText>
-
-                  <UiText textRole="caption" className="mt-field">
-                    Read the terms and privacy policy before continuing.
-                  </UiText>
-                  <View className="mt-compact flex-row items-center justify-between gap-field">
+                  <View className="mt-field gap-1">
                     <Link href="/legal/terms-of-service" asChild>
-                      <Button variant="ghost" density="compact" className="min-h-[44px] px-0">
-                        <UiText textRole="captionEmphasis" className="underline">
-                          Terms of Service
-                        </UiText>
+                      <Button
+                        variant="surface"
+                        density="card"
+                        shape="cardTop"
+                        className="flex-row justify-between"
+                      >
+                        <UiText textRole="bodyEmphasis">Terms of Service</UiText>
+                        <ChevronRight size={20} aria-hidden />
                       </Button>
                     </Link>
                     <Link href="/legal/privacy-policy" asChild>
-                      <Button variant="ghost" density="compact" className="min-h-[44px] px-0">
-                        <UiText textRole="captionEmphasis" className="underline">
-                          Privacy Policy
-                        </UiText>
+                      <Button
+                        variant="surface"
+                        density="card"
+                        shape="cardBottom"
+                        className="flex-row justify-between"
+                      >
+                        <UiText textRole="bodyEmphasis">Privacy Policy</UiText>
+                        <ChevronRight size={20} aria-hidden />
                       </Button>
                     </Link>
                   </View>
@@ -345,170 +349,14 @@ export default function LocalProfileRegistration() {
                 </>
               )}
 
-              {registration.step === 'body' && (
-                <>
-                  <UiText textRole="bodyMuted">
-                    Add your current measurements. You can update them later, or skip for now.
-                  </UiText>
-                  <View className="mt-section gap-field">
-                    <View className="gap-field rounded-[18px] bg-surface p-card">
-                      <View className="flex-row items-center justify-between gap-field">
-                        <View className="flex-row items-center gap-compact">
-                          <Weight size={18} color={colors.accent} aria-hidden />
-                          <UiText textRole="bodyEmphasis">Weight</UiText>
-                        </View>
-                        <UnitSelector
-                          value={registration.values.weightUnit}
-                          options={[
-                            { value: 'kg', label: 'kg' },
-                            { value: 'lb', label: 'lb' },
-                          ]}
-                          onValueChange={registration.setWeightUnit}
-                          accessibilityLabel="Weight unit"
-                        />
-                      </View>
-                      <View className="flex-row items-center gap-compact">
-                        <Button
-                          variant="ghost"
-                          className="h-11 w-11 rounded-control border border-divider px-0"
-                          accessibilityLabel="Decrease weight"
-                          onPress={() => {
-                            clearSaveError()
-                            registration.adjustWeight(-1)
-                          }}
-                        >
-                          <UiText textRole="captionEmphasis" className="text-[22px]">
-                            −
-                          </UiText>
-                        </Button>
-                        <View className="relative flex-1">
-                          <TextField
-                            id="registration-weight"
-                            backgroundTone="background"
-                            appearance="measurement"
-                            accessibilityLabel="Weight"
-                            className="flex-1"
-                            invalid={
-                              !!registration.errors.weight || !!registration.weightEntryError
-                            }
-                            keyboardType="decimal-pad"
-                            value={registration.weightText}
-                            onChangeText={(value) => {
-                              clearSaveError()
-                              registration.updateWeightText(value)
-                            }}
-                          />
-                          <View className="absolute right-3 top-[24px]" pointerEvents="none">
-                            <UiText textRole="caption">{registration.values.weightUnit}</UiText>
-                          </View>
-                        </View>
-                        <Button
-                          variant="ghost"
-                          className="h-11 w-11 rounded-control border border-divider px-0"
-                          accessibilityLabel="Increase weight"
-                          onPress={() => {
-                            clearSaveError()
-                            registration.adjustWeight(1)
-                          }}
-                        >
-                          <Plus size={17} color={colors.accent} aria-hidden />
-                        </Button>
-                      </View>
-                      {(registration.weightEntryError || registration.errors.weight?.message) && (
-                        <UiText textRole="captionDestructive" accessibilityLiveRegion="polite">
-                          {registration.weightEntryError || registration.errors.weight?.message}
-                        </UiText>
-                      )}
-                    </View>
-
-                    <View className="gap-field rounded-[18px] bg-surface p-card">
-                      <View className="flex-row items-center justify-between gap-field">
-                        <View className="flex-row items-center gap-compact">
-                          <Ruler size={18} color={colors.accent} aria-hidden />
-                          <UiText textRole="bodyEmphasis">Height</UiText>
-                        </View>
-                        <UnitSelector
-                          value={registration.values.heightUnit}
-                          options={[
-                            { value: 'cm', label: 'cm' },
-                            { value: 'in', label: 'in' },
-                          ]}
-                          onValueChange={registration.setHeightUnit}
-                          accessibilityLabel="Height unit"
-                        />
-                      </View>
-                      <View className="flex-row items-center gap-compact">
-                        <Button
-                          variant="ghost"
-                          className="h-11 w-11 rounded-control border border-divider px-0"
-                          accessibilityLabel="Decrease height"
-                          onPress={() => {
-                            clearSaveError()
-                            registration.adjustHeight(-1)
-                          }}
-                        >
-                          <UiText textRole="captionEmphasis" className="text-[22px]">
-                            −
-                          </UiText>
-                        </Button>
-                        <View className="relative flex-1">
-                          <TextField
-                            id="registration-height"
-                            backgroundTone="background"
-                            appearance="measurement"
-                            accessibilityLabel="Height"
-                            className="flex-1"
-                            invalid={
-                              !!registration.errors.height || !!registration.heightEntryError
-                            }
-                            keyboardType="decimal-pad"
-                            value={registration.heightText}
-                            onChangeText={(value) => {
-                              clearSaveError()
-                              registration.updateHeightText(value)
-                            }}
-                          />
-                          <View className="absolute right-3 top-[24px]" pointerEvents="none">
-                            <UiText textRole="caption">{registration.values.heightUnit}</UiText>
-                          </View>
-                        </View>
-                        <Button
-                          variant="ghost"
-                          className="h-11 w-11 rounded-control border border-divider px-0"
-                          accessibilityLabel="Increase height"
-                          onPress={() => {
-                            clearSaveError()
-                            registration.adjustHeight(1)
-                          }}
-                        >
-                          <Plus size={17} color={colors.accent} aria-hidden />
-                        </Button>
-                      </View>
-                      {(registration.heightEntryError || registration.errors.height?.message) && (
-                        <UiText textRole="captionDestructive" accessibilityLiveRegion="polite">
-                          {registration.heightEntryError || registration.errors.height?.message}
-                        </UiText>
-                      )}
-                    </View>
-                  </View>
-                  <UiText textRole="caption" className="mt-field">
-                    Both measurements are optional.
-                  </UiText>
-                </>
-              )}
-
               {registration.step === 'notifications' && (
                 <>
                   <UiText textRole="bodyMuted">
-                    Choose whether to receive rest alerts and training reminders.
+                    Choose how Active can reach you when your screen is locked. You can change these
+                    permissions later in Settings.
                   </UiText>
-                  <View className="mt-section overflow-hidden rounded-[18px] bg-surface">
-                    <NotificationPermissions onboarding />
-                  </View>
-                  <UiText textRole="caption" className="mt-field">
-                    You can finish without enabling either permission and change these choices later
-                    in Settings.
-                  </UiText>
+                  <NotificationPermissions onboarding />
+                  <UiText textRole="caption">You can continue without allowing access.</UiText>
                 </>
               )}
             </View>
@@ -523,19 +371,27 @@ export default function LocalProfileRegistration() {
               </UiText>
             )}
             <Button
-              className="w-full"
+              shape="pill"
+              className="w-full min-h-[52px]"
               disabled={
                 isUpdating || (registration.step === 'agreement' && !registration.agreementAccepted)
               }
               loading={isUpdating}
-              onPress={continueSetup}
+              onPress={() => void continueSetup(coachStep)}
             >
               {isUpdating
                 ? 'Saving…'
-                : registration.step === 'notifications'
-                  ? 'Finish setup'
-                  : 'Continue'}
+                : coachStep
+                  ? 'Set up Coach'
+                  : lastStep
+                    ? 'Finish setup'
+                    : 'Continue'}
             </Button>
+            {coachStep && (
+              <Button variant="ghost" disabled={isUpdating} onPress={() => void continueSetup()}>
+                Not now
+              </Button>
+            )}
           </View>
         </View>
       </View>

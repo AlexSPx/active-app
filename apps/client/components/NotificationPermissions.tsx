@@ -6,7 +6,7 @@ import * as Application from 'expo-application'
 import { useFocusEffect } from 'expo-router'
 import { Button, UiText } from './ui/Controls'
 import { useCadenceColors } from './ui/useCadenceColors'
-import { Bell, Clock3 } from './ui/icons'
+import { Bell, Clock3, Check, ChevronRight } from './ui/icons'
 
 interface NotificationPermissionsProps {
   onStatusChange?: (status: { notifications: boolean; alarms: boolean }) => void
@@ -103,7 +103,7 @@ export default function NotificationPermissions({
       title: 'Notifications',
       allowed: notifications,
       description: onboarding
-        ? 'Rest timer alerts and training reminders.'
+        ? 'Get a notification when rest ends or it’s time to train.'
         : 'Allow local rest timer alerts and reminders.',
       onPress: openNotifications,
       icon: Bell,
@@ -113,7 +113,7 @@ export default function NotificationPermissions({
       title: 'Alarms & reminders',
       allowed: alarms,
       description: onboarding
-        ? 'Precise timer alerts while the app is in the background.'
+        ? 'Let Android deliver timer alerts on time while Active is in the background.'
         : 'Allow precise timer alerts, including when Active is in the background.',
       onPress: openAlarms,
       icon: Clock3,
@@ -123,49 +123,59 @@ export default function NotificationPermissions({
 
   if (onboarding)
     return (
-      <View>
-        {permissions.map((permission, index) => {
+      <View className="gap-field">
+        {permissions.map((permission) => {
           const Icon = permission.icon
-          const status =
-            permission.allowed === null
-              ? permission.title === 'Alarms & reminders' && alarmUnavailable
-                ? 'Unavailable'
-                : 'Checking…'
-              : permission.allowed
-                ? 'Allowed'
-                : 'Not allowed'
-
+          const unavailable = permission.title === 'Alarms & reminders' && alarmUnavailable
+          const checking = permission.allowed === null && !unavailable && !error
+          const action = checking
+            ? 'Checking…'
+            : permission.allowed
+              ? 'Allowed · Manage'
+              : permission.allowed === false
+                ? 'Allow'
+                : 'Review in Settings'
           return (
-            <View
+            <Button
               key={permission.title}
-              className={`gap-field p-field ${index > 0 ? 'border-t border-divider' : ''}`}
+              variant="surface"
+              shape="card"
+              density="card"
+              disabled={checking}
+              accessibilityLabel={`${permission.title}, ${action}`}
+              accessibilityHint={permission.description}
+              onPress={
+                unavailable
+                  ? () =>
+                      Linking.openSettings().catch(() =>
+                        setError('Unable to open device settings.')
+                      )
+                  : permission.onPress
+              }
             >
-              <View className="flex-row items-center justify-between gap-field">
-                <View className="min-w-0 flex-1 flex-row items-center gap-compact">
-                  <Icon size={18} color={colors.accent} aria-hidden />
-                  <UiText textRole="bodyEmphasis" className="flex-1">
-                    {permission.title}
-                  </UiText>
+              <View className="w-full flex-row items-start gap-field">
+                <View
+                  className={`h-touch w-touch items-center justify-center rounded-full ${permission.allowed ? 'bg-featured' : 'bg-secondary-container'}`}
+                >
+                  <Icon
+                    size={22}
+                    color={permission.allowed ? colors.featuredMuted : colors.onSecondaryContainer}
+                    aria-hidden
+                  />
                 </View>
-                <View className="rounded-full bg-background px-compact py-1">
-                  <UiText textRole="caption">{status}</UiText>
+                <View className="flex-1 gap-compact">
+                  <UiText textRole="bodyEmphasis">{permission.title}</UiText>
+                  <UiText textRole="caption">{permission.description}</UiText>
+                  <View className="mt-2 flex-row items-center gap-1">
+                    {permission.allowed && <Check size={18} color={colors.accent} aria-hidden />}
+                    <UiText textRole="captionEmphasis" className="text-accent">
+                      {action}
+                    </UiText>
+                    {!checking && <ChevronRight size={16} color={colors.accent} aria-hidden />}
+                  </View>
                 </View>
               </View>
-              <UiText textRole="caption">{permission.description}</UiText>
-              <Button
-                variant="ghost"
-                className="min-h-[44px] self-start px-0"
-                onPress={permission.onPress}
-              >
-                <UiText textRole="captionEmphasis">
-                  {permission.allowed
-                    ? 'Manage in device settings'
-                    : permission.allowed === false
-                      ? 'Allow access'
-                      : 'Review device settings'}
-                </UiText>
-              </Button>
-            </View>
+            </Button>
           )
         })}
         {!!error && (

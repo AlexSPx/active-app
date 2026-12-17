@@ -8,7 +8,9 @@ const COLOR_VARIABLES: string[] = [
   '--color-accent',
   '--color-on-accent',
   '--color-on-secondary-container',
+  '--color-featured',
   '--color-featured-muted',
+  '--color-featured-divider',
 ] as const
 
 type CadenceHexColor = `#${string}`
@@ -21,7 +23,9 @@ export type CadenceColors = {
   accent: CadenceHexColor
   onAccent: CadenceHexColor
   onSecondaryContainer: CadenceHexColor
+  featured: CadenceHexColor
   featuredMuted: CadenceHexColor
+  featuredDivider: CadenceHexColor
 }
 
 /** Read the active Cadence CSS theme for third-party components that need JS colors. */
@@ -34,8 +38,12 @@ export function useCadenceColors(): CadenceColors {
     accent,
     onAccent,
     onSecondaryContainer,
+    featured,
     featuredMuted,
+    featuredDivider,
   ] = useCSSVariable(COLOR_VARIABLES) as [
+    CadenceHexColor,
+    CadenceHexColor,
     CadenceHexColor,
     CadenceHexColor,
     CadenceHexColor,
@@ -54,6 +62,8 @@ export function useCadenceColors(): CadenceColors {
     accent,
     onAccent,
     onSecondaryContainer,
+    featured,
     featuredMuted,
+    featuredDivider,
   }
 }

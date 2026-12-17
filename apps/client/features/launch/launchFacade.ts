@@ -328,8 +328,8 @@ export const launchFacade = {
       firstName: string
       lastName: string
       timezone: string
-      weight: number | null
-      height: number | null
+      weight?: number | null
+      height?: number | null
       notificationFrequency: number
     }): UpdateUserRequest {
       return {
@@ -337,7 +337,9 @@ export const launchFacade = {
         firstName: input.firstName ? input.firstName.trim() : '',
         lastName: input.lastName ? input.lastName.trim() : '',
         timezone: input.timezone,
-        measurements: { weightKg: input.weight, heightCm: input.height },
+        ...(input.weight !== undefined && input.height !== undefined
+          ? { measurements: { weightKg: input.weight, heightCm: input.height } }
+          : {}),
         registrationCompleted: true,
         notificationFrequency: input.notificationFrequency,
       }

@@ -4,12 +4,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { parseColorSchemePreference, type ColorSchemePreference } from '../appearance/palettes'
 import { isCurrentProfile, type ProfileScope } from '../../../lib/profileScope'
 
+import { emptyTrainingPreferences, type TrainingPreferences } from '../trainingPreferences'
+
 interface SettingsState {
   recentExercises: string[]
   favoriteExercises: string[]
   rememberExercises: (ids: string[]) => void
   toggleFavorite: (id: string) => void
 
+  trainingPreferences: TrainingPreferences
   // Rest timer settings
   restTimerEnabled: boolean
   restTimerDefaultSeconds: number
@@ -43,7 +46,18 @@ interface SettingsState {
 }
 
 export type SettingsProfileChanges = Partial<
-  Pick<SettingsState, 'timeZone' | 'bodyWeight' | 'height' | 'bodyWeightUnit' | 'heightUnit'>
+  Pick<
+    SettingsState,
+    | 'timeZone'
+    | 'bodyWeight'
+    | 'height'
+    | 'bodyWeightUnit'
+    | 'heightUnit'
+    | 'trainingPreferences'
+    | 'restTimerEnabled'
+    | 'restTimerDefaultSeconds'
+    | 'showRir'
+  >
 >
 
 const pausedStorage = createJSONStorage(() => ({
@@ -102,6 +116,7 @@ export const settingsProfileStorage = createJSONStorage(() => ({
 const defaultSettings = () => ({
   recentExercises: [] as string[],
   favoriteExercises: [] as string[],
+  trainingPreferences: emptyTrainingPreferences(),
   restTimerEnabled: true,
   restTimerDefaultSeconds: 90,
   showRir: false,
@@ -160,6 +175,7 @@ export const useSettingsStore = create<SettingsState>()(
       partialize: (state) => ({
         recentExercises: state.recentExercises,
         favoriteExercises: state.favoriteExercises,
+        trainingPreferences: state.trainingPreferences,
         showRir: state.showRir,
         restTimerEnabled: state.restTimerEnabled,
         restTimerDefaultSeconds: state.restTimerDefaultSeconds,

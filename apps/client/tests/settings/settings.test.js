@@ -402,3 +402,39 @@ test('Workout logging settings can enable the RIR field', async () => {
   expect(settings.setShowRir).toHaveBeenCalledWith(true)
   await act(async () => view.unmount())
 })
+
+jest.mock('../../features/settings/stores/settingsStore', () => ({
+  useSettingsStore: (selector) => require('../../features/settings').useSettingsStore(selector),
+  saveSettingsProfile: jest.fn(),
+}))
+test('location and equipment can be edited without losing the rest of the profile', async () => {
+  const Screen = require('../../app/settings/training-location').default
+  const { saveSettingsProfile } = require('../../features/settings/stores/settingsStore')
+  settings.trainingPreferences = {
+    place: 'Gym',
+    equipment: ['Barbells'],
+    days: ['Tuesday'],
+    duration: '45 min',
+  }
+  let view
+  await act(async () => {
+    view = create(React.createElement(Screen))
+  })
+  const select = (label) =>
+    act(async () => view.root.findByProps({ accessibilityLabel: label }).props.onPress())
+  await select('Home')
+  await select('Barbells')
+  await select('Bands')
+  const save = () => view.root.findByType(UiButton)
+  expect(saveSettingsProfile).not.toHaveBeenCalled()
+  await act(async () => save().props.onPress())
+  expect(saveSettingsProfile).toHaveBeenCalledWith(expect.anything(), {
+    trainingPreferences: {
+      place: 'Home',
+      equipment: ['Bands'],
+      days: ['Tuesday'],
+      duration: '45 min',
+    },
+  })
+  await act(async () => view.unmount())
+})
