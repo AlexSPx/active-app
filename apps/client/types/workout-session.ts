@@ -18,6 +18,7 @@ export interface Set {
   id: string
   reps: number | null
   weight: number | null
+  target?: { weight: number; reps: number } | { seconds: number }
   completed: boolean
   amrap?: boolean
   rir?: number | null

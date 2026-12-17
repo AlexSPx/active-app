@@ -1,3 +1,5 @@
+import { displayLoad } from '../../../utils/load'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -20,6 +22,7 @@ function WorkoutExerciseRow({
   exercise: WorkoutDetailExercise
   index: number
 }) {
+  const unit = useSettingsStore((s) => s.bodyWeightUnit)
   const [expanded, setExpanded] = useState(false)
   const colors = useCadenceColors()
   const exerciseName = exercise.exerciseTitle?.trim() || exercise.exerciseId.replace(/_/g, ' ')
@@ -93,7 +96,7 @@ function WorkoutExerciseRow({
               Set
             </UiText>
             <UiText textRole="meta" className="flex-1">
-              {timed ? 'Duration' : 'Weight (kg)'}
+              {timed ? 'Duration' : `Weight (${unit})`}
             </UiText>
             {!timed && (
               <UiText textRole="meta" className="flex-1">
@@ -115,7 +118,9 @@ function WorkoutExerciseRow({
                   : exercise.coachPrescription?.sets[setIndex]?.kind === 'strength' &&
                       exercise.coachPrescription.sets[setIndex].load.kind === 'bodyweight'
                     ? 'Bodyweight'
-                    : (exercise.weight?.[setIndex] ?? '—')}
+                    : exercise.weight?.[setIndex] != null
+                      ? displayLoad(exercise.weight[setIndex], unit)
+                      : '—'}
               </UiText>
               {!timed && (
                 <UiText textRole="body" className="flex-1">

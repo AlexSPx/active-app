@@ -1,3 +1,6 @@
+jest.mock('../../features/settings/stores/settingsStore', () => ({
+  useSettingsStore: (selector) => selector({ bodyWeightUnit: 'kg' }),
+}))
 jest.mock('../../components/ui/Controls', () => {
   const React = require('react')
   return {

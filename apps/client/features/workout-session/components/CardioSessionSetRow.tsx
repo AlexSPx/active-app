@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { View } from 'react-native'
+import { Alert, Pressable, View } from 'react-native'
 import { SetCompletionButton } from './SetCompletionButton'
 import { Button, DurationTargetInput, SwipeToDeleteRow, UiText } from '../../../components/ui'
 import type { Set } from '../../../types/workout-session'
@@ -32,7 +32,23 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
       <View
         className={`w-full min-w-0 flex-row items-center gap-compact rounded-control ${isNext ? 'bg-raised' : set.completed ? 'bg-surface' : 'bg-background'}`}
       >
-        <View className="w-7 items-center">
+        <Pressable
+          className="min-h-touch w-touch items-center justify-center"
+          accessibilityRole="button"
+          accessibilityLabel={`Options for interval ${index + 1}`}
+          onPress={() => {
+            const seconds = set.target && 'seconds' in set.target ? set.target.seconds : undefined
+            Alert.alert(`Interval ${index + 1}`, seconds ? `Plan: ${seconds} seconds` : undefined, [
+              { text: 'Close', style: 'cancel' },
+              ...(seconds && !set.completed && !set.durationSeconds
+                ? [{ text: 'Use planned time', onPress: () => onUpdateDuration(seconds) }]
+                : []),
+              ...(canDelete
+                ? [{ text: 'Remove interval', style: 'destructive' as const, onPress: onDelete }]
+                : []),
+            ])
+          }}
+        >
           <UiText
             textRole={isNext ? 'captionEmphasis' : 'caption'}
             accessibilityLabel={`Interval ${index + 1}${isNext ? ', up next' : ''}`}
@@ -48,7 +64,7 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
           >
             {index + 1}
           </UiText>
-        </View>
+        </Pressable>
         {previous != null && Number.isSafeInteger(previous) && previous > 0 ? (
           <Button
             variant="ghost"

@@ -1,3 +1,5 @@
+import { displayLoad } from '../utils/load'
+import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'expo-router'
 import { ActivityIndicator, I18nManager, Pressable, useWindowDimensions, View } from 'react-native'
@@ -203,6 +205,7 @@ export function ProgressionWidget({
   )
   const router = useRouter()
   const reduceMotion = useReducedMotion()
+  const unit = useSettingsStore((s) => s.bodyWeightUnit)
   const colors = useCadenceColors()
   const [width, setWidth] = useState(0)
   const [pressed, setPressed] = useState(false)
@@ -228,6 +231,7 @@ export function ProgressionWidget({
   const { fontScale } = useWindowDimensions()
   const chartScale = Math.max(1, fontScale)
   const yAxisLabelWidth = Y_AXIS_LABEL_WIDTH * chartScale
+  const axisUnitLabel = getMetricUnit(config.metric).replace('kg', unit)
   const points =
     config.metric === 'oneRm'
       ? data?.oneRmProgression
@@ -249,7 +253,10 @@ export function ProgressionWidget({
     initialSpacing,
     dateRangeLabel,
   } = useMemo(() => {
-    const source = points ?? []
+    const source = (points ?? []).map((point) => ({
+      ...point,
+      value: displayLoad(point.value, unit, config.metric === 'volume' ? 0 : 2),
+    }))
     const domain = progressionDomain(source, range)
     const filtered = detail ? filterProgression(source, range) : source
     const computedData: ChartPoint[] = filtered.map((point, index) => ({
@@ -330,13 +337,16 @@ export function ProgressionWidget({
       initialSpacing: initSpacing,
       dateRangeLabel: rangeLabel,
     }
-  }, [points, detail, range, sections, chartWidth, chartScale])
+  }, [points, unit, config.metric, detail, range, sections, chartWidth, chartScale])
+  const best = data?.personalRecords[config.metric]
   const value =
     detail && visiblePoints.length
       ? Math.max(...visiblePoints.map((point) => point.value))
       : detail
         ? undefined
-        : data?.personalRecords[config.metric]
+        : best == null
+          ? undefined
+          : displayLoad(best, unit, config.metric === 'volume' ? 0 : 2)
   const noHistory = error === 'No exercise data available'
 
   return (
@@ -412,12 +422,18 @@ export function ProgressionWidget({
           </View>
         )}
         {detail && value !== undefined && (
-          <UiText textRole="caption">Best in selected period</UiText>
+          <View className="gap-compact">
+            <UiText textRole="bodyEmphasis">
+              Latest · {visiblePoints[visiblePoints.length - 1].value.toLocaleString()}{' '}
+              {axisUnitLabel}
+            </UiText>
+            <UiText textRole="caption">Best in selected period</UiText>
+          </View>
         )}
         {value !== undefined && (
           <View className="flex-row items-baseline gap-compact">
             <UiText textRole="bodyEmphasis">{value.toLocaleString()}</UiText>
-            <UiText textRole="meta">{getMetricUnit(config.metric)}</UiText>
+            <UiText textRole="meta">{axisUnitLabel}</UiText>
           </View>
         )}
 
@@ -546,7 +562,7 @@ export function ProgressionWidget({
                 key={`${point.workoutRecord?.id}-${index}`}
                 className="min-h-touch flex-row items-center justify-between gap-field rounded-control px-compact py-compact active:bg-raised"
                 accessibilityRole="button"
-                accessibilityLabel={`${point.workoutRecord?.name}, ${formatProgressionDate(point.date, true)}, ${point.value} ${getMetricUnit(config.metric)}`}
+                accessibilityLabel={`${point.workoutRecord?.name}, ${formatProgressionDate(point.date, true)}, ${point.value} ${axisUnitLabel}`}
                 onPress={() =>
                   point.workoutRecord &&
                   router.push({
@@ -560,7 +576,7 @@ export function ProgressionWidget({
                   <UiText textRole="meta">{formatProgressionDate(point.date, true)}</UiText>
                 </View>
                 <UiText textRole="bodyEmphasis">
-                  {point.value.toLocaleString()} {getMetricUnit(config.metric)}
+                  {point.value.toLocaleString()} {axisUnitLabel}
                 </UiText>
                 <ChevronRight size={18} color={colors.muted} aria-hidden />
               </Pressable>

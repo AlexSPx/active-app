@@ -1,3 +1,5 @@
+import { displayLoad } from '../../../utils/load'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { FlashList } from '@shopify/flash-list'
 import { memo, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
@@ -79,6 +81,7 @@ const HistoryRecordCard = memo(function HistoryRecordCard({
   onPressItem: (item: HistoryListItem) => void
 }) {
   const colors = useCadenceColors()
+  const unit = useSettingsStore((s) => s.bodyWeightUnit)
   const dateLabel = fullDateFormatter.format(item.date)
   const timeLabel = timeFormatter.format(item.date)
   const metrics = [
@@ -89,7 +92,9 @@ const HistoryRecordCard = memo(function HistoryRecordCard({
     ...(item.intervals > 0
       ? [`${item.intervals} ${item.intervals === 1 ? 'interval' : 'intervals'}`]
       : []),
-    ...(item.strengthSets > 0 ? [`${item.totalVolume.toLocaleString()} kg`] : []),
+    ...(item.strengthSets > 0
+      ? [`${displayLoad(item.totalVolume, unit, 0).toLocaleString()} ${unit}·reps`]
+      : []),
   ]
 
   return (

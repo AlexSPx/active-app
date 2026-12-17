@@ -1,3 +1,6 @@
+jest.mock('../../features/training/components/FirstWorkout', () => ({
+  FirstWorkout: 'FirstWorkout',
+}))
 jest.mock('expo-router', () => ({ useRouter: jest.fn() }))
 jest.mock('../../components/ui/Controls', () => {
   const React = require('react')
@@ -184,21 +187,21 @@ beforeEach(() => {
 })
 
 describe('Home setup states', () => {
-  it('shows a first-workout state and a disabled week, then opens workout creation', () => {
+  it('offers a starter rather than a disabled week and still opens workout creation', () => {
     setHomeData()
     const renderer = renderHome()
 
     expect(visibleText(renderer)).toEqual(
       expect.arrayContaining([
-        'Your training rhythm',
-        'Make room for your routine.',
+        'Build your own workout.',
         'Choose exercises and set your sets and reps to create your first workout.',
         'Create workout',
         'Your progress',
         'Keep an eye on your lifts',
       ])
     )
-    expect(getDayButton(renderer, 'no routine set up').props.disabled).toBe(true)
+    expect(renderer.root.findByType('FirstWorkout').props.onStart).toBeDefined()
+    expect(visibleText(renderer)).not.toContain('Your training rhythm')
     act(() => getButton(renderer, 'Create workout').props.onPress())
     expect(mockPush).toHaveBeenCalledWith('/workouts/new')
   })
@@ -225,13 +228,13 @@ describe('Home setup states', () => {
     setHomeData({ loading: true })
     const loadingScreen = renderHome()
     expect(visibleText(loadingScreen)).toContain('Loading your plan...')
-    expect(visibleText(loadingScreen)).not.toContain('Make room for your routine.')
+    expect(visibleText(loadingScreen)).not.toContain('Build your own workout.')
     act(() => loadingScreen.unmount())
 
     const requests = setHomeData({ workoutsError: 'Offline' })
     const errorScreen = renderHome()
     expect(visibleText(errorScreen)).toContain('Failed to load your plan')
-    expect(visibleText(errorScreen)).not.toContain('Make room for your routine.')
+    expect(visibleText(errorScreen)).not.toContain('Build your own workout.')
 
     await act(async () => getButton(errorScreen, 'Try Again').props.onPress())
     expect(requests.refetchActiveRoutine).toHaveBeenCalledTimes(1)

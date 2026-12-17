@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock3,
   Database,
+  Trash2,
   Dumbbell,
   Globe2,
   Library,
@@ -123,8 +124,8 @@ export default function SettingsMenuScreen() {
               </Link>
               <Link href="/settings/data" asChild>
                 <SettingsRow
-                  title="Data on this device"
-                  icon={<Database size={22} color={colors.accent} />}
+                  title="Erase device data"
+                  icon={<Trash2 size={22} color={colors.muted} />}
                   trailing={<ChevronRight size={20} color={colors.muted} />}
                 />
               </Link>

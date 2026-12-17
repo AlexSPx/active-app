@@ -1,3 +1,5 @@
+import { canonicalLoad, displayLoad, unitName } from '../../../utils/load'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useRef, useState } from 'react'
 import { Keyboard, Pressable, View } from 'react-native'
 import { AddStrengthSetButton } from '../../../components/ui/AddStrengthSetButton'
@@ -30,6 +32,7 @@ export default function ExerciseEditor({
   canMoveDown = false,
   onRemove,
 }: ExerciseEditorProps) {
+  const unit = useSettingsStore((s) => s.bodyWeightUnit)
   const [expanded, setExpanded] = useState(true)
   const [actionsOpen, setActionsOpen] = useState(false)
   const [dropKeysBySet, setDropKeysBySet] = useState<Record<number, string[]>>({})
@@ -110,7 +113,7 @@ export default function ExerciseEditor({
               {cardio ? '#' : 'Set'}
             </UiText>
             <UiText textRole="meta" className="flex-1 text-center">
-              {cardio ? 'Duration (min:sec)' : 'kg'}
+              {cardio ? 'Duration (min:sec)' : unit}
             </UiText>
             {!cardio && (
               <UiText textRole="meta" className="flex-1 text-center">
@@ -188,8 +191,12 @@ export default function ExerciseEditor({
                           mode="editor"
                           field="weight"
                           index={setIndex}
-                          value={set.weight}
-                          onChange={(value) => updateSet(setIndex, 'weight', value)}
+                          weightUnit={unit}
+                          accessibilityLabel={`Set ${label} weight in ${unitName(unit)}`}
+                          value={set.weight == null ? null : displayLoad(set.weight, unit)}
+                          onChange={(value) =>
+                            updateSet(setIndex, 'weight', canonicalLoad(value, unit))
+                          }
                         />
                         {set.amrap ? (
                           <View className="flex-1" />
@@ -257,9 +264,10 @@ export default function ExerciseEditor({
                           mode="editor"
                           field="weight"
                           index={setIndex}
-                          accessibilityLabel={`Set ${label}, ${dropName} weight in kilograms`}
-                          value={drop.weight}
-                          onChange={(value) => updateDrop('weight', value)}
+                          accessibilityLabel={`Set ${label}, ${dropName} weight in ${unitName(unit)}`}
+                          weightUnit={unit}
+                          value={drop.weight == null ? null : displayLoad(drop.weight, unit)}
+                          onChange={(value) => updateDrop('weight', canonicalLoad(value, unit))}
                         />
                         <StrengthTargetInput
                           mode="editor"

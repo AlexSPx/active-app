@@ -163,7 +163,7 @@ test('copying a previous result updates both fields without completing the set',
       React.createElement(SessionExerciseWithAddSet, {
         category: 'STRENGTH',
         empty: true,
-        previousExercise: { weight: [60], reps: [7] },
+        previousExercise: { warmupSetIndices: [], weight: [60], reps: [7] },
       })
     )
   })
@@ -348,6 +348,7 @@ test('copy keeps typed weight and fills reps without touching drop efforts', asy
         previousExercise: {
           weight: [60],
           reps: [7],
+          warmupSetIndices: [],
           stagedSets: [{ setIndex: 0, technique: 'drop-set', efforts: [{ weight: 40, reps: 9 }] }],
         },
         stagedSet: { technique: 'drop-set', efforts: [{ weight: null, reps: null }] },
@@ -406,7 +407,7 @@ test('pound display preserves exact previous kilograms and converts manual loads
         React.createElement(SessionExerciseWithAddSet, {
           category: 'STRENGTH',
           empty: true,
-          previousExercise: { weight: [50], reps: [5] },
+          previousExercise: { warmupSetIndices: [], weight: [50], reps: [5] },
         })
       )
     })
@@ -429,3 +430,42 @@ test('pound display preserves exact previous kilograms and converts manual loads
     setBodyWeightUnit('kg')
   }
 })
+
+test.each([1, 1.45])(
+  '320px logger keeps RIR, load, and Last addressable at %sx font scale',
+  async (fontScale) => {
+    const size = jest
+      .spyOn(require('react-native'), 'useWindowDimensions')
+      .mockReturnValue({ width: 320, height: 680, scale: 1, fontScale })
+    const { useSettingsStore } = require('../../features/settings/stores/settingsStore')
+    const { setShowRir } = useSettingsStore.getState()
+    let renderer
+    try {
+      setShowRir(true)
+      await act(async () => {
+        renderer = create(
+          React.createElement(SessionExerciseWithAddSet, {
+            category: 'STRENGTH',
+            empty: true,
+            previousExercise: { warmupSetIndices: [0], weight: [20, 60], reps: [10, 8] },
+          })
+        )
+      })
+      const control = (label) => renderer.root.findByProps({ accessibilityLabel: label })
+      expect(control('Copy previous result for Working set 1, 60 kilograms, 8 reps')).toBeTruthy()
+      await act(async () => control('Working set 1 weight in kilograms').props.onChange(102.5))
+      await act(async () => control('Working set 1 reps in reserve').props.onChange(0))
+      await act(async () =>
+        control('Copy previous result for Working set 1, 60 kilograms, 8 reps').props.onPress()
+      )
+      expect(control('Working set 1 weight in kilograms').props.value).toBe(102.5)
+      expect(control('Working set 1 reps in reserve').props.value).toBe(0)
+      expect(control('Working set 1 reps').props.value).toBe(8)
+      expect(control('Working set 1 completed').props.accessibilityState.checked).toBe(false)
+    } finally {
+      await act(async () => renderer?.unmount())
+      size.mockRestore()
+      setShowRir(false)
+    }
+  }
+)

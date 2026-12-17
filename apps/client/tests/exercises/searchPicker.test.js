@@ -1,3 +1,12 @@
+const mockAppend = jest.fn()
+jest.mock('../../features/workout-session/stores/runningWorkoutStore', () => ({
+  useRunningWorkoutStore: {
+    getState: () => ({ runningWorkout: { startTime: 'now' }, appendExercises: mockAppend }),
+  },
+}))
+jest.mock('../../features/exercises/components/ExerciseCollectionScreen', () => ({
+  ExerciseCollectionScreen: 'ExerciseCollectionScreen',
+}))
 jest.mock('@react-native-async-storage/async-storage', () => ({ setItem: jest.fn(async () => {}) }))
 const mockReact = require('react')
 const { act, create } = require('react-test-renderer')
@@ -141,5 +150,25 @@ test('favorite variation stays pending until Done, then appears in Recent', asyn
   await act(async () => scope().props.onValueChange('Recent'))
   expect(list().exercises).toEqual([item])
   expect(useWorkoutStore.getState().selectedExercises.map((x) => x.id)).toEqual([item.id])
+  await act(async () => renderer.unmount())
+})
+
+test('session catalog appends only to the same active workout and returns after the demo closes', async () => {
+  mockParams.ctx = 'session'
+  mockAppend.mockReturnValue(true)
+  let renderer
+  await act(async () => {
+    renderer = create(mockReact.createElement(SearchExerciseScreen))
+  })
+  const props = renderer.root.findByType('ExerciseCollectionScreen').props
+  await act(async () => {
+    expect(props.onAddToSession(squat)).toBe(true)
+  })
+  expect(mockAppend).toHaveBeenCalledWith('now', [squat])
+  expect(useWorkoutStore.getState().selectedExercises).toHaveLength(0)
+  expect(useEditWorkoutStore.getState().selectedExercises).toHaveLength(0)
+  expect(mockRouter.back).not.toHaveBeenCalled()
+  await act(async () => props.onSessionAdded())
+  expect(mockRouter.back).toHaveBeenCalledTimes(1)
   await act(async () => renderer.unmount())
 })

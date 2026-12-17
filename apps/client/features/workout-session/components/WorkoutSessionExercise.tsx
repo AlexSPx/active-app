@@ -3,7 +3,8 @@ import { Button, UiText } from '../../../components/ui/Controls'
 import { exerciseCatalog } from '../../../lib/data/exercises'
 import type { WorkoutRecordExercise } from '../../../types/api'
 import type { WorkoutSessionActions } from '../hooks/useWorkoutSession'
-import { View } from 'react-native'
+import { previousWorkingIndex } from '../previous'
+import { View, useWindowDimensions } from 'react-native'
 import { useMemo, memo } from 'react'
 import type { Exercise } from '../../../types/workout-session'
 import { WorkoutSessionSetRow } from './WorkoutSessionSetRow'
@@ -20,6 +21,7 @@ interface WorkoutSessionExerciseProps {
   nextSetId: string | undefined
   index: number
   previousExercise?: WorkoutRecordExercise
+  onDemo?: (exercise: Exercise) => void
   onUpdateSet: WorkoutSessionActions['updateSet']
   onToggleSetComplete: (exerciseId: string, setId: string) => void
   onAddSet: WorkoutSessionActions['addSet']
@@ -33,6 +35,7 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
   index,
   nextSetId,
   previousExercise,
+  onDemo,
   onUpdateSet,
   onToggleSetComplete,
   onAddSet,
@@ -40,6 +43,8 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
   onStartRestTimer,
   onPlateKeyboardAction,
 }: WorkoutSessionExerciseProps) {
+  const { width, fontScale } = useWindowDimensions()
+  const stackFields = width < 316 || fontScale > 1.15
   const unit = useSettingsStore((state) => state.bodyWeightUnit)
   const showRir = useSettingsStore((state) => state.showRir)
   const isCardio =
@@ -55,15 +60,32 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
   }, [exercise.sets])
 
   return (
-    <View className="w-full gap-field">
+    <View className="w-full gap-compact border-b border-divider">
       <View className="gap-compact">
-        <UiText accessibilityRole="header" textRole="compactScreenTitle">
-          {exercise.name}
-        </UiText>
+        <View className="flex-row items-center gap-compact">
+          <UiText accessibilityRole="header" textRole="cardTitle" className="flex-1">
+            {exercise.name}
+          </UiText>
+          {onDemo && equipmentById.has(exercise.id) && (
+            <Button
+              variant="ghost"
+              density="compact"
+              accessibilityLabel={`Watch demonstration of ${exercise.name}`}
+              onPress={() => onDemo(exercise)}
+            >
+              <UiText textRole="captionEmphasis">Demo</UiText>
+            </Button>
+          )}
+        </View>
         <UiText textRole="caption">
-          {previousExercise
-            ? 'Tap a past result to fill empty fields.'
-            : exercise.primaryMuscles[0] || (isCardio ? 'Cardio' : 'Strength')}
+          {[
+            exercise.primaryMuscles[0] || (isCardio ? 'Cardio' : 'Strength'),
+            equipment?.toLowerCase().replace(/_/g, ' '),
+            exercise.sets.some((set) => set.setType === 'warmup') ? 'W = warm-up' : null,
+            exercise.sets.some((set) => set.amrap) ? 'A = AMRAP' : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </UiText>
       </View>
       {exercise.coachPrescription?.guidance?.effort && (
@@ -88,17 +110,27 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
         <UiText textRole="caption">Bodyweight targets are shown as 0 {unit} external load.</UiText>
       )}
       <View className="gap-compact">
-        <View className="mb-compact w-full min-w-0 flex-row items-center gap-compact">
-          <UiText
-            textRole="caption"
-            className={isCardio ? 'w-7 text-center' : 'w-[72px] text-center'}
-          >
+        <View
+          className={
+            isCardio
+              ? 'w-full min-w-0 flex-row items-center gap-compact'
+              : `w-full min-w-0 flex-row items-center gap-[2px] ${stackFields ? 'flex-wrap' : ''}`
+          }
+        >
+          <UiText textRole="caption" className="w-touch text-center">
             {isCardio ? '#' : 'Set'}
           </UiText>
-          <UiText textRole="caption" className="w-[72px] text-center">
+          <UiText
+            textRole="caption"
+            className={isCardio ? 'w-[72px] text-center' : 'w-[56px] text-center'}
+          >
             Last
           </UiText>
-          <UiText textRole="caption" className="flex-1 text-center">
+          {!isCardio && stackFields && <View className="w-full" />}
+          <UiText
+            textRole="caption"
+            className={!isCardio && !stackFields ? 'flex-[1.3] text-center' : 'flex-1 text-center'}
+          >
             {isCardio ? 'Duration (min:sec)' : unit}
           </UiText>
           {!isCardio && (
@@ -137,7 +169,7 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
               )
             }
             const workingSetNumber = workingSetNumbers[setIndex]
-            const previousIndex = workingSetNumber === null ? -1 : workingSetNumber - 1
+            const previousIndex = previousWorkingIndex(previousExercise, workingSetNumber)
             const weight = previousExercise?.weight[previousIndex]
             const reps = previousExercise?.reps[previousIndex]
             const previous = weight != null && reps != null ? { weight, reps } : undefined
@@ -158,6 +190,7 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
                 previous={previous}
                 workingSetNumber={workingSetNumber}
                 showRir={showRir}
+                stackFields={stackFields}
                 onChangeSetType={(setType) => onUpdateSet(exercise.sessionId, set.id, { setType })}
                 onChangeStagedSet={(stagedSet) =>
                   onUpdateSet(exercise.sessionId, set.id, { stagedSet })

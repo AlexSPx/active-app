@@ -73,6 +73,22 @@ export function useRegistrationController(user: User | null) {
     initialized.current = true
   }, [form, user])
 
+  const quickStart = async (): Promise<RegistrationAdvanceResult> => {
+    if (
+      step !== 'agreement' ||
+      !agreementAccepted ||
+      launchFacade.auth.getStartupPlan().kind !== 'local-profile'
+    )
+      return { kind: 'blocked' }
+    const result = registrationFormSchema.safeParse({
+      ...form.getValues(),
+      weight: null,
+      height: null,
+      notificationFrequency: 0,
+    })
+    return result.success ? { kind: 'complete', values: result.data } : { kind: 'blocked' }
+  }
+
   const next = async (): Promise<RegistrationAdvanceResult> => {
     if (!agreementAccepted) return { kind: 'blocked' }
     if (step === 'personal' && !(await form.trigger(['username', 'firstName', 'lastName'])))
@@ -118,6 +134,7 @@ export function useRegistrationController(user: User | null) {
       form.setValue('firstName', value, { shouldDirty: true, shouldValidate: true }),
     setLastName: (value: string) =>
       form.setValue('lastName', value, { shouldDirty: true, shouldValidate: true }),
+    quickStart,
     next,
     back,
   }

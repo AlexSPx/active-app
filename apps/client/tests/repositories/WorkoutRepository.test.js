@@ -282,6 +282,17 @@ describe('WorkoutRepository', () => {
     )
   })
 
+  it('preserves local set identity without extending the server contract', async () => {
+    db.tables.workouts.set('w', { id: 'w', is_deleted: 0 })
+    const basic = { exerciseId: 'press', weight: [20, 60], reps: [10, 8] }
+    const typed = { ...basic, occurrence: 1, exerciseName: 'Press', warmupSetIndices: [0] }
+    const result = await repo.recordWorkout({ workoutId: 'w', exerciseRecords: [typed] }, 'Bench')
+    expect(result.workoutRecord.exerciseRecords[0]).toMatchObject(typed)
+    expect(syncEngine.enqueue.mock.calls[0][0].payload.exerciseRecords).toEqual([basic])
+    const [persisted] = await new WorkoutRepository(db).getAllRecords()
+    expect(persisted.exerciseRecords[0]).toMatchObject(typed)
+  })
+
   it('records a workout locally and enqueues recordWorkout', async () => {
     db.tables.workouts.set('workout_2', { id: 'workout_2', is_deleted: 0 })
     const recordRequest = {

@@ -192,6 +192,34 @@ export async function capture(db: SQLiteDatabase, prefs: unknown) {
   })
 }
 
+export function restoreImpact(current: Snapshot, incoming: Snapshot) {
+  return names.map((name) => {
+    const existing = current[name].filter((item) => !item.is_deleted)
+    const next = new Set(incoming[name].filter((item) => !item.is_deleted).map((item) => item.id))
+    const missing = existing.filter((item) => !next.has(item.id))
+    const examples = missing
+      .slice(0, 3)
+      .map(
+        (item) =>
+          ('title' in item
+            ? item.title
+            : 'name' in item
+              ? item.name
+              : [item.workout_title, item.created_at?.slice(0, 10)].filter(Boolean).join(' · ')
+          )
+            .trim()
+            .slice(0, 64) || 'Untitled'
+      )
+    return {
+      name,
+      current: existing.length,
+      incoming: next.size,
+      missing: missing.length,
+      examples,
+    }
+  })
+}
+
 const pending = 'pending-backup-preferences-v1'
 export async function replace(db: SQLiteDatabase, input: Snapshot, guard: () => void) {
   const data = validate(input)

@@ -27,14 +27,14 @@ appId: com.alexspx.activenext
 - assertVisible: 'Maestro interrupted workout'
 - scrollUntilVisible:
     element:
-      text: 'Set 1 weight in kilograms'
+      text: 'Working set 1 weight in kilograms'
     direction: DOWN
-- tapOn: 'Set 1 weight in kilograms'
+- tapOn: 'Working set 1 weight in kilograms'
 - inputText: '72'
-- tapOn: 'Set 1 reps'
+- tapOn: 'Working set 1 reps'
 - inputText: '9'
 - hideKeyboard
-- tapOn: 'Set 1 completed'
+- tapOn: 'Working set 1 completed'
 - tapOn: 'Skip rest timer'
 - stopApp:
     appId: com.alexspx.activenext
@@ -44,11 +44,11 @@ appId: com.alexspx.activenext
 - assertVisible: 'Maestro interrupted workout'
 - scrollUntilVisible:
     element:
-      text: 'Set 1 weight in kilograms'
+      text: 'Working set 1 weight in kilograms'
     direction: DOWN
 - assertVisible: '72'
 - assertVisible: '9'
-- assertVisible: 'Set 1 completed'
+- assertVisible: 'Working set 1 completed'
 - tapOn: 'Finish workout'
 - assertVisible: 'Workout saved'
-- assertVisible: '648 kg'
+- assertVisible: '648 kg·reps'

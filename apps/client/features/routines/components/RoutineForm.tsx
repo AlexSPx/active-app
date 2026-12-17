@@ -1,3 +1,4 @@
+import { routinePatternIndex, toISODate } from '../../../utils/date'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, View } from 'react-native'
 import { useNavigation, router } from 'expo-router'
@@ -198,6 +199,56 @@ export function RoutineForm({
                 ? 'Repeat training and rest days in a set order.'
                 : 'Complete these workouts in any order each week.'}
             </UiText>
+            {!!data.pattern.length && (
+              <View className="gap-compact rounded-card bg-surface p-field">
+                <UiText textRole="bodyEmphasis" accessibilityRole="header">
+                  {data.routineType === 'SEQUENTIAL' ? 'Next 7 days' : 'Weekly checklist'}
+                </UiText>
+                {(data.routineType === 'SEQUENTIAL'
+                  ? Array.from({ length: 7 }, (_, i) => {
+                      const date = new Date()
+                      date.setDate(date.getDate() + i)
+                      const day = routinePatternIndex(
+                        toISODate(data.startDate),
+                        data.pattern.length,
+                        date
+                      )
+                      return {
+                        label:
+                          i === 0
+                            ? 'Today'
+                            : date.toLocaleDateString(undefined, {
+                                weekday: 'short',
+                                day: 'numeric',
+                              }),
+                        item: data.pattern[day],
+                      }
+                    })
+                  : data.pattern.map((item, i) => ({ label: String(i + 1), item }))
+                ).map(({ label, item }, i) => (
+                  <View key={i} className="flex-row gap-field">
+                    <UiText textRole="caption" className="w-20">
+                      {label}
+                    </UiText>
+                    <UiText textRole="captionEmphasis" className="flex-1">
+                      {!item
+                        ? 'Not started'
+                        : item.dayType === 'REST'
+                          ? 'Rest'
+                          : (workouts.find(
+                              (w) =>
+                                item.workoutId &&
+                                w.id === syncEngine.resolveId('workouts', item.workoutId)
+                            )?.title ?? 'Choose workout')}
+                    </UiText>
+                  </View>
+                ))}
+                <UiText textRole="caption">
+                  {data.active ? 'Saving updates your schedule.' : 'Saved as an inactive routine.'}{' '}
+                  This won’t change sessions in progress.
+                </UiText>
+              </View>
+            )}
             <RoutinePatternEditor
               key={data.routineType}
               pattern={data.pattern}

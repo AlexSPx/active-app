@@ -373,3 +373,22 @@ test('suggestedWorkout formats equipment lists, bodyweight, and flexible locatio
     })
   ).toBe('Build me a workout at home using dumbbells, kettlebells, and bodyweight exercises')
 })
+
+test('quick profile setup requires agreement and does not invent measurements', async () => {
+  mockUpdateUserProfile.mockResolvedValue({ id: 'local:device', registrationCompleted: true })
+  const root = await renderRegistration()
+  const quick = () => findButton(root, 'Start now · set details and reminders later')
+  expect(quick().props.disabled).toBe(true)
+  await act(async () => quick().props.onPress())
+  expect(mockUpdateUserProfile).not.toHaveBeenCalled()
+  const consent = root.root.findByProps({
+    accessibilityLabel: 'I agree to the Terms of Service and Privacy Policy.',
+  })
+  await act(async () => consent.props.onPress())
+  await act(async () => quick().props.onPress())
+  expect(mockUpdateUserProfile.mock.calls[0][0]).toMatchObject({
+    measurements: {weightKg: null, heightCm:null}, registrationCompleted:true
+  })
+  expect(mockReplace).toHaveBeenCalledWith('/(tabs)')
+  await act(async () => root.unmount())
+})

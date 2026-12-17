@@ -276,7 +276,7 @@ export function useTrainingHomeController() {
     const setup: TrainingHomeSetup = !hasWorkouts
       ? {
           kind: 'first-workout',
-          title: 'Make room for your routine.',
+          title: 'Build your own workout.',
           description: 'Choose exercises and set your sets and reps to create your first workout.',
           actionLabel: 'Create workout',
           onAction: () => router.push('/workouts/new'),
@@ -319,6 +319,7 @@ export function useTrainingHomeController() {
 
   return {
     state,
+    quickWorkout: workouts.find((workout) => workout.workoutTemplate?.exercises?.length > 0),
     todayLabel: todayLabelFormatter.format(today),
     selectedDate,
     selectDate: setSelectedDate,

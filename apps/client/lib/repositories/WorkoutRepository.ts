@@ -282,7 +282,15 @@ export class WorkoutRepository extends BaseRepository {
       const recordRequest = {
         ...request,
         exerciseRecords: request.exerciseRecords.map(
-          ({ rir: _rir, amrapSetIndices: _amrap, stagedSets: _stagedSets, ...exercise }) => exercise
+          ({
+            exerciseName: _name,
+            occurrence: _occurrence,
+            warmupSetIndices: _warmups,
+            rir: _rir,
+            amrapSetIndices: _amrap,
+            stagedSets: _stagedSets,
+            ...exercise
+          }) => exercise
         ),
         workoutId: syncEngine.resolveId('workouts', request.workoutId),
       }
@@ -308,7 +316,10 @@ export class WorkoutRepository extends BaseRepository {
       // Build the exercise records array for local storage
       const exerciseRecords: WorkoutRecordExercise[] = request.exerciseRecords.map((er) => ({
         exerciseId: er.exerciseId,
+        ...(er.occurrence != null ? { occurrence: er.occurrence } : {}),
+        ...(er.warmupSetIndices ? { warmupSetIndices: er.warmupSetIndices } : {}),
         exerciseName:
+          er.exerciseName ||
           exercises.find((exercise) => exercise.exerciseId === er.exerciseId)?.exerciseTitle ||
           er.exerciseId,
         ...(er.rir ? { rir: er.rir } : {}),
@@ -322,7 +333,11 @@ export class WorkoutRepository extends BaseRepository {
 
       const localSetDetails = exerciseRecords.some(
         (exercise) =>
-          exercise.rir || exercise.amrapSetIndices?.length || exercise.stagedSets?.length
+          exercise.occurrence != null ||
+          exercise.warmupSetIndices ||
+          exercise.rir ||
+          exercise.amrapSetIndices?.length ||
+          exercise.stagedSets?.length
       )
         ? JSON.stringify(exerciseRecords)
         : null
@@ -543,6 +558,9 @@ export class WorkoutRepository extends BaseRepository {
           const index = localExercises.findIndex(
             (local) =>
               local.exerciseId === exercise.exerciseId &&
+              (exercise.occurrence == null || local.occurrence === exercise.occurrence) &&
+              JSON.stringify(local.durationSeconds ?? []) ===
+                JSON.stringify(exercise.durationSeconds ?? []) &&
               local.reps.length === exercise.reps.length &&
               local.reps.every(
                 (reps, set) =>
@@ -553,6 +571,8 @@ export class WorkoutRepository extends BaseRepository {
           const [local] = localExercises.splice(index, 1)
           return {
             ...exercise,
+            ...(local.occurrence != null ? { occurrence: local.occurrence } : {}),
+            ...(local.warmupSetIndices ? { warmupSetIndices: local.warmupSetIndices } : {}),
             ...(!exercise.stagedSets && local.stagedSets ? { stagedSets: local.stagedSets } : {}),
             ...(!exercise.rir && local.rir ? { rir: local.rir } : {}),
             ...(!exercise.amrapSetIndices && local.amrapSetIndices

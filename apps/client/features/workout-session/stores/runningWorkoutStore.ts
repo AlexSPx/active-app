@@ -159,6 +159,7 @@ interface RunningWorkoutStore {
   ) => void
   completeSet: (exerciseId: string, setId: string) => void
   removeExerciseSet: (exerciseId: string, setIndex: number) => void
+  appendExercises: (start: string, exercises: ApiExercise[]) => boolean
   addExerciseSet: (exerciseId: string, kind?: NewSessionSetKind) => void
   isWorkoutRunning: () => boolean
   getElapsedTime: () => number
@@ -194,6 +195,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
                     ? { setType: 'warmup' as const }
                     : {}),
                   ...(exercise.sessionSets?.[index]?.amrap ? { amrap: true } : {}),
+                  ...(prescribed?.target && { target: prescribed.target }),
                   ...(prescribed?.stagedSet && { stagedSet: prescribed.stagedSet }),
                   reps: prescribed?.stagedSet ? prescribed.reps : null,
                   weight: prescribed?.stagedSet ? prescribed.weight : null,
@@ -235,7 +237,11 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
           void flushRunningWorkoutPersistence()
 
           // Convert running workout to workout record format (strength + cardio)
+          const counts = new Map<string, number>()
           const rawRecords = runningWorkout.exercises.map<ExerciseRecord | null>((exercise) => {
+            const occurrence = counts.get(exercise.id) ?? 0
+            counts.set(exercise.id, occurrence + 1)
+            const identity = { exerciseId: exercise.id, exerciseName: exercise.name, occurrence }
             const completedSets = exercise.sessionSets.filter((set) => set.completed)
             const isCardio =
               exercise.category === 'CARDIO' ||
@@ -246,7 +252,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
                 .filter((v): v is number => v != null)
               if (durations.length === 0) return null
               return {
-                exerciseId: exercise.id,
+                ...identity,
                 reps: [],
                 weight: [],
                 durationSeconds: durations,
@@ -267,7 +273,10 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             )
             if (repsArr.length === 0) return null
             return {
-              exerciseId: exercise.id,
+              ...identity,
+              warmupSetIndices: completedSets.flatMap((set, i) =>
+                set.setType === 'warmup' ? [i] : []
+              ),
               ...(rir.some((value) => value !== null) ? { rir } : {}),
               ...(amrapSetIndices.length ? { amrapSetIndices } : {}),
               ...(stagedSets.length ? { stagedSets } : {}),
@@ -276,6 +285,10 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             }
           })
           const exerciseRecords = rawRecords.filter((record) => record !== null)
+          if (!exerciseRecords.length) {
+            set({ isRecording: false, recordingError: 'Complete at least one set to save.' })
+            return
+          }
 
           const toLocalDateTime = (date: Date) => {
             const pad = (n: number) => String(n).padStart(2, '0')
@@ -503,6 +516,40 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             },
           })
         }
+      },
+
+      appendExercises: (start, exercises) => {
+        const { runningWorkout, isRecording } = get()
+        if (
+          !runningWorkout ||
+          isRecording ||
+          runningWorkout.startTime !== start ||
+          !exercises.length
+        )
+          return false
+        const extra = exercises.map((exercise, index) => {
+          const sessionId = `extra-${runningWorkout.exercises.length + index}-${exercise.id}`
+          return {
+            ...exercise,
+            sessionId,
+            sets: 1,
+            reps: 0,
+            sessionSets: [
+              {
+                id: sessionId + '-set-1',
+                weight: null,
+                reps: null,
+                completed: false,
+                ...(exercise.category === 'CARDIO' ? { durationSeconds: 0 } : {}),
+              },
+            ],
+          }
+        })
+        set({
+          runningWorkout: { ...runningWorkout, exercises: [...runningWorkout.exercises, ...extra] },
+        })
+        void flushRunningWorkoutPersistence()
+        return true
       },
 
       addExerciseSet: (exerciseId, kind) => {

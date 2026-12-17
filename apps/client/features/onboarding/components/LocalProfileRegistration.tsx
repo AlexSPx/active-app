@@ -97,8 +97,8 @@ export default function LocalProfileRegistration() {
     else router.replace('/welcome')
   }
 
-  const continueSetup = async (openCoach = false) => {
-    const result = await registration.next()
+  const continueSetup = async (openCoach = false, quick = false) => {
+    const result = quick ? await registration.quickStart() : await registration.next()
     if (result.kind !== 'complete') return
     if (saveInProgress.current) return
 
@@ -390,6 +390,15 @@ export default function LocalProfileRegistration() {
             {coachStep && (
               <Button variant="ghost" disabled={isUpdating} onPress={() => void continueSetup()}>
                 Not now
+              </Button>
+            )}
+            {registration.step === 'agreement' && (
+              <Button
+                variant="secondary"
+                disabled={isUpdating || !registration.agreementAccepted}
+                onPress={() => void continueSetup(false, true)}
+              >
+                Start now · set details and reminders later
               </Button>
             )}
           </View>

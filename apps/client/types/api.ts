@@ -199,6 +199,11 @@ export interface RecordedDropSet {
 }
 
 export interface ExerciseRecord {
+  exerciseName?: string
+  /** Local set metadata. Missing indices mean the old record has unknown set types. */
+  warmupSetIndices?: number[]
+  /** Zero-based occurrence in the session, including earlier skipped exercises. */
+  occurrence?: number
   stagedSets?: RecordedDropSet[]
   rir?: (number | null)[]
   amrapSetIndices?: number[]
@@ -218,6 +223,10 @@ export interface WorkoutRecordRequest {
 }
 
 export interface WorkoutRecordExercise {
+  /** Local set metadata. Missing indices mean the old record has unknown set types. */
+  warmupSetIndices?: number[]
+  /** Zero-based occurrence in the session, including earlier skipped exercises. */
+  occurrence?: number
   stagedSets?: RecordedDropSet[]
   rir?: (number | null)[]
   amrapSetIndices?: number[]

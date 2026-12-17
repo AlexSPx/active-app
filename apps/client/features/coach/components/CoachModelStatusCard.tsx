@@ -45,6 +45,7 @@ export function CoachModelStatusCard({
   onDownload,
   onCancel,
   onRetry,
+  retryDownload = false,
 }: {
   status: CoachModelStatus
   progress: number
@@ -58,6 +59,7 @@ export function CoachModelStatusCard({
   onDownload: () => void
   onCancel: () => void
   onRetry: () => void
+  retryDownload?: boolean
 }) {
   const sawDownload = useRef(false)
   useEffect(() => {
@@ -484,8 +486,12 @@ export function CoachModelStatusCard({
         </Text>
 
         {!isUnavailable && (
-          <Button variant="secondary" onPress={onRetry}>
-            Try again
+          <Button variant="secondary" onPress={retryDownload ? onDownload : onRetry}>
+            {retryDownload && notice.includes('Free up storage')
+              ? 'Retry after freeing space'
+              : retryDownload
+                ? 'Retry download'
+                : 'Try again'}
           </Button>
         )}
       </View>

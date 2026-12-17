@@ -1,3 +1,5 @@
+import { useRunningWorkoutStore } from '../../features/workout-session/stores/runningWorkoutStore'
+import { ExerciseCollectionScreen } from '../../features/exercises/components/ExerciseCollectionScreen'
 import { exerciseCatalogById } from '../../lib/data/exercises'
 import { useSettingsStore } from '../../features/settings/stores/settingsStore'
 import {
@@ -28,6 +30,45 @@ const categoryOptions: { value: CategoryFilter; label: string }[] = [
 ]
 
 export default function SearchExerciseScreen() {
+  const { ctx } = useLocalSearchParams<{ ctx?: string }>()
+  return ctx === 'session' ? <SessionExercisePicker /> : <TemplateExercisePicker />
+}
+
+function SessionExercisePicker() {
+  const router = useRouter()
+  const [start] = useState(() => useRunningWorkoutStore.getState().runningWorkout?.startTime)
+  const [added, setAdded] = useState(false)
+  const [unavailable, setUnavailable] = useState(false)
+  return (
+    <>
+      <Stack.Screen options={{ title: 'Add exercise' }} />
+      <View className="bg-background px-page pt-field">
+        <UiText textRole="caption" accessibilityLiveRegion="polite">
+          {unavailable
+            ? 'This workout is no longer active.'
+            : 'Just for this session. Your saved workout won’t change.'}
+        </UiText>
+      </View>
+      <ExerciseCollectionScreen
+        onAddToSession={(exercise) => {
+          if (
+            !start ||
+            added ||
+            !useRunningWorkoutStore.getState().appendExercises(start, [exercise])
+          ) {
+            setUnavailable(true)
+            return false
+          }
+          setAdded(true)
+          return true
+        }}
+        onSessionAdded={() => router.back()}
+      />
+    </>
+  )
+}
+
+function TemplateExercisePicker() {
   const [scope, setScope] = useState<ExerciseScope>('All')
   const recent = useSettingsStore((s) => s.recentExercises)
   const favorites = useSettingsStore((s) => s.favoriteExercises)

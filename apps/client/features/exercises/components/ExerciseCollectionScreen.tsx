@@ -65,7 +65,14 @@ const ExerciseRow = memo(function ExerciseRow({
 
 const keyExtractor = (exercise: ApiExercise) => exercise.id
 
-export function ExerciseCollectionScreen() {
+export function ExerciseCollectionScreen({
+  onAddToSession,
+  onSessionAdded,
+}: {
+  onAddToSession?: (exercise: ApiExercise) => boolean
+  onSessionAdded?: () => void
+} = {}) {
+  const returning = useRef(false)
   const router = useRouter()
   const [scope, setScope] = useState<ExerciseScope>('All')
   const recent = useSettingsStore((s) => s.recentExercises)
@@ -282,7 +289,13 @@ export function ExerciseCollectionScreen() {
       <CadenceOverlay
         open={detailOpen}
         onOpenChange={setDetailOpen}
-        onClosed={() => setSelected(null)}
+        onClosed={() => {
+          setSelected(null)
+          if (returning.current) {
+            returning.current = false
+            onSessionAdded?.()
+          }
+        }}
         title="Exercise details"
         snapPoints={[88]}
         returnFocusRef={exerciseRef}
@@ -308,12 +321,21 @@ export function ExerciseCollectionScreen() {
               <View className="flex-row flex-wrap gap-2">
                 <Button
                   onPress={() => {
+                    if (onAddToSession) {
+                      if (returning.current) return
+                      returning.current = onAddToSession(selected)
+                      if (returning.current) remember([selected.id])
+                      setDetailOpen(false)
+                      return
+                    }
                     remember([selected.id])
                     setDetailOpen(false)
                     router.push({ pathname: '/workouts/new', params: { exerciseId: selected.id } })
                   }}
                 >
-                  <UiText textRole="buttonOnAccent">Add to new workout</UiText>
+                  <UiText textRole="buttonOnAccent">
+                    {onAddToSession ? 'Add to this session' : 'Add to new workout'}
+                  </UiText>
                 </Button>
                 <Button variant="secondary" onPress={() => toggleFavorite(selected.id)}>
                   <UiText textRole="bodyEmphasis">

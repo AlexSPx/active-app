@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from 'react'
 import { View } from 'react-native'
-import { UiText } from '../../../components/ui/Controls'
+import { useSettingsStore } from '../../settings/stores/settingsStore'
+import { Button, UiText } from '../../../components/ui/Controls'
 
 interface WorkoutSessionHeaderProps {
   date: string
@@ -18,6 +19,8 @@ export const WorkoutSessionHeader = memo(function WorkoutSessionHeader({
   date,
   startTime,
 }: WorkoutSessionHeaderProps) {
+  const showRir = useSettingsStore((s) => s.showRir)
+  const setShowRir = useSettingsStore((s) => s.setShowRir)
   const startTimestamp = startTime ? Date.parse(startTime) : null
   const [now, setNow] = useState(() => Date.now())
 
@@ -35,10 +38,20 @@ export const WorkoutSessionHeader = memo(function WorkoutSessionHeader({
   )
 
   return (
-    <View className="mb-field gap-compact">
+    <View className="flex-row flex-wrap items-center justify-between gap-compact">
       <UiText textRole="caption">
         {date} • {duration}
       </UiText>
+      <Button
+        variant="ghost"
+        density="compact"
+        accessibilityRole="switch"
+        accessibilityLabel="Show reps in reserve"
+        accessibilityState={{ checked: showRir }}
+        onPress={() => setShowRir(!showRir)}
+      >
+        <UiText textRole="captionEmphasis">RIR {showRir ? 'on' : 'off'}</UiText>
+      </Button>
     </View>
   )
 })

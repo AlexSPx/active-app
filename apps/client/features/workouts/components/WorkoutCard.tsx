@@ -14,6 +14,7 @@ export interface WorkoutCardProps {
   sessionLabel?: string
   onStartWorkout: (workout: ApiWorkout) => void
   isWorkoutRunning: boolean
+  onResume?: () => void
   onEdit?: (workout: ApiWorkout) => void
   onDelete?: (workoutId: string) => void
   onPress?: (workout: ApiWorkout) => void
@@ -24,6 +25,7 @@ export const WorkoutCard = memo(function WorkoutCard({
   sessionLabel,
   onStartWorkout,
   isWorkoutRunning,
+  onResume,
   onEdit,
   onDelete,
   onPress,
@@ -63,6 +65,19 @@ export const WorkoutCard = memo(function WorkoutCard({
 
   const featured = sessionLabel !== undefined
   const colors = useCadenceColors()
+  const action = (
+    <Button
+      variant={featured ? 'featured' : 'primary'}
+      disabled={isWorkoutRunning && !onResume}
+      onPress={isWorkoutRunning && onResume ? onResume : handleStartWorkout}
+      className="flex-row gap-compact py-field"
+    >
+      <Play size={18} color={colors.onAccent} aria-hidden />
+      <UiText textRole={featured ? 'featuredButton' : 'buttonOnAccent'} className="shrink">
+        {isWorkoutRunning ? (onResume ? 'Resume workout' : 'Workout in Progress') : 'Start workout'}
+      </UiText>
+    </Button>
+  )
   return (
     <View
       className={`gap-field p-card ${featured ? 'rounded-[22px] bg-featured' : 'rounded-card bg-surface'}`}
@@ -103,6 +118,7 @@ export const WorkoutCard = memo(function WorkoutCard({
               {summary.totalSets} {summary.totalSets === 1 ? 'set' : 'sets'}
             </UiText>
           </View>
+          {action}
           <View>
             {workout.workoutTemplate.exercises
               .slice(0, VISIBLE_EXERCISES)
@@ -156,17 +172,7 @@ export const WorkoutCard = memo(function WorkoutCard({
           )}
         </>
       )}
-      <Button
-        variant={featured ? 'featured' : 'primary'}
-        disabled={isWorkoutRunning}
-        onPress={handleStartWorkout}
-        className="flex-row gap-compact py-field"
-      >
-        <Play size={18} color={colors.onAccent} aria-hidden />
-        <UiText textRole={featured ? 'featuredButton' : 'buttonOnAccent'} className="shrink">
-          {isWorkoutRunning ? 'Workout in Progress' : 'Start workout'}
-        </UiText>
-      </Button>
+      {!featured && action}
     </View>
   )
 })
