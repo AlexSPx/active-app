@@ -443,12 +443,17 @@ test('pound display preserves exact previous kilograms and converts manual loads
   }
 })
 
-test.each([1, 1.45])(
-  '320px logger keeps RIR, load, and Last addressable at %sx font scale',
-  async (fontScale) => {
+test.each([
+  [290, 1, 4],
+  [320, 1, 4],
+  [360, 1, 12],
+  [360, 1.45, 12],
+])(
+  '%ipx set grid keeps RIR, load, and Last addressable at %sx font scale',
+  async (gridWidth, fontScale, gutter) => {
     const size = jest
       .spyOn(require('react-native'), 'useWindowDimensions')
-      .mockReturnValue({ width: 320, height: 680, scale: 1, fontScale })
+      .mockReturnValue({ width: gridWidth + 30, height: 680, scale: 1, fontScale })
     const { useSettingsStore } = require('../../features/settings/stores/settingsStore')
     const { setShowRir } = useSettingsStore.getState()
     let renderer
@@ -463,6 +468,9 @@ test.each([1, 1.45])(
           })
         )
       })
+      const grid = renderer.root.findAllByProps({ testID: 'logger-set-grid' })[0]
+      await act(async () => grid.props.onLayout({ nativeEvent: { layout: { width: gridWidth } } }))
+      expect(grid.props.style.paddingHorizontal).toBe(gutter)
       const control = (label) => renderer.root.findByProps({ accessibilityLabel: label })
       expect(control('Copy previous result for Working set 1, 60 kilograms, 8 reps')).toBeTruthy()
       await act(async () => control('Working set 1 weight in kilograms').props.onChange(102.5))
