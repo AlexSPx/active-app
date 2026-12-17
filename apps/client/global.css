@@ -15,10 +15,10 @@
   --spacing-touch: 44px;
   --spacing-action: 48px;
 
-  --radius-card: 1.0625rem;
+  --radius-card: 22px;
   --radius-settings: 1.4375rem;
   --radius-control: 0.875rem;
-  --radius-button: 0.75rem;
+  --radius-button: 18px;
 
   --text-screen-title: 26px;
   --text-screen-title--line-height: 32px;
@@ -51,13 +51,16 @@
   :root {
     @variant light {
       --color-background: #faf7fc;
+      --color-field: #ffffff;
+      --color-outline: #d6c9df;
+      --color-trend: #17624b;
       --color-foreground: #2d2235;
-      --color-muted: #705c78;
+      --color-muted: #695774;
       --color-surface: #f0e9f5;
-      --color-raised: #e9dff0;
-      --color-divider: #dcd0e4;
-      --color-accent: #624572;
-      --color-on-accent: #faf5fc;
+      --color-raised: #e8dff0;
+      --color-divider: #dfd3e7;
+      --color-accent: #543363;
+      --color-on-accent: #ffffff;
       --color-secondary-container: #d3ddf2;
       --color-on-secondary-container: #2d2235;
       --color-navigation: #f0e9f5;
@@ -69,27 +72,33 @@
     }
 
     @variant dark {
-      --color-background: #2d2235;
-      --color-foreground: #faf5fc;
-      --color-muted: #c0afcb;
-      --color-surface: #382b42;
-      --color-raised: #42314d;
-      --color-divider: #51415d;
-      --color-accent: #e3d7ee;
-      --color-on-accent: #2d2235;
+      --color-background: #211927;
+      --color-field: #251c2d;
+      --color-outline: #64526f;
+      --color-trend: #99e3c8;
+      --color-foreground: #fbf6fd;
+      --color-muted: #c6b7cd;
+      --color-surface: #302638;
+      --color-raised: #43354e;
+      --color-divider: #45394e;
+      --color-accent: #e2cdf8;
+      --color-on-accent: #341e43;
       --color-secondary-container: #435675;
-      --color-on-secondary-container: #faf5fc;
-      --color-navigation: #382b42;
-      --color-featured: #244c43;
-      --color-on-featured: #e2f5ee;
+      --color-on-secondary-container: #fbf6fd;
+      --color-navigation: #302638;
+      --color-featured: #234d42;
+      --color-on-featured: #d6f6e8;
       --color-featured-muted: #bedbd0;
       --color-featured-divider: #50776b;
-      --color-destructive: #ffc0cd;
+      --color-destructive: #ffabbf;
     }
 
     /* Uniwind requires baseline values before applying runtime palettes. */
     @variant material-light {
       --color-background: #fef7ff;
+      --color-field: var(--color-background);
+      --color-outline: var(--color-divider);
+      --color-trend: var(--color-accent);
       --color-foreground: #1d1a24;
       --color-muted: #4a4453;
       --color-surface: #f3ebfa;
@@ -109,6 +118,9 @@
 
     @variant material-dark {
       --color-background: #15121c;
+      --color-field: var(--color-background);
+      --color-outline: var(--color-divider);
+      --color-trend: var(--color-accent);
       --color-foreground: #e7e0ee;
       --color-muted: #cbc3d5;
       --color-surface: #211e28;

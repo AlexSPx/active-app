@@ -11,6 +11,8 @@ const COLOR_VARIABLES: string[] = [
   '--color-featured',
   '--color-featured-muted',
   '--color-featured-divider',
+  '--color-trend',
+  '--color-destructive',
 ] as const
 
 type CadenceHexColor = `#${string}`
@@ -26,6 +28,8 @@ export type CadenceColors = {
   featured: CadenceHexColor
   featuredMuted: CadenceHexColor
   featuredDivider: CadenceHexColor
+  trend: CadenceHexColor
+  destructive: CadenceHexColor
 }
 
 /** Read the active Cadence CSS theme for third-party components that need JS colors. */
@@ -41,7 +45,10 @@ export function useCadenceColors(): CadenceColors {
     featured,
     featuredMuted,
     featuredDivider,
+    trend,
+    destructive,
   ] = useCSSVariable(COLOR_VARIABLES) as [
+    CadenceHexColor,
     CadenceHexColor,
     CadenceHexColor,
     CadenceHexColor,
@@ -65,5 +72,7 @@ export function useCadenceColors(): CadenceColors {
     featured,
     featuredMuted,
     featuredDivider,
+    trend,
+    destructive,
   }
 }

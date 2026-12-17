@@ -1,5 +1,6 @@
 import type { Exercise, workoutDropSetSchema } from '../lib/schemas/api'
 import type { z } from 'zod'
+import type { WorkoutBannerId } from './workoutBanner'
 
 // ==========================================
 // API Types - All API-related interfaces
@@ -141,6 +142,8 @@ export interface ApiWorkoutExercise {
 }
 
 export interface ApiWorkoutTemplate {
+  /** Device-only artwork. Included in backups, never sent to the server. */
+  bannerId?: WorkoutBannerId
   id: string
   exercises: ApiWorkoutExercise[]
   coachSchedule?: { preparation: { kind: 'warmup' | 'cooldown'; description: string; durationSeconds: number }[]; estimatedSeconds: number; transitionSeconds: number }

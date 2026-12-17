@@ -274,8 +274,8 @@ describe('Home schedule and workout actions', () => {
     expect(data.startWorkout).toHaveBeenCalledWith(scheduledWorkout)
     act(() => card.props.onPress(scheduledWorkout))
     expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/(tabs)/(workouts)',
-      params: { focusId: scheduledWorkout.id },
+      pathname: '/workouts/[id]',
+      params: { id: scheduledWorkout.id },
     })
   })
 
@@ -448,8 +448,8 @@ describe('Flexible Home', () => {
     expect(mockPush).not.toHaveBeenCalled()
     act(() => tree.root.findByType('Overlay').props.onClosed())
     expect(mockPush).toHaveBeenLastCalledWith({
-      pathname: '/(tabs)/(workouts)',
-      params: { focusId: 'workout-1' },
+      pathname: '/workouts/[id]',
+      params: { id: 'workout-1' },
     })
     act(() => getButton(tree, 'Choose a workout').props.onPress())
     act(() => getDayButton(tree, 'Completed this week').props.onPress())

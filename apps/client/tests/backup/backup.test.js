@@ -265,3 +265,17 @@ test('preview lists removed names, excludes deleted entries, and treats incoming
   })
   expect(lines.find((line) => line.name === 'routines').missing).toBe(0)
 })
+
+test.each(['plates', 'kettlebell', 'none'])(
+  'device backups restore the selected %s banner',
+  async (bannerId) => {
+    const db = database()
+    const data = profile()
+    const row = data.workouts[0]
+    row.workout_template = JSON.stringify({ ...JSON.parse(row.workout_template), bannerId })
+    await replace(db, await decodeBackup(await encodeBackup(data)), () => {})
+    await finishRestore(db, () => {})
+    const restored = await capture(db, data.preferences)
+    expect(JSON.parse(restored.workouts[0].workout_template).bannerId).toBe(bannerId)
+  }
+)

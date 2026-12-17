@@ -67,8 +67,8 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
   }
   const isDropSet = Boolean(stagedSet)
   const highlightRow = isNext
-  const rowBackground = highlightRow ? 'bg-raised' : set.completed ? 'bg-surface' : 'bg-background'
-  const rowClassName = `min-h-action w-full min-w-0 flex-row ${stackFields ? 'flex-wrap' : ''} gap-[2px] rounded-control items-center ${rowBackground}`
+  const rowBackground = highlightRow ? 'bg-raised' : set.completed ? 'bg-featured' : 'bg-background'
+  const rowClassName = `min-h-touch w-full min-w-0 flex-row ${stackFields ? 'flex-wrap' : ''} gap-compact rounded-[11px] items-center ${rowBackground}`
 
   function updateEffort(effortIndex: number, values: Partial<DropEffort>) {
     if (!stagedSet) return
@@ -96,7 +96,7 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
     const fillReps = !amrap && current.reps == null
     if (!valid || set.completed || (!fillWeight && !fillReps))
       return (
-        <View className="min-h-action w-[56px] justify-center">
+        <View className="min-h-touch w-[58px] justify-center">
           <UiText textRole="caption" className="text-center">
             {text}
           </UiText>
@@ -106,7 +106,7 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
       <Button
         variant="ghost"
         density="compact"
-        className="min-h-action w-[56px] px-0"
+        className="min-h-touch w-[58px] px-0"
         accessibilityLabel={
           amrap
             ? `Copy previous weight for ${label}, ${weight} ${unitName}`
@@ -138,7 +138,7 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
       setCalculator({ setId: set.id, effortIndex })
     }
     return (
-      <View className={stackFields ? 'flex-1 flex-row' : 'flex-[1.3] flex-row'}>
+      <View className={stackFields ? 'flex-1 flex-row' : 'flex-[1.2] flex-row'}>
         <StrengthTargetInput
           mode="session"
           field="weight"
@@ -164,7 +164,7 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
     activeEffort != null && activeEffort >= 0 ? stagedSet?.efforts[activeEffort] : undefined
 
   return (
-    <View className={isDropSet ? 'mb-field gap-compact' : undefined}>
+    <View className={isDropSet ? 'mb-field gap-compact' : 'mb-[3px]'}>
       {isDropSet && (
         <UiText
           textRole="captionEmphasis"
@@ -175,8 +175,11 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
       )}
       <SwipeToDeleteRow onDelete={onDelete} canDelete={canDelete}>
         <View className={rowClassName}>
-          {warmup && !isDropSet && (
-            <View pointerEvents="none" className="absolute inset-0 rounded-control bg-accent/10" />
+          {highlightRow && (
+            <View
+              pointerEvents="none"
+              className="absolute inset-0 rounded-[11px] border-l-2 border-accent"
+            />
           )}
           <Button
             variant="ghost"
@@ -327,7 +330,7 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
                     onChange={(reps) => updateEffort(effortIndex, { reps })}
                   />
                   {showRir && <View className="flex-1" />}
-                  <View className="w-action" />
+                  <View className="w-touch" />
                 </View>
               </SwipeToDeleteRow>
             )

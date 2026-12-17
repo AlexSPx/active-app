@@ -141,6 +141,7 @@ test('copying a workout starts a new draft with its ordered targets and a copy n
     title: 'Strength day',
     notes: 'Keep it steady.',
     workoutTemplate: {
+      bannerId: 'kettlebell',
       exercises: [
         {
           exerciseId: 'squat',
@@ -170,6 +171,7 @@ test('copying a workout starts a new draft with its ordered targets and a copy n
   })
   const draft = renderer.root.findByType('WorkoutDraftEditor')
   expect(draft.props.initialName).toBe('Strength day copy')
+  expect(draft.props.initialBanner).toBe('kettlebell')
   expect(draft.props.initialNotes).toBe('Keep it steady.')
   expect(draft.props.exercises.map((exercise) => exercise.id)).toEqual(['squat', 'run'])
   expect(draft.props.exercises[0].sets).toEqual([
@@ -337,3 +339,20 @@ test.each(['Dumbbell Shoulder Press', 'DB Press'])(
     await act(async () => renderer.unmount())
   }
 )
+
+test('a banner is passed outside of the strict server template on creation', async () => {
+  mockCreateWorkout.mockResolvedValueOnce({ id: 'w' })
+  let tree
+  await act(async () => {
+    tree = create(mockReact.createElement(NewWorkoutScreen))
+  })
+  const draft = tree.root.findByType('WorkoutDraftEditor')
+  expect(draft.props.initialBanner).toBe('plates')
+  await act(async () => draft.props.onSave('Evening', '', 'kettlebell'))
+  expect(mockCreateWorkout).toHaveBeenCalledWith(
+    { title: 'Evening', template: { exercises: [] } },
+    [],
+    'kettlebell'
+  )
+  await act(async () => tree.unmount())
+})

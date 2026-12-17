@@ -7,6 +7,8 @@ import { ExerciseEditor } from '../../exercises'
 import { validateWorkoutData } from '../../../utils/workoutUtils'
 import type { WorkoutDraftSetType, WorkoutExercise, WorkoutSet } from '../../../types/workout'
 import { BackHeaderButton } from '../../../navigation/BackHeaderButton'
+import type { WorkoutBannerId } from '../../../types/workoutBanner'
+import { WorkoutBannerPicker } from './WorkoutBannerPicker'
 import { moveWorkoutExercise } from '../workoutDraftUtils'
 
 interface Props {
@@ -15,6 +17,7 @@ interface Props {
   backFallback?: Href
   initialName?: string
   initialNotes?: string
+  initialBanner?: WorkoutBannerId
   initialSignature?: string
   exercises: WorkoutExercise[]
   setExercises: (exercises: WorkoutExercise[]) => void
@@ -24,7 +27,7 @@ interface Props {
   clearExercises: () => void
   saving: boolean
   error: string | null
-  onSave: (name: string, notes: string) => Promise<void>
+  onSave: (name: string, notes: string, banner: WorkoutBannerId) => Promise<void>
 }
 
 export function WorkoutDraftEditor({
@@ -33,6 +36,7 @@ export function WorkoutDraftEditor({
   backFallback = '/(tabs)/(workouts)',
   initialName = '',
   initialNotes = '',
+  initialBanner = 'plates',
   initialSignature = '[]',
   exercises,
   setExercises,
@@ -48,16 +52,21 @@ export function WorkoutDraftEditor({
   const headerHeight = useHeaderHeight()
   const [name, setName] = useState(initialName)
   const [notes, setNotes] = useState(initialNotes)
+  const [banner, setBanner] = useState(initialBanner)
   const [discarded, setDiscarded] = useState(false)
 
   useEffect(() => {
     setName(initialName)
     setNotes(initialNotes)
-  }, [initialName, initialNotes])
+    setBanner(initialBanner)
+  }, [initialName, initialNotes, initialBanner])
 
   const exercisesSignature = useMemo(() => JSON.stringify(exercises), [exercises])
   const dirty =
-    name !== initialName || notes !== initialNotes || exercisesSignature !== initialSignature
+    name !== initialName ||
+    notes !== initialNotes ||
+    banner !== initialBanner ||
+    exercisesSignature !== initialSignature
   usePreventRemove(dirty && !saving && !discarded, ({ repeat }) => {
     Alert.alert('Discard workout?', 'Your changes will be lost.', [
       { text: 'Keep editing', style: 'cancel' },
@@ -131,6 +140,7 @@ export function WorkoutDraftEditor({
                   returnKeyType="next"
                 />
               </View>
+              <WorkoutBannerPicker value={banner} onChange={setBanner} disabled={saving} />
               <View className="gap-compact">
                 <View className="flex-row items-center justify-between">
                   <UiText textRole="bodyEmphasis">Notes</UiText>
@@ -223,7 +233,7 @@ export function WorkoutDraftEditor({
               disabled={!canSave}
               loading={saving}
               accessibilityHint={validation ?? undefined}
-              onPress={() => void onSave(name.trim(), notes)}
+              onPress={() => void onSave(name.trim(), notes, banner)}
             >
               {saving ? 'Saving…' : editing ? 'Save changes' : 'Save workout'}
             </Button>

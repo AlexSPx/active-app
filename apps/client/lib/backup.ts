@@ -10,6 +10,11 @@ import {
   workoutRecordExerciseSchema,
   workoutTemplateSchema,
 } from './schemas/api'
+import { workoutBannerIds } from '../types/workoutBanner'
+
+const localTemplate = workoutTemplateSchema.extend({
+  bannerId: z.enum(workoutBannerIds).optional(),
+})
 
 export const maxBackupBytes = 16 * 1024 * 1024
 const id = z.string().min(1).max(512)
@@ -126,7 +131,7 @@ function validate(value: unknown) {
   unique(data.preferences.widgets)
   if (data.user.activeRoutineId && !routines.has(data.user.activeRoutineId))
     throw Error('Missing routine')
-  for (const row of data.workouts) workoutTemplateSchema.parse(JSON.parse(row.workout_template))
+  for (const row of data.workouts) localTemplate.parse(JSON.parse(row.workout_template))
   for (const row of data.routines) {
     for (const day of routinePatternItemSchema.array().parse(JSON.parse(row.pattern))) {
       if (

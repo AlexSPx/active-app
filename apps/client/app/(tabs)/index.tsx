@@ -25,10 +25,13 @@ export default function HomeScreen() {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: bottomInset }}
     >
-      <View className="mx-auto w-full max-w-3xl gap-section px-page pb-section">
-        <UiText textRole="meta" className="pt-page">
-          {home.todayLabel}
-        </UiText>
+      <View className="mx-auto w-full max-w-3xl gap-[14px] px-page pb-section">
+        <View className="flex-row flex-wrap items-center justify-between gap-compact">
+          <UiText textRole="heroHeading" accessibilityRole="header">
+            Today
+          </UiText>
+          <UiText textRole="bodyMuted">{home.todayLabel}</UiText>
+        </View>
 
         {home.state.kind === 'loading' ? (
           <View className="items-center py-section">
@@ -80,7 +83,7 @@ export default function HomeScreen() {
             </View>
           </View>
         ) : (
-          <View className="gap-section">
+          <View className="gap-[14px]">
             {home.state.weekPlan.kind === 'flexible' ? (
               <FlexibleRoutineView
                 plan={home.state.weekPlan}

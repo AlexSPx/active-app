@@ -61,11 +61,11 @@ body {
 
 @media (prefers-color-scheme: dark) {
   html, body {
-    background-color: #2d2235;
-    color: #faf5fc;
+    background-color: #211927;
+    color: #fbf6fd;
   }
   #root {
-    background-color: var(--color-background, #2d2235);
+    background-color: var(--color-background, #211927);
   }
 }
 
@@ -77,7 +77,7 @@ body {
 
 @media (min-width: 768px) and (prefers-color-scheme: dark) {
   body {
-    background-color: #382b42;
+    background-color: #302638;
   }
 }`
 

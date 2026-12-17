@@ -19,7 +19,7 @@ function sessionHeading(date: Date, dateLabel: string): string {
   return today.getFullYear() === date.getFullYear() &&
     today.getMonth() === date.getMonth() &&
     today.getDate() === date.getDate()
-    ? "Today's session"
+    ? 'Today’s workout'
     : dateLabel
 }
 

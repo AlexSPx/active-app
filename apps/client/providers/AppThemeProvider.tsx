@@ -43,9 +43,9 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
 
     const colors = palette === 'cadence' ? undefined : getMaterialThemeColors(palette, activeTheme)
     const background =
-      colors?.['--color-background'] ?? (activeTheme === 'dark' ? '#2D2235' : '#FAF7FC')
+      colors?.['--color-background'] ?? (activeTheme === 'dark' ? '#211927' : '#FAF7FC')
     const foreground =
-      colors?.['--color-foreground'] ?? (activeTheme === 'dark' ? '#FAF5FC' : '#2D2235')
+      colors?.['--color-foreground'] ?? (activeTheme === 'dark' ? '#FBF6FD' : '#2D2235')
     document.documentElement.style.colorScheme = activeTheme
     document.documentElement.style.backgroundColor = background
     document.body.style.backgroundColor = background

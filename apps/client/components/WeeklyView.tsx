@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { UiText } from './ui/Controls'
-import { AlertTriangle, ChevronLeft, ChevronRight, Dumbbell } from './ui/icons'
+import { AlertTriangle, Check, ChevronLeft, ChevronRight } from './ui/icons'
 import { useCadenceColors } from './ui/useCadenceColors'
 import type {
   TrainingHomeWeekDay,
@@ -46,101 +46,99 @@ export function WeeklyView({ plan, onSelectDate }: WeeklyViewProps) {
   const colors = useCadenceColors()
 
   return (
-    <View className="gap-field">
-      <View className="flex-row flex-wrap items-baseline justify-between gap-field">
-        <UiText textRole="body" accessibilityRole="header">
-          Your training rhythm
-        </UiText>
-      </View>
-
-      <View className="flex-row items-center gap-compact">
-        {plan.kind === 'cycle' && (
+    <View className="flex-row items-center">
+      <ScrollView
+        className="flex-1"
+        horizontal
+        pagingEnabled
+        scrollEnabled={plan.kind === 'cycle'}
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          const { contentOffset, layoutMeasurement } = event.nativeEvent
+          if (layoutMeasurement.width > 0)
+            setVisibleWeek(Math.round(contentOffset.x / layoutMeasurement.width))
+        }}
+        onLayout={(event) => setWeekWidth(event.nativeEvent.layout.width)}
+      >
+        {Array.from({ length: plan.days.length / 7 }, (_, weekIndex) => (
           <View
-            className="w-3"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
+            key={weekIndex}
+            style={{ width: weekWidth }}
+            className={`flex-row gap-[3px] ${plan.kind === 'setup' ? 'opacity-60' : ''}`}
           >
-            {visibleWeek > 0 && <ChevronLeft size={12} color={colors.muted} aria-hidden />}
-          </View>
-        )}
-        <ScrollView
-          className="flex-1"
-          horizontal
-          pagingEnabled
-          scrollEnabled={plan.kind === 'cycle'}
-          showsHorizontalScrollIndicator={false}
-          onLayout={(event) => setWeekWidth(event.nativeEvent.layout.width)}
-          scrollEventThrottle={16}
-          onScroll={(event) => {
-            const { contentOffset, layoutMeasurement } = event.nativeEvent
-            if (layoutMeasurement.width > 0) {
-              setVisibleWeek(Math.round(contentOffset.x / layoutMeasurement.width))
-            }
-          }}
-        >
-          {Array.from({ length: plan.days.length / 7 }, (_, weekIndex) => (
-            <View
-              key={weekIndex}
-              style={{ width: weekWidth }}
-              className={`flex-row gap-compact ${plan.kind === 'setup' ? 'opacity-60' : ''}`}
-            >
-              {plan.days.slice(weekIndex * 7, (weekIndex + 1) * 7).map((day) => {
-                const selected = plan.kind === 'cycle' && day.isSelected
-                const canSelect = plan.kind === 'cycle'
-                const dayLabel = dayLabelFormatter.format(day.date)
-                const background = selected
-                  ? 'border-accent bg-accent'
-                  : day.isToday
-                    ? 'border-divider'
-                    : 'border-transparent'
+            {plan.days.slice(weekIndex * 7, (weekIndex + 1) * 7).map((day) => {
+              const selected = plan.kind === 'cycle' && day.isSelected
+              const canSelect = plan.kind === 'cycle'
+              const dayLabel = dayLabelFormatter.format(day.date)
+              const background = selected
+                ? 'border-accent bg-accent'
+                : day.isToday
+                  ? 'border-divider'
+                  : 'border-transparent'
 
-                return (
-                  <Pressable
-                    key={day.date.toISOString()}
-                    className={`min-h-20 min-w-0 flex-1 items-center justify-center gap-compact rounded-full border px-1 py-compact ${background}`}
-                    accessibilityRole={canSelect ? 'button' : undefined}
-                    accessibilityLabel={`${dayLabel}, ${describeDay(day)}`}
-                    accessibilityState={{ selected, disabled: !canSelect }}
-                    disabled={!canSelect}
-                    onPress={canSelect ? () => onSelectDate(day.date) : undefined}
+              return (
+                <Pressable
+                  key={day.date.toISOString()}
+                  className={`min-h-[72px] min-w-0 flex-1 items-center justify-center gap-[5px] rounded-[22px] border py-compact ${background}`}
+                  accessibilityRole={canSelect ? 'button' : undefined}
+                  accessibilityLabel={`${dayLabel}, ${describeDay(day)}${day.completed ? ', completed session' : ''}`}
+                  accessibilityState={{ selected, disabled: !canSelect }}
+                  disabled={!canSelect}
+                  onPress={canSelect ? () => onSelectDate(day.date) : undefined}
+                >
+                  <UiText
+                    style={{ fontSize: 12, lineHeight: 15 }}
+                    textRole={selected ? 'captionOnAccent' : 'caption'}
                   >
-                    <UiText textRole={selected ? 'captionOnAccent' : 'caption'}>
-                      {day.weekday}
-                    </UiText>
-                    <UiText textRole={selected ? 'bodyOnAccent' : 'bodyEmphasis'}>
-                      {day.date.getDate()}
-                    </UiText>
-                    {day.kind === 'scheduled' ? (
-                      <Dumbbell
-                        size={13}
-                        color={selected ? colors.onAccent : colors.accent}
+                    {day.weekday}
+                  </UiText>
+                  <UiText
+                    style={{ fontSize: 16, lineHeight: 18 }}
+                    textRole={selected ? 'bodyOnAccent' : 'rowTitle'}
+                  >
+                    {day.date.getDate()}
+                  </UiText>
+                  <View className="h-[7px] items-center justify-center">
+                    {day.completed ? (
+                      <Check
+                        size={12}
+                        strokeWidth={3}
+                        color={selected ? colors.onAccent : colors.foreground}
                         aria-hidden
                       />
                     ) : day.kind === 'unavailable' ? (
                       <AlertTriangle
-                        size={13}
+                        size={12}
                         color={selected ? colors.onAccent : colors.muted}
                         aria-hidden
                       />
                     ) : (
-                      <View className="h-3 w-3" />
+                      <View
+                        className={`h-[6px] w-[6px] rounded-full ${selected ? 'bg-on-accent' : day.kind === 'scheduled' ? 'bg-accent' : 'bg-outline'}`}
+                      />
                     )}
-                  </Pressable>
-                )
-              })}
-            </View>
-          ))}
-        </ScrollView>
-        {plan.kind === 'cycle' && (
-          <View
-            className="w-3"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            {visibleWeek === 0 && <ChevronRight size={12} color={colors.muted} aria-hidden />}
+                  </View>
+                </Pressable>
+              )
+            })}
           </View>
-        )}
-      </View>
+        ))}
+      </ScrollView>
+      {plan.kind === 'cycle' && plan.days.length > 7 && (
+        <View
+          pointerEvents="none"
+          className={visibleWeek > 0 ? 'absolute -left-[15px]' : 'absolute -right-[15px]'}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {visibleWeek > 0 ? (
+            <ChevronLeft size={12} color={colors.muted} aria-hidden />
+          ) : (
+            <ChevronRight size={12} color={colors.muted} aria-hidden />
+          )}
+        </View>
+      )}
     </View>
   )
 }

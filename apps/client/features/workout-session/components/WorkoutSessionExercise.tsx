@@ -1,3 +1,4 @@
+import { CirclePlay } from '../../../components/ui/icons'
 import { AddStrengthSetButton } from '../../../components/ui/AddStrengthSetButton'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { exerciseCatalog } from '../../../lib/data/exercises'
@@ -60,33 +61,40 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
   }, [exercise.sets])
 
   return (
-    <View className="w-full gap-compact border-b border-divider">
-      <View className="gap-compact">
-        <View className="flex-row items-center gap-compact">
-          <UiText accessibilityRole="header" textRole="cardTitle" className="flex-1">
+    <View className="w-full gap-compact border-b border-divider pb-[10px]">
+      <View className="flex-row items-center gap-compact">
+        <View className="min-w-0 flex-1 gap-[2px]">
+          <UiText
+            accessibilityRole="header"
+            textRole="cardTitle"
+            style={{ fontSize: width < 366 ? 17 : 19, letterSpacing: -0.55 }}
+          >
             {exercise.name}
           </UiText>
-          {onDemo && equipmentById.has(exercise.id) && (
-            <Button
-              variant="ghost"
-              density="compact"
-              accessibilityLabel={`Watch demonstration of ${exercise.name}`}
-              onPress={() => onDemo(exercise)}
-            >
-              <UiText textRole="captionEmphasis">Demo</UiText>
-            </Button>
-          )}
+          <UiText textRole="caption">
+            {[
+              exercise.primaryMuscles[0] || (isCardio ? 'Cardio' : 'Strength'),
+              equipment
+                ? equipment.charAt(0).toUpperCase() +
+                  equipment.slice(1).toLowerCase().replace(/_/g, ' ')
+                : null,
+              exercise.sets.some((set) => set.amrap) ? 'A = AMRAP' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </UiText>
         </View>
-        <UiText textRole="caption">
-          {[
-            exercise.primaryMuscles[0] || (isCardio ? 'Cardio' : 'Strength'),
-            equipment?.toLowerCase().replace(/_/g, ' '),
-            exercise.sets.some((set) => set.setType === 'warmup') ? 'W = warm-up' : null,
-            exercise.sets.some((set) => set.amrap) ? 'A = AMRAP' : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </UiText>
+        {onDemo && equipmentById.has(exercise.id) && (
+          <Button
+            variant="ghost"
+            density="compact"
+            className="w-touch rounded-full bg-surface"
+            accessibilityLabel={`Watch demonstration of ${exercise.name}`}
+            onPress={() => onDemo(exercise)}
+          >
+            <CirclePlay size={18} aria-hidden />
+          </Button>
+        )}
       </View>
       {exercise.coachPrescription?.guidance?.effort && (
         <UiText textRole="caption">
@@ -109,12 +117,12 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
       ) && (
         <UiText textRole="caption">Bodyweight targets are shown as 0 {unit} external load.</UiText>
       )}
-      <View className="gap-compact">
+      <View className="gap-compact pt-[5px]">
         <View
           className={
             isCardio
               ? 'w-full min-w-0 flex-row items-center gap-compact'
-              : `w-full min-w-0 flex-row items-center gap-[2px] ${stackFields ? 'flex-wrap' : ''}`
+              : `w-full min-w-0 flex-row items-center gap-compact ${stackFields ? 'flex-wrap' : ''}`
           }
         >
           <UiText textRole="caption" className="w-touch text-center">
@@ -122,14 +130,14 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
           </UiText>
           <UiText
             textRole="caption"
-            className={isCardio ? 'w-[72px] text-center' : 'w-[56px] text-center'}
+            className={isCardio ? 'w-[72px] text-center' : 'w-[58px] text-center'}
           >
             Last
           </UiText>
           {!isCardio && stackFields && <View className="w-full" />}
           <UiText
             textRole="caption"
-            className={!isCardio && !stackFields ? 'flex-[1.3] text-center' : 'flex-1 text-center'}
+            className={!isCardio && !stackFields ? 'flex-[1.2] text-center' : 'flex-1 text-center'}
           >
             {isCardio ? 'Duration (min:sec)' : unit}
           </UiText>
@@ -143,7 +151,7 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
               RIR
             </UiText>
           )}
-          <UiText textRole="caption" className="w-action text-center">
+          <UiText textRole="caption" className="w-touch text-center">
             Done
           </UiText>
         </View>
@@ -222,6 +230,7 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
           </Button>
         ) : (
           <AddStrengthSetButton
+            compact
             exerciseName={exercise.name}
             onAddSet={(setType) => onAddSet(exercise.sessionId, setType)}
             onAddDropSet={() => onAddSet(exercise.sessionId, 'drop-set')}

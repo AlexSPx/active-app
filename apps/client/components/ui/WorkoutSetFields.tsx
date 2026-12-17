@@ -13,12 +13,10 @@ function SetValueInput({
 }) {
   return (
     <View className="min-w-0 flex-1 items-center justify-center">
-      {!completed && (
-        <View
-          pointerEvents="none"
-          className={`absolute h-7 w-[90%] max-w-[64px] rounded-md ${isNext ? 'bg-background' : 'bg-surface'}`}
-        />
-      )}
+      <View
+        pointerEvents="none"
+        className={`absolute h-[39px] w-full rounded-[10px] border ${completed ? 'bg-background border-transparent' : 'bg-field border-outline'}`}
+      />
       <TextField ref={inputRef} {...props} appearance="compactSet" />
     </View>
   )
@@ -83,7 +81,13 @@ export function StrengthTargetInput({
       isNext={isNext}
       accessibilityLabel={accessibilityLabel}
       keyboardType={field === 'weight' ? 'decimal-pad' : 'number-pad'}
-      placeholder={isFocused ? '' : { weight: weightUnit, reps: 'reps', rir: 'RIR' }[field]}
+      placeholder={
+        isFocused
+          ? ''
+          : mode === 'session'
+            ? '–'
+            : { weight: weightUnit, reps: 'reps', rir: 'RIR' }[field]
+      }
       onFocus={() => {
         setIsFocused(true)
         onFocus?.()

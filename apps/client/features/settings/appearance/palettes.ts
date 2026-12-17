@@ -95,5 +95,5 @@ export function getMaterialThemeColors(
 }
 
 export function getCadenceSwatches(mode: AppearanceMode) {
-  return mode === 'dark' ? ['#e3d7ee', '#435675', '#382b42'] : ['#624572', '#d3ddf2', '#f0e9f5']
+  return mode === 'dark' ? ['#e2cdf8', '#435675', '#302638'] : ['#543363', '#d3ddf2', '#f0e9f5']
 }

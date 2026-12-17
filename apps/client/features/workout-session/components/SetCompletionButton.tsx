@@ -16,14 +16,15 @@ export function SetCompletionButton({
   const colors = useCadenceColors()
   return (
     <Pressable
-      className="h-action w-action items-center justify-center rounded-full active:opacity-70 focus:border focus:border-accent"
+      className="h-touch w-touch items-center justify-center rounded-full active:opacity-70 focus:border focus:border-accent"
       accessibilityRole="checkbox"
       accessibilityLabel={label}
+      aria-checked={completed}
       accessibilityState={{ checked: completed }}
       onPress={onPress}
     >
       <View
-        className={`h-7 w-7 items-center justify-center ${completed ? 'rounded-md bg-accent' : isNext ? 'rounded-full border-2 border-accent' : 'rounded-full border border-muted'}`}
+        className={`h-[21px] w-[21px] items-center justify-center ${completed ? 'rounded-md bg-accent' : isNext ? 'rounded-full border-2 border-accent' : 'rounded-full border border-muted'}`}
       >
         {completed && <Check size={16} color={colors.onAccent} aria-hidden />}
       </View>

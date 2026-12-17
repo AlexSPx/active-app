@@ -17,6 +17,11 @@ export type TextRole =
   | 'featuredBody'
   | 'featuredMeta'
   | 'featuredButton'
+  | 'heroHeading'
+  | 'sectionHeading'
+  | 'rowTitle'
+  | 'rowSummary'
+  | 'metric'
   | 'screenTitle'
   | 'compactScreenTitle'
   | 'cardTitle'
@@ -40,6 +45,11 @@ const textClasses: Record<TextRole, string> = {
   featuredBody: 'text-body font-dm-regular text-on-featured',
   featuredMeta: 'text-caption font-dm-regular text-featured-muted',
   featuredButton: 'text-body font-dm-semibold text-on-accent',
+  heroHeading: 'text-[30px] leading-[34px] tracking-[-1.4px] font-dm-semibold text-foreground',
+  sectionHeading: 'text-[20px] leading-[25px] tracking-[-0.65px] font-dm-semibold text-foreground',
+  rowTitle: 'text-[16px] leading-[21px] tracking-[-0.25px] font-dm-semibold text-foreground',
+  rowSummary: 'text-[13px] leading-[18px] font-dm-regular text-muted',
+  metric: 'text-[28px] leading-[34px] tracking-[-1px] font-dm-semibold text-foreground',
   screenTitle: 'text-screen-title font-dm-semibold text-foreground',
   compactScreenTitle: 'text-screen-title-compact font-dm-semibold text-foreground',
   cardTitle: 'text-card-title font-dm-semibold text-foreground',
@@ -152,6 +162,7 @@ export const Button = forwardRef<ViewInstance, ButtonProps>(function Button(
       className={`${buttonClasses[variant]} ${buttonShapeClasses[shape]} ${buttonDensityClasses[density]} ${isDisabled ? 'opacity-50' : ''} ${className}`}
       disabled={isDisabled}
       accessibilityRole={accessibilityRole}
+      aria-checked={props['aria-checked'] ?? accessibilityState?.checked}
       accessibilityState={{ ...(accessibilityState ?? {}), busy: loading, disabled: isDisabled }}
     >
       {loading ? (
@@ -326,7 +337,7 @@ export function TextField({
       : 'h-action px-field text-body font-dm-regular'
 
   const fieldClasses = isCompactSet
-    ? 'min-h-action w-full p-0 text-center font-dm-medium text-body text-foreground focus:text-accent'
+    ? 'relative min-h-touch w-full rounded-[10px] p-0 text-center font-dm-semibold text-[16px] tracking-[-0.4px] text-foreground focus:border focus:border-accent'
     : `rounded-control border ${invalid ? 'border-destructive' : 'border-divider'} ${backgroundTone === 'background' ? 'bg-background' : 'bg-raised'} ${appearanceClasses} text-foreground focus:border-accent`
 
   return (

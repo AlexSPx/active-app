@@ -13,7 +13,7 @@ export default function ProgressScreen() {
   )
 
   return (
-    <ScrollView contentContainerClassName="p-card">
+    <ScrollView className="bg-background" contentContainerClassName="px-page py-field">
       {widget ? (
         <ProgressionWidget config={widget} detail />
       ) : (

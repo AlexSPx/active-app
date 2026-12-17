@@ -1,11 +1,14 @@
-import { Pressable, View } from 'react-native'
+import { Pressable, useWindowDimensions, View } from 'react-native'
+import Svg, { Path } from 'react-native-svg'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
-import { Dumbbell, Play } from '../../../components/ui/icons'
+import { Play } from '../../../components/ui/icons'
 import { ActionMenu } from '../../../components/ui/ActionMenu'
 import { useCallback, memo, useMemo } from 'react'
 import type { ApiWorkout } from '../../../types/api'
 import { haptics } from '../../../utils/haptics'
+import { workoutBanner } from '../../../types/workoutBanner'
+import { bannerColors, WorkoutBannerArt } from './WorkoutBannerArt'
 
 const VISIBLE_EXERCISES = 4
 
@@ -41,138 +44,180 @@ export const WorkoutCard = memo(function WorkoutCard({
   }, [onPress, workout])
 
   const summary = useMemo(() => {
+    const { exercises } = workout.workoutTemplate
     let totalSets = 0
-
-    for (const exercise of workout.workoutTemplate.exercises) {
-      if (exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed') {
-        totalSets += Array.isArray(exercise.durationSeconds) ? exercise.durationSeconds.length : 0
-        continue
-      }
-
-      totalSets += exercise.reps?.length || 0
+    for (const exercise of exercises) {
+      totalSets +=
+        exercise.category === 'CARDIO' || exercise.coachPrescription?.sets[0]?.kind === 'timed'
+          ? (exercise.durationSeconds?.length ?? 0)
+          : (exercise.reps?.length ?? 0)
     }
-
-    const exerciseNames = workout.workoutTemplate.exercises.map(
-      (exercise) => exercise.exerciseTitle?.trim() || exercise.exerciseId.replace(/_/g, ' ')
-    )
-
+    const names = exercises
+      .slice(0, VISIBLE_EXERCISES)
+      .map((exercise) => exercise.exerciseTitle?.trim() || exercise.exerciseId.replace(/_/g, ' '))
+    if (exercises.length > VISIBLE_EXERCISES)
+      names.push(`+${exercises.length - VISIBLE_EXERCISES} more`)
     return {
-      totalSets,
-      exerciseNames: exerciseNames.slice(0, VISIBLE_EXERCISES),
-      hiddenCount: Math.max(0, exerciseNames.length - VISIBLE_EXERCISES),
+      counts: `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'} · ${totalSets} ${totalSets === 1 ? 'set' : 'sets'}`,
+      names: names.join(', '),
     }
-  }, [workout.workoutTemplate.exercises])
+  }, [workout.workoutTemplate])
 
-  const featured = sessionLabel !== undefined
+  const compact = useWindowDimensions().width <= 365
   const colors = useCadenceColors()
-  const action = (
-    <Button
-      variant={featured ? 'featured' : 'primary'}
-      disabled={isWorkoutRunning && !onResume}
-      onPress={isWorkoutRunning && onResume ? onResume : handleStartWorkout}
-      className="flex-row gap-compact py-field"
-    >
-      <Play size={18} color={colors.onAccent} aria-hidden />
-      <UiText textRole={featured ? 'featuredButton' : 'buttonOnAccent'} className="shrink">
-        {isWorkoutRunning ? (onResume ? 'Resume workout' : 'Workout in Progress') : 'Start workout'}
-      </UiText>
-    </Button>
-  )
-  return (
-    <View
-      className={`gap-field p-card ${featured ? 'rounded-[22px] bg-featured' : 'rounded-card bg-surface'}`}
-    >
-      {featured && <UiText textRole="featuredMeta">{sessionLabel}</UiText>}
-      <View className="flex-row items-start gap-field">
+  const banner = workoutBanner(workout.workoutTemplate.bannerId)
+  const palette = bannerColors(banner)
+  const action = {
+    disabled: isWorkoutRunning && !onResume,
+    onPress: isWorkoutRunning && onResume ? onResume : handleStartWorkout,
+    accessibilityLabel: isWorkoutRunning
+      ? onResume
+        ? 'Resume workout'
+        : 'Workout in Progress'
+      : 'Start workout',
+  }
+  const preview = {
+    onPress: onPress ? handleOpen : undefined,
+    disabled: !onPress,
+    accessibilityRole: onPress ? ('button' as const) : undefined,
+    accessibilityLabel: onPress ? `View workout ${workout.title}` : undefined,
+    accessibilityHint: onPress ? `${summary.counts}. ${summary.names}` : undefined,
+  }
+
+  if (sessionLabel !== undefined) {
+    return (
+      <View
+        style={{
+          backgroundColor: palette.paper,
+          borderRadius: 28,
+          padding: compact ? 16 : 20,
+          gap: 18,
+          overflow: 'hidden',
+        }}
+      >
+        <WorkoutBannerArt banner={banner} compact={compact} />
         <Pressable
-          className="min-h-touch min-w-0 flex-1 justify-center active:opacity-75"
-          onPress={onPress ? handleOpen : undefined}
-          disabled={!onPress}
-          accessibilityRole={onPress ? 'button' : undefined}
-          accessibilityLabel={onPress ? `View workout ${workout.title}` : undefined}
+          {...preview}
+          className="min-h-touch justify-center active:opacity-75"
+          style={{ maxWidth: banner === 'none' ? '100%' : '65%', gap: 6 }}
         >
-          <UiText textRole={featured ? 'featuredTitle' : 'cardTitle'}>{workout.title}</UiText>
-        </Pressable>
-        {(onEdit || onDelete) && (
-          <ActionMenu
-            label={`More actions for ${workout.title}`}
-            onOpen={() => haptics.light()}
-            actions={[
-              ...(onEdit ? [{ label: 'Edit', onPress: () => onEdit(workout) }] : []),
-              ...(onDelete
-                ? [{ label: 'Delete', destructive: true, onPress: () => onDelete(workout.id) }]
-                : []),
-            ]}
-          />
-        )}
-      </View>
-      {featured ? (
-        <>
-          <View className="flex-row flex-wrap items-center gap-field">
-            <Dumbbell size={16} color={colors.featuredMuted} aria-hidden />
-            <UiText textRole="featuredMeta">
-              {workout.workoutTemplate.exercises.length}{' '}
-              {workout.workoutTemplate.exercises.length === 1 ? 'exercise' : 'exercises'}
-            </UiText>
-            <UiText textRole="featuredMeta">
-              {summary.totalSets} {summary.totalSets === 1 ? 'set' : 'sets'}
-            </UiText>
-          </View>
-          {action}
-          <View>
-            {workout.workoutTemplate.exercises
-              .slice(0, VISIBLE_EXERCISES)
-              .map((exercise, index) => {
-                const reps = exercise.reps ?? []
-                const count =
-                  exercise.category === 'CARDIO' ||
-                  exercise.coachPrescription?.sets[0]?.kind === 'timed'
-                    ? (exercise.durationSeconds?.length ?? 0)
-                    : reps.length
-                const target =
-                  exercise.category === 'CARDIO' ||
-                  exercise.coachPrescription?.sets[0]?.kind === 'timed'
-                    ? `${count} ${count === 1 ? 'interval' : 'intervals'}`
-                    : exercise.amrapSetIndices?.length === count && count > 0
-                      ? `${count} × AMRAP`
-                      : !exercise.amrapSetIndices?.length &&
-                          reps.length > 0 &&
-                          reps.every((rep) => rep === reps[0])
-                        ? `${count} × ${reps[0]}`
-                        : `${count} sets`
-                return (
-                  <View
-                    key={`${exercise.exerciseId}-${index}`}
-                    className="flex-row flex-wrap items-center justify-between gap-compact border-t border-featured-divider py-field"
-                  >
-                    <UiText textRole="featuredBody" className="min-w-0 flex-1">
-                      {summary.exerciseNames[index]}
-                    </UiText>
-                    <UiText textRole="featuredMeta">{target}</UiText>
-                  </View>
-                )
-              })}
-            {summary.hiddenCount > 0 && (
-              <UiText textRole="featuredMeta">+{summary.hiddenCount} more</UiText>
-            )}
-          </View>
-        </>
-      ) : (
-        <>
-          <UiText textRole="meta">
-            {workout.workoutTemplate.exercises.length}{' '}
-            {workout.workoutTemplate.exercises.length === 1 ? 'exercise' : 'exercises'} /{' '}
-            {summary.totalSets} {summary.totalSets === 1 ? 'set' : 'sets'}
+          <UiText
+            textRole="captionEmphasis"
+            style={{
+              color: palette.muted,
+              fontSize: 11,
+              lineHeight: 15,
+              letterSpacing: 1.1,
+              textTransform: 'uppercase',
+            }}
+          >
+            {sessionLabel}
           </UiText>
-          {!!summary.exerciseNames.length && (
-            <UiText textRole="meta">
-              {summary.exerciseNames.join('\n')}
-              {summary.hiddenCount > 0 ? `\n+${summary.hiddenCount} more` : ''}
+          <UiText
+            textRole="featuredTitle"
+            numberOfLines={2}
+            style={{
+              color: palette.ink,
+              fontSize: compact ? 26 : 31,
+              lineHeight: compact ? 28 : 33,
+              letterSpacing: compact ? -1.6 : -2,
+            }}
+          >
+            {workout.title}
+          </UiText>
+          <UiText
+            textRole="bodyEmphasis"
+            style={{ color: palette.ink, fontSize: 13, lineHeight: 19 }}
+          >
+            {summary.counts}
+          </UiText>
+        </Pressable>
+        <View className="flex-row items-center gap-2">
+          <Pressable
+            {...action}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: action.disabled }}
+            className="min-w-0 flex-1 flex-row items-center justify-center gap-2 px-field py-field active:opacity-80"
+            style={{
+              minHeight: 50,
+              borderRadius: 18,
+              backgroundColor: palette.button,
+              opacity: action.disabled ? 0.6 : 1,
+            }}
+          >
+            <Play size={20} color="#f2fff9" aria-hidden />
+            <UiText
+              textRole="featuredButton"
+              className="shrink text-center"
+              style={{ color: '#f2fff9', fontSize: compact ? 14 : 16, lineHeight: 21 }}
+            >
+              {action.accessibilityLabel}
             </UiText>
+          </Pressable>
+          {onPress && (
+            <Pressable
+              onPress={handleOpen}
+              accessibilityRole="button"
+              accessibilityLabel="Preview workout"
+              className="size-12 items-center justify-center rounded-full active:opacity-75"
+              style={{ backgroundColor: palette.light }}
+            >
+              <Svg width={21} height={21} viewBox="0 0 24 24" aria-hidden>
+                <Path
+                  d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"
+                  stroke={palette.ink}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                />
+              </Svg>
+            </Pressable>
           )}
-        </>
+        </View>
+      </View>
+    )
+  }
+
+  return (
+    <View className="flex-row items-center gap-compact rounded-card bg-surface py-field pl-field pr-compact">
+      <Pressable
+        {...preview}
+        className="min-h-touch min-w-0 flex-1 flex-row items-center gap-2 active:opacity-75"
+      >
+        {banner !== 'none' && (
+          <View
+            className="size-touch items-center justify-center overflow-hidden rounded-control"
+            style={{ backgroundColor: palette.paper }}
+          >
+            <WorkoutBannerArt banner={banner} thumbnail />
+          </View>
+        )}
+        <View className="min-w-0 flex-1 gap-compact">
+          <UiText textRole="bodyEmphasis" numberOfLines={2}>
+            {workout.title}
+          </UiText>
+          <UiText textRole="caption">{summary.counts}</UiText>
+        </View>
+      </Pressable>
+      <Button
+        {...action}
+        accessibilityLabel={action.accessibilityLabel + ': ' + workout.title}
+        className="size-touch"
+        density="compact"
+      >
+        <Play size={18} color={colors.onAccent} aria-hidden />
+      </Button>
+      {(onEdit || onDelete) && (
+        <ActionMenu
+          label={`More actions for ${workout.title}`}
+          onOpen={() => haptics.light()}
+          actions={[
+            ...(onEdit ? [{ label: 'Edit', onPress: () => onEdit(workout) }] : []),
+            ...(onDelete
+              ? [{ label: 'Delete', destructive: true, onPress: () => onDelete(workout.id) }]
+              : []),
+          ]}
+        />
       )}
-      {!featured && action}
     </View>
   )
 })

@@ -11,6 +11,7 @@ jest.mock('react-native', () => ({
   KeyboardAvoidingView: 'KeyboardAvoidingView',
   Platform: { OS: 'ios' },
   ScrollView: 'ScrollView',
+  Pressable: 'Pressable',
   View: 'View',
 }))
 jest.mock('expo-router/react-navigation', () => ({
@@ -30,6 +31,12 @@ jest.mock('../../components/ui/Controls', () => ({
   TextField: 'TextField',
   UiText: 'UiText',
 }))
+jest.mock('../../features/workouts/components/WorkoutBannerArt', () => ({
+  WorkoutBannerArt: 'WorkoutBannerArt',
+  bannerColors: () => ({ paper: '#c9e8dc' }),
+}))
+jest.mock('../../components/ui/icons', () => ({ Check: 'Check' }))
+jest.mock('../../components/ui/useCadenceColors', () => ({ useCadenceColors: () => ({}) }))
 jest.mock('../../features/exercises', () => ({ ExerciseEditor: 'ExerciseEditor' }))
 jest.mock('../../navigation/BackHeaderButton', () => ({ BackHeaderButton: 'BackHeaderButton' }))
 
@@ -105,4 +112,52 @@ test('explicit discard clears the draft and continues the blocked navigation act
   expect(repeat).toHaveBeenCalledTimes(1)
   expect(mockPreventRemoveEnabled).toBe(false)
   await act(async () => renderer.unmount())
+})
+
+test('artwork behaves as a draft: named choices, dirty-state guard and save', async () => {
+  const exercise = {
+    id: 'squat',
+    name: 'Squat',
+    category: 'STRENGTH',
+    primaryMuscles: [],
+    sets: [{ weight: 60, reps: 8 }],
+  }
+  const onSave = jest.fn()
+  let tree
+  await act(async () => {
+    tree = create(
+      mockReact.createElement(WorkoutDraftEditor, {
+        initialName: 'Leg day',
+        initialNotes: 'Light',
+        initialBanner: 'none',
+        initialSignature: JSON.stringify([exercise]),
+        exercises: [exercise],
+        saving: false,
+        error: null,
+        onSave,
+      })
+    )
+  })
+  const radios = () =>
+    tree.root.findAllByType('Pressable').filter((n) => n.props.accessibilityRole === 'radio')
+  const selected = () =>
+    radios()
+      .filter((n) => n.props.accessibilityState.checked)
+      .map((n) => n.props.accessibilityLabel)
+  expect(selected()).toEqual(['No banner'])
+  expect(mockPreventRemoveEnabled).toBe(false)
+  await act(async () => radios()[1].props.onPress())
+  expect(selected()).toEqual(['Kettlebell banner'])
+  expect(mockPreventRemoveEnabled).toBe(true)
+  await act(async () => radios()[2].props.onPress())
+  expect(mockPreventRemoveEnabled).toBe(false)
+  await act(async () => radios()[0].props.onPress())
+  await act(async () =>
+    tree.root
+      .findAllByType('Button')
+      .find((n) => n.props.children === 'Save workout')
+      .props.onPress()
+  )
+  expect(onSave).toHaveBeenCalledWith('Leg day', 'Light', 'plates')
+  await act(async () => tree.unmount())
 })

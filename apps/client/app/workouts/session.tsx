@@ -1,7 +1,14 @@
 import { CadenceOverlay } from '../../components/ui/CadenceOverlay'
 import { ExerciseDemo } from '../../features/exercises/components/ExerciseDemo'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native'
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  View,
+  useWindowDimensions,
+} from 'react-native'
 import { router, Stack } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { FlashList } from '@shopify/flash-list'
@@ -17,7 +24,6 @@ import {
   RestTimerOverlay,
   useRunningWorkoutStore,
 } from '../../features/workout-session'
-import { getCurrentDate } from '../../utils/date'
 import { useAppNavigation } from '../../navigation/useAppNavigation'
 import type { Exercise } from '../../types/workout-session'
 import { useWorkoutCompletion } from '../../features/workout-session/hooks/useWorkoutCompletion'
@@ -34,6 +40,7 @@ export default function WorkoutSessionScreen() {
   const { goBack } = useAppNavigation()
   const [demo, setDemo] = useState<Exercise | null>(null)
   const headerHeight = useHeaderHeight()
+  const { width } = useWindowDimensions()
   const { accent } = useCadenceColors()
 
   const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible())
@@ -157,7 +164,11 @@ export default function WorkoutSessionScreen() {
     ]
   )
 
-  const sessionDate = useMemo(() => getCurrentDate(), [])
+  const sessionDate = useMemo(
+    () =>
+      new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
+    []
+  )
   const listHeader = useMemo(
     () => <WorkoutSessionHeader startTime={startTime} date={sessionDate} />,
     [sessionDate, startTime]
@@ -171,7 +182,7 @@ export default function WorkoutSessionScreen() {
         keyExtractor={(item) => item.sessionId}
         ItemSeparatorComponent={SessionExerciseSeparator}
         ListHeaderComponent={listHeader}
-        ListHeaderComponentStyle={{ marginBottom: 4 }}
+        ListHeaderComponentStyle={{ marginBottom: 12 }}
         showsVerticalScrollIndicator={false}
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         keyboardShouldPersistTaps="handled"
@@ -207,7 +218,7 @@ export default function WorkoutSessionScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={headerHeight}
     >
-      <View className="flex-1 bg-background px-2">
+      <View className="flex-1 bg-background" style={{ paddingHorizontal: width < 366 ? 10 : 18 }}>
         <Stack.Screen
           options={{
             title: workoutName || 'Workout',
@@ -243,9 +254,9 @@ export default function WorkoutSessionScreen() {
           onSkip={skipRestTimer}
           onFinish={finishRestTimer}
         />
-        <View>
-          <View className="flex-row flex-wrap items-center justify-between gap-compact">
-            <UiText textRole="captionEmphasis" accessibilityLiveRegion="polite">
+        <View className="border-t border-divider pb-compact">
+          <View className="min-h-8 flex-row flex-wrap items-center justify-between gap-compact">
+            <UiText textRole="rowSummary" accessibilityLiveRegion="polite">
               {completed} of {sets.length} sets complete
             </UiText>
             {undoExercise && undoIndex >= 0 && lastCompletion && (

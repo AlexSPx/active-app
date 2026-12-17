@@ -38,9 +38,9 @@ export const WorkoutSessionHeader = memo(function WorkoutSessionHeader({
   )
 
   return (
-    <View className="flex-row flex-wrap items-center justify-between gap-compact">
-      <UiText textRole="caption">
-        {date} • {duration}
+    <View className="flex-row flex-wrap items-center justify-between gap-compact border-b border-divider">
+      <UiText textRole="rowSummary">
+        {date} · {duration}
       </UiText>
       <Button
         variant="ghost"

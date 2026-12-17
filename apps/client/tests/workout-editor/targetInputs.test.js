@@ -72,7 +72,7 @@ test('cardio editor maps numeric keypad input to a formatted duration target', a
   })
 })
 
-test('blank session reps show the standard hint and accept the actual reps', async () => {
+test('blank compact reps use a dash, keep their field label and accept actual reps', async () => {
   const onChange = jest.fn()
   let renderer
   await act(async () => {
@@ -89,7 +89,15 @@ test('blank session reps show the standard hint and accept the actual reps', asy
     )
   })
   const field = renderer.root.findByType('TextField')
-  expect(field.props).toMatchObject({ placeholder: 'reps', value: '' })
+  expect(field.props).toMatchObject({
+    placeholder: '–',
+    value: '',
+    accessibilityLabel: 'Set 1 reps',
+  })
+  await act(async () => field.props.onFocus())
+  expect(field.props.placeholder).toBe('')
+  await act(async () => field.props.onBlur())
+  expect(field.props.placeholder).toBe('–')
   await act(async () => field.props.onChangeText('10'))
   expect(onChange).toHaveBeenCalledWith(10)
   await act(async () => renderer.unmount())

@@ -21,9 +21,9 @@ export function TrainingWidgets() {
 
   return (
     <>
-      <View className="gap-field border-t border-divider pt-section">
+      <View className="gap-[6px]">
         <View className="flex-row items-center justify-between gap-field">
-          <UiText textRole="bodyEmphasis" accessibilityRole="header">
+          <UiText textRole="sectionHeading" accessibilityRole="header">
             Your progress
           </UiText>
           <Button

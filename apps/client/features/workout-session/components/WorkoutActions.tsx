@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react'
 import { Alert, View } from 'react-native'
 import { Button, UiText } from '../../../components/ui/Controls'
-import { Plus } from '../../../components/ui/icons'
-import { useCadenceColors } from '../../../components/ui/useCadenceColors'
+import { ActionMenu } from '../../../components/ui/ActionMenu'
 
 export interface WorkoutActionsProps {
   completed: number
@@ -21,7 +20,6 @@ export function WorkoutActions({
   onCancelWorkout,
   onGoBack,
 }: WorkoutActionsProps) {
-  const colors = useCadenceColors()
   const finishingRef = useRef(false)
   const [isFinishing, setIsFinishing] = useState(false)
 
@@ -67,72 +65,51 @@ export function WorkoutActions({
     )
   }
 
-  const options = () =>
+  const discard = () =>
     Alert.alert(
-      'Workout options',
-      'Your workout stays active until you finish or discard it.',
+      'Discard workout?',
+      'All sets in this workout will be lost.',
       [
         { text: 'Keep training', style: 'cancel' },
         {
-          text: 'Discard workout…',
+          text: 'Discard workout',
           style: 'destructive',
-          onPress: () =>
-            Alert.alert(
-              'Discard workout?',
-              'All sets in this workout will be lost.',
-              [
-                { text: 'Keep training', style: 'cancel' },
-                {
-                  text: 'Discard workout',
-                  style: 'destructive',
-                  onPress: () => {
-                    if (finishingRef.current || !onCancelWorkout) return
-                    onCancelWorkout()
-                    onGoBack()
-                  },
-                },
-              ],
-              { cancelable: true }
-            ),
+          onPress: () => {
+            if (finishingRef.current || !onCancelWorkout) return
+            onCancelWorkout()
+            onGoBack()
+          },
         },
       ],
       { cancelable: true }
     )
 
   return (
-    <View className="flex-row items-center gap-compact border-t border-divider py-compact">
-      {onCancelWorkout && (
-        <Button
-          variant="ghost"
-          className="w-action"
-          accessibilityLabel="Workout options"
-          disabled={isFinishing}
-          onPress={options}
-        >
-          <UiText textRole="bodyEmphasis">•••</UiText>
-        </Button>
-      )}
-      {onAddExercise && (
-        <Button
-          variant="secondary"
-          density="compact"
-          className="min-h-action flex-1 flex-row gap-compact"
-          disabled={isFinishing}
-          accessibilityLabel="Add exercise"
-          onPress={onAddExercise}
-        >
-          <Plus size={16} color={colors.accent} aria-hidden />
-          <UiText textRole="captionOnSecondary">Exercise</UiText>
-        </Button>
-      )}
+    <View className="flex-row items-center gap-[10px] py-compact">
       <Button
-        className="min-h-action flex-1 rounded-full"
+        className="min-h-action flex-1"
         onPress={review}
         loading={isFinishing}
         accessibilityLabel="Finish workout"
       >
-        <UiText textRole="buttonOnAccent">{isFinishing ? 'Saving…' : 'Finish'}</UiText>
+        <UiText textRole="buttonOnAccent" style={{ fontSize: 15 }}>
+          {isFinishing ? 'Saving…' : 'Finish'}
+        </UiText>
       </Button>
+      {(onCancelWorkout || onAddExercise) && (
+        <View className="rounded-full bg-surface">
+          <ActionMenu
+            label="Workout options"
+            disabled={isFinishing}
+            actions={[
+              ...(onAddExercise ? [{ label: 'Add exercise', onPress: onAddExercise }] : []),
+              ...(onCancelWorkout
+                ? [{ label: 'Discard workout…', destructive: true, onPress: discard }]
+                : []),
+            ]}
+          />
+        </View>
+      )}
     </View>
   )
 }

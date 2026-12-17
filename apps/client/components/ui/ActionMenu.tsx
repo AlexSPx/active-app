@@ -16,11 +16,13 @@ export function ActionMenu({
   label,
   actions,
   primaryAction,
+  compact = false,
   disabled = false,
   onOpen,
 }: {
   label: string
   actions: MenuAction[]
+  compact?: boolean
   primaryAction?: MenuAction & { accessibilityLabel: string }
   disabled?: boolean
   onOpen?: () => void
@@ -36,15 +38,27 @@ export function ActionMenu({
   return (
     <>
       {primaryAction ? (
-        <View className="w-full flex-row overflow-hidden rounded-button border border-accent">
+        <View
+          className={
+            compact
+              ? 'self-start flex-row items-center'
+              : 'w-full flex-row overflow-hidden rounded-button border border-accent'
+          }
+        >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={primaryAction.accessibilityLabel}
             disabled={disabled || primaryAction.disabled}
-            className="min-h-10 flex-1 items-center justify-center active:bg-raised focus:bg-raised"
+            className={
+              compact
+                ? 'min-h-touch justify-center rounded-control pl-2 active:bg-raised focus:bg-raised'
+                : 'min-h-10 flex-1 items-center justify-center active:bg-raised focus:bg-raised'
+            }
             onPress={primaryAction.onPress}
           >
-            <UiText textRole="bodyEmphasis">{primaryAction.label}</UiText>
+            <UiText textRole={compact ? 'captionEmphasis' : 'bodyEmphasis'}>
+              {primaryAction.label}
+            </UiText>
           </Pressable>
           <Pressable
             ref={triggerRef}
@@ -52,7 +66,11 @@ export function ActionMenu({
             accessibilityLabel={label}
             accessibilityState={{ expanded: open, disabled }}
             disabled={disabled}
-            className="w-touch items-center justify-center border-l border-accent active:bg-raised focus:bg-raised"
+            className={
+              compact
+                ? 'size-touch items-center justify-center rounded-control active:bg-raised focus:bg-raised'
+                : 'w-touch items-center justify-center border-l border-accent active:bg-raised focus:bg-raised'
+            }
             onPress={openMenu}
           >
             <ChevronDown size={16} />

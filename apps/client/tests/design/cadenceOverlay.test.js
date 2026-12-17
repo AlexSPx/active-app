@@ -206,7 +206,7 @@ test('a non-dismissible sheet ignores hardware back, backdrop press, and downwar
   expect(modal().props.visible).toBe(true)
 })
 
-function closingOverlay(platform) {
+function closingOverlay(platform, trigger = null) {
   jest.replaceProperty(Platform, 'OS', platform)
   const onClosed = jest.fn()
   const animationCompletions = []
@@ -230,7 +230,7 @@ function closingOverlay(platform) {
   jest.spyOn(Animated, 'parallel').mockImplementation(() => ({
     start: (callback) => animationCompletions.push(callback),
   }))
-  const returnFocusRef = { current: null }
+  const returnFocusRef = { current: trigger }
   const renderOverlay = (open) => (
     <CadenceOverlay
       open={open}
@@ -392,4 +392,19 @@ test('closed overlays render nothing and skip Android keyboard listeners until o
   expect(addListener).toHaveBeenCalledWith('keyboardDidShow', expect.any(Function))
   expect(addListener).toHaveBeenCalledWith('keyboardDidHide', expect.any(Function))
   expect(childRender).toHaveBeenCalled()
+})
+
+test('web focuses the trigger without native handles and completes the pending action once', () => {
+  const trigger = { focus: jest.fn() }
+  const { onClosed, restoreFocus, animationCompletions, scheduledFrames } = closingOverlay(
+    'web',
+    trigger
+  )
+  act(() => animationCompletions[1]({ finished: true }))
+  act(() => modal().props.onDismiss())
+  act(() => scheduledFrames.forEach((cb) => cb()))
+  expect(require('react-native').findNodeHandle).not.toHaveBeenCalled()
+  expect(restoreFocus).not.toHaveBeenCalled()
+  expect(trigger.focus).toHaveBeenCalledTimes(1)
+  expect(onClosed).toHaveBeenCalledTimes(1)
 })

@@ -93,6 +93,12 @@ export function CadenceOverlay({
   }
 
   const focus = (ref: RefObject<ViewInstance | TextInstance | null>) => {
+    if (Platform.OS === 'web') {
+      // RN Web uses DOM refs. Native focus handles throw here and can prevent
+      // the pending action (for example Edit workout) from ever running.
+      ref.current?.focus?.()
+      return
+    }
     const tag = findNodeHandle(ref.current)
     if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag)
   }
@@ -308,6 +314,7 @@ export function CadenceOverlay({
                 {title && (
                   <Text
                     ref={titleRef}
+                    {...(Platform.OS === 'web' ? { tabIndex: -1 as const } : {})}
                     accessibilityRole="header"
                     className="mb-field text-header font-dm-semibold text-foreground"
                   >

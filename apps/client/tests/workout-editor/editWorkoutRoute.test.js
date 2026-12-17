@@ -254,10 +254,33 @@ test('edit save uses the hydrated canonical ID while remapped detail is unavaila
   expect(mockUpdateWorkout).toHaveBeenCalledWith(
     'server-workout',
     expect.objectContaining({ title: 'Renamed workout' }),
-    useEditWorkoutStore.getState().selectedExercises
+    useEditWorkoutStore.getState().selectedExercises,
+    undefined
   )
   const updatedDraft = renderer.root.findByType('WorkoutDraftEditor')
   expect(updatedDraft.props.error).toBe('Failed to update workout. Please try again.')
   expect(updatedDraft.props.saving).toBe(false)
   await act(async () => renderer.unmount())
+})
+
+test('a banner-only edit uses the persisted selection and does not rebuild exercise targets', async () => {
+  mockWorkoutQueries.set('server-workout', {
+    workout: {
+      ...mockWorkout,
+      workoutTemplate: { ...mockWorkout.workoutTemplate, bannerId: 'kettlebell' },
+    },
+    loading: false,
+    error: null,
+  })
+  mockUpdateWorkout.mockResolvedValueOnce(true)
+  let tree
+  await act(async () => {
+    tree = create(mockReact.createElement(EditWorkoutScreen))
+  })
+  const draft = tree.root.findByType('WorkoutDraftEditor')
+  expect(draft.props.initialBanner).toBe('kettlebell')
+  await act(async () => draft.props.onSave(mockWorkout.title, '', 'none'))
+  expect(mockUpdateWorkout).toHaveBeenCalledWith('server-workout', {}, expect.any(Array), 'none')
+  expect(mockRouter.replace).toHaveBeenCalledWith('/(tabs)/(workouts)')
+  await act(async () => tree.unmount())
 })
