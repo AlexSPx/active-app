@@ -125,7 +125,7 @@ export function FlexibleRoutineView({
           <ChevronRight size={18} color={colors.muted} aria-hidden />
         </Pressable>
       </View>
-      {featured.length === 0 && (
+      {featured.length === 0 && (isWorkoutRunning || !complete) && (
         <Button
           ref={actionRef}
           className="flex-row gap-compact"
@@ -137,7 +137,7 @@ export function FlexibleRoutineView({
             <Dumbbell size={18} color={colors.onAccent} aria-hidden />
           )}
           <UiText textRole="buttonOnAccent">
-            {isWorkoutRunning ? 'Resume workout' : complete ? 'View week' : 'Choose a workout'}
+            {isWorkoutRunning ? 'Resume workout' : 'Choose a workout'}
           </UiText>
         </Button>
       )}

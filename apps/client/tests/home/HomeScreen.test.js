@@ -429,8 +429,15 @@ describe('Flexible Home', () => {
         const ring = progress.findAll((node) => node.props.strokeDashoffset !== undefined)[0]
         expect(ring.props.strokeDashoffset).toBeCloseTo(2 * Math.PI * 26 * (1 - done / count))
         expect(visibleText(tree).join(' ')).not.toContain('resets Monday')
-        if (done === count) act(() => getButton(tree, 'View week').props.onPress())
-        else openFlexibleChooser(tree)
+        if (done === count) {
+          expect(getButton(tree, 'View week')).toBeUndefined()
+          expect(getButton(tree, 'Choose a workout')).toBeUndefined()
+          act(() => getDayButton(tree, 'Manage routine Strength plan').props.onPress())
+          expect(mockPush).toHaveBeenLastCalledWith('/(tabs)/(workouts)/routines')
+          act(() => tree.unmount())
+          continue
+        }
+        openFlexibleChooser(tree)
         expect(visibleText(tree)).toContain(
           `${count - done} remaining this week. Choose any order.`
         )
