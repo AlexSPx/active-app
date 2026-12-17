@@ -1,5 +1,6 @@
 # Release Notes - v2.3.0
 
+- Added AI Coach for workout planning and fitness questions. It runs on your device after a one-time model download.
 - Redesigned onboarding and added training location settings.
 - Added guided workout and routine creation and selectable workout banners.
 - Improved workout logging with warm-up and working set labels, AMRAP targets, per-set reps in reserve, drop sets, and a plate calculator.

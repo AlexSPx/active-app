@@ -1,5 +1,6 @@
 Active Next 2.3.0
 
+- On-device AI Coach for workout planning and fitness questions after a one-time model download.
 - Redesigned onboarding and training location settings.
 - Guided workout and routine creation with selectable workout banners.
 - Warm-up sets, AMRAP targets, reps in reserve, drop sets, and a plate calculator.
