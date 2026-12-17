@@ -14,7 +14,6 @@ import {
 import { MessageCircle } from 'lucide-react-native'
 import { Dumbbell, History, Home, Library } from '../../components/ui/icons'
 import { useCadenceColors } from '../../components/ui/useCadenceColors'
-import { isCoachAvailable } from '../../features/coach/availability'
 import { RunningWorkoutStrip } from '../../features/workout-session'
 import { useRunningWorkoutStore } from '../../features/workout-session/stores/runningWorkoutStore'
 import { AnimatedTabBar } from '../../navigation/AnimatedTabBar'
@@ -94,8 +93,7 @@ export default function TabLayout() {
   const { fontScale } = useWindowDimensions()
   const router = useRouter()
   const colors = useCadenceColors()
-  const coachAvailable = isCoachAvailable()
-  const nativeCoach = Platform.OS === 'android' && coachAvailable
+  const nativeCoach = Platform.OS === 'android'
   const workoutRunning = useRunningWorkoutStore((state) => !!state.runningWorkout)
   const [keyboardVisible, setKeyboardVisible] = useState(false)
   const [runningStripHeight, setRunningStripHeight] = useState(RUNNING_STRIP_ESTIMATED_HEIGHT)
@@ -156,7 +154,7 @@ export default function TabLayout() {
             <View style={{ flex: 1 }}>
               <AnimatedTabBar {...props} onOpenCoach={nativeCoach ? handleOpenCoach : undefined} />
             </View>
-            {coachAvailable && !nativeCoach && (
+            {!nativeCoach && (
               <Link href="/coach" asChild>
                 <Pressable
                   accessibilityRole="button"
@@ -185,7 +183,6 @@ export default function TabLayout() {
       handleAndroidBarLayout,
       nativeCoach,
       handleOpenCoach,
-      coachAvailable,
       tabBarHeight,
       colors.foreground,
     ]

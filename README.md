@@ -135,4 +135,4 @@ Google Play Console to distribute it to testers. Build numbers increment automat
 
 ### Local coach build evidence
 
-Ordinary builds keep the coach disabled and verify the shipped coach data locally. To enable the development coach, set `EXPO_PUBLIC_COACH_DEV=1` and provide the independently stored review archive under `evaluation/coach-v1/reviews/knowledge-review-01/` beneath `COACH_EVIDENCE_ROOT`. The archive and its manifest are hash checked; missing or modified evidence fails configuration. `EXPO_PUBLIC_COACH_PROMOTE=1` additionally runs the release gate, which currently refuses promotion until the documented review, rights, quality, device, offline, and persistence acceptance evidence exists. The archive is not a substitute for those approvals.
+Coach is enabled in all builds. Expo configuration verifies the shipped Coach data locally. Run `yarn coach:integrity` from `apps/client` to verify the independently stored review archive under `evaluation/coach-v1/reviews/knowledge-review-01/` beneath `COACH_EVIDENCE_ROOT`. Run `yarn coach:release:check` to check the documented review, rights, quality, device, offline, and persistence acceptance evidence.

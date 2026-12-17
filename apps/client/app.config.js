@@ -1,14 +1,12 @@
 const maestroTestBuild = process.env.MAESTRO_TEST_BUILD === '1'
 const { execFileSync } = require('node:child_process')
 
-const promoteCoach = process.env.EXPO_PUBLIC_COACH_PROMOTE === '1'
-const developCoach = process.env.EXPO_PUBLIC_COACH_DEV === '1'
 const coachReportFirebaseProjectId = (
   process.env.EXPO_PUBLIC_COACH_REPORT_FIREBASE_PROJECT_ID ?? 'activeaicoach-61fbf'
 ).trim()
 execFileSync(
   process.execPath,
-  [require.resolve('./scripts/coach/gate.mjs'), promoteCoach ? 'release' : 'local'],
+  [require.resolve('./scripts/coach/gate.mjs'), 'local'],
   { stdio: ['ignore', 2, 2] }
 )
 
@@ -130,11 +128,6 @@ export default {
       reactCompiler: true,
     },
     extra: {
-      coachAvailability: promoteCoach
-        ? 'promoted'
-        : developCoach
-          ? 'development'
-          : 'disabled',
       coachReportFirebaseProjectId,
       router: {},
       eas: {
