@@ -14,7 +14,7 @@ export default {
   expo: {
     name: 'Active Next',
     slug: 'active-next',
-    version: '2.2.1',
+    version: '2.3.0',
     orientation: 'portrait',
     scheme: 'activenext',
     userInterfaceStyle: 'automatic',

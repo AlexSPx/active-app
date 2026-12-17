@@ -1,3 +1,12 @@
+# Release Notes - v2.3.0
+
+- Redesigned onboarding and added training location settings.
+- Added guided workout and routine creation and selectable workout banners.
+- Improved workout logging with warm-up and working set labels, AMRAP targets, per-set reps in reserve, drop sets, and a plate calculator.
+- Added 3D exercise demos and improved exercise search and browsing.
+- Improved startup speed, active workout recovery, and on-device backup and restore.
+- Refreshed Home, History, and Progress.
+
 # Release Notes - v2.2.1
 
 - Improved home widgets and added detailed exercise progress charts.
