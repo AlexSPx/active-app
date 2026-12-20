@@ -68,10 +68,13 @@ def page(title, description, route, body, *, prefix='', section='Exercises', int
 </head>
 <body>
   <a class="skip-link" href="#content">Skip to content</a>
-  <header class="shell masthead">
-    <a class="wordmark" href="{prefix}index.html"><img src="{prefix}assets/icon.png" alt="" width="36" height="36">Active Next</a>
-    <nav aria-label="Main navigation">{links}</nav>
-    <a class="top-cta" href="{PLAY}">Get the app</a>
+  <header class="topbar shell">
+    <a class="brand" href="{prefix}index.html" aria-label="Active Next home">
+      <img class="brand-mark" src="{prefix}assets/icon.png" alt="" width="39" height="39">
+      Active Next
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">{links}</nav>
+    <a class="top-install" href="{PLAY}"><span>Get the app</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10" /></svg></a>
   </header>
   <main class="shell" id="content" tabindex="-1">
 {body}
