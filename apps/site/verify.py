@@ -53,7 +53,7 @@ def verify(root):
     expected_exercises = {row['id'] for row in json.loads(catalog.read_text(encoding='utf-8'))}
 
     for name in ('index.html', 'exercise-viewer.html'):
-        allowed = ('styles.css', 'landing.css') if name == 'index.html' else ('styles.css',)
+        allowed = ('styles.css', 'landing.css') if name == 'index.html' else ('exercises.css', 'styles.css')
         used = [link for link in pages[root / name].links if urlsplit(link).path in allowed]
         if len(used) != 1:
             raise ValueError(f'{name}: expected exactly one versioned stylesheet from {allowed}')
