@@ -12,12 +12,14 @@ bash apps/site/build.sh
 python3 -m http.server 4173 --directory _site --bind 127.0.0.1
 ```
 
-Open `http://localhost:4173` for the landing page or `http://localhost:4173/exercises.html` for the exercise catalog. Deploy the contents of `_site/` to any static host.
+Open `http://localhost:4173` for the landing page, `/exercises.html` for the exercise catalog, or `/workouts.html` for the built-in workout. Deploy the contents of a fresh `_site/` directory to the project’s GitHub Pages site.
 
 ## Content
 
 - `index.html`, `styles.css`, `script.js`: page, responsive styling, keyboard-accessible tabs and sample set logging.
-- `exercises.html`, `exercises.css`: the grouped exercise catalog and interactive 3D viewer. The site build bundles the shared viewer and copies the anatomy model from `tools/exercise-model/`. Playback requires WebGL 2.
+- `generate-library.py`, `library.css`, `library.js`: generate a complete crawlable exercise index and one static HTML page per exercise using the app catalog. A local search progressively enhances the same HTML links. Exercise pages load the interactive WebGL 2 viewer only on request.
+- `exercise-viewer.html`, `exercises.css`: the full 3D viewer and credits. The site build bundles the shared viewer and model from `tools/exercise-model/`. Legacy `exercises.html#exercise=...` links still open the corresponding demo.
+- The workout library reads the shipped **Bodyweight starter** recipe from the app’s `FirstWorkout.tsx`. The build fails if it can no longer identify the recipe instead of publishing outdated set targets. No user workouts or backups are used.
 - `assets/`: self-contained copies of the app font and license, icon, home preview, promo poster, and rendered video. The video is copied from `tools/promo/out/active-cadence-alive.mp4`; replace that copy when the promo changes.
 - `DESIGN.md`: palette, layout, and design decisions.
 - `legal/privacy-policy.html` and `legal/terms-and-conditions.html`: standalone Cadence-styled legal pages, linked from the landing page. These HTML articles are the single source of truth for legal copy. After editing either article, run `yarn legal:sync` from the repository root. This generates `apps/client/features/legal/legalContent.json` (bundled for both native and web app screens) and the standalone `apps/client/public/privacy-policy.html` used by the app’s static export. Commit those generated files with the source changes. Do not edit generated copies directly. The app uses the bundled documents offline without fetching different terms from the API. `yarn legal:check` and the Pages workflow reject stale generated copies. The converter supports headings, paragraphs, lists, separators, emphasis, code, and absolute links; unsupported tags fail generation.
@@ -41,9 +43,12 @@ Use these URLs after the first successful deployment:
 
 - Landing page: `https://alexspx.github.io/active-app/`
 - Exercise catalog: `https://alexspx.github.io/active-app/exercises.html`
+- Example direct exercise link: `https://alexspx.github.io/active-app/exercises/bodyweight-squat/`
+- Workout library: `https://alexspx.github.io/active-app/workouts.html`
+- Sitemap: `https://alexspx.github.io/active-app/sitemap.xml` (submit the deployed URL in Search Console if configured; generating a sitemap does not guarantee indexing).
 - Play Store privacy policy: `https://alexspx.github.io/active-app/legal/privacy-policy.html`
 - Terms of Service: `https://alexspx.github.io/active-app/legal/terms-and-conditions.html`
 
 All site links and assets are relative, so the `/active-app/` prefix works on GitHub Pages. Run `yarn site:check` to build and verify the deployment files locally. For GitHub's setup instructions, see [Using custom workflows with GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-The main stylesheet URL includes the first 12 characters of its SHA-256 hash to refresh cached CSS when the layout changes. After editing `styles.css`, run `sha256sum apps/site/styles.css` and update `styles.css?v=...` in `index.html` and `exercises.html`. The page verifier rejects a stale version.
+The landing and full 3D viewer stylesheet URLs include the first 12 characters of the referenced file’s SHA-256 hash. After editing either referenced stylesheet, update its `?v=…` on the corresponding page. The verifier rejects stale versions and incomplete catalog or sitemap output.

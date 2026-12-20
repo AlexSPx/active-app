@@ -294,3 +294,12 @@
     padding-inline: 7px;
   }
 }
+
+/* A focused view embedded by a single exercise page; the full viewer remains available. */
+.embedded-viewer :is(.site-header,.catalog-heading,.exercise-heading,.exercise-details,.exercise-credits,.skip-link) { display:none; }
+.embedded-viewer :is(html, body) { background:#f8f6f1; }
+.embedded-viewer .wrap { width:100%; max-width:none; }
+.embedded-viewer .exercise-panel { border-radius:0; padding:0; }
+.embedded-viewer .exercise-layout { display:block; }
+.embedded-viewer .exercise-player { border-radius:0; }
+.embedded-viewer .exercise-stage { height:clamp(256px, calc(100dvh - 141px), 350px); }

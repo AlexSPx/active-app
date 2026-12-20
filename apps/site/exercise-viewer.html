@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#e3d7ee" />
+    <meta name="robots" content="noindex, follow" />
     <meta
       name="description"
       content="Browse the Active Next exercise catalog and study each movement with interactive 3D animations, muscle highlights, and form cues."
@@ -12,6 +13,11 @@
     <link rel="icon" href="assets/icon.png" type="image/png" />
     <link rel="stylesheet" href="styles.css?v=257c4e739084" />
     <link rel="stylesheet" href="exercises.css" />
+    <script>
+      if (new URLSearchParams(location.hash.slice(1)).get('embed') === '1') {
+        document.documentElement.classList.add('embedded-viewer')
+      }
+    </script>
     <script type="module">
       import('./assets/exercise-viewer.mjs').catch((error) => {
         const status = document.getElementById('status')
@@ -36,7 +42,8 @@
       <nav aria-label="Main navigation">
         <a href="index.html#the-app">The app</a>
         <a href="index.html#the-video">The video</a>
-        <a href="exercises.html" aria-current="page">Exercises</a>
+        <a href="exercises.html">Exercise library</a>
+        <a href="workouts.html">Workout library</a>
       </nav>
     </header>
     <main class="wrap" id="main" tabindex="-1">
