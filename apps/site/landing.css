@@ -50,8 +50,7 @@ a:focus-visible, summary:focus-visible { outline: 3px solid #8456a0; outline-off
 .topbar, .footer { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 .topbar { min-height: 84px; border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; align-items: center; gap: 11px; flex: none; font-size: 23px; font-weight: 730; letter-spacing: -.065em; min-height: 44px; }
-.brand-mark { display: grid; width: 39px; height: 39px; place-content: center; background: var(--ink); color: var(--lime); border-radius: 12px; }
-.brand-mark .icon { width: 25px; height: 25px; stroke-width: 2.4; }
+.brand-mark { display: block; width: 39px; height: 39px; border-radius: 12px; }
 .site-nav, .footer nav { display: flex; align-items: center; gap: clamp(17px, 3vw, 44px); font-size: 14px; font-weight: 600; }
 .site-nav a, .footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
 .site-nav a:hover, .footer nav a:hover, .text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -156,7 +155,6 @@ details[open] > summary::after { content: '−'; }
 .footer { min-height: 101px; }
 .footer .brand { font-size: 18px; }
 .footer .brand-mark { width: 32px; height: 32px; border-radius: 9px; }
-.footer .brand-mark .icon { width: 21px; height: 21px; }
 
 @media (max-width: 1100px) {
   .shell { width: calc(100% - 64px); }
