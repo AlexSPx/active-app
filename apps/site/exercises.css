@@ -494,6 +494,116 @@ img {
 .exercise-credits a {
   text-decoration: underline;
 }
+.breadcrumbs {
+  display: flex;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.detail-heading {
+  margin: 18px 0 22px;
+}
+.detail-heading .eyebrow {
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.detail-heading h1 {
+  font-size: clamp(2.4rem, 5.8vw, 4.75rem);
+  line-height: 0.98;
+  letter-spacing: -0.065em;
+  max-width: 20ch;
+  overflow-wrap: anywhere;
+}
+.chips {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.chips span {
+  background: var(--lilac);
+  color: var(--ink);
+  padding: 4px 11px;
+  border-radius: 100px;
+  font-size: 0.81rem;
+  font-weight: 600;
+}
+.also-known {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.reading {
+  margin-top: 18px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: clamp(18px, 3vw, 30px);
+}
+.reading .eyebrow {
+  color: var(--muted);
+}
+.reading h2 {
+  font-size: clamp(1.35rem, 2.8vw, 2.15rem);
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+  margin-bottom: 14px;
+}
+.steps {
+  margin: 0;
+  padding-inline-start: 1.5rem;
+  max-width: 78ch;
+}
+.steps li {
+  padding-left: 6px;
+  margin-top: 10px;
+}
+.steps li::marker {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-weight: 700;
+}
+.nearby {
+  margin-top: 22px;
+}
+.nearby h2 {
+  font-size: clamp(1.25rem, 2.4vw, 1.8rem);
+  letter-spacing: -0.045em;
+}
+.nearby ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+}
+.nearby a {
+  display: inline-block;
+  padding: 7px 12px;
+  background: var(--lilac);
+  border-radius: 9px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.nearby a:hover {
+  text-decoration: underline;
+}
+.muscle-static {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
+  font-size: 14px;
+}
 .site-footer {
   border-top: 1px solid var(--line);
   margin-top: 28px;

@@ -22,6 +22,7 @@ class Page(HTMLParser):
         self.anchor_links = []
         self.canonicals = []
         self.robots = None
+        self.exercises = []
         self.feed(path.read_text(encoding='utf-8'))
 
     def handle_starttag(self, tag, attributes):
@@ -37,6 +38,8 @@ class Page(HTMLParser):
             self.canonicals.append(attributes['href'])
         if tag == 'meta' and attributes.get('name') == 'robots':
             self.robots = attributes.get('content')
+        if 'data-exercise' in attributes:
+            self.exercises.append(attributes['data-exercise'])
         for key in ('href', 'src', 'poster', 'data-demo-src'):
             if key in attributes:
                 self.links.append(attributes[key])
@@ -107,8 +110,8 @@ def verify(root):
             if page.canonicals != [PROJECT_URL + route] or 'noindex' in (page.robots or ''):
                 raise ValueError(f'{file}: invalid canonical or indexing robots directive')
             if exercise:
-                demos = [parse_qs(urlsplit(link).fragment)['exercise'][0] for link in page.links if '&embed=1' in link]
-                if len(demos) != 1 or demos[0] in crawled:
+                demos = page.exercises
+                if len(demos) != 1 or demos[0] not in expected_exercises or demos[0] in crawled:
                     raise ValueError(f'{file}: expected one unique exercise player reference')
                 crawled.add(demos[0])
         if exercise and crawled != expected_exercises:

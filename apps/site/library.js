@@ -66,18 +66,4 @@
     });
     update();
   }
-
-  const button = document.querySelector('[data-demo-src]');
-  if (button) {
-    button.hidden = false;
-    button.addEventListener('click', () => {
-      const frame = document.createElement('iframe');
-      frame.className = 'demo-frame';
-      frame.title = `${button.dataset.demoName} interactive 3D demo`;
-      frame.src = button.dataset.demoSrc;
-      frame.addEventListener('load', () => frame.focus(), { once: true });
-      document.getElementById('demo-mount').append(frame);
-      document.getElementById('demo-intro').hidden = true;
-    }, { once: true });
-  }
 })();

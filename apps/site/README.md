@@ -17,7 +17,7 @@ Open `http://localhost:4173` for the landing page or `/exercises.html` for the e
 ## Content
 
 - `index.html`, `styles.css`, `script.js`: page, responsive styling, keyboard-accessible tabs and sample set logging.
-- `generate-library.py`, `library.css`, `library.js`: generate a complete crawlable exercise index and one static HTML page per exercise using the app catalog. A local search progressively enhances the same HTML links. Exercise pages load the interactive WebGL 2 viewer only on request.
+- `generate-library.py`, `library.css`, `library.js`: generate a complete crawlable exercise index and one static HTML page per exercise using the app catalog. A local search progressively enhances the same HTML links. Exercise pages render the full interactive WebGL 2 viewer directly and lazily build only the selected exercise animation on demand.
 - `exercise-viewer.html`, `exercises.css`: the full 3D viewer and credits. The site build bundles the shared viewer and model from `tools/exercise-model/`. Legacy `exercises.html#exercise=...` links still open the corresponding demo.
 - `assets/`: self-contained copies of the app font and license, icon, home preview, promo poster, and rendered video. The video is copied from `tools/promo/out/active-cadence-alive.mp4`; replace that copy when the promo changes.
 - `DESIGN.md`: palette, layout, and design decisions.

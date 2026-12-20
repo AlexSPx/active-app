@@ -37,6 +37,11 @@ assert.deepEqual(
   catalog.map(({ id }) => id).sort(),
 );
 
+function replaceExact(source, target, replacement) {
+  assert.ok(source.includes(target), `Expected viewer.mjs snippet not found:\n${target}`);
+  return source.replace(target, replacement);
+}
+
 const licenses = await readFile(path.join(modelDir, 'VIEWER-LICENSES.txt'), 'utf8');
 const viewerEntry = path.join(modelDir, 'viewer.mjs');
 const lazyClips = path.join(siteDir, 'lazy-clips.mjs');
@@ -53,7 +58,7 @@ await esbuild.build({
   nodePaths: [path.join(modelDir, 'node_modules')],
   plugins: [
     {
-      name: 'web-lazy-clips',
+      name: 'web-lazy-viewer',
       setup(build) {
         build.onResolve({ filter: /^\.\/clips\.mjs$/ }, (args) => {
           if (path.resolve(args.importer) === viewerEntry) {
@@ -69,6 +74,36 @@ await esbuild.build({
           contents: `export default ${JSON.stringify(exerciseIndex)};`,
           loader: 'js',
         }));
+        build.onLoad({ filter: /viewer\.mjs$/ }, async (args) => {
+          if (path.resolve(args.path) !== viewerEntry) return null;
+          let source = await readFile(args.path, 'utf8');
+          source = replaceExact(
+            source,
+            "const initialExercise = params.get('exercise') ?? 'local:exercise:Bodyweight_Squat';",
+            "const initialExercise = params.get('exercise') ?? stage.dataset.exercise ?? 'local:exercise:Bodyweight_Squat';",
+          );
+          source = replaceExact(
+            source,
+            "  document.title = exercise.name + ' · Exercise anatomy';\n  byId('exercise-name').textContent = exercise.name;",
+            "  if (!stage.dataset.exercise) document.title = exercise.name + ' · Exercise anatomy';\n  const headingEl = byId('exercise-name'); if (headingEl) headingEl.textContent = exercise.name;",
+          );
+          source = replaceExact(
+            source,
+            "  previousExercise.disabled = exercisePicker.selectedIndex <= 0;\n  nextExercise.disabled = exercisePicker.selectedIndex >= exercisePicker.options.length - 1;\n  byId('exercise-position').textContent = `${exercisePicker.selectedIndex + 1} / ${exercisePicker.options.length}`;",
+            "  if (exercisePicker && previousExercise && nextExercise) {\n    previousExercise.disabled = exercisePicker.selectedIndex <= 0;\n    nextExercise.disabled = exercisePicker.selectedIndex >= exercisePicker.options.length - 1;\n    const pos = byId('exercise-position'); if (pos) pos.textContent = `${exercisePicker.selectedIndex + 1} / ${exercisePicker.options.length}`;\n  }",
+          );
+          source = replaceExact(
+            source,
+            "for (const [button, offset] of [[previousExercise, -1], [nextExercise, 1]]) {\n  button.addEventListener('click', () => {\n    exercisePicker.selectedIndex += offset;\n    selectExercise(exercisePicker.value);\n    start();\n  });\n}",
+            "if (previousExercise && nextExercise && exercisePicker) {\n  for (const [button, offset] of [[previousExercise, -1], [nextExercise, 1]]) {\n    button.addEventListener('click', () => {\n      exercisePicker.selectedIndex += offset;\n      selectExercise(exercisePicker.value);\n      start();\n    });\n  }\n}",
+          );
+          source = replaceExact(
+            source,
+            "if (mode !== 'app') {\n  for (const [label, group] of groups) {\n    const options = document.createElement('optgroup');\n    options.label = label;\n    for (const [id, { name }] of Object.entries(group).sort(([, a], [, b]) => a.name.localeCompare(b.name))) {\n      options.append(new Option(name, id));\n    }\n    exercisePicker.append(options);\n  }\n  exercisePicker.addEventListener('change', () => selectExercise(exercisePicker.value));\n}\nexercisePicker.value = initialExercise;\nif (Object.hasOwn(entries, initialExercise)) {\n  selectExercise(initialExercise);\n  exercisePicker.disabled = timeline.disabled = play.disabled = false;",
+            "if (mode !== 'app' && exercisePicker) {\n  for (const [label, group] of groups) {\n    const options = document.createElement('optgroup');\n    options.label = label;\n    for (const [id, { name }] of Object.entries(group).sort(([, a], [, b]) => a.name.localeCompare(b.name))) {\n      options.append(new Option(name, id));\n    }\n    exercisePicker.append(options);\n  }\n  exercisePicker.addEventListener('change', () => selectExercise(exercisePicker.value));\n  exercisePicker.value = initialExercise;\n}\nif (Object.hasOwn(entries, initialExercise)) {\n  selectExercise(initialExercise);\n  if (exercisePicker) exercisePicker.disabled = false;\n  timeline.disabled = play.disabled = false;",
+          );
+          return { contents: source, loader: 'js', resolveDir: modelDir };
+        });
       },
     },
   ],

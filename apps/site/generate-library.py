@@ -3,12 +3,12 @@
 
 import argparse
 from collections import defaultdict
+from hashlib import sha256
 import html
 import json
 from pathlib import Path
 import re
 import unicodedata
-from urllib.parse import urlencode
 import xml.etree.ElementTree as ET
 
 REPO = Path(__file__).resolve().parents[2]
@@ -46,7 +46,7 @@ def write(output, relative, body):
     target.write_text(body, encoding='utf-8')
 
 
-def page(title, description, route, body, *, prefix='', section='Exercises', interactive=False):
+def page(title, description, route, body, *, prefix='', section='Exercises', interactive=False, stylesheet='library.css', head_extra=''):
     navigation = [('The app', 'index.html#the-app'), ('Exercises', 'exercises.html')]
     links = ''.join(
         f'<a href="{prefix}{href}"' + (' aria-current="page"' if name == section and href == route else '')
@@ -63,7 +63,7 @@ def page(title, description, route, body, *, prefix='', section='Exercises', int
   <title>{esc(title)} | Active Next</title>
   <link rel="canonical" href="{CANONICAL}{route}">
   <link rel="icon" href="{prefix}assets/icon.png" type="image/png">
-  <link rel="stylesheet" href="{prefix}library.css">
+  {head_extra}<link rel="stylesheet" href="{prefix}{stylesheet}">
   {scripts}
 </head>
 <body>
@@ -128,49 +128,100 @@ def exercise_index(exercises):
     return page('Exercise library', f'Browse {len(exercises)} exercises with interactive 3D demos. Find movements by equipment, muscles worked, or name.', 'exercises.html', body, interactive=True)
 
 
-def exercise_detail(ex, related):
+def exercise_detail(ex, related, viewer_stylesheet):
     name = esc(ex['name'])
     gear, kind, level = equipment(ex['equipment']), label(ex['category']), label(ex['level'])
-    facts = [('Equipment', gear), ('Primary muscles', ', '.join(map(label, ex['primaryMuscles'])) or 'Not specified')]
-    if ex['secondaryMuscles']:
-        facts.append(('Supporting muscles', ', '.join(map(label, ex['secondaryMuscles']))))
-    facts.append(('Movement type', kind))
-    facts_html = ''.join(f'<div><dt>{esc(k)}</dt><dd>{esc(v)}</dd></div>' for k, v in facts)
+    static_muscles = ''.join(
+        f'<div class="muscle-static"><span>{esc(label(m))}</span><span class="role">Primary</span></div>'
+        for m in ex['primaryMuscles']
+    ) + ''.join(
+        f'<div class="muscle-static"><span>{esc(label(m))}</span><span class="role">Supporting</span></div>'
+        for m in ex['secondaryMuscles']
+    )
     if ex['instructions']:
         instructions = '<ol class="steps">' + ''.join(f'<li>{esc(step)}</li>' for step in ex['instructions']) + '</ol>'
     else:
-        instructions = '<p>The catalog does not include written instructions for this movement. Use the 3D preview to inspect it.</p>'
+        instructions = '<p>The catalog does not include written instructions for this movement. Use the 3D viewer above to inspect it.</p>'
     more = ''.join(f'<li><a href="../../{item["url"]}">{esc(item["name"])}</a></li>' for item in related)
     related_section = f'<section class="nearby" aria-labelledby="related"><h2 id="related">Related exercises</h2><ul>{more}</ul></section>' if more else ''
-    own = '../../exercise-viewer.html#' + urlencode({'exercise': ex['id']})
-    demo = own + '&amp;embed=1'
     aliases = f'<p class="also-known">Also called: {esc(", ".join(ex["aliases"]))}</p>' if ex['aliases'] else ''
+    head_extra = (
+        '<link rel="preload" href="../../assets/anatomy.glb" as="fetch" crossorigin>\n  '
+        '<link rel="modulepreload" href="../../assets/exercise-viewer.mjs">\n  '
+        '<script type="module">\n'
+        "    import('../../assets/exercise-viewer.mjs').catch((error) => {\n"
+        "      const status = document.getElementById('status');\n"
+        "      if (status && status.textContent === 'Loading 3D model…') {\n"
+        "        status.textContent = 'The 3D viewer could not load. Reload this page to try again.';\n"
+        "      }\n"
+        "      console.error(error);\n"
+        "    });\n"
+        '  </script>\n  '
+    )
     body = f'''    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../exercises.html">Exercise library</a><span aria-hidden="true">/</span><span aria-current="page">{name}</span></nav>
     <section class="detail-heading">
       <p class="eyebrow">Exercise demo / {esc(kind)}</p>
-      <h1>{name}</h1>
-      <div class="chips"><span>{esc(gear)}</span><span>{esc(level)}</span></div>
+      <h1 id="exercise-name">{name}</h1>
+      <div class="chips"><span>{esc(gear)}</span><span>{esc(level)}</span><span>{esc(kind)}</span></div>
       {aliases}
     </section>
-    <div class="detail-grid">
-      <section class="demo-panel" aria-labelledby="demo-title">
-        <div class="demo-intro" id="demo-intro">
-          <span class="demo-icon" aria-hidden="true">▷</span>
-          <div><h2 id="demo-title">See the movement in 3D</h2><p>Rotate the model, change the angle, or step through the movement.</p></div>
-          <button type="button" class="primary" data-demo-src="{demo}" data-demo-name="{name}" hidden>Load 3D demo</button>
-          <noscript><p>Enable JavaScript and WebGL 2 to play the demo. The exercise details are available below.</p></noscript>
+    <section class="exercise-panel" aria-label="Interactive 3D exercise viewer">
+      <div class="exercise-layout">
+        <div class="exercise-player">
+          <div class="camera-views" role="group" aria-label="Camera views">
+            <button type="button" data-view="angle" aria-pressed="true">¾ view</button>
+            <button type="button" data-view="front" aria-pressed="false">Front</button>
+            <button type="button" data-view="side" aria-pressed="false">Side</button>
+            <button type="button" data-view="back" aria-pressed="false">Back</button>
+          </div>
+          <div class="exercise-stage" id="stage" data-exercise="{esc(ex['id'])}">
+            <p id="status" role="status">Loading 3D model…</p>
+            <noscript><p>Enable JavaScript and WebGL 2 to play the 3D demo. Exercise details and instructions are below.</p></noscript>
+          </div>
+          <div class="exercise-transport">
+            <button type="button" id="play" disabled>Play</button>
+            <label for="timeline"><span>Rep timeline</span><span id="phase"></span></label>
+            <input id="timeline" type="range" min="0" max="4" step="any" value="0" disabled>
+            <output for="timeline" id="time"></output>
+            <select id="speed" aria-label="Playback speed">
+              <option value=".5">0.5×</option>
+              <option value="1" selected>1×</option>
+            </select>
+          </div>
+          <p class="exercise-hint">Drag to rotate. Scroll or pinch to zoom.</p>
         </div>
-        <div id="demo-mount"></div>
-        <p class="demo-open"><a href="{own}" target="_blank" rel="noopener">Open full 3D viewer <span aria-hidden="true">↗</span></a></p>
-      </section>
-      <aside class="fact-panel" aria-labelledby="exercise-details"><h2 id="exercise-details">Exercise details</h2><dl>{facts_html}</dl></aside>
-    </div>
+        <aside class="exercise-details" aria-label="Muscles and form">
+          <section>
+            <h3>Muscles worked</h3>
+            <div id="legend">{static_muscles}</div>
+            <label for="muscle">Inspect a muscle group</label>
+            <select id="muscle">
+              <option value="">Exercise highlights</option>
+              <option value="gray">All gray</option>
+            </select>
+          </section>
+          <section>
+            <h3>Form cues</h3>
+            <ol id="cues"></ol>
+          </section>
+        </aside>
+      </div>
+    </section>
     <section class="reading" aria-labelledby="steps"><p class="eyebrow">The movement</p><h2 id="steps">How to do {name}</h2>{instructions}</section>
     {related_section}
-    <p class="source-note"><a href="{SOURCE}">Exercise information from Free Exercise DB</a>. <a href="{own}">3D viewer and model credits</a>.</p>'''
+    <div class="exercise-credits">
+      <p>
+        <a href="{SOURCE}">Exercise information from Free Exercise DB</a>.
+        Anatomy adapted from <a href="https://github.com/Charleeh/ecorche">Écorché</a> (BodyParts3D © DBCLS and Z-Anatomy by Gauthier Kervyn).
+        Head by <a href="https://github.com/ICT-VGL/ICT-FaceKit">USC ICT</a>.
+        Hands and feet by <a href="https://github.com/makehumancommunity/makehuman">MakeHuman</a>.
+        <a href="../../assets/CC-BY-SA-4.0.txt">CC BY-SA 4.0</a> and <a href="../../assets/ICT-FaceKit-LICENSE.txt">ICT FaceKit license</a>.
+      </p>
+      <a id="download-model" href="../../assets/anatomy.glb" download>Download 3D model</a>
+    </div>'''
     gear_text = f' ({gear.lower()})' if ex['equipment'] else ''
     description = f'{ex["name"]}: {kind.lower()} exercise{gear_text}. Explore the 3D demo, muscles worked, and available instructions.'
-    return page(f'{ex["name"]} exercise demo', description, ex['url'], body, prefix='../../', interactive=True)
+    return page(f'{ex["name"]} exercise demo', description, ex['url'], body, prefix='../../', stylesheet=viewer_stylesheet, head_extra=head_extra)
 
 
 def build(output):
@@ -194,6 +245,8 @@ def build(output):
     for ex in exercises:
         for muscle in ex['primaryMuscles']:
             same_muscle_category[(muscle, ex['category'])].append(ex)
+    viewer_hash = sha256((REPO / 'apps/site/exercises.css').read_bytes()).hexdigest()[:12]
+    viewer_stylesheet = f'exercises.css?v={viewer_hash}'
     for ex in exercises:
         seen = {ex['id']}
         related = []
@@ -203,7 +256,7 @@ def build(output):
                     related.append(other)
                     seen.add(other['id'])
         related.sort(key=lambda x: (x['equipment'] != ex['equipment'], x['name'].casefold()))
-        write(output, ex['url'] + 'index.html', exercise_detail(ex, related[:4]))
+        write(output, ex['url'] + 'index.html', exercise_detail(ex, related[:4], viewer_stylesheet))
     write(output, 'exercises.html', exercise_index(exercises))
     namespace = 'http://www.sitemaps.org/schemas/sitemap/0.9'
     doc = ET.Element('urlset', xmlns=namespace)
