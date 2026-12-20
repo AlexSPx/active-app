@@ -92,7 +92,7 @@ a:focus-visible, summary:focus-visible { outline: 3px solid #8456a0; outline-off
 .stage-index { color: var(--lime); font: 600 11px/1.2 var(--mono); letter-spacing: .15em; }
 .stage-index span { color: #a38ead; padding-inline: 3px; }
 
-.library-rail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.library-rail { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .library-rail a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 78px; padding: 12px; border: 1px solid var(--line); border-radius: 17px; min-width: 0; }
 .library-rail a:hover { border-color: #9c89a6; background: #f4eff4; }
 .library-rail strong, .library-rail small { display: block; }
@@ -100,7 +100,7 @@ a:focus-visible, summary:focus-visible { outline: 3px solid #8456a0; outline-off
 .library-rail small { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .rail-icon { width: 46px; height: 46px; border-radius: 12px; display: grid; place-content: center; }
 .rail-arrow { margin-right: 3px; }
-.lilac { background: var(--lilac); } .mint { background: var(--mint); }
+.mint { background: var(--mint); }
 
 .training, .guide { margin-block: clamp(68px, 8.5vw, 121px); }
 .section-head { display: grid; grid-template-columns: 1fr 2fr; gap: 24px; align-items: end; padding-block: 19px 30px; border-top: 1px solid var(--line); }

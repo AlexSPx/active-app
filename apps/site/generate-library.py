@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the public exercise and workout library from the app's public source."""
+"""Generate the public exercise library from the app's public source."""
 
 import argparse
 from collections import defaultdict
@@ -47,7 +47,7 @@ def write(output, relative, body):
 
 
 def page(title, description, route, body, *, prefix='', section='Exercises', interactive=False):
-    navigation = [('The app', 'index.html#the-app'), ('Exercises', 'exercises.html'), ('Workouts', 'workouts.html')]
+    navigation = [('The app', 'index.html#the-app'), ('Exercises', 'exercises.html')]
     links = ''.join(
         f'<a href="{prefix}{href}"' + (' aria-current="page"' if name == section and href == route else '')
         + f'>{name}</a>' for name, href in navigation
@@ -115,7 +115,6 @@ def exercise_index(exercises):
       <p class="eyebrow">Movement library / {len(exercises)} demos</p>
       <h1>Exercise library</h1>
       <p class="lead">Find a movement. See the muscles it works and explore it in 3D.</p>
-      <a class="text-link" href="workouts.html">Browse workouts <span aria-hidden="true">↗</span></a>
     </section>
     {listing_filters(exercises)}
     <div class="catalog-results">
@@ -171,64 +170,6 @@ def exercise_detail(ex, related):
     return page(f'{ex["name"]} exercise demo', description, ex['url'], body, prefix='../../', interactive=True)
 
 
-def starter_from_app(catalog_by_key):
-    """Keep the website in sync with the shipped app without changing app code.
-
-    FirstWorkout owns the recipe. A structural change should fail this build,
-    rather than silently publishing a stale prescription as a shipped workout.
-    """
-    source = (REPO / 'apps/client/features/training/components/FirstWorkout.tsx').read_text(encoding='utf-8')
-    keys = re.search(r"const starter\s*=\s*\[([^]]+)\]\.flatMap\(", source)
-    recipe = re.search(r"title:\s*'([^']+)',\s*template:\s*\{\s*exercises:\s*starter\.map\(\(exercise\)\s*=>\s*\(\{\s*exerciseId:\s*exercise\.id,\s*reps:\s*\[([\d,\s]+)\],\s*weight:\s*\[([\d,\s]+)\]", source)
-    if not keys or not recipe:
-        raise ValueError('The built-in starter recipe has changed. Update the public workout extraction.')
-    found = re.findall(r"'([\w-]+)'", keys[1])
-    if not found or re.sub(r"'([\w-]+)'|[,\s]", '', keys[1]):
-        raise ValueError('Could not validate starter recipe exercise keys')
-    title, reps, weight = recipe.groups()
-    reps = json.loads('[' + reps.rstrip().rstrip(',') + ']')
-    weight = json.loads('[' + weight.rstrip().rstrip(',') + ']')
-    if not reps or len(reps) != len(weight) or any(weight):
-        raise ValueError('Starter recipe has changed weights or set targets. Recheck the public copy.')
-    moves = [catalog_by_key[key] for key in found]
-    if any(move['equipment'] != 'BODY_ONLY' for move in moves):
-        raise ValueError('The no-equipment starter includes equipment; update the public copy')
-    return {'title': title, 'exercises': moves, 'reps': reps, 'url': 'workouts/' + slug(title) + '/'}
-
-
-def workout_pages(starter):
-    name, route, exercises, reps = starter['title'], starter['url'], starter['exercises'], starter['reps']
-    moves, sets = len(exercises), len(exercises) * len(reps)
-    index_body = f'''    <section class="catalog-hero">
-      <p class="eyebrow">Training library / Built into the app</p>
-      <h1>Workout library</h1>
-      <p class="lead">Explore the built-in starter, then see the form for each movement.</p>
-      <a class="text-link" href="exercises.html">Browse exercises <span aria-hidden="true">↗</span></a>
-    </section>
-    <ul class="catalog-grid workouts-grid" aria-label="Built-in workouts"><li class="catalog-card"><a href="{route}"><span class="card-type">No equipment</span><strong>{esc(name)}</strong><span class="card-meta">{moves} exercises · {sets} sets</span><span class="card-arrow" aria-hidden="true">↗</span></a></li></ul>
-    <p class="source-note">This library shows the workout offered by Active Next, not anyone’s saved workouts or training history.</p>'''
-    if len(set(reps)) == 1:
-        targets = f'{len(reps)} sets × {reps[0]} reps'
-    else:
-        targets = f'{len(reps)} sets · {", ".join(map(str, reps))} reps'
-    rows = ''.join(f'<li><a href="../../{x["url"]}"><strong>{esc(x["name"])}</strong><span>{esc(targets)}</span><span class="workout-demo">3D demo ↗</span></a></li>' for x in exercises)
-    detail = f'''    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../workouts.html">Workout library</a><span aria-hidden="true">/</span><span aria-current="page">{esc(name)}</span></nav>
-    <section class="detail-heading">
-      <p class="eyebrow">Built-in workout</p>
-      <h1>{esc(name)}</h1>
-      <div class="chips"><span>No equipment</span><span>{moves} exercises</span><span>{sets} sets</span></div>
-    </section>
-    <section class="reading workout-plan" aria-labelledby="workout-plan">
-      <h2 id="workout-plan">The workout</h2><ol class="workout-moves">{rows}</ol>
-    </section>
-    <p class="source-note">Active Next offers this workout from Home when starting out with a local profile. Your logged sets stay on your device.</p>
-    <a class="primary" href="{PLAY}">Get Active Next on Google Play</a>'''
-    return [
-        ('workouts.html', page('Workout library', 'See the Bodyweight starter built into Active Next, including set targets and links to the exercise demos.', 'workouts.html', index_body, section='Workouts')),
-        (route + 'index.html', page(name, f'Active Next’s equipment-free starter workout: {moves} exercises, {sets} sets, with 3D demonstrations.', route, detail, prefix='../../', section='Workouts')),
-    ]
-
-
 def build(output):
     catalog = REPO / 'apps/client/lib/data/exercise-catalog.json'
     exercises = json.loads(catalog.read_text(encoding='utf-8'))
@@ -261,16 +202,13 @@ def build(output):
         related.sort(key=lambda x: (x['equipment'] != ex['equipment'], x['name'].casefold()))
         write(output, ex['url'] + 'index.html', exercise_detail(ex, related[:4]))
     write(output, 'exercises.html', exercise_index(exercises))
-    starter = starter_from_app(by_key)
-    for path, content in workout_pages(starter):
-        write(output, path, content)
     namespace = 'http://www.sitemaps.org/schemas/sitemap/0.9'
     doc = ET.Element('urlset', xmlns=namespace)
-    for path in ['', 'exercises.html', 'workouts.html', starter['url'], *sorted(routes), 'legal/privacy-policy.html', 'legal/terms-and-conditions.html']:
+    for path in ['', 'exercises.html', *sorted(routes), 'legal/privacy-policy.html', 'legal/terms-and-conditions.html']:
         ET.SubElement(ET.SubElement(doc, 'url'), 'loc').text = CANONICAL + path
     ET.indent(doc, space='  ')
     ET.ElementTree(doc).write(output / 'sitemap.xml', encoding='utf-8', xml_declaration=True)
-    print(f'Generated {len(exercises)} exercise pages and 1 built-in workout page.')
+    print(f'Generated {len(exercises)} exercise pages.')
 
 
 if __name__ == '__main__':

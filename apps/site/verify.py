@@ -44,7 +44,7 @@ class Page(HTMLParser):
 
 def verify(root):
     pages = {path: Page(path) for path in root.rglob('*.html')}
-    for required in ('index.html', 'exercises.html', 'exercise-viewer.html', 'workouts.html',
+    for required in ('index.html', 'exercises.html', 'exercise-viewer.html',
                      'legal/privacy-policy.html', 'legal/terms-and-conditions.html'):
         if root / required not in pages:
             raise ValueError(f'Missing required page: {required}')
@@ -115,10 +115,10 @@ def verify(root):
             raise ValueError('The crawlable exercise inventory does not match the app catalog.')
         return {PROJECT_URL + p.relative_to(root).as_posix().removesuffix('index.html') for p in details}
 
-    details = verify_listing('exercises.html', 'exercises', True) | verify_listing('workouts.html', 'workouts')
+    details = verify_listing('exercises.html', 'exercises', True)
     xml = ET.parse(root / 'sitemap.xml')
     locations = [x.text for x in xml.findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
-    expected = details | {PROJECT_URL + route for route in ('', 'exercises.html', 'workouts.html', 'legal/privacy-policy.html', 'legal/terms-and-conditions.html')}
+    expected = details | {PROJECT_URL + route for route in ('', 'exercises.html', 'legal/privacy-policy.html', 'legal/terms-and-conditions.html')}
     if set(locations) != expected or len(locations) != len(expected):
         raise ValueError('The sitemap does not match the static page inventory.')
     print(f'PASS: {len(pages)} pages, {len(expected_exercises)} distinct demo IDs. Local links, fragments, canonical URLs, sitemap, and assets resolve.')

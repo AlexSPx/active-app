@@ -46,7 +46,6 @@ h2{font-size:clamp(1.35rem,3vw,2.35rem)}
 .catalog-card strong{font-size:1.13rem;line-height:1.2;overflow-wrap:anywhere}
 .card-type,.card-meta{color:var(--muted)}
 .card-arrow{position:absolute;right:15px;top:14px;font-size:1.05rem}
-.workouts-grid{margin-top:22px}
 .primary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid transparent;border-radius:10px;background:var(--lime);color:var(--ink);text-decoration:none;font-weight:700;text-align:center}
 .primary:hover{background:#c9e475}
 #catalog-more{margin-top:2px}
@@ -73,18 +72,12 @@ h2{font-size:clamp(1.35rem,3vw,2.35rem)}
 .fact-panel dd{margin:0;font-weight:600}
 .reading,.nearby{margin-top:18px}
 .reading h2{margin-bottom:14px}
-.steps,.workout-moves{margin:0;padding-inline-start:1.5rem;max-width:78ch}
+.steps{margin:0;padding-inline-start:1.5rem;max-width:78ch}
 .steps li{padding-left:6px;margin-top:10px}
-.steps li::marker,.workout-moves li::marker{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.82rem;color:var(--muted);font-weight:700}
+.steps li::marker{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.82rem;color:var(--muted);font-weight:700}
 .nearby ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:12px 0 0}
 .nearby a{display:inline-block;padding:6px 10px;background:var(--lilac);border-radius:8px;font-size:.85rem}
 .source-note{margin:18px 0;color:var(--muted);font-size:.85rem}
-.workout-plan{max-width:760px}
-.workout-moves li{border-top:1px solid var(--line);padding-left:5px}
-.workout-moves a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:1px 14px;padding:12px 5px;text-decoration:none}
-.workout-moves a:hover strong{text-decoration:underline}
-.workout-moves a span{color:var(--muted);font-size:.85rem;grid-column:1}
-.workout-moves a .workout-demo{grid-column:2;grid-row:1 / span 2;align-self:center;text-decoration:underline}
 .site-footer{border-top:1px solid var(--line);margin-top:36px;padding:16px 0 30px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.9rem}
 .site-footer div{display:flex;gap:15px;flex-wrap:wrap}
 @media (max-width:865px){.filter-panel{grid-template-columns:repeat(3,minmax(0,1fr))}.search-label{grid-column:span 2}.clear-filter{grid-column:3;grid-row:1;justify-self:end}.catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
