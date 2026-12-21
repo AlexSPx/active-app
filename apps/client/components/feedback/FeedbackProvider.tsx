@@ -20,6 +20,10 @@ export function useFeedback() {
   return controller
 }
 
+export function useOptionalFeedback() {
+  return useContext(FeedbackContext)
+}
+
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const insets = useSafeAreaInsets()
