@@ -81,7 +81,9 @@ function AuthRedirectEffect() {
   return null
 }
 
-export function AuthGuard() {
+export function AuthGuard({
+  holdSplashForStartup = false,
+}: { holdSplashForStartup?: boolean } = {}) {
   const { isAuthenticated, user, isLoading } = useAuth()
   const isStartupReady = useAuthStore((state) => state.isStartupReady)
   const startupError = useAuthStore((state) => state.startupError)
@@ -108,7 +110,7 @@ export function AuthGuard() {
       <LoadingScreen text="Clearing data on this device…" />
     )
   } else if (!isStartupReady || isAuthenticated == null || (isLoading && !isAuthenticated)) {
-    content = <LoadingScreen />
+    content = holdSplashForStartup ? <View className="flex-1 bg-background" /> : <LoadingScreen />
   } else if (logoutRetryRequired) {
     content = (
       <RecoveryScreen

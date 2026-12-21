@@ -44,7 +44,6 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
                 backgroundColor: colors.background,
               },
               animation: 'slide_from_right',
-              animationDuration: 300,
             }}
           />
 
@@ -79,7 +78,6 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
               headerBackTitle: 'Workouts',
               ...pageHeader,
               animation: 'slide_from_right',
-              animationDuration: 300,
             }}
           />
 
@@ -90,7 +88,6 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
               headerBackTitle: 'Routines',
               ...pageHeader,
               animation: 'slide_from_right',
-              animationDuration: 300,
             }}
           />
 
@@ -101,7 +98,6 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
               headerBackTitle: 'Routines',
               ...pageHeader,
               animation: 'slide_from_right',
-              animationDuration: 300,
             }}
           />
 
@@ -112,7 +108,6 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
               headerBackTitle: 'Workouts',
               ...pageHeader,
               animation: 'slide_from_right',
-              animationDuration: 300,
             }}
           />
 
@@ -122,7 +117,7 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
               title: 'Workout Session',
               headerBackTitle: 'Workouts',
               ...pageHeader,
-              animation: 'fade',
+              animation: 'slide_from_bottom',
             }}
           />
 
@@ -133,7 +128,6 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
               headerBackTitle: 'Workouts',
               ...pageHeader,
               animation: 'slide_from_right',
-              animationDuration: 300,
             }}
           />
 
@@ -142,7 +136,6 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
             options={{
               headerShown: false,
               animation: 'slide_from_right',
-              animationDuration: 300,
             }}
           />
         </Stack>

@@ -8,6 +8,28 @@ const mockMediaRequestPermissions = jest.fn()
 const mockMediaAssetCreate = jest.fn()
 let mockCameraGranted = false
 
+jest.mock('react-native-reanimated', () => {
+  const chain = () => {
+    const builder = {
+      duration: () => builder,
+      delay: () => builder,
+    }
+    return builder
+  }
+  return {
+    __esModule: true,
+    default: { View: require('react-native').View },
+    FadeInDown: chain(),
+    useReducedMotion: jest.fn(() => false),
+  }
+})
+jest.mock('../../utils/haptics', () => ({
+  haptics: {
+    success: jest.fn(),
+    light: jest.fn(),
+    selection: jest.fn(),
+  },
+}))
 jest.mock('../../features/settings/stores/settingsStore', () => ({
   useSettingsStore: (selector) => selector({ bodyWeightUnit: 'kg' }),
 }))
@@ -38,7 +60,6 @@ jest.mock('react-native', () => {
   }
   return {
     Platform: { OS: 'android' },
-    Vibration: { vibrate: jest.fn() },
     Animated: {
       Value: MockAnimatedValue,
       View: 'AnimatedView',
@@ -71,10 +92,6 @@ jest.mock('expo-camera', () => {
     useCameraPermissions: () => [{ granted: mockCameraGranted }, mockRequestCameraPermission],
   }
 })
-jest.mock('expo-haptics', () => ({
-  impactAsync: jest.fn(() => Promise.resolve()),
-  ImpactFeedbackStyle: { Light: 'light' },
-}))
 jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: (...args) => mockLaunchImageLibraryAsync(...args),
 }))
@@ -138,6 +155,7 @@ jest.mock('../../components/ui/useCadenceColors', () => ({
 
 const React = require('react')
 const { act, create } = require('react-test-renderer')
+const { haptics } = require('../../utils/haptics')
 const { FinishedWorkoutCongrats } = require('../../components/FinishedWorkoutCongrats')
 
 const upperPrHistory = [
@@ -174,7 +192,7 @@ beforeEach(() => {
   mockMediaAssetCreate.mockResolvedValue({ id: 'asset_1' })
 })
 
-it('shows the saved local duration and counts cardio intervals as sets', () => {
+it('shows the saved local duration, counts cardio intervals as sets, and triggers success haptics', () => {
   let renderer
   act(() => {
     renderer = create(
@@ -201,6 +219,7 @@ it('shows the saved local duration and counts cardio intervals as sets', () => {
   const text = renderer.root.findAllByType('Text').map((node) => node.children.join(''))
   expect(text).toContain('1:30')
   expect(text).toContain('2')
+  expect(haptics.success).toHaveBeenCalledTimes(1)
   act(() => renderer.unmount())
 })
 
@@ -244,6 +263,8 @@ it('switches between Photo, Transparent (alpha PNG), Plum, and Mint styles', () 
     expect.arrayContaining([expect.objectContaining({ backgroundColor: '#d2ebe2' })])
   )
 
+  expect(haptics.selection).toHaveBeenCalledTimes(3)
+
   const text = renderer.root.findAllByType('Text').map((node) => node.children.join(''))
   expect(text).toContain('Barbell Bench Press · Est. 1RM')
   expect(text).toContain('+5.8 kg new PR')
@@ -280,6 +301,7 @@ it('opens live camera viewfinder, snaps a photo, and loads photos from library',
     await renderer.root.findByProps({ testID: 'share-card-shutter' }).props.onPress()
   })
   expect(mockTakePictureAsync).toHaveBeenCalledWith({ quality: 0.92 })
+  expect(haptics.light).toHaveBeenCalledTimes(1)
   expect(renderer.root.findAllByType('CameraView')).toHaveLength(0)
   expect(renderer.root.findByType('Image').props.source).toEqual({
     uri: 'file:///tmp/snapped.jpg',

@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { View } from 'react-native'
 import { HistoryCalendar } from './HistoryCalendar'
 import HistoryList, { type HistoryListItem } from './HistoryList'
@@ -22,16 +23,19 @@ export function HistoryScreen({
   onShowAll,
   onOpenRecord,
 }: ControllerState & { onOpenRecord: (item: HistoryListItem) => void }) {
-  const calendarHeader = (
-    <HistoryCalendar
-      monthDate={monthDate}
-      selectedDate={filterDate}
-      view={view}
-      workoutDays={workoutDays}
-      onNavigatePeriod={onNavigatePeriod}
-      onViewChange={onViewChange}
-      onSelectDate={onSelectDate}
-    />
+  const calendarHeader = useMemo(
+    () => (
+      <HistoryCalendar
+        monthDate={monthDate}
+        selectedDate={filterDate}
+        view={view}
+        workoutDays={workoutDays}
+        onNavigatePeriod={onNavigatePeriod}
+        onViewChange={onViewChange}
+        onSelectDate={onSelectDate}
+      />
+    ),
+    [monthDate, filterDate, view, workoutDays, onNavigatePeriod, onViewChange, onSelectDate]
   )
 
   return (

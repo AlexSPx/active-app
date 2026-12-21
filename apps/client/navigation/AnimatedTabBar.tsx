@@ -1,15 +1,17 @@
 import { BottomTabBar, type BottomTabBarProps } from 'expo-router/js-tabs'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { I18nManager, View } from 'react-native'
 import Animated, {
-  Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated'
 import { useResolveClassNames } from 'uniwind'
+import { haptics } from '../utils/haptics'
 
 const TAB_BAR_INSET = 8
+const TAB_PILL_SPRING = { damping: 22, stiffness: 260, mass: 0.7 }
 
 export type AnimatedTabBarProps = BottomTabBarProps & { onOpenCoach?: () => void }
 
@@ -17,17 +19,22 @@ export function AnimatedTabBar({ onOpenCoach: _onOpenCoach, ...props }: Animated
   const [layout, setLayout] = useState({ width: 0, height: 72 })
   const surfaceStyles = useResolveClassNames('bg-navigation')
   const selectedStyles = useResolveClassNames('bg-secondary-container')
+  const reducedMotion = useReducedMotion()
   const selectedIndex = useSharedValue(props.state.index)
+  const previousIndexRef = useRef(props.state.index)
   const routeCount = props.state.routes.length
   const tabWidth = (layout.width - TAB_BAR_INSET * 2) / routeCount
   const isRTL = I18nManager.isRTL
 
   useEffect(() => {
-    selectedIndex.value = withTiming(props.state.index, {
-      duration: 260,
-      easing: Easing.out(Easing.cubic),
-    })
-  }, [props.state.index, selectedIndex])
+    if (previousIndexRef.current !== props.state.index) {
+      previousIndexRef.current = props.state.index
+      haptics.selection()
+    }
+    selectedIndex.value = reducedMotion
+      ? props.state.index
+      : withSpring(props.state.index, TAB_PILL_SPRING)
+  }, [props.state.index, reducedMotion, selectedIndex])
 
   const highlightStyle = useAnimatedStyle(() => ({
     transform: [

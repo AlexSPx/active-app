@@ -12,6 +12,12 @@ import {
   type LayoutChangeEvent,
 } from 'react-native'
 import { MessageCircle } from 'lucide-react-native'
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated'
 import { Dumbbell, History, Home, Library } from '../../components/ui/icons'
 import { useCadenceColors } from '../../components/ui/useCadenceColors'
 import { RunningWorkoutStrip } from '../../features/workout-session'
@@ -44,7 +50,12 @@ function renderTabHeader({ options }: { options: { title?: string } }) {
 }
 
 function TabBarButton(props: BottomTabBarButtonProps) {
-  const [pressed, setPressed] = useState(false)
+  const reducedMotion = useReducedMotion()
+  const pressProgress = useSharedValue(0)
+  const overlayStyle = useAnimatedStyle(() => ({
+    opacity: pressProgress.value * 0.5,
+    transform: [{ scale: 0.96 + pressProgress.value * 0.04 }],
+  }))
 
   return (
     <PlatformPressable
@@ -52,11 +63,11 @@ function TabBarButton(props: BottomTabBarButtonProps) {
       pressColor="transparent"
       pressOpacity={1}
       onPressIn={(event) => {
-        setPressed(true)
+        pressProgress.value = reducedMotion ? 1 : withTiming(1, { duration: 90 })
         props.onPressIn?.(event)
       }}
       onPressOut={(event) => {
-        setPressed(false)
+        pressProgress.value = reducedMotion ? 0 : withTiming(0, { duration: 140 })
         props.onPressOut?.(event)
       }}
       style={[
@@ -68,22 +79,22 @@ function TabBarButton(props: BottomTabBarButtonProps) {
         },
       ]}
     >
-      {pressed && (
-        <View
-          pointerEvents="none"
-          accessible={false}
-          className="bg-secondary-container"
-          style={{
+      <Animated.View
+        pointerEvents="none"
+        accessible={false}
+        className="bg-secondary-container"
+        style={[
+          {
             position: 'absolute',
             top: 4,
             bottom: 4,
             left: -4,
             right: -4,
             borderRadius: 9999,
-            opacity: 0.5,
-          }}
-        />
-      )}
+          },
+          overlayStyle,
+        ]}
+      />
       {props.children}
     </PlatformPressable>
   )

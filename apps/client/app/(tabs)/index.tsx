@@ -6,7 +6,7 @@ import { Button, UiText } from '../../components/ui/Controls'
 import { ArrowRight, Plus } from '../../components/ui/icons'
 import { useCadenceColors } from '../../components/ui/useCadenceColors'
 import { ErrorDisplay } from '../../components/ui/ErrorDisplay'
-import { LoadingSpinner } from '../../components/ui/LoadingSpinner'
+import { HomePlanSkeleton } from '../../components/ui/Skeleton'
 import { TodayView } from '../../components/TodayView'
 import { FlexibleRoutineView } from '../../features/training/components/FlexibleRoutineView'
 import { WeeklyView } from '../../components/WeeklyView'
@@ -34,9 +34,7 @@ export default function HomeScreen() {
         </View>
 
         {home.state.kind === 'loading' ? (
-          <View className="items-center py-section">
-            <LoadingSpinner text="Loading your plan..." />
-          </View>
+          <HomePlanSkeleton />
         ) : home.state.kind === 'error' ? (
           <ErrorDisplay
             title="Failed to load your plan"

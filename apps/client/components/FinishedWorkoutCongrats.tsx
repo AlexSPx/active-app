@@ -1,17 +1,8 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Animated,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Vibration,
-  View,
-  type ViewInstance,
-} from 'react-native'
+import { Animated, Pressable, ScrollView, StyleSheet, View, type ViewInstance } from 'react-native'
+import Reanimated, { FadeInDown, useReducedMotion } from 'react-native-reanimated'
 import { QueryClientContext } from '@tanstack/react-query'
 import { useCameraPermissions, type CameraType, type CameraView } from 'expo-camera'
-import * as Haptics from 'expo-haptics'
 import * as ImagePicker from 'expo-image-picker'
 import Svg, { Rect } from 'react-native-svg'
 import { useOptionalFeedback } from './feedback/FeedbackProvider'
@@ -33,6 +24,7 @@ import {
   saveWorkoutCardImage,
   shareWorkoutCardImage,
 } from '../features/workout-session/shareCardExport'
+import { haptics } from '../utils/haptics'
 import type { WorkoutRecord } from '../types/api'
 
 export type FinishedWorkoutCongratsProps = {
@@ -103,6 +95,7 @@ export function FinishedWorkoutCongrats({
 }: FinishedWorkoutCongratsProps) {
   const unit = useSettingsStore((s) => s.bodyWeightUnit)
   const colors = useCadenceColors()
+  const reducedMotion = useReducedMotion()
   const feedback = useOptionalFeedback()
   const queryClient = useContext(QueryClientContext)
   const [loadedHistory, setLoadedHistory] = useState<WorkoutRecord[]>([])
@@ -128,11 +121,7 @@ export function FinishedWorkoutCongrats({
       setPosition(0)
       setCameraOpen(false)
       setBusyAction(null)
-      if (Platform.OS === 'android') {
-        Vibration.vibrate([0, 550], false)
-      } else {
-        Vibration.vibrate()
-      }
+      haptics.success()
     } else {
       setCameraOpen(false)
       setBusyAction(null)
@@ -163,9 +152,7 @@ export function FinishedWorkoutCongrats({
       duration: 220,
       useNativeDriver: true,
     }).start()
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
-    }
+    haptics.light()
   }, [flashOpacity])
 
   const handleSelectStyle = useCallback((next: ShareCardStyle) => {
@@ -173,6 +160,7 @@ export function FinishedWorkoutCongrats({
       setCameraOpen(false)
     }
     setStyleMode(next)
+    haptics.selection()
   }, [])
 
   const handleOpenCamera = useCallback(async () => {
@@ -313,24 +301,26 @@ export function FinishedWorkoutCongrats({
             </View>
 
             {/* Shareable Strava-style workout card */}
-            <SessionShareCard
-              model={model}
-              styleMode={styleMode}
-              photoUri={photoUri}
-              cameraOpen={cameraOpen}
-              cameraGranted={!!cameraPermission?.granted}
-              cameraFacing={cameraFacing}
-              sceneIndex={sceneIndex}
-              captureViewRef={captureViewRef}
-              cameraRef={cameraRef}
-              flashOpacity={flashOpacity}
-              onOpenCamera={() => void handleOpenCamera()}
-              onCloseCamera={() => setCameraOpen(false)}
-              onSnapPhoto={() => void handleSnapPhoto()}
-              onPickFromLibrary={() => void handlePickFromLibrary()}
-              onToggleCameraFacing={handleToggleCameraFacing}
-              onCycleScene={handleCycleScene}
-            />
+            <Reanimated.View entering={reducedMotion ? undefined : FadeInDown.duration(220)}>
+              <SessionShareCard
+                model={model}
+                styleMode={styleMode}
+                photoUri={photoUri}
+                cameraOpen={cameraOpen}
+                cameraGranted={!!cameraPermission?.granted}
+                cameraFacing={cameraFacing}
+                sceneIndex={sceneIndex}
+                captureViewRef={captureViewRef}
+                cameraRef={cameraRef}
+                flashOpacity={flashOpacity}
+                onOpenCamera={() => void handleOpenCamera()}
+                onCloseCamera={() => setCameraOpen(false)}
+                onSnapPhoto={() => void handleSnapPhoto()}
+                onPickFromLibrary={() => void handlePickFromLibrary()}
+                onToggleCameraFacing={handleToggleCameraFacing}
+                onCycleScene={handleCycleScene}
+              />
+            </Reanimated.View>
 
             {/* Quiet 4-mode swatch picker */}
             <View
@@ -365,8 +355,14 @@ export function FinishedWorkoutCongrats({
             {/* Clean hairline PR / progress list */}
             {model.records.length > 0 && (
               <View className="gap-2.5 border-t border-divider pt-3">
-                {model.records.map((row) => (
-                  <View key={row.id} className="flex-row items-baseline justify-between gap-field">
+                {model.records.map((row, index) => (
+                  <Reanimated.View
+                    key={row.id}
+                    entering={
+                      reducedMotion ? undefined : FadeInDown.duration(220).delay(120 + index * 50)
+                    }
+                    className="flex-row items-baseline justify-between gap-field"
+                  >
                     <View className="min-w-0 flex-1">
                       <UiText textRole="bodyEmphasis" numberOfLines={1}>
                         {row.name}
@@ -391,7 +387,7 @@ export function FinishedWorkoutCongrats({
                         </UiText>
                       )}
                     </View>
-                  </View>
+                  </Reanimated.View>
                 ))}
               </View>
             )}

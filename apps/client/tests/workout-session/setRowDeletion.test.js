@@ -1,3 +1,25 @@
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: {
+    View: require('react-native').View,
+    createAnimatedComponent: (Component) => Component,
+  },
+  Easing: { linear: (value) => value, out: () => (value) => value, cubic: (value) => value },
+  useAnimatedStyle: (callback) => callback(),
+  useReducedMotion: jest.fn(() => false),
+  useSharedValue: (value) => require('react').useRef({ value }).current,
+  withSequence: (...values) => values.at(-1),
+  withSpring: (value) => value,
+  withTiming: (value) => value,
+}))
+jest.mock('../../utils/haptics', () => ({
+  haptics: {
+    light: jest.fn(),
+    selection: jest.fn(),
+    success: jest.fn(),
+    error: jest.fn(),
+  },
+}))
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 )
@@ -32,7 +54,7 @@ jest.mock('../../components/ui/CadenceOverlay', () => {
     CadenceOverlay: ({ open, onClosed, children }) => {
       const wasOpen = React.useRef(false)
       React.useEffect(() => {
-        if (wasOpen.current && !open) onClosed()
+        if (wasOpen.current && !open) onClosed?.()
         wasOpen.current = open
       }, [open, onClosed])
       return open ? children : null
@@ -219,19 +241,14 @@ test('a drop set shows editable rows below its parent set', async () => {
     renderer = create(React.createElement(SessionExerciseWithAddSet, { category: 'STRENGTH' }))
   })
   const control = (accessibilityLabel) => renderer.root.findByProps({ accessibilityLabel })
-  const { Alert } = require('react-native')
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-  try {
-    expect(
-      renderer.root.findAllByProps({ accessibilityLabel: 'Working set 1, Add drop set' })
-    ).toHaveLength(0)
-    await act(async () => control('Working set 1, change set type').props.onPress())
-    const setTypeActions = alert.mock.lastCall[2]
-    expect(setTypeActions.map(({ text }) => text)).toEqual(['Warm-up', 'Working set', 'Drop set'])
-    await act(async () => setTypeActions.find(({ text }) => text === 'Drop set').onPress())
-  } finally {
-    alert.mockRestore()
-  }
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Working set 1, Add drop set' })
+  ).toHaveLength(0)
+  await act(async () => control('Working set 1, change set type').props.onPress())
+  expect(control('Warm-up')).toBeDefined()
+  expect(control('Working set')).toBeDefined()
+  expect(control('Drop set')).toBeDefined()
+  await act(async () => control('Drop set').props.onPress())
 
   await act(async () => control('Working set 1, drop 1 weight in kilograms').props.onChange(40))
   await act(async () => control('Working set 1, drop 1 reps').props.onChange(5))

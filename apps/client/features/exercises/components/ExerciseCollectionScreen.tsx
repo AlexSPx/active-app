@@ -4,12 +4,20 @@ import { scopedExercises, type ExerciseScope } from './ExerciseShortcuts'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, Linking, Pressable, ScrollView, View, type ViewInstance } from 'react-native'
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+} from 'react-native-reanimated'
 import { Button, IconButton, TextField, UiText } from '../../../components/ui/Controls'
 import { Check, ChevronDown, Heart, X } from '../../../components/ui/icons'
 import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { useTabContentInset } from '../../../navigation/TabContentInset'
 import type { ApiExercise } from '../../../types/api'
+import { haptics } from '../../../utils/haptics'
 import {
   collection,
   equipmentOptions,
@@ -19,6 +27,8 @@ import {
 } from '../collection'
 import { ExerciseDemo, preloadExerciseDemo } from './ExerciseDemo'
 import { MuscleAtlas } from './MuscleAtlas'
+
+const EMPTY_FAVORITES: string[] = []
 
 const ExerciseRow = memo(function ExerciseRow({
   exercise,
@@ -36,7 +46,28 @@ const ExerciseRow = memo(function ExerciseRow({
   onSelect: (exercise: ApiExercise, node: ViewInstance | null) => void
 }) {
   const colors = useCadenceColors()
+  const reducedMotion = useReducedMotion()
   const rowRef = useRef<ViewInstance>(null)
+  const heartScale = useSharedValue(1)
+  const prevFavoriteRef = useRef(favorite)
+  const prevExerciseIdRef = useRef(exercise.id)
+
+  useEffect(() => {
+    const toggledOn =
+      prevExerciseIdRef.current === exercise.id && !prevFavoriteRef.current && favorite
+    prevFavoriteRef.current = favorite
+    prevExerciseIdRef.current = exercise.id
+    if (toggledOn && !reducedMotion) {
+      heartScale.value = withSequence(
+        withSpring(1.25, { damping: 12, stiffness: 450, mass: 0.6 }),
+        withSpring(1, { damping: 14, stiffness: 320, mass: 0.7 })
+      )
+    }
+  }, [exercise.id, favorite, heartScale, reducedMotion])
+
+  const heartAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: heartScale.value }],
+  }))
   const accessibilityLabel = useMemo(
     () =>
       [
@@ -78,12 +109,14 @@ const ExerciseRow = memo(function ExerciseRow({
         accessibilityState={{ checked: favorite }}
         onPress={() => onFavorite(exercise.id)}
       >
-        <Heart
-          size={20}
-          color={favorite ? colors.destructive : colors.foreground}
-          fill={favorite ? colors.destructive : 'none'}
-          aria-hidden
-        />
+        <Animated.View style={heartAnimatedStyle}>
+          <Heart
+            size={20}
+            color={favorite ? colors.destructive : colors.foreground}
+            fill={favorite ? colors.destructive : 'none'}
+            aria-hidden
+          />
+        </Animated.View>
       </IconButton>
     </View>
   )
@@ -119,16 +152,18 @@ export function ExerciseCollectionScreen({
   const filterRef = useRef<ViewInstance>(null)
   const exerciseRef = useRef<ViewInstance | null>(null)
   const listRef = useRef<FlashListRef<ApiExercise>>(null)
+  const favoriteSet = useMemo(() => new Set(favorites), [favorites])
+  const scopedFavorites = scope === 'Favorites' ? favorites : EMPTY_FAVORITES
   const results = useMemo(
     () =>
       scopedExercises(
         filterCollection({ search: deferredSearch, muscles: muscles.muscles, equipment, recent }),
         scope,
         recent,
-        favorites,
+        scopedFavorites,
         !!deferredSearch.trim()
       ),
-    [deferredSearch, muscles, equipment, recent, favorites, scope]
+    [deferredSearch, muscles, equipment, recent, scopedFavorites, scope]
   )
   useEffect(() => {
     void preloadExerciseDemo()
@@ -151,18 +186,26 @@ export function ExerciseCollectionScreen({
     setDetailOpen(true)
   }, [])
 
+  const handleToggleFavorite = useCallback(
+    (id: string) => {
+      haptics.selection()
+      toggleFavorite(id)
+    },
+    [toggleFavorite]
+  )
+
   const renderItem = useCallback(
     ({ item, index }: { item: ApiExercise; index: number }) => (
       <ExerciseRow
         exercise={item}
         isFirst={index === 0}
         isLast={index === results.length - 1}
-        favorite={favorites.includes(item.id)}
-        onFavorite={toggleFavorite}
+        favorite={favoriteSet.has(item.id)}
+        onFavorite={handleToggleFavorite}
         onSelect={handleSelect}
       />
     ),
-    [results.length, favorites, toggleFavorite, handleSelect]
+    [results.length, favoriteSet, handleToggleFavorite, handleSelect]
   )
 
   return (
@@ -418,9 +461,9 @@ export function ExerciseCollectionScreen({
                     {onAddToSession ? 'Add to this session' : 'Add to new workout'}
                   </UiText>
                 </Button>
-                <Button variant="secondary" onPress={() => toggleFavorite(selected.id)}>
+                <Button variant="secondary" onPress={() => handleToggleFavorite(selected.id)}>
                   <UiText textRole="bodyEmphasis">
-                    {favorites.includes(selected.id) ? 'Remove favorite' : 'Favorite'}
+                    {favoriteSet.has(selected.id) ? 'Remove favorite' : 'Favorite'}
                   </UiText>
                 </Button>
               </View>
