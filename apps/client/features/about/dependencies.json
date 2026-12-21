@@ -771,6 +771,13 @@
   },
   {
     "ecosystem": "JavaScript",
+    "name": "@expo/config-plugins",
+    "version": "58.0.14",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@expo/config-plugins/v/58.0.14"
+  },
+  {
+    "ecosystem": "JavaScript",
     "name": "@expo/config-types",
     "version": "58.0.3",
     "license": "MIT",
@@ -939,6 +946,13 @@
   },
   {
     "ecosystem": "JavaScript",
+    "name": "@expo/plist",
+    "version": "0.10.2",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@expo/plist/v/0.10.2"
+  },
+  {
+    "ecosystem": "JavaScript",
     "name": "@expo/prebuild-config",
     "version": "58.0.16",
     "license": "MIT",
@@ -950,6 +964,13 @@
     "version": "58.0.4",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/@expo/require-utils/v/58.0.4"
+  },
+  {
+    "ecosystem": "JavaScript",
+    "name": "@expo/require-utils",
+    "version": "58.0.6",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@expo/require-utils/v/58.0.6"
   },
   {
     "ecosystem": "JavaScript",
@@ -1534,6 +1555,13 @@
   },
   {
     "ecosystem": "JavaScript",
+    "name": "@types/emscripten",
+    "version": "1.41.6",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@types/emscripten/v/1.41.6"
+  },
+  {
+    "ecosystem": "JavaScript",
     "name": "@types/istanbul-lib-coverage",
     "version": "2.0.6",
     "license": "MIT",
@@ -1804,6 +1832,13 @@
     "version": "4.0.4",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/balanced-match/v/4.0.4"
+  },
+  {
+    "ecosystem": "JavaScript",
+    "name": "barcode-detector",
+    "version": "3.2.6",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/barcode-detector/v/3.2.6"
   },
   {
     "ecosystem": "JavaScript",
@@ -2367,6 +2402,13 @@
   },
   {
     "ecosystem": "JavaScript",
+    "name": "expo-camera",
+    "version": "58.0.15",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/expo-camera/v/58.0.15"
+  },
+  {
+    "ecosystem": "JavaScript",
     "name": "expo-constants",
     "version": "58.0.13",
     "license": "MIT",
@@ -2458,6 +2500,20 @@
   },
   {
     "ecosystem": "JavaScript",
+    "name": "expo-image-loader",
+    "version": "58.0.3",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/expo-image-loader/v/58.0.3"
+  },
+  {
+    "ecosystem": "JavaScript",
+    "name": "expo-image-picker",
+    "version": "58.0.10",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/expo-image-picker/v/58.0.10"
+  },
+  {
+    "ecosystem": "JavaScript",
     "name": "expo-json-utils",
     "version": "58.0.1",
     "license": "MIT",
@@ -2497,6 +2553,13 @@
     "version": "58.0.1",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/expo-manifests/v/58.0.1"
+  },
+  {
+    "ecosystem": "JavaScript",
+    "name": "expo-media-library",
+    "version": "58.0.15",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/expo-media-library/v/58.0.15"
   },
   {
     "ecosystem": "JavaScript",
@@ -2567,6 +2630,13 @@
     "version": "58.0.6",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/expo-server/v/58.0.6"
+  },
+  {
+    "ecosystem": "JavaScript",
+    "name": "expo-sharing",
+    "version": "58.0.24",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/expo-sharing/v/58.0.24"
   },
   {
     "ecosystem": "JavaScript",
@@ -3907,6 +3977,13 @@
   },
   {
     "ecosystem": "JavaScript",
+    "name": "react-native-view-shot",
+    "version": "6.4.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/react-native-view-shot/v/6.4.1"
+  },
+  {
+    "ecosystem": "JavaScript",
     "name": "react-native-web",
     "version": "0.21.4",
     "license": "MIT",
@@ -4695,5 +4772,12 @@
     "version": "5.0.12",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/zustand/v/5.0.12"
+  },
+  {
+    "ecosystem": "JavaScript",
+    "name": "zxing-wasm",
+    "version": "3.1.9",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/zxing-wasm/v/3.1.9"
   }
 ]
