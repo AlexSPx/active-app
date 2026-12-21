@@ -1,4 +1,19 @@
 jest.mock('../../features/history/components/CorrectSet', () => ({ CorrectSet: 'CorrectSet' }))
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { View: require('react-native').View },
+  Easing: { inOut: () => (value) => value, ease: (value) => value },
+  useSharedValue: (value) => require('react').useRef({ value }).current,
+  useAnimatedStyle: (callback) => callback(),
+  useReducedMotion: jest.fn(() => false),
+  withRepeat: (value) => value,
+  withSequence: (...values) => values[values.length - 1],
+  withTiming: (value) => value,
+  withSpring: (value) => value,
+}))
+jest.mock('../../utils/haptics', () => ({
+  haptics: { selection: jest.fn() },
+}))
 jest.mock('../../features/settings/stores/settingsStore', () => ({
   useSettingsStore: (selector) => selector({ bodyWeightUnit: 'kg' }),
 }))
@@ -498,7 +513,7 @@ test('empty, loading, and error states keep the calendar usable and history refr
   expect(hasText(tree, 'Every session adds up.')).toBe(false)
   expect(hasText(tree, 'Completed session · outlined date is today')).toBe(false)
   expect(findLabel(tree, 'Next week')).toBeTruthy()
-  expect(hasText(tree, 'Loading history…')).toBe(true)
+  expect(findLabel(tree, 'Loading workout history')).toBeTruthy()
   act(() => tree.unmount())
 
   mockLoading = false

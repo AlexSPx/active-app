@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { UiText } from './ui/Controls'
 import { AlertTriangle, Check, ChevronLeft, ChevronRight } from './ui/icons'
 import { useCadenceColors } from './ui/useCadenceColors'
+import { haptics } from '../utils/haptics'
 import type {
   TrainingHomeWeekDay,
   TrainingHomeWeekPlan,
@@ -45,6 +46,12 @@ export function WeeklyView({ plan, onSelectDate }: WeeklyViewProps) {
   const [visibleWeek, setVisibleWeek] = useState(0)
   const colors = useCadenceColors()
 
+  const syncVisibleWeek = useCallback((offsetX: number, layoutWidth: number) => {
+    if (layoutWidth <= 0) return
+    const next = Math.round(offsetX / layoutWidth)
+    setVisibleWeek((prev) => (prev === next ? prev : next))
+  }, [])
+
   return (
     <View className="flex-row items-center">
       <ScrollView
@@ -56,8 +63,11 @@ export function WeeklyView({ plan, onSelectDate }: WeeklyViewProps) {
         scrollEventThrottle={16}
         onScroll={(event) => {
           const { contentOffset, layoutMeasurement } = event.nativeEvent
-          if (layoutMeasurement.width > 0)
-            setVisibleWeek(Math.round(contentOffset.x / layoutMeasurement.width))
+          syncVisibleWeek(contentOffset.x, layoutMeasurement.width)
+        }}
+        onMomentumScrollEnd={(event) => {
+          const { contentOffset, layoutMeasurement } = event.nativeEvent
+          syncVisibleWeek(contentOffset.x, layoutMeasurement.width)
         }}
         onLayout={(event) => setWeekWidth(event.nativeEvent.layout.width)}
       >
@@ -85,7 +95,14 @@ export function WeeklyView({ plan, onSelectDate }: WeeklyViewProps) {
                   accessibilityLabel={`${dayLabel}, ${describeDay(day)}${day.completed ? ', completed session' : ''}`}
                   accessibilityState={{ selected, disabled: !canSelect }}
                   disabled={!canSelect}
-                  onPress={canSelect ? () => onSelectDate(day.date) : undefined}
+                  onPress={
+                    canSelect
+                      ? () => {
+                          haptics.selection()
+                          onSelectDate(day.date)
+                        }
+                      : undefined
+                  }
                 >
                   <UiText
                     style={{ fontSize: 12, lineHeight: 15 }}
@@ -94,7 +111,7 @@ export function WeeklyView({ plan, onSelectDate }: WeeklyViewProps) {
                     {day.weekday}
                   </UiText>
                   <UiText
-                    style={{ fontSize: 16, lineHeight: 18 }}
+                    style={{ fontSize: 16, lineHeight: 18, fontVariant: ['tabular-nums'] }}
                     textRole={selected ? 'bodyOnAccent' : 'rowTitle'}
                   >
                     {day.date.getDate()}

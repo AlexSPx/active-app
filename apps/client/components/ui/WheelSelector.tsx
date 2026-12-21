@@ -2,6 +2,7 @@ import type { FlatListInstance } from 'react-native'
 import React from 'react'
 import { FlatList, View, NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 import { UiText } from './Controls'
+import { haptics } from '../../utils/haptics'
 
 export interface WheelSelectorProps<T extends number | string> {
   values: T[]
@@ -76,7 +77,10 @@ export function WheelSelector<T extends number | string>({
     if (typeof value === 'number' && typeof selected === 'number') {
       if (Math.abs(value - selected) < 1e-6) return
     }
-    if (value !== selected) onChange(value as T | null)
+    if (value !== selected) {
+      haptics.selection()
+      onChange(value as T | null)
+    }
   }
 
   const renderItem = ({ item, index }: { item: T | null; index: number }) => {

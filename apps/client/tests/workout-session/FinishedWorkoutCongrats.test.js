@@ -1,3 +1,21 @@
+jest.mock('react-native-reanimated', () => {
+  const chain = () => {
+    const builder = {
+      duration: () => builder,
+      delay: () => builder,
+    }
+    return builder
+  }
+  return {
+    __esModule: true,
+    default: { View: require('react-native').View },
+    FadeInDown: chain(),
+    useReducedMotion: jest.fn(() => false),
+  }
+})
+jest.mock('../../utils/haptics', () => ({
+  haptics: { success: jest.fn() },
+}))
 jest.mock('../../features/settings/stores/settingsStore', () => ({
   useSettingsStore: (selector) => selector({ bodyWeightUnit: 'kg' }),
 }))
@@ -28,9 +46,11 @@ jest.mock('../../components/ui/useCadenceColors', () => ({
 }))
 const React = require('react')
 const { act, create } = require('react-test-renderer')
+const { haptics } = require('../../utils/haptics')
 const { FinishedWorkoutCongrats } = require('../../components/FinishedWorkoutCongrats')
 
-it('shows the saved local duration and counts cardio intervals as sets', () => {
+it('shows the saved local duration, counts cardio intervals as sets, and triggers success haptics', () => {
+  haptics.success.mockClear()
   let renderer
   act(() => {
     renderer = create(
@@ -57,5 +77,6 @@ it('shows the saved local duration and counts cardio intervals as sets', () => {
   const text = renderer.root.findAllByType('Text').map((node) => node.children.join(''))
   expect(text).toContain('1:30')
   expect(text).toContain('2')
+  expect(haptics.success).toHaveBeenCalledTimes(1)
   act(() => renderer.unmount())
 })

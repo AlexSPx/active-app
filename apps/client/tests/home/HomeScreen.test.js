@@ -1,6 +1,18 @@
 jest.mock('../../features/training/components/FirstWorkout', () => ({
   FirstWorkout: 'FirstWorkout',
 }))
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { View: require('react-native').View },
+  Easing: { inOut: () => (value) => value, ease: (value) => value },
+  useSharedValue: (value) => require('react').useRef({ value }).current,
+  useAnimatedStyle: (callback) => callback(),
+  useReducedMotion: jest.fn(() => false),
+  withRepeat: (value) => value,
+  withSequence: (...values) => values[values.length - 1],
+  withTiming: (value) => value,
+  withSpring: (value) => value,
+}))
 jest.mock('expo-router', () => ({ useRouter: jest.fn() }))
 jest.mock('../../components/ui/Controls', () => {
   const React = require('react')
@@ -226,7 +238,12 @@ describe('Home setup states', () => {
   it('keeps loading and fetch failures separate from setup, with retry across all queries', async () => {
     setHomeData({ loading: true })
     const loadingScreen = renderHome()
-    expect(visibleText(loadingScreen)).toContain('Loading your plan...')
+    expect(
+      loadingScreen.root.findByProps({
+        accessibilityRole: 'progressbar',
+        accessibilityLabel: 'Loading your training plan',
+      })
+    ).toBeDefined()
     expect(visibleText(loadingScreen)).not.toContain('Build your own workout.')
     act(() => loadingScreen.unmount())
 

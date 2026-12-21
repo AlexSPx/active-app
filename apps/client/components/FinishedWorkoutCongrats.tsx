@@ -1,12 +1,14 @@
 import { displayLoad } from '../utils/load'
 import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { useEffect, useState } from 'react'
-import { Platform, ScrollView, Vibration, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated'
 import { Button, UiText } from './ui/Controls'
 import { CadenceOverlay } from './ui/CadenceOverlay'
 import { Trophy, Timer as TimerIcon, Dumbbell, BarChart2 } from './ui/icons'
 import { useCadenceColors } from './ui/useCadenceColors'
 import { launchFacade } from '../features/launch/launchFacade'
+import { haptics } from '../utils/haptics'
 import type { WorkoutRecord } from '../types/api'
 
 export type FinishedWorkoutCongratsProps = {
@@ -22,6 +24,7 @@ export function FinishedWorkoutCongrats({
 }: FinishedWorkoutCongratsProps) {
   const unit = useSettingsStore((s) => s.bodyWeightUnit)
   const colors = useCadenceColors()
+  const reducedMotion = useReducedMotion()
   // Start the sheet at the middle snap point (50%).
   const [position, setPosition] = useState(1)
 
@@ -29,12 +32,7 @@ export function FinishedWorkoutCongrats({
     if (visible) {
       // Reset to 50% whenever opened.
       setPosition(1)
-      if (Platform.OS === 'android') {
-        const pattern = [0, 550]
-        Vibration.vibrate(pattern, false)
-      } else {
-        Vibration.vibrate()
-      }
+      haptics.success()
     }
   }, [visible])
 
@@ -119,19 +117,26 @@ export function FinishedWorkoutCongrats({
                 {derived.workoutName}
               </UiText>
               <View className="w-full flex-row gap-compact">
-                {stats.map(({ label, value, icon }) => (
-                  <View
+                {stats.map(({ label, value, icon }, index) => (
+                  <Animated.View
                     key={label}
+                    entering={
+                      reducedMotion ? undefined : FadeInDown.duration(220).delay(index * 60)
+                    }
                     className="min-w-0 flex-1 items-center gap-compact rounded-card border border-divider bg-surface p-compact"
                   >
                     <View className="min-w-0 flex-row items-center justify-center gap-compact">
                       {icon}
-                      <UiText textRole="bodyEmphasis" className="shrink text-center">
+                      <UiText
+                        textRole="bodyEmphasis"
+                        className="shrink text-center"
+                        style={{ fontVariant: ['tabular-nums'] }}
+                      >
                         {value}
                       </UiText>
                     </View>
                     <UiText textRole="meta">{label}</UiText>
-                  </View>
+                  </Animated.View>
                 ))}
               </View>
             </View>
@@ -144,8 +149,11 @@ export function FinishedWorkoutCongrats({
                 </UiText>
                 <View className="gap-field">
                   {achievements.map((achievement, index) => (
-                    <View
+                    <Animated.View
                       key={`${achievement.type}-${achievement.exercise}-${index}`}
+                      entering={
+                        reducedMotion ? undefined : FadeInDown.duration(220).delay(180 + index * 60)
+                      }
                       className="flex-row items-center gap-field rounded-card border border-divider bg-surface px-field py-compact"
                     >
                       {achievement.type === '1RM' ? (
@@ -154,7 +162,7 @@ export function FinishedWorkoutCongrats({
                         <BarChart2 size={18} color={colors.accent} aria-hidden />
                       )}
                       <View className="min-w-0 flex-1 gap-compact">
-                        <UiText textRole="bodyEmphasis">
+                        <UiText textRole="bodyEmphasis" style={{ fontVariant: ['tabular-nums'] }}>
                           {achievement.type === '1RM'
                             ? `${displayLoad(achievement.value, unit).toLocaleString()} ${unit} 1RM` +
                               (typeof achievement.setIndex === 'number'
@@ -164,7 +172,7 @@ export function FinishedWorkoutCongrats({
                         </UiText>
                         <UiText textRole="meta">{achievement.exercise}</UiText>
                       </View>
-                    </View>
+                    </Animated.View>
                   ))}
                 </View>
               </View>

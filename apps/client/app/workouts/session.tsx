@@ -1,6 +1,6 @@
 import { CadenceOverlay } from '../../components/ui/CadenceOverlay'
 import { ExerciseDemo } from '../../features/exercises/components/ExerciseDemo'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -102,22 +102,34 @@ export default function WorkoutSessionScreen() {
   )
   const undoIndex =
     undoExercise?.sets.findIndex((set) => set.id === lastCompletion?.setId && set.completed) ?? -1
+  const exercisesRef = useRef(exercises)
+  exercisesRef.current = exercises
+  const activeTimerRef = useRef(activeTimer)
+  activeTimerRef.current = activeTimer
+
   const toggle = useCallback(
     (exerciseId: string, setId: string) => {
-      const exercise = exercises.find((item) => item.sessionId === exerciseId)
-      const set = exercise?.sets.find((item) => item.id === setId)
-      if (!exercise || !set) return
-      if (set.completed && activeTimer === setId) skipRestTimer()
+      const runningExercises = useRunningWorkoutStore.getState().runningWorkout?.exercises
+      const runningExercise = runningExercises?.find((item) => item.sessionId === exerciseId)
+      const fallbackExercise = runningExercise
+        ? undefined
+        : exercisesRef.current.find((item) => item.sessionId === exerciseId)
+      const category = runningExercise?.category ?? fallbackExercise?.category
+      const coachPrescription =
+        runningExercise?.coachPrescription ?? fallbackExercise?.coachPrescription
+      const set = runningExercise
+        ? runningExercise.sessionSets.find((item) => item.id === setId)
+        : fallbackExercise?.sets.find((item) => item.id === setId)
+      if (!set || (!runningExercise && !fallbackExercise)) return
+      if (set.completed && activeTimerRef.current === setId) skipRestTimer()
       toggleSetComplete(exerciseId, setId)
       if (set.completed) setLastCompletion(null)
-      else if (
-        hasSetValues(exercise.category, set, exercise.coachPrescription?.sets[0]?.kind === 'timed')
-      ) {
+      else if (hasSetValues(category ?? null, set, coachPrescription?.sets[0]?.kind === 'timed')) {
         Keyboard.dismiss()
         setLastCompletion({ exerciseId, setId })
       }
     },
-    [activeTimer, exercises, skipRestTimer, toggleSetComplete]
+    [skipRestTimer, toggleSetComplete]
   )
 
   const { workoutRecords } = useWorkoutRecords()
@@ -125,14 +137,17 @@ export default function WorkoutSessionScreen() {
     () => previousByExercise(workoutRecords, startTime),
     [workoutRecords, startTime]
   )
+  const exerciseIdsKey = exercises.map((exercise) => exercise.id).join('\0')
   const occurrence = useMemo(() => {
     const counts = new Map<string, number>()
-    return exercises.map(({ id }) => {
-      const index = counts.get(id) ?? 0
-      counts.set(id, index + 1)
-      return index
-    })
-  }, [exercises])
+    return exerciseIdsKey
+      ? exerciseIdsKey.split('\0').map((id) => {
+          const index = counts.get(id) ?? 0
+          counts.set(id, index + 1)
+          return index
+        })
+      : []
+  }, [exerciseIdsKey])
 
   const renderExercise = useCallback(
     ({ item: exercise, index }: { item: Exercise; index: number }) => (
@@ -256,7 +271,11 @@ export default function WorkoutSessionScreen() {
         />
         <View className="border-t border-divider pb-compact">
           <View className="min-h-8 flex-row flex-wrap items-center justify-between gap-compact">
-            <UiText textRole="rowSummary" accessibilityLiveRegion="polite">
+            <UiText
+              textRole="rowSummary"
+              accessibilityLiveRegion="polite"
+              style={{ fontVariant: ['tabular-nums'] }}
+            >
               {completed} of {sets.length} sets complete
             </UiText>
             {undoExercise && undoIndex >= 0 && lastCompletion && (

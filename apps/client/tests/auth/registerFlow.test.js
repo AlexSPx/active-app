@@ -126,13 +126,53 @@ jest.mock('lucide-react-native', () =>
   )
 )
 
+jest.mock('react-native-gesture-handler', () => {
+  const React = require('react')
+  const makePan = () => {
+    const pan = {
+      activeOffsetY: () => pan,
+      failOffsetX: () => pan,
+      activeOffsetX: () => pan,
+      failOffsetY: () => pan,
+      enabled: () => pan,
+      onStart: () => pan,
+      onUpdate: () => pan,
+      onEnd: () => pan,
+      onFinalize: () => pan,
+    }
+    return pan
+  }
+  return {
+    Gesture: { Pan: makePan },
+    GestureDetector: ({ children }) => children,
+    GestureHandlerRootView: ({ children, ...props }) =>
+      React.createElement('View', props, children),
+  }
+})
+
 jest.mock('react-native-reanimated', () => {
   const React = require('react')
   const AnimatedView = (props) => React.createElement('AnimatedView', props, props.children)
   const transition = { duration: () => transition }
   return {
     __esModule: true,
-    default: { View: AnimatedView },
+    default: { View: AnimatedView, createAnimatedComponent: (Component) => Component },
+    useSharedValue: (value) => React.useRef({ value }).current,
+    useAnimatedStyle: (callback) => callback(),
+    useReducedMotion: () => false,
+    withSpring: (value, _config, cb) => {
+      cb?.(true)
+      return value
+    },
+    withTiming: (value, _config, cb) => {
+      cb?.(true)
+      return value
+    },
+    cancelAnimation: jest.fn(),
+    runOnJS: (fn) => fn,
+    interpolate: (_v, _in, out) => out[0],
+    Extrapolation: { CLAMP: 'clamp' },
+    Easing: { out: (e) => e, cubic: 'cubic' },
     FadeInDown: transition,
     FadeInLeft: transition,
     FadeInRight: transition,

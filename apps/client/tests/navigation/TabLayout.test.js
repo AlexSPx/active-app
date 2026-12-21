@@ -12,14 +12,20 @@ jest.mock('react-native', () => ({
   useWindowDimensions: jest.fn(() => ({ width: 400, fontScale: 1 })),
   I18nManager: { isRTL: false },
 }))
+const mockSelectionHaptic = jest.fn()
+jest.mock('../../utils/haptics', () => ({
+  haptics: { selection: (...args) => mockSelectionHaptic(...args) },
+}))
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   default: {
-    View: (props) => require('react').createElement('AnimatedView', props),
+    View: (props) => require('react').createElement('AnimatedView', props, props.children),
   },
   useSharedValue: (value) => require('react').useRef({ value }).current,
   useAnimatedStyle: (callback) => callback(),
+  useReducedMotion: () => false,
   withTiming: jest.fn((value) => value),
+  withSpring: jest.fn((value) => value),
   Easing: { out: (easing) => easing, cubic: 'cubic' },
 }))
 jest.mock('@expo/ui/jetpack-compose', () => {
@@ -68,11 +74,21 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 0, left: 0 }),
 }))
 jest.mock('uniwind', () => ({
-  useCSSVariable: () => ['#faf7fc', '#2d2235', '#76627e', '#dcd0e4', '#624572', '#faf5fc', '#2d2235', '#38594f'],
-  useResolveClassNames: (className) => ({
-    'bg-surface': { backgroundColor: '#f0e9f5' },
-    'bg-secondary-container': { backgroundColor: '#d3ddf2' },
-  })[className] ?? {},
+  useCSSVariable: () => [
+    '#faf7fc',
+    '#2d2235',
+    '#76627e',
+    '#dcd0e4',
+    '#624572',
+    '#faf5fc',
+    '#2d2235',
+    '#38594f',
+  ],
+  useResolveClassNames: (className) =>
+    ({
+      'bg-surface': { backgroundColor: '#f0e9f5' },
+      'bg-secondary-container': { backgroundColor: '#d3ddf2' },
+    })[className] ?? {},
 }))
 jest.mock('../../components/ui/Controls', () => {
   const React = require('react')
@@ -214,6 +230,7 @@ test('the native toolbar selects the current route and honors tab press listener
   expect(navigateToTab).not.toHaveBeenCalled()
   act(history.onPress)
   expect(navigateToTab).toHaveBeenCalledWith('history')
+  expect(mockSelectionHaptic).toHaveBeenCalledTimes(1)
 
   require('@expo/ui/jetpack-compose/modifiers').semantics.mockClear()
   useWindowDimensions.mockReturnValue({ width: 320, fontScale: 2 })
@@ -229,7 +246,8 @@ test('the native toolbar selects the current route and honors tab press listener
   ])
 })
 
-test('tab press shows a pill until release and preserves handlers', () => {
+test('tab press animates a pill overlay on the UI thread and preserves handlers', () => {
+  const { withTiming } = require('react-native-reanimated')
   act(() => {
     view = create(React.createElement(TabLayout))
   })
@@ -241,20 +259,21 @@ test('tab press shows a pill until release and preserves handlers', () => {
     button = create(options().tabBarButton({ onPress, onPressIn, onPressOut, children: 'Home' }))
   })
   const pressable = () => button.root.findByType('PlatformPressable')
-  expect(button.root.findAllByType('View')).toHaveLength(0)
-  act(() => pressable().props.onPressIn('down'))
-  const overlay = button.root.findByType('View')
+  const overlay = button.root.findByType('AnimatedView')
   expect(overlay.props.pointerEvents).toBe('none')
-  expect(overlay.props.style).toMatchObject({
+  expect(overlay.props.style[0]).toMatchObject({
     top: 4,
     bottom: 4,
     left: -4,
     right: -4,
     borderRadius: 9999,
   })
+  expect(overlay.props.style[1].opacity).toBe(0)
+  act(() => pressable().props.onPressIn('down'))
+  expect(withTiming).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 90 }))
   expect(onPressIn).toHaveBeenCalledWith('down')
   act(() => pressable().props.onPressOut('up'))
-  expect(button.root.findAllByType('View')).toHaveLength(0)
+  expect(withTiming).toHaveBeenCalledWith(0, expect.objectContaining({ duration: 140 }))
   expect(onPressOut).toHaveBeenCalledWith('up')
   pressable().props.onPress()
   expect(onPress).toHaveBeenCalled()
@@ -299,7 +318,7 @@ test('a measured running shortcut clears the content, resumes the session, and h
 test('the shared highlight follows selection, bar width, and right-to-left layout', () => {
   const { AnimatedTabBar } = require('../../navigation/AnimatedTabBar')
   const { I18nManager } = require('react-native')
-  const { withTiming } = require('react-native-reanimated')
+  const { withSpring } = require('react-native-reanimated')
   const routes = [{}, {}, {}, {}]
   const render = (index) => React.createElement(AnimatedTabBar, { state: { index, routes } })
   const highlight = () => view.root.findByType('AnimatedView').props
@@ -319,11 +338,20 @@ test('the shared highlight follows selection, bar width, and right-to-left layou
   expect(highlight().style[0].bottom).toBe(8)
   expect(highlight().style[0].borderRadius).toBe(28)
   expect(highlight().style[2].transform).toEqual([{ translateX: 192 }])
+  expect(mockSelectionHaptic).not.toHaveBeenCalled()
 
   act(() => view.update(render(0)))
-  expect(withTiming).toHaveBeenLastCalledWith(0, expect.objectContaining({ duration: 260 }))
+  expect(withSpring).toHaveBeenLastCalledWith(
+    0,
+    expect.objectContaining({ damping: 22, stiffness: 260, mass: 0.7 })
+  )
+  expect(mockSelectionHaptic).toHaveBeenCalledTimes(1)
   act(() => view.update(render(3)))
-  expect(withTiming).toHaveBeenLastCalledWith(3, expect.objectContaining({ duration: 260 }))
+  expect(withSpring).toHaveBeenLastCalledWith(
+    3,
+    expect.objectContaining({ damping: 22, stiffness: 260, mass: 0.7 })
+  )
+  expect(mockSelectionHaptic).toHaveBeenCalledTimes(2)
   act(() => {
     view.root
       .findByType('View')

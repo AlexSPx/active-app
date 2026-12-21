@@ -1,3 +1,20 @@
+jest.mock('react-native-reanimated', () => {
+  const React = require('react')
+  return {
+    __esModule: true,
+    default: {
+      View: (props) => React.createElement('AnimatedView', props, props.children),
+      createAnimatedComponent: (Component) => Component,
+    },
+    useSharedValue: (value) => React.useRef({ value }).current,
+    useAnimatedStyle: (callback) => callback(),
+    useReducedMotion: () => false,
+    withSpring: (value) => value,
+  }
+})
+jest.mock('../../utils/haptics', () => ({
+  haptics: { selection: jest.fn(), light: jest.fn(), medium: jest.fn() },
+}))
 jest.mock(
   '../../components/ui/CadenceOverlay',
   () => ({

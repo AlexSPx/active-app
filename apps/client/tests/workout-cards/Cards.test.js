@@ -12,6 +12,14 @@ jest.mock('react-native', () => {
     ),
   }
 })
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { View: require('react-native').View },
+  useSharedValue: (value) => require('react').useRef({ value }).current,
+  useAnimatedStyle: (callback) => callback(),
+  useReducedMotion: jest.fn(() => false),
+  withSpring: (value) => value,
+}))
 jest.mock('react-native-svg', () => ({
   __esModule: true,
   default: 'Svg',

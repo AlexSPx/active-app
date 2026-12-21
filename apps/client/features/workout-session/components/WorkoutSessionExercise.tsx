@@ -7,13 +7,14 @@ import type { WorkoutRecordExercise } from '../../../types/api'
 import type { WorkoutSessionActions } from '../hooks/useWorkoutSession'
 import { previousWorkingIndex } from '../previous'
 import { View, useWindowDimensions } from 'react-native'
-import { useMemo, useState, memo } from 'react'
-import type { Exercise } from '../../../types/workout-session'
+import { useCallback, useMemo, useState, memo } from 'react'
+import type { Exercise, Set } from '../../../types/workout-session'
 import { WorkoutSessionSetRow } from './WorkoutSessionSetRow'
 import { CardioSessionSetRow } from './CardioSessionSetRow'
 
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { hasSetValues } from '../utils'
+import { haptics } from '../../../utils/haptics'
 
 const equipmentById = new Map(exerciseCatalog.map((item) => [item.id, item.equipment]))
 const equipmentByName = new Map(exerciseCatalog.map((item) => [item.name, item.equipment]))
@@ -64,10 +65,69 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
       ? exercise.equipment
       : (equipmentById.get(exercise.id) ?? equipmentByName.get(exercise.name))
   const barbellExerciseId = equipment === 'BARBELL' ? exercise.id : undefined
+  const setTypesKey = exercise.sets.map((set) => (set.setType === 'warmup' ? 'w' : 's')).join('')
   const workingSetNumbers = useMemo(() => {
     let workingSetCount = 0
-    return exercise.sets.map((set) => (set.setType === 'warmup' ? null : ++workingSetCount))
-  }, [exercise.sets])
+    return Array.from(setTypesKey, (kind) => (kind === 'w' ? null : ++workingSetCount))
+  }, [setTypesKey])
+
+  const previousBySetIndex = useMemo(() => {
+    if (isCardio || !previousExercise) return []
+    return workingSetNumbers.map((workingSetNumber) => {
+      const previousIndex = previousWorkingIndex(previousExercise, workingSetNumber)
+      const weight = previousExercise.weight[previousIndex]
+      const reps = previousExercise.reps[previousIndex]
+      const previous = weight != null && reps != null ? { weight, reps } : undefined
+      const previousDrops = previousExercise.stagedSets?.find(
+        (drop) => drop.setIndex === previousIndex
+      )?.efforts
+      return { previous, previousDrops }
+    })
+  }, [isCardio, previousExercise, workingSetNumbers])
+
+  const handleToggleStrengthComplete = useCallback(
+    (set: Set) => {
+      onToggleSetComplete(exercise.sessionId, set.id)
+      if (!set.completed && hasSetValues(exercise.category, set)) {
+        onStartRestTimer(set.id)
+      }
+    },
+    [exercise.category, exercise.sessionId, onStartRestTimer, onToggleSetComplete]
+  )
+
+  const handleToggleCardioComplete = useCallback(
+    (setId: string) => onToggleSetComplete(exercise.sessionId, setId),
+    [exercise.sessionId, onToggleSetComplete]
+  )
+
+  const handleUpdateCardioDuration = useCallback(
+    (setId: string, durationSeconds: number) =>
+      onUpdateSet(exercise.sessionId, setId, { durationSeconds }),
+    [exercise.sessionId, onUpdateSet]
+  )
+
+  const handleRemoveSet = useCallback(
+    (setIndex: number) => onRemoveSet(exercise.sessionId, setIndex),
+    [exercise.sessionId, onRemoveSet]
+  )
+
+  const handleAddCardioInterval = useCallback(() => {
+    haptics.light()
+    onAddSet(exercise.sessionId)
+  }, [exercise.sessionId, onAddSet])
+
+  const handleAddStrengthSet = useCallback(
+    (setType?: 'warmup') => {
+      haptics.light()
+      onAddSet(exercise.sessionId, setType)
+    },
+    [exercise.sessionId, onAddSet]
+  )
+
+  const handleAddDropSet = useCallback(() => {
+    haptics.light()
+    onAddSet(exercise.sessionId, 'drop-set')
+  }, [exercise.sessionId, onAddSet])
 
   const summary = [
     exercise.primaryMuscles[0] || (isCardio ? 'Cardio' : 'Strength'),
@@ -173,22 +233,18 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
                     isNext={set.id === nextSetId}
                     canDelete={exercise.sets.length > 1}
                     previous={previousExercise?.durationSeconds?.[setIndex]}
-                    onUpdateDuration={(secs) =>
-                      onUpdateSet(exercise.sessionId, set.id, { durationSeconds: secs })
-                    }
-                    onToggleComplete={() => onToggleSetComplete(exercise.sessionId, set.id)}
-                    onDelete={() => onRemoveSet(exercise.sessionId, setIndex)}
+                    onUpdateDuration={handleUpdateCardioDuration}
+                    onToggleComplete={handleToggleCardioComplete}
+                    onRemoveSet={handleRemoveSet}
                   />
                 )
               }
               const workingSetNumber = workingSetNumbers[setIndex]
-              const previousIndex = previousWorkingIndex(previousExercise, workingSetNumber)
-              const weight = previousExercise?.weight[previousIndex]
-              const reps = previousExercise?.reps[previousIndex]
-              const previous = weight != null && reps != null ? { weight, reps } : undefined
+              const prevEntry = previousBySetIndex[setIndex]
               return (
                 <WorkoutSessionSetRow
                   key={set.id}
+                  exerciseId={exercise.sessionId}
                   barbellExerciseId={barbellExerciseId}
                   onPlateKeyboardAction={onPlateKeyboardAction}
                   set={set}
@@ -196,31 +252,14 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
                   isNext={set.id === nextSetId}
                   canDelete={exercise.sets.length > 1}
                   unit={unit}
-                  previousDrops={
-                    previousExercise?.stagedSets?.find((drop) => drop.setIndex === previousIndex)
-                      ?.efforts
-                  }
-                  previous={previous}
+                  previousDrops={prevEntry?.previousDrops}
+                  previous={prevEntry?.previous}
                   workingSetNumber={workingSetNumber}
                   showRir={showRir}
                   stackFields={stackFields}
-                  onChangeSetType={(setType) =>
-                    onUpdateSet(exercise.sessionId, set.id, { setType })
-                  }
-                  onChangeStagedSet={(stagedSet) =>
-                    onUpdateSet(exercise.sessionId, set.id, { stagedSet })
-                  }
-                  onCopyPrevious={(values) => onUpdateSet(exercise.sessionId, set.id, values)}
-                  onUpdateSet={(field, value) =>
-                    onUpdateSet(exercise.sessionId, set.id, { [field]: value })
-                  }
-                  onToggleComplete={() => {
-                    onToggleSetComplete(exercise.sessionId, set.id)
-                    if (!set.completed && hasSetValues(exercise.category, set)) {
-                      onStartRestTimer(set.id)
-                    }
-                  }}
-                  onDelete={() => onRemoveSet(exercise.sessionId, setIndex)}
+                  onUpdateSet={onUpdateSet}
+                  onToggleComplete={handleToggleStrengthComplete}
+                  onRemoveSet={handleRemoveSet}
                 />
               )
             })}
@@ -232,7 +271,7 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
             variant="ghost"
             className="self-start"
             accessibilityLabel={`Add interval to ${exercise.name}`}
-            onPress={() => onAddSet(exercise.sessionId)}
+            onPress={handleAddCardioInterval}
           >
             <UiText textRole="captionEmphasis">+ Add interval</UiText>
           </Button>
@@ -240,8 +279,8 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
           <View style={{ marginHorizontal: gutter }}>
             <AddStrengthSetButton
               exerciseName={exercise.name}
-              onAddSet={(setType) => onAddSet(exercise.sessionId, setType)}
-              onAddDropSet={() => onAddSet(exercise.sessionId, 'drop-set')}
+              onAddSet={handleAddStrengthSet}
+              onAddDropSet={handleAddDropSet}
             />
           </View>
         )}

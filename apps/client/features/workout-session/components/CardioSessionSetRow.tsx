@@ -4,6 +4,7 @@ import { SetCompletionButton } from './SetCompletionButton'
 import { Button, DurationTargetInput, SwipeToDeleteRow, UiText } from '../../../components/ui'
 import type { Set } from '../../../types/workout-session'
 import { sessionSetAppearance } from './sessionSetAppearance'
+import { haptics } from '../../../utils/haptics'
 
 interface CardioSessionSetRowProps {
   inputRef?: React.Ref<import('react-native').TextInputInstance>
@@ -12,9 +13,9 @@ interface CardioSessionSetRowProps {
   index: number
   isNext: boolean
   canDelete: boolean
-  onUpdateDuration: (seconds: number) => void
-  onToggleComplete: () => void
-  onDelete: () => void
+  onUpdateDuration: (setId: string, seconds: number) => void
+  onToggleComplete: (setId: string) => void
+  onRemoveSet: (setIndex: number) => void
 }
 
 export const CardioSessionSetRow = memo(function CardioSessionSetRow({
@@ -26,11 +27,13 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
   canDelete,
   onUpdateDuration,
   onToggleComplete,
-  onDelete,
+  onRemoveSet,
 }: CardioSessionSetRowProps) {
   const { background, highlighted } = sessionSetAppearance(set.completed, isNext)
+  const handleDelete = () => onRemoveSet(index)
+  const handleUpdateDuration = (seconds: number) => onUpdateDuration(set.id, seconds)
   return (
-    <SwipeToDeleteRow onDelete={onDelete} canDelete={canDelete}>
+    <SwipeToDeleteRow onDelete={handleDelete} canDelete={canDelete}>
       <View
         className={`w-full min-w-0 flex-row items-center gap-compact rounded-[11px] ${background}`}
       >
@@ -49,10 +52,16 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
             Alert.alert(`Interval ${index + 1}`, seconds ? `Plan: ${seconds} seconds` : undefined, [
               { text: 'Close', style: 'cancel' },
               ...(seconds && !set.completed && !set.durationSeconds
-                ? [{ text: 'Use planned time', onPress: () => onUpdateDuration(seconds) }]
+                ? [{ text: 'Use planned time', onPress: () => handleUpdateDuration(seconds) }]
                 : []),
               ...(canDelete
-                ? [{ text: 'Remove interval', style: 'destructive' as const, onPress: onDelete }]
+                ? [
+                    {
+                      text: 'Remove interval',
+                      style: 'destructive' as const,
+                      onPress: handleDelete,
+                    },
+                  ]
                 : []),
             ])
           }}
@@ -65,6 +74,7 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
                   ? 'captionEmphasis'
                   : 'caption'
             }
+            style={{ fontVariant: ['tabular-nums'] }}
             accessibilityLabel={`Interval ${index + 1}${highlighted ? ', up next' : ''}`}
             accessibilityHint={
               canDelete
@@ -73,7 +83,7 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
             }
             accessibilityActions={canDelete ? [{ name: 'delete', label: 'Delete interval' }] : []}
             onAccessibilityAction={(event) => {
-              if (canDelete && event.nativeEvent.actionName === 'delete') onDelete()
+              if (canDelete && event.nativeEvent.actionName === 'delete') handleDelete()
             }}
           >
             {index + 1}
@@ -83,6 +93,7 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
           <UiText
             textRole="captionOnSessionComplete"
             className="w-[72px] text-center"
+            style={{ fontVariant: ['tabular-nums'] }}
             accessibilityLabel={`Previous interval, ${previous} seconds`}
           >
             {Math.floor(previous / 60)}:{String(previous % 60).padStart(2, '0')}
@@ -98,9 +109,12 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
                 ? `Previous interval, ${previous} seconds`
                 : `Copy previous interval ${index + 1}, ${previous} seconds`
             }
-            onPress={() => onUpdateDuration(previous)}
+            onPress={() => {
+              haptics.light()
+              handleUpdateDuration(previous)
+            }}
           >
-            <UiText textRole="captionEmphasis">
+            <UiText textRole="captionEmphasis" style={{ fontVariant: ['tabular-nums'] }}>
               {Math.floor(previous / 60)}:{String(previous % 60).padStart(2, '0')}
             </UiText>
           </Button>
@@ -119,13 +133,13 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
           seconds={set.durationSeconds ?? 0}
           completed={set.completed}
           isNext={highlighted}
-          onChange={onUpdateDuration}
+          onChange={handleUpdateDuration}
         />
         <SetCompletionButton
           completed={set.completed}
           isNext={highlighted}
           label={`Interval ${index + 1} completed`}
-          onPress={onToggleComplete}
+          onPress={() => onToggleComplete(set.id)}
         />
       </View>
     </SwipeToDeleteRow>
