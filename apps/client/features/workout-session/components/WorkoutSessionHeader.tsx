@@ -39,7 +39,7 @@ export const WorkoutSessionHeader = memo(function WorkoutSessionHeader({
 
   return (
     <View className="flex-row flex-wrap items-center justify-between gap-compact border-b border-divider">
-      <UiText textRole="rowSummary">
+      <UiText textRole="rowSummary" style={{ fontVariant: ['tabular-nums'] }}>
         {date} · {duration}
       </UiText>
       <Button

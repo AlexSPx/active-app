@@ -2,6 +2,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native'
 import { Button, IconButton, UiText } from '../../../components/ui/Controls'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { ChevronLeft, ChevronRight } from '../../../components/ui/icons'
+import { haptics } from '../../../utils/haptics'
 import { formatMonthYear, generateCalendar, sameDay, startOfWeek, toISODate } from './date'
 
 export type HistoryCalendarView = 'month' | 'week'
@@ -64,7 +65,10 @@ export function HistoryCalendar({
               variant="ghost"
               shape="control"
               accessibilityLabel={`Previous ${periodName}`}
-              onPress={() => onNavigatePeriod(-1)}
+              onPress={() => {
+                haptics.selection()
+                onNavigatePeriod(-1)
+              }}
               className="px-0"
             >
               <ChevronLeft size={18} color={colors.accent} />
@@ -73,7 +77,10 @@ export function HistoryCalendar({
               variant="ghost"
               shape="control"
               accessibilityLabel={`Next ${periodName}`}
-              onPress={() => onNavigatePeriod(1)}
+              onPress={() => {
+                haptics.selection()
+                onNavigatePeriod(1)
+              }}
               className="px-0"
             >
               <ChevronRight size={18} color={colors.accent} />
@@ -94,7 +101,10 @@ export function HistoryCalendar({
                 accessibilityRole="radio"
                 accessibilityLabel={option === 'month' ? 'Month' : 'Week'}
                 accessibilityState={{ checked: view === option }}
-                onPress={() => onViewChange(option)}
+                onPress={() => {
+                  haptics.selection()
+                  onViewChange(option)
+                }}
               >
                 <UiText textRole={view === option ? 'captionOnAccent' : 'caption'}>
                   {option === 'month' ? 'Month' : 'Week'}
@@ -132,7 +142,10 @@ export function HistoryCalendar({
                       accessibilityRole="button"
                       accessibilityLabel={`${label}${today ? ', today' : ''}${hasWorkouts ? ', completed session' : ''}`}
                       accessibilityState={{ selected }}
-                      onPress={() => onSelectDate(day.date)}
+                      onPress={() => {
+                        haptics.selection()
+                        onSelectDate(day.date)
+                      }}
                     >
                       <View
                         className={`flex-1 items-center justify-center ${view === 'week' ? 'min-h-[68px] rounded-[22px] gap-compact' : 'min-h-10 rounded-xl'} ${
@@ -164,6 +177,7 @@ export function HistoryCalendar({
                                   ? 'captionEmphasis'
                                   : 'caption'
                           }
+                          style={{ fontVariant: ['tabular-nums'] }}
                           className={!day.inCurrentMonth && view === 'month' ? 'opacity-60' : ''}
                         >
                           {day.date.getDate()}

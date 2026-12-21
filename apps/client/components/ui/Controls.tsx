@@ -1,5 +1,6 @@
-import { forwardRef, type ReactNode } from 'react'
+import { forwardRef, useEffect, useState, type ReactNode } from 'react'
 import {
+  I18nManager,
   Pressable,
   ActivityIndicator,
   Text,
@@ -11,6 +12,23 @@ import {
   type ViewProps,
   type ViewInstance,
 } from 'react-native'
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated'
+import { haptics } from '../../utils/haptics'
+
+const AnimatedPressable =
+  typeof Animated.createAnimatedComponent === 'function'
+    ? Animated.createAnimatedComponent(Pressable)
+    : Pressable
+const BUTTON_PRESS_SPRING = { damping: 18, stiffness: 360, mass: 0.6 }
+const SEGMENT_PILL_SPRING = { damping: 22, stiffness: 260, mass: 0.7 }
+const SEGMENT_PADDING = 4
+const SEGMENT_GAP = 4
+const TABULAR_NUMS_STYLE = { fontVariant: ['tabular-nums'] as 'tabular-nums'[] }
 
 export type TextRole =
   | 'featuredTitle'
@@ -76,9 +94,18 @@ const textClasses: Record<TextRole, string> = {
 export function UiText({
   textRole = 'body',
   className = '',
+  tabular,
+  style,
   ...props
-}: TextProps & { textRole?: TextRole; className?: string }) {
-  return <Text className={`${textClasses[textRole]} ${className}`} {...props} />
+}: TextProps & { textRole?: TextRole; className?: string; tabular?: boolean }) {
+  const useTabular = tabular ?? textRole === 'metric'
+  return (
+    <Text
+      className={`${textClasses[textRole]} ${className}`}
+      style={useTabular ? (style ? [TABULAR_NUMS_STYLE, style] : TABULAR_NUMS_STYLE) : style}
+      {...props}
+    />
+  )
 }
 
 type ButtonVariant = 'primary' | 'featured' | 'surface' | 'secondary' | 'selected' | 'ghost'
@@ -145,11 +172,18 @@ export const Button = forwardRef<ViewInstance, ButtonProps>(function Button(
     disabled = false,
     accessibilityRole = 'button',
     accessibilityState,
+    onPressIn,
+    onPressOut,
     ...props
   },
   ref
 ) {
   const isDisabled = disabled || loading
+  const reducedMotion = useReducedMotion()
+  const scale = useSharedValue(1)
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }))
   const content =
     typeof children === 'string' || typeof children === 'number' ? (
       <Text className={buttonTextClasses[variant]}>{children}</Text>
@@ -158,14 +192,27 @@ export const Button = forwardRef<ViewInstance, ButtonProps>(function Button(
     )
 
   return (
-    <Pressable
+    <AnimatedPressable
       ref={ref}
       {...props}
+      style={animatedStyle}
       className={`${buttonClasses[variant]} ${buttonShapeClasses[shape]} ${buttonDensityClasses[density]} ${isDisabled ? 'opacity-50' : ''} ${className}`}
       disabled={isDisabled}
       accessibilityRole={accessibilityRole}
       aria-checked={props['aria-checked'] ?? accessibilityState?.checked}
       accessibilityState={{ ...(accessibilityState ?? {}), busy: loading, disabled: isDisabled }}
+      onPressIn={(event) => {
+        if (!isDisabled && !reducedMotion) {
+          scale.value = withSpring(0.97, BUTTON_PRESS_SPRING)
+        }
+        onPressIn?.(event)
+      }}
+      onPressOut={(event) => {
+        if (!reducedMotion) {
+          scale.value = withSpring(1, BUTTON_PRESS_SPRING)
+        }
+        onPressOut?.(event)
+      }}
     >
       {loading ? (
         <View className="flex-row items-center gap-compact">
@@ -182,7 +229,7 @@ export const Button = forwardRef<ViewInstance, ButtonProps>(function Button(
       ) : (
         content
       )}
-    </Pressable>
+    </AnimatedPressable>
   )
 })
 
@@ -287,26 +334,92 @@ export function SegmentedSelection<T extends string>({
   disabled?: boolean
   className?: string
 }) {
+  const [containerWidth, setContainerWidth] = useState(0)
+  const reducedMotion = useReducedMotion()
+  const isRTL = Boolean(I18nManager?.isRTL)
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((option) => option.value === value)
+  )
+  const indicatorIndex = useSharedValue(selectedIndex)
+  const segmentWidth =
+    options.length > 0
+      ? Math.max(
+          0,
+          (containerWidth - SEGMENT_PADDING * 2 - SEGMENT_GAP * (options.length - 1)) /
+            options.length
+        )
+      : 0
+
+  useEffect(() => {
+    indicatorIndex.value = reducedMotion
+      ? selectedIndex
+      : withSpring(selectedIndex, SEGMENT_PILL_SPRING)
+  }, [indicatorIndex, reducedMotion, selectedIndex])
+
+  const pillStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX:
+          (isRTL ? -indicatorIndex.value : indicatorIndex.value) * (segmentWidth + SEGMENT_GAP),
+      },
+    ],
+  }))
+
   return (
     <View
-      className={`flex-row gap-compact rounded-control bg-raised p-compact ${className}`}
+      className={`relative flex-row gap-compact rounded-control bg-raised p-compact ${className}`}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
+      onLayout={(event) => {
+        const nextWidth = event.nativeEvent.layout.width
+        setContainerWidth((prev) => (Math.abs(prev - nextWidth) > 0.5 ? nextWidth : prev))
+      }}
     >
+      {containerWidth > 0 && options.length > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          accessible={false}
+          className="rounded-button border border-accent bg-secondary-container"
+          style={[
+            {
+              position: 'absolute',
+              start: SEGMENT_PADDING,
+              top: SEGMENT_PADDING,
+              bottom: SEGMENT_PADDING,
+              width: segmentWidth,
+            },
+            pillStyle,
+          ]}
+        />
+      )}
       {options.map((option) => {
         const selected = value === option.value
         return (
           <Button
             key={option.value}
-            variant={selected ? 'selected' : 'ghost'}
+            variant={selected && containerWidth === 0 ? 'selected' : 'ghost'}
             className="flex-1"
             disabled={disabled}
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ checked: selected }}
-            onPress={() => onValueChange(option.value)}
+            onPress={() => {
+              if (option.value !== value) {
+                haptics.selection()
+                onValueChange(option.value)
+              }
+            }}
           >
-            {option.label}
+            <Text
+              className={
+                selected
+                  ? 'text-body font-dm-medium text-on-secondary-container'
+                  : 'text-body font-dm-medium text-foreground'
+              }
+            >
+              {option.label}
+            </Text>
           </Button>
         )
       })}

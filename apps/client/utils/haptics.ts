@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics'
 import { Platform } from 'react-native'
 
-const isWeb = Platform.OS === 'web'
+const isWeb = Platform?.OS === 'web'
 
 export const haptics = {
   light: () => {

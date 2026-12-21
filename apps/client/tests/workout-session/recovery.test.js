@@ -6,13 +6,40 @@ jest.mock('../../lib/repositories/WorkoutRepository', () => ({ WorkoutRepository
 jest.mock('../../lib/sync', () => ({
   syncEngine: { resolveId: jest.fn((_table, id) => id) },
 }))
-jest.mock('../../utils/haptics', () => ({ haptics: { success: jest.fn(), error: jest.fn() } }))
+jest.mock('../../utils/haptics', () => ({
+  haptics: { success: jest.fn(), error: jest.fn(), light: jest.fn(), selection: jest.fn() },
+}))
 jest.mock('react-native', () => ({
   AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
   View: 'View',
   Pressable: 'Pressable',
   Vibration: { vibrate: jest.fn() },
 }))
+jest.mock('react-native-reanimated', () => {
+  const chain = () => {
+    const builder = {
+      duration: () => builder,
+      delay: () => builder,
+    }
+    return builder
+  }
+  return {
+    __esModule: true,
+    default: { View: 'View' },
+    Easing: { linear: (value) => value },
+    FadeIn: chain(),
+    FadeInDown: chain(),
+    FadeOut: chain(),
+    FadeOutDown: chain(),
+    LinearTransition: chain(),
+    useAnimatedStyle: (callback) => callback(),
+    useReducedMotion: jest.fn(() => false),
+    useSharedValue: (value) => require('react').useRef({ value }).current,
+    withRepeat: (value) => value,
+    withSequence: (...values) => values.at(-1),
+    withTiming: (value) => value,
+  }
+})
 jest.mock('../../components/ui/Controls', () => ({ Button: 'Button', UiText: 'UiText' }))
 jest.mock('../../features/settings', () => ({
   useSettingsStore: (selector) => selector({ restTimerEnabled: true, restTimerDefaultSeconds: 60 }),
@@ -77,9 +104,9 @@ test('rest follows the clock across navigation, lock, failed finish and restart'
       screen.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue.now
     ).toBe(33)
     const toggle = () =>
-      screen.root.findAllByType('Pressable').find((node) =>
-        node.props.accessibilityLabel?.startsWith('Rest ')
-      )
+      screen.root
+        .findAllByType('Pressable')
+        .find((node) => node.props.accessibilityLabel?.startsWith('Rest '))
     expect(screen.root.findByProps({ accessibilityLabel: 'Skip rest timer' })).toBeTruthy()
     act(() => toggle().props.onPress())
     expect(screen.root.findAllByType('Button')).toHaveLength(2)
@@ -200,3 +227,62 @@ test.each(['stopWorkout', 'cancelWorkout'])(
     }
   }
 )
+
+test('useWorkoutSession preserves referential stability for unchanged exercises and uses haptics on rest completion', () => {
+  const { haptics } = require('../../utils/haptics')
+  const { Vibration } = require('react-native')
+  haptics.success.mockClear()
+  Vibration.vibrate.mockClear()
+
+  let session
+  function Harness() {
+    session = useWorkoutSession()
+    return null
+  }
+
+  const now = jest.spyOn(Date, 'now').mockReturnValue(200000)
+  let tree
+  try {
+    store.getState().startWorkout({
+      id: 'upper',
+      name: 'Upper',
+      exercises: [
+        { id: 'bench', name: 'Bench', sessionId: 'ex-1', category: 'STRENGTH', sets: 2 },
+        { id: 'row', name: 'Row', sessionId: 'ex-2', category: 'STRENGTH', sets: 2 },
+      ],
+    })
+    act(() => {
+      tree = create(React.createElement(Harness))
+    })
+
+    const initialFirst = session.exercises[0]
+    const initialSecond = session.exercises[1]
+
+    act(() => {
+      session.updateSet('ex-1', 'ex-1-set-1', { weight: 80, reps: 8 })
+    })
+    expect(session.exercises[0]).not.toBe(initialFirst)
+    expect(session.exercises[1]).toBe(initialSecond)
+
+    act(() => {
+      session.toggleSetComplete('ex-1', 'ex-1-set-1')
+    })
+    const exercisesBeforeRest = session.exercises
+    act(() => {
+      session.startRestTimer('ex-1-set-1')
+    })
+    expect(session.exercises).toBe(exercisesBeforeRest)
+
+    haptics.success.mockClear()
+    now.mockReturnValue(261000)
+    act(() => {
+      session.finishRestTimer()
+    })
+    expect(haptics.success).toHaveBeenCalledTimes(1)
+    expect(Vibration.vibrate).not.toHaveBeenCalled()
+  } finally {
+    act(() => tree?.unmount())
+    store.getState().reset()
+    now.mockRestore()
+  }
+})

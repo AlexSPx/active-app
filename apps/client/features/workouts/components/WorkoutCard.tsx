@@ -1,4 +1,10 @@
 import { Pressable, useWindowDimensions, View } from 'react-native'
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated'
 import Svg, { Path } from 'react-native-svg'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
@@ -11,6 +17,7 @@ import { workoutBanner } from '../../../types/workoutBanner'
 import { bannerColors, WorkoutBannerArt } from './WorkoutBannerArt'
 
 const VISIBLE_EXERCISES = 4
+const PRESS_SPRING = { damping: 18, stiffness: 420, mass: 0.7 }
 
 export interface WorkoutCardProps {
   workout: ApiWorkout
@@ -65,6 +72,15 @@ export const WorkoutCard = memo(function WorkoutCard({
 
   const compact = useWindowDimensions().width <= 365
   const colors = useCadenceColors()
+  const reducedMotion = useReducedMotion()
+  const ctaScale = useSharedValue(1)
+  const previewScale = useSharedValue(1)
+  const ctaAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: ctaScale.value }],
+  }))
+  const previewAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: previewScale.value }],
+  }))
   const banner = workoutBanner(workout.workoutTemplate.bannerId)
   const palette = bannerColors(banner)
   const action = {
@@ -76,6 +92,22 @@ export const WorkoutCard = memo(function WorkoutCard({
         : 'Workout in Progress'
       : 'Start workout',
   }
+  const handleCtaPressIn = useCallback(() => {
+    if (action.disabled || reducedMotion) return
+    ctaScale.value = withSpring(0.98, PRESS_SPRING)
+  }, [action.disabled, ctaScale, reducedMotion])
+  const handleCtaPressOut = useCallback(() => {
+    if (reducedMotion) return
+    ctaScale.value = withSpring(1, PRESS_SPRING)
+  }, [ctaScale, reducedMotion])
+  const handlePreviewPressIn = useCallback(() => {
+    if (reducedMotion) return
+    previewScale.value = withSpring(0.98, PRESS_SPRING)
+  }, [previewScale, reducedMotion])
+  const handlePreviewPressOut = useCallback(() => {
+    if (reducedMotion) return
+    previewScale.value = withSpring(1, PRESS_SPRING)
+  }, [previewScale, reducedMotion])
   const preview = {
     onPress: onPress ? handleOpen : undefined,
     disabled: !onPress,
@@ -127,50 +159,63 @@ export const WorkoutCard = memo(function WorkoutCard({
           </UiText>
           <UiText
             textRole="bodyEmphasis"
-            style={{ color: palette.ink, fontSize: 13, lineHeight: 19 }}
+            style={{
+              color: palette.ink,
+              fontSize: 13,
+              lineHeight: 19,
+              fontVariant: ['tabular-nums'],
+            }}
           >
             {summary.counts}
           </UiText>
         </Pressable>
         <View className="flex-row items-center gap-2">
-          <Pressable
-            {...action}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: action.disabled }}
-            className="min-w-0 flex-1 flex-row items-center justify-center gap-2 px-field py-field active:opacity-80"
-            style={{
-              minHeight: 50,
-              borderRadius: 18,
-              backgroundColor: palette.button,
-              opacity: action.disabled ? 0.6 : 1,
-            }}
-          >
-            <Play size={20} color="#f2fff9" aria-hidden />
-            <UiText
-              textRole="featuredButton"
-              className="shrink text-center"
-              style={{ color: '#f2fff9', fontSize: compact ? 14 : 16, lineHeight: 21 }}
-            >
-              {action.accessibilityLabel}
-            </UiText>
-          </Pressable>
-          {onPress && (
+          <Animated.View style={ctaAnimatedStyle} className="min-w-0 flex-1">
             <Pressable
-              onPress={handleOpen}
+              {...action}
+              onPressIn={handleCtaPressIn}
+              onPressOut={handleCtaPressOut}
               accessibilityRole="button"
-              accessibilityLabel="Preview workout"
-              className="size-12 items-center justify-center rounded-full active:opacity-75"
-              style={{ backgroundColor: palette.light }}
+              accessibilityState={{ disabled: action.disabled }}
+              className="min-w-0 flex-1 flex-row items-center justify-center gap-2 px-field py-field active:opacity-80"
+              style={{
+                minHeight: 50,
+                borderRadius: 18,
+                backgroundColor: palette.button,
+                opacity: action.disabled ? 0.6 : 1,
+              }}
             >
-              <Svg width={21} height={21} viewBox="0 0 24 24" aria-hidden>
-                <Path
-                  d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"
-                  stroke={palette.ink}
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                />
-              </Svg>
+              <Play size={20} color="#f2fff9" aria-hidden />
+              <UiText
+                textRole="featuredButton"
+                className="shrink text-center"
+                style={{ color: '#f2fff9', fontSize: compact ? 14 : 16, lineHeight: 21 }}
+              >
+                {action.accessibilityLabel}
+              </UiText>
             </Pressable>
+          </Animated.View>
+          {onPress && (
+            <Animated.View style={previewAnimatedStyle}>
+              <Pressable
+                onPress={handleOpen}
+                onPressIn={handlePreviewPressIn}
+                onPressOut={handlePreviewPressOut}
+                accessibilityRole="button"
+                accessibilityLabel="Preview workout"
+                className="size-12 items-center justify-center rounded-full active:opacity-75"
+                style={{ backgroundColor: palette.light }}
+              >
+                <Svg width={21} height={21} viewBox="0 0 24 24" aria-hidden>
+                  <Path
+                    d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"
+                    stroke={palette.ink}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                  />
+                </Svg>
+              </Pressable>
+            </Animated.View>
           )}
         </View>
       </View>
@@ -195,7 +240,9 @@ export const WorkoutCard = memo(function WorkoutCard({
           <UiText textRole="bodyEmphasis" numberOfLines={2}>
             {workout.title}
           </UiText>
-          <UiText textRole="caption">{summary.counts}</UiText>
+          <UiText textRole="caption" style={{ fontVariant: ['tabular-nums'] }}>
+            {summary.counts}
+          </UiText>
         </View>
       </Pressable>
       <Button

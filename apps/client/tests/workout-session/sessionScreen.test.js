@@ -1,3 +1,37 @@
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: {
+    View: require('react-native').View,
+    createAnimatedComponent: (Component) => Component,
+  },
+  cancelAnimation: jest.fn(),
+  Easing: { linear: (value) => value, out: () => (value) => value, cubic: (value) => value },
+  Extrapolation: { CLAMP: 'clamp' },
+  interpolate: (value) => value,
+  runOnJS: (fn) => fn,
+  useAnimatedStyle: (callback) => callback(),
+  useReducedMotion: jest.fn(() => false),
+  useSharedValue: (value) => require('react').useRef({ value }).current,
+  withSequence: (...values) => values.at(-1),
+  withSpring: (value) => value,
+  withTiming: (value) => value,
+}))
+jest.mock('react-native-gesture-handler', () => ({
+  Gesture: {
+    Pan: () => {
+      const chain = {
+        onBegin: () => chain,
+        onUpdate: () => chain,
+        onEnd: () => chain,
+        onFinalize: () => chain,
+        activeOffsetY: () => chain,
+      }
+      return chain
+    },
+  },
+  GestureDetector: ({ children }) => children,
+  GestureHandlerRootView: ({ children }) => children,
+}))
 jest.mock('../../features/exercises/components/ExerciseDemo', () => ({
   ExerciseDemo: 'ExerciseDemo',
 }))
@@ -316,47 +350,44 @@ describe('workout session completion', () => {
   })
 })
 
-test(
-  'dismisses keyboard after completing a set and undo clears rest',
-  async () => {
-    const dismiss = jest.spyOn(require('react-native').Keyboard, 'dismiss')
-    const exercise = {
-      sessionId: 'a',
-      id: 's',
-      name: 'Squat',
-      sets: [
-        { id: 'one', weight: 55, reps: 8, completed: false },
-        { id: 'two', completed: false },
-      ],
-    }
-    mockSession.exercises = [exercise]
-    let renderer
-    try {
-      await act(async () => {
-        renderer = create(React.createElement(WorkoutSessionScreen))
-      })
-      await act(async () => {
-        renderer.root.findByType('Exercise').props.onToggleSetComplete('a', 'one')
-        mockSession.exercises = [
-          { ...exercise, sets: [{ id: 'one', completed: true }, exercise.sets[1]] },
-        ]
-        mockSession.activeTimer = 'one'
-        renderer.update(React.createElement(WorkoutSessionScreen))
-      })
-      expect(dismiss).toHaveBeenCalledTimes(1)
-      expect(renderer.root.findByType('Exercise').props.nextSetId).toBe('two')
-      await act(async () =>
-        renderer.root
-          .findByProps({ accessibilityLabel: 'Undo completion of Squat, set 1' })
-          .props.onPress()
-      )
-      expect(mockSession.skipRestTimer).toHaveBeenCalled()
-      expect(mockSession.toggleSetComplete).toHaveBeenLastCalledWith('a', 'one')
-    } finally {
-      dismiss.mockRestore()
-      mockSession.exercises = []
-      mockSession.activeTimer = null
-      await act(async () => renderer?.unmount())
-    }
+test('dismisses keyboard after completing a set and undo clears rest', async () => {
+  const dismiss = jest.spyOn(require('react-native').Keyboard, 'dismiss')
+  const exercise = {
+    sessionId: 'a',
+    id: 's',
+    name: 'Squat',
+    sets: [
+      { id: 'one', weight: 55, reps: 8, completed: false },
+      { id: 'two', completed: false },
+    ],
   }
-)
+  mockSession.exercises = [exercise]
+  let renderer
+  try {
+    await act(async () => {
+      renderer = create(React.createElement(WorkoutSessionScreen))
+    })
+    await act(async () => {
+      renderer.root.findByType('Exercise').props.onToggleSetComplete('a', 'one')
+      mockSession.exercises = [
+        { ...exercise, sets: [{ id: 'one', completed: true }, exercise.sets[1]] },
+      ]
+      mockSession.activeTimer = 'one'
+      renderer.update(React.createElement(WorkoutSessionScreen))
+    })
+    expect(dismiss).toHaveBeenCalledTimes(1)
+    expect(renderer.root.findByType('Exercise').props.nextSetId).toBe('two')
+    await act(async () =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Undo completion of Squat, set 1' })
+        .props.onPress()
+    )
+    expect(mockSession.skipRestTimer).toHaveBeenCalled()
+    expect(mockSession.toggleSetComplete).toHaveBeenLastCalledWith('a', 'one')
+  } finally {
+    dismiss.mockRestore()
+    mockSession.exercises = []
+    mockSession.activeTimer = null
+    await act(async () => renderer?.unmount())
+  }
+})

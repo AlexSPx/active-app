@@ -27,6 +27,7 @@ import {
 import type { ImageSourcePropType } from 'react-native'
 import { useResolveClassNames } from 'uniwind'
 import { useCadenceColors } from '../components/ui/useCadenceColors'
+import { haptics } from '../utils/haptics'
 
 const labelEnter = EnterTransition.fadeIn().plus(EnterTransition.expandHorizontally())
 const labelExit = ExitTransition.fadeOut().plus(ExitTransition.shrinkHorizontally())
@@ -82,7 +83,10 @@ function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: An
                 target: route.key,
                 canPreventDefault: true,
               })
-              if (!selected && !event.defaultPrevented) navigateToTab(route.key)
+              if (!selected && !event.defaultPrevented) {
+                haptics.selection()
+                navigateToTab(route.key)
+              }
             }
 
             return (

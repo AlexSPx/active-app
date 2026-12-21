@@ -4,11 +4,9 @@ const { execFileSync } = require('node:child_process')
 const coachReportFirebaseProjectId = (
   process.env.EXPO_PUBLIC_COACH_REPORT_FIREBASE_PROJECT_ID ?? 'activeaicoach-61fbf'
 ).trim()
-execFileSync(
-  process.execPath,
-  [require.resolve('./scripts/coach/gate.mjs'), 'local'],
-  { stdio: ['ignore', 2, 2] }
-)
+execFileSync(process.execPath, [require.resolve('./scripts/coach/gate.mjs'), 'local'], {
+  stdio: ['ignore', 2, 2],
+})
 
 export default {
   expo: {
@@ -21,7 +19,7 @@ export default {
     splash: {
       image: './assets/icons/splash-icon-light.png',
       resizeMode: 'contain',
-      backgroundColor: '#ffffff',
+      backgroundColor: '#faf7fc',
     },
     assetBundlePatterns: ['**/*'],
     ios: {
@@ -96,7 +94,16 @@ export default {
       ],
       './plugins/with-backup-exclusions',
       'expo-router',
-      'expo-font',
+      [
+        'expo-font',
+        {
+          fonts: [
+            './assets/fonts/DM-Sans-Regular.ttf',
+            './assets/fonts/DM-Sans-Medium.ttf',
+            './assets/fonts/DM-Sans-SemiBold.ttf',
+          ],
+        },
+      ],
       [
         'expo-notifications',
         {
@@ -110,10 +117,10 @@ export default {
           image: './assets/icons/splash-icon-light.png',
           imageWidth: 200,
           resizeMode: 'contain',
-          backgroundColor: '#ffffff',
+          backgroundColor: '#faf7fc',
           dark: {
             image: './assets/icons/splash-icon-dark.png',
-            backgroundColor: '#000000',
+            backgroundColor: '#211927',
           },
         },
       ],

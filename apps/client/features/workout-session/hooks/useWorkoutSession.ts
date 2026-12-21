@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from 'react'
 import type { Exercise, Set } from '../../../types/workout-session'
-import { useRunningWorkoutStore } from '../stores/runningWorkoutStore'
+import { useRunningWorkoutStore, type RunningWorkoutExercise } from '../stores/runningWorkoutStore'
 import { useSettingsStore } from '../../settings'
 import type { LocalWorkoutRecordingResult } from '../../../types/api'
 import {
@@ -45,18 +45,29 @@ export interface WorkoutSessionActions {
   cancelWorkout: () => void
 }
 
+const exerciseWrapperCache = new WeakMap<RunningWorkoutExercise, Exercise>()
+
+function toSessionExercise(exercise: RunningWorkoutExercise): Exercise {
+  const cached = exerciseWrapperCache.get(exercise)
+  if (cached) return cached
+  const wrapped: Exercise = {
+    ...exercise,
+    sets: exercise.sessionSets,
+  }
+  exerciseWrapperCache.set(exercise, wrapped)
+  return wrapped
+}
+
 function vibrateRestDone() {
+  haptics.success()
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const RN: any = (globalThis as any).navigator?.vibrate ? globalThis : null
-    if (RN?.navigator?.vibrate) {
-      RN.navigator.vibrate(400)
+    const nav = (globalThis as any).navigator
+    if (typeof nav?.vibrate === 'function') {
+      nav.vibrate(200)
     }
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { Vibration } = require('react-native')
-    Vibration.vibrate(400)
   } catch {
-    // ignore vibration errors (e.g., web)
+    // ignore web vibration errors
   }
 }
 
@@ -83,64 +94,59 @@ export function useWorkoutSession(
   const workoutName = runningWorkout?.name || 'No Workout'
   const workoutTag = 'In Progress'
 
+  const runningExercises = runningWorkout?.exercises
   const exercises = useMemo<Exercise[]>(() => {
-    if (runningWorkout) {
-      return runningWorkout.exercises.map((ex) => ({
-        ...ex,
-        sets: ex.sessionSets,
-      }))
+    if (runningExercises) {
+      return runningExercises.map(toSessionExercise)
     }
     return fallbackExercises
-  }, [fallbackExercises, runningWorkout])
+  }, [fallbackExercises, runningExercises])
 
-  const updateSet = useCallback<WorkoutSessionActions['updateSet']>(
-    (exerciseId, setId, values) => {
-      const store = useRunningWorkoutStore.getState()
-      if (store.runningWorkout) {
-        const currentSet = store.runningWorkout.exercises
-          .find((exercise) => exercise.sessionId === exerciseId)
-          ?.sessionSets.find((set) => set.id === setId)
-        if (!currentSet) return
-        const next = { ...currentSet, ...values }
-        store.updateExerciseSet(
-          exerciseId,
-          setId,
-          next.reps,
-          next.weight,
-          next.durationSeconds,
-          values.setType,
-          values.rir,
-          values.stagedSet
-        )
-        return
-      }
-
-      setFallbackExercises((previous) =>
-        previous.map((exercise) =>
-          exercise.sessionId === exerciseId
-            ? {
-                ...exercise,
-                sets: exercise.sets.map((set) => {
-                  if (set.id !== setId) return set
-                  const next = { ...set, ...values }
-                  return {
-                    ...next,
-                    completed:
-                      set.completed &&
-                      hasSetValues(
-                        exercise.category,
-                        next,
-                        exercise.coachPrescription?.sets[0]?.kind === 'timed'
-                      ),
-                  }
-                }),
-              }
-            : exercise
-        )
+  const updateSet = useCallback<WorkoutSessionActions['updateSet']>((exerciseId, setId, values) => {
+    const store = useRunningWorkoutStore.getState()
+    if (store.runningWorkout) {
+      const currentSet = store.runningWorkout.exercises
+        .find((exercise) => exercise.sessionId === exerciseId)
+        ?.sessionSets.find((set) => set.id === setId)
+      if (!currentSet) return
+      const next = { ...currentSet, ...values }
+      store.updateExerciseSet(
+        exerciseId,
+        setId,
+        next.reps,
+        next.weight,
+        next.durationSeconds,
+        values.setType,
+        values.rir,
+        values.stagedSet
       )
-    },
-    []
-  )
+      return
+    }
+
+    setFallbackExercises((previous) =>
+      previous.map((exercise) =>
+        exercise.sessionId === exerciseId
+          ? {
+              ...exercise,
+              sets: exercise.sets.map((set) => {
+                if (set.id !== setId) return set
+                const next = { ...set, ...values }
+                return {
+                  ...next,
+                  completed:
+                    set.completed &&
+                    hasSetValues(
+                      exercise.category,
+                      next,
+                      exercise.coachPrescription?.sets[0]?.kind === 'timed'
+                    ),
+                }
+              }),
+            }
+          : exercise
+      )
+    )
+  }, [])
 
   const toggleSetComplete = useCallback((exerciseId: string, setId: string) => {
     const store = useRunningWorkoutStore.getState()

@@ -1,9 +1,4 @@
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_, name) => name }))
-jest.mock('react-native-reanimated', () => ({
-  __esModule: true,
-  default: { View: require('react-native').View },
-  useReducedMotion: () => false,
-}))
 jest.mock('uniwind', () => ({
   useCSSVariable: (names) => names.map((name) => ({
     '--color-background': '#faf7fc',

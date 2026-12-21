@@ -5,7 +5,7 @@ import { memo, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { useTabContentInset } from '../../../navigation/TabContentInset'
 import { Button, UiText } from '../../../components/ui/Controls'
-import { LoadingSpinner } from '../../../components/ui/LoadingSpinner'
+import { HistoryListSkeleton } from '../../../components/ui/Skeleton'
 import { ChevronRight } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 
@@ -111,7 +111,7 @@ const HistoryRecordCard = memo(function HistoryRecordCard({
       )}
       <View className="min-w-0 flex-1 gap-[3px]">
         <UiText textRole="rowTitle">{item.name}</UiText>
-        <UiText textRole="rowSummary">
+        <UiText textRole="rowSummary" style={{ fontVariant: ['tabular-nums'] }}>
           {shortMonthFormatter.format(item.date)} {item.date.getDate()}
           {item.date.getFullYear() !== new Date().getFullYear()
             ? ', ' + item.date.getFullYear()
@@ -146,7 +146,7 @@ export default function HistoryList({
           <UiText textRole="sectionHeading" accessibilityRole="header">
             {dateTitle ?? 'All sessions'}
           </UiText>
-          <UiText textRole="rowSummary">
+          <UiText textRole="rowSummary" style={{ fontVariant: ['tabular-nums'] }}>
             {data.length} completed {data.length === 1 ? 'session' : 'sessions'}
           </UiText>
           {filterDate && (
@@ -176,12 +176,7 @@ export default function HistoryList({
       </View>
     )
   } else if (loading) {
-    emptyState = (
-      <View className="flex-1 items-center justify-center gap-field py-section">
-        <LoadingSpinner />
-        <UiText textRole="bodyMuted">Loading history…</UiText>
-      </View>
-    )
+    emptyState = <HistoryListSkeleton />
   } else if (filterDate) {
     emptyState = (
       <View className="flex-1 items-start justify-center gap-field py-section">
@@ -227,7 +222,13 @@ export default function HistoryList({
         flexGrow: data.length === 0 ? 1 : undefined,
       }}
       ListHeaderComponent={listHeader}
-      ListEmptyComponent={<View className="flex-1 px-page">{emptyState}</View>}
+      ListEmptyComponent={
+        loading && !error ? (
+          <View className="flex-1">{emptyState}</View>
+        ) : (
+          <View className="flex-1 px-page">{emptyState}</View>
+        )
+      }
       ListFooterComponent={data.length > 0 ? <View className="h-field" /> : null}
       refreshing={refreshing}
       onRefresh={onRefresh}

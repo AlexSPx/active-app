@@ -1,16 +1,109 @@
+let mockReducedMotion = false
+let mockAnimationCompletions = []
+let mockDeferAnimations = false
+let mockLatestPanGesture = null
+
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 20, left: 0 }),
 }))
+
+jest.mock('react-native-gesture-handler', () => {
+  const React = require('react')
+  const { View } = require('react-native')
+  return {
+    Gesture: {
+      Pan: () => {
+        const handlers = {}
+        const pan = {
+          handlers,
+          activeOffsetY(range) {
+            handlers.activeOffsetY = range
+            return pan
+          },
+          failOffsetX(range) {
+            handlers.failOffsetX = range
+            return pan
+          },
+          onStart(cb) {
+            handlers.onStart = cb
+            return pan
+          },
+          onUpdate(cb) {
+            handlers.onUpdate = cb
+            return pan
+          },
+          onEnd(cb) {
+            handlers.onEnd = cb
+            return pan
+          },
+          onFinalize(cb) {
+            handlers.onFinalize = cb
+            return pan
+          },
+        }
+        mockLatestPanGesture = pan
+        return pan
+      },
+    },
+    GestureDetector: ({ gesture, children }) =>
+      React.createElement('GestureDetector', { gesture }, children),
+    GestureHandlerRootView: ({ children, ...props }) =>
+      React.createElement(View, { testID: 'gesture-handler-root', ...props }, children),
+  }
+})
+
+jest.mock('react-native-reanimated', () => {
+  const React = require('react')
+  const { View } = require('react-native')
+  const runAnimation = (toValue, _config, callback) => {
+    if (callback) {
+      if (mockDeferAnimations) {
+        mockAnimationCompletions.push(callback)
+      } else {
+        callback(true)
+      }
+    }
+    return toValue
+  }
+  return {
+    __esModule: true,
+    default: {
+      View: (props) => React.createElement(View, props, props.children),
+    },
+    useSharedValue: (initial) => React.useRef({ value: initial }).current,
+    useAnimatedStyle: (fn) =>
+      new Proxy(
+        {},
+        {
+          get: (_target, prop) => fn()[prop],
+          ownKeys: () => Reflect.ownKeys(fn()),
+          getOwnPropertyDescriptor: (_target, prop) => Object.getOwnPropertyDescriptor(fn(), prop),
+        }
+      ),
+    useReducedMotion: () => mockReducedMotion,
+    withSpring: jest.fn(runAnimation),
+    withTiming: jest.fn(runAnimation),
+    cancelAnimation: jest.fn(),
+    runOnJS: (fn) => fn,
+    interpolate: (value, input, output) => {
+      const [inMin, inMax] = input
+      const [outMin, outMax] = output
+      if (inMax === inMin) return outMin
+      const t = Math.max(0, Math.min(1, (value - inMin) / (inMax - inMin)))
+      return outMin + t * (outMax - outMin)
+    },
+    Extrapolation: { CLAMP: 'clamp' },
+    Easing: { out: (e) => e, cubic: 'cubic' },
+  }
+})
 
 const React = require('react')
 const { act, create } = require('react-test-renderer')
 const {
   AccessibilityInfo,
-  Animated,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
-  PanResponder,
   Platform,
   StyleSheet,
   View,
@@ -19,6 +112,13 @@ const { CadenceOverlay } = require('../../components/ui/CadenceOverlay')
 
 let tree
 let restoreRequestAnimationFrame
+
+beforeEach(() => {
+  mockReducedMotion = false
+  mockAnimationCompletions = []
+  mockDeferAnimations = false
+  mockLatestPanGesture = null
+})
 
 afterEach(() => {
   act(() => tree?.unmount())
@@ -38,7 +138,8 @@ function sheet() {
   )[0]
 }
 
-test('uses available keyboard-adjusted height for snap points and preserves back dismissal', () => {
+test('uses available keyboard-adjusted height for snap points, wraps modal in GestureHandlerRootView on native, and preserves back dismissal', () => {
+  jest.replaceProperty(Platform, 'OS', 'ios')
   const onOpenChange = jest.fn()
 
   act(() => {
@@ -55,6 +156,8 @@ test('uses available keyboard-adjusted height for snap points and preserves back
     )
   })
 
+  expect(modal().findAllByProps({ testID: 'gesture-handler-root' }).length).toBeGreaterThan(0)
+
   const availableSpace = tree.root.findAll(
     (node) =>
       node.props.className === 'flex-1 justify-end' &&
@@ -62,7 +165,7 @@ test('uses available keyboard-adjusted height for snap points and preserves back
       node.props.children.length === 2
   )[0]
   act(() => availableSpace.props.onLayout({ nativeEvent: { layout: { width: 360, height: 400 } } }))
-  expect(sheet().props.style.height).toBe(360)
+  expect(StyleSheet.flatten(sheet().props.style).height).toBe(360)
   expect(tree.root.findByProps({ accessibilityRole: 'header' }).props.children).toBe(
     'Choose a routine'
   )
@@ -81,7 +184,7 @@ test('uses available keyboard-adjusted height for snap points and preserves back
       </CadenceOverlay>
     )
   })
-  expect(sheet().props.style.height).toBe(200)
+  expect(StyleSheet.flatten(sheet().props.style).height).toBe(200)
 
   act(() => modal().props.onRequestClose())
   expect(onOpenChange).toHaveBeenCalledWith(false)
@@ -104,23 +207,14 @@ test('fit-content overlays keep their measured height with a safe-area-aware max
   )[0]
   act(() => availableSpace.props.onLayout({ nativeEvent: { layout: { width: 360, height: 400 } } }))
 
-  expect(sheet().props.style.height).toBeUndefined()
-  expect(sheet().props.style.maxHeight).toBe(360)
+  const style = StyleSheet.flatten(sheet().props.style)
+  expect(style.height).toBeUndefined()
+  expect(style.maxHeight).toBe(360)
 })
 
-test('dragging a controlled sheet changes detents, then dismisses from its lowest detent', () => {
+test('dragging a controlled sheet changes detents, applies upward rubber-banding, then dismisses from its lowest detent', () => {
   const onOpenChange = jest.fn()
   const onPositionChange = jest.fn()
-  const nativePanHandlers = {
-    onMoveShouldSetResponder: jest.fn(),
-    onResponderRelease: jest.fn(),
-  }
-  let responderConfig
-  jest.spyOn(PanResponder, 'create').mockImplementation((config) => {
-    responderConfig = config
-    return { panHandlers: nativePanHandlers }
-  })
-  jest.spyOn(Animated, 'spring').mockReturnValue({ start: jest.fn() })
 
   const renderOverlay = (position) => (
     <CadenceOverlay
@@ -139,48 +233,43 @@ test('dragging a controlled sheet changes detents, then dismisses from its lowes
     tree = create(renderOverlay(0))
   })
 
-  const gestureSurface = tree.root
-    .findAllByType(View)
-    .find(
-      (node) =>
-        node.props.onMoveShouldSetResponder === nativePanHandlers.onMoveShouldSetResponder &&
-        node.props.onResponderRelease === nativePanHandlers.onResponderRelease
-    )
+  const detector = tree.root.findByType('GestureDetector')
   const handle = tree.root.findAll(
     (node) =>
       node.props.accessibilityLabel === 'Dismiss Workout details' &&
       node.props.className === 'h-touch items-center justify-center'
   )[0]
-  expect(gestureSurface).toBeDefined()
+  expect(detector).toBeDefined()
   expect(handle).toBeDefined()
   expect(handle.props.accessibilityRole).toBe('button')
   expect(handle.props.accessibilityLabel).toBe('Dismiss Workout details')
   expect(typeof handle.props.onPress).toBe('function')
 
-  expect(responderConfig.onMoveShouldSetPanResponder({}, { dx: 0, dy: 12 })).toBe(true)
-  act(() => responderConfig.onPanResponderRelease({}, { dx: 0, dy: 60, vy: 0 }))
+  expect(mockLatestPanGesture.handlers.activeOffsetY).toEqual([-8, 8])
+  act(() => {
+    mockLatestPanGesture.handlers.onStart()
+    mockLatestPanGesture.handlers.onUpdate({ translationY: -100 })
+  })
+  // Drag down to next detent
+  act(() => mockLatestPanGesture.handlers.onEnd({ translationY: 60, velocityY: 0 }))
   expect(onPositionChange).toHaveBeenLastCalledWith(1)
   expect(onOpenChange).not.toHaveBeenCalled()
 
+  // Drag up to previous detent
   act(() => tree.update(renderOverlay(1)))
-  act(() => responderConfig.onPanResponderRelease({}, { dx: 0, dy: -60, vy: 0 }))
+  act(() => mockLatestPanGesture.handlers.onEnd({ translationY: -60, velocityY: 0 }))
   expect(onPositionChange).toHaveBeenLastCalledWith(0)
   expect(onOpenChange).not.toHaveBeenCalled()
 
+  // Drag down from lowest detent dismisses
   act(() => tree.update(renderOverlay(2)))
-  act(() => responderConfig.onPanResponderRelease({}, { dx: 0, dy: 60, vy: 0 }))
+  act(() => mockLatestPanGesture.handlers.onEnd({ translationY: 60, velocityY: 0 }))
   expect(onOpenChange).toHaveBeenCalledTimes(1)
   expect(onOpenChange).toHaveBeenCalledWith(false)
 })
 
 test('a non-dismissible sheet ignores hardware back, backdrop press, and downward drag', () => {
   const onOpenChange = jest.fn()
-  let responderConfig
-  jest.spyOn(PanResponder, 'create').mockImplementation((config) => {
-    responderConfig = config
-    return { panHandlers: {} }
-  })
-  jest.spyOn(Animated, 'spring').mockReturnValue({ start: jest.fn() })
 
   act(() => {
     tree = create(
@@ -200,7 +289,7 @@ test('a non-dismissible sheet ignores hardware back, backdrop press, and downwar
   act(() => modal().props.onRequestClose())
   const backdrop = tree.root.findAll((node) => node.props.className === 'flex-1 bg-black/50')[0]
   act(() => backdrop.props.onPress())
-  act(() => responderConfig.onPanResponderRelease({}, { dx: 0, dy: 60, vy: 0 }))
+  act(() => mockLatestPanGesture.handlers.onEnd({ translationY: 60, velocityY: 0 }))
 
   expect(onOpenChange).not.toHaveBeenCalled()
   expect(modal().props.visible).toBe(true)
@@ -208,8 +297,8 @@ test('a non-dismissible sheet ignores hardware back, backdrop press, and downwar
 
 function closingOverlay(platform, trigger = null) {
   jest.replaceProperty(Platform, 'OS', platform)
+  mockDeferAnimations = true
   const onClosed = jest.fn()
-  const animationCompletions = []
   const scheduledFrames = []
   const originalRequestAnimationFrame = global.requestAnimationFrame
   global.requestAnimationFrame = (callback) => {
@@ -227,9 +316,6 @@ function closingOverlay(platform, trigger = null) {
     .spyOn(AccessibilityInfo, 'setAccessibilityFocus')
     .mockImplementation(() => {})
   jest.spyOn(require('react-native'), 'findNodeHandle').mockReturnValue(42)
-  jest.spyOn(Animated, 'parallel').mockImplementation(() => ({
-    start: (callback) => animationCompletions.push(callback),
-  }))
   const returnFocusRef = { current: trigger }
   const renderOverlay = (open) => (
     <CadenceOverlay
@@ -245,23 +331,33 @@ function closingOverlay(platform, trigger = null) {
   act(() => {
     tree = create(renderOverlay(true))
   })
-  act(() => animationCompletions[0]({ finished: true }))
+  act(() => mockAnimationCompletions[0](true))
   restoreFocus.mockClear()
   act(() => tree.update(renderOverlay(false)))
-  return { onClosed, restoreFocus, animationCompletions, scheduledFrames, renderOverlay }
+  return {
+    onClosed,
+    restoreFocus,
+    animationCompletions: mockAnimationCompletions,
+    scheduledFrames,
+    renderOverlay,
+  }
 }
 
 test.each(['ios', 'android'])(
   '%s completes closing once after its dismissal signal',
   (platform) => {
-    const { onClosed, restoreFocus, animationCompletions, scheduledFrames } =
-      closingOverlay(platform)
+    const {
+      onClosed,
+      restoreFocus,
+      animationCompletions: completions,
+      scheduledFrames,
+    } = closingOverlay(platform)
     expect(onClosed).not.toHaveBeenCalled()
 
-    act(() => animationCompletions[1]({ finished: false }))
+    act(() => completions[1](false))
     expect(modal().props.visible).toBe(true)
     expect(onClosed).not.toHaveBeenCalled()
-    act(() => animationCompletions[1]({ finished: true }))
+    act(() => completions[1](true))
     expect(modal().props.visible).toBe(false)
     if (platform === 'ios') act(() => scheduledFrames.forEach((callback) => callback()))
     expect(onClosed).not.toHaveBeenCalled()
@@ -278,10 +374,15 @@ test.each(['ios', 'android'])(
 )
 
 test.each(['ios', 'android'])('%s cancels an exit animation when reopened', (platform) => {
-  const { onClosed, restoreFocus, animationCompletions, scheduledFrames, renderOverlay } =
-    closingOverlay(platform)
+  const {
+    onClosed,
+    restoreFocus,
+    animationCompletions: completions,
+    scheduledFrames,
+    renderOverlay,
+  } = closingOverlay(platform)
   act(() => tree.update(renderOverlay(true)))
-  act(() => animationCompletions[1]({ finished: true }))
+  act(() => completions[1](true))
   act(() => modal().props.onDismiss())
   expect(scheduledFrames).toHaveLength(0)
   expect(modal().props.visible).toBe(true)
@@ -295,9 +396,14 @@ test.each([
   ['android', 'reopen'],
   ['android', 'unmount'],
 ])('%s ignores a pending dismissal after %s', (platform, cancellation) => {
-  const { onClosed, restoreFocus, animationCompletions, scheduledFrames, renderOverlay } =
-    closingOverlay(platform)
-  act(() => animationCompletions[1]({ finished: true }))
+  const {
+    onClosed,
+    restoreFocus,
+    animationCompletions: completions,
+    scheduledFrames,
+    renderOverlay,
+  } = closingOverlay(platform)
+  act(() => completions[1](true))
   const dismiss = platform === 'ios' ? modal().props.onDismiss : scheduledFrames[0]
   act(() => {
     if (cancellation === 'reopen') tree.update(renderOverlay(true))
@@ -319,7 +425,6 @@ test('Android sheets release keyboard padding on hide even when the event includ
   const keyboardEvents = {
     emit: (event, payload) => listeners.get(event)?.forEach((listener) => listener(payload)),
   }
-  jest.spyOn(Animated, 'parallel').mockReturnValue({ start: jest.fn() })
   jest.replaceProperty(Platform, 'OS', 'android')
   act(() => {
     tree = create(
@@ -364,7 +469,6 @@ test('closed overlays render nothing and skip Android keyboard listeners until o
   const addListener = jest
     .spyOn(Keyboard, 'addListener')
     .mockImplementation(() => ({ remove: jest.fn() }))
-  jest.spyOn(Animated, 'parallel').mockReturnValue({ start: jest.fn() })
   const childRender = jest.fn(() => null)
   const Child = () => childRender()
 
@@ -396,11 +500,14 @@ test('closed overlays render nothing and skip Android keyboard listeners until o
 
 test('web focuses the trigger without native handles and completes the pending action once', () => {
   const trigger = { focus: jest.fn() }
-  const { onClosed, restoreFocus, animationCompletions, scheduledFrames } = closingOverlay(
-    'web',
-    trigger
-  )
-  act(() => animationCompletions[1]({ finished: true }))
+  const {
+    onClosed,
+    restoreFocus,
+    animationCompletions: completions,
+    scheduledFrames,
+  } = closingOverlay('web', trigger)
+  expect(modal().findAllByProps({ testID: 'gesture-handler-root' })).toHaveLength(0)
+  act(() => completions[1](true))
   act(() => modal().props.onDismiss())
   act(() => scheduledFrames.forEach((cb) => cb()))
   expect(require('react-native').findNodeHandle).not.toHaveBeenCalled()

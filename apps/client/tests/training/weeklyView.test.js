@@ -12,6 +12,9 @@ jest.mock('../../components/ui/icons', () => ({
 jest.mock('../../components/ui/useCadenceColors', () => ({
   useCadenceColors: () => ({ muted: '#aaa' }),
 }))
+jest.mock('../../utils/haptics', () => ({
+  haptics: { selection: jest.fn() },
+}))
 
 const React = require('react')
 const { act, create } = require('react-test-renderer')

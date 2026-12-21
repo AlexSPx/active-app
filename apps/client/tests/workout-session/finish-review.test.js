@@ -1,3 +1,37 @@
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: {
+    View: require('react-native').View,
+    createAnimatedComponent: (Component) => Component,
+  },
+  cancelAnimation: jest.fn(),
+  Easing: { linear: (value) => value, out: () => (value) => value, cubic: (value) => value },
+  Extrapolation: { CLAMP: 'clamp' },
+  interpolate: (value) => value,
+  runOnJS: (fn) => fn,
+  useAnimatedStyle: (callback) => callback(),
+  useReducedMotion: jest.fn(() => false),
+  useSharedValue: (value) => require('react').useRef({ value }).current,
+  withSequence: (...values) => values.at(-1),
+  withSpring: (value) => value,
+  withTiming: (value) => value,
+}))
+jest.mock('react-native-gesture-handler', () => ({
+  Gesture: {
+    Pan: () => {
+      const chain = {
+        onBegin: () => chain,
+        onUpdate: () => chain,
+        onEnd: () => chain,
+        onFinalize: () => chain,
+        activeOffsetY: () => chain,
+      }
+      return chain
+    },
+  },
+  GestureDetector: ({ children }) => children,
+  GestureHandlerRootView: ({ children }) => children,
+}))
 jest.mock('../../components/ui/Controls', () => ({ Button: 'Button', UiText: 'Text' }))
 jest.mock('../../components/ui/icons', () => ({ Plus: 'Plus' }))
 jest.mock('../../components/ui/useCadenceColors', () => ({ useCadenceColors: () => ({}) }))
