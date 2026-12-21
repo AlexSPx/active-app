@@ -4,11 +4,9 @@ const { execFileSync } = require('node:child_process')
 const coachReportFirebaseProjectId = (
   process.env.EXPO_PUBLIC_COACH_REPORT_FIREBASE_PROJECT_ID ?? 'activeaicoach-61fbf'
 ).trim()
-execFileSync(
-  process.execPath,
-  [require.resolve('./scripts/coach/gate.mjs'), 'local'],
-  { stdio: ['ignore', 2, 2] }
-)
+execFileSync(process.execPath, [require.resolve('./scripts/coach/gate.mjs'), 'local'], {
+  stdio: ['ignore', 2, 2],
+})
 
 export default {
   expo: {
@@ -121,6 +119,36 @@ export default {
       'expo-localization',
       '@react-native-community/datetimepicker',
       'expo-image',
+      [
+        'expo-camera',
+        {
+          cameraPermission:
+            'Allow Active Next to take a background photo for your workout share card.',
+          microphonePermission: false,
+          recordAudioAndroid: false,
+          barcodeScannerEnabled: false,
+        },
+      ],
+      [
+        'expo-image-picker',
+        {
+          photosPermission:
+            'Allow Active Next to choose a background photo for your workout share card.',
+          cameraPermission:
+            'Allow Active Next to take a background photo for your workout share card.',
+          microphonePermission: false,
+        },
+      ],
+      [
+        'expo-media-library',
+        {
+          photosPermission: false,
+          savePhotosPermission:
+            'Allow Active Next to save your workout share card to your photo library.',
+          isAccessMediaLocationEnabled: false,
+          granularPermissions: ['photo'],
+        },
+      ],
       'expo-status-bar',
     ],
     experiments: {

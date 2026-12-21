@@ -7,6 +7,7 @@ import {
   BarChart2 as BarChart2Icon,
   Bell as BellIcon,
   Calendar as CalendarIcon,
+  Camera as CameraIcon,
   Check as CheckIcon,
   CheckCircle2 as CheckCircle2Icon,
   ChevronDown as ChevronDownIcon,
@@ -17,11 +18,13 @@ import {
   Clock as ClockIcon,
   Clock3 as Clock3Icon,
   Database as DatabaseIcon,
+  Download as DownloadIcon,
   Dumbbell as DumbbellIcon,
   Edit3 as Edit3Icon,
   Globe2 as Globe2Icon,
   History as HistoryIcon,
   Home as HomeIcon,
+  Image as ImageLucideIcon,
   Library as LibraryIcon,
   Lock as LockIcon,
   LogOut as LogOutIcon,
@@ -29,10 +32,12 @@ import {
   Palette as PaletteIcon,
   Play as PlayIcon,
   Plus as PlusIcon,
+  RefreshCw as RefreshCwIcon,
   Ruler as RulerIcon,
   ScrollText as ScrollTextIcon,
   Search as SearchIcon,
   Settings as SettingsIcon,
+  Share as ShareIcon,
   ShieldCheck as ShieldCheckIcon,
   Timer as TimerIcon,
   Trash2 as Trash2Icon,
@@ -67,6 +72,7 @@ export const ArrowUp = cadenceIcon(ArrowUpIcon)
 export const BarChart2 = cadenceIcon(BarChart2Icon)
 export const Bell = cadenceIcon(BellIcon)
 export const Calendar = cadenceIcon(CalendarIcon)
+export const Camera = cadenceIcon(CameraIcon)
 export const Check = cadenceIcon(CheckIcon)
 export const CheckCircle2 = cadenceIcon(CheckCircle2Icon)
 export const ChevronDown = cadenceIcon(ChevronDownIcon)
@@ -77,11 +83,13 @@ export const Heart = cadenceIcon(HeartIcon)
 export const Clock = cadenceIcon(ClockIcon)
 export const Clock3 = cadenceIcon(Clock3Icon)
 export const Database = cadenceIcon(DatabaseIcon)
+export const Download = cadenceIcon(DownloadIcon)
 export const Dumbbell = cadenceIcon(DumbbellIcon)
 export const Edit3 = cadenceIcon(Edit3Icon)
 export const Globe2 = cadenceIcon(Globe2Icon)
 export const History = cadenceIcon(HistoryIcon)
 export const Home = cadenceIcon(HomeIcon)
+export const ImageIcon = cadenceIcon(ImageLucideIcon)
 export const Library = cadenceIcon(LibraryIcon)
 export const Lock = cadenceIcon(LockIcon)
 export const LogOut = cadenceIcon(LogOutIcon)
@@ -89,10 +97,12 @@ export const MoreHorizontal = cadenceIcon(MoreHorizontalIcon)
 export const Palette = cadenceIcon(PaletteIcon)
 export const Play = cadenceIcon(PlayIcon)
 export const Plus = cadenceIcon(PlusIcon)
+export const RefreshCw = cadenceIcon(RefreshCwIcon)
 export const Ruler = cadenceIcon(RulerIcon)
 export const ScrollText = cadenceIcon(ScrollTextIcon)
 export const Search = cadenceIcon(SearchIcon)
 export const Settings = cadenceIcon(SettingsIcon)
+export const Share = cadenceIcon(ShareIcon)
 export const ShieldCheck = cadenceIcon(ShieldCheckIcon)
 export const Timer = cadenceIcon(TimerIcon)
 export const Trash2 = cadenceIcon(Trash2Icon)
