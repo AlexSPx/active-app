@@ -7,7 +7,7 @@
 @source not './tests';
 
 @theme {
-  --spacing-page: 20px;
+  --spacing-page: 16px;
   --spacing-section: 24px;
   --spacing-field: 12px;
   --spacing-card: 16px;

@@ -1264,11 +1264,10 @@ function useCoachColors() {
     onFeatured: typeof onFeatured === 'string' ? onFeatured : onAccent,
     featuredLine,
     card: surface,
-    shadow: '#00000026',
   }
 }
 
-const messageTextStyle = { fontSize: 16, lineHeight: 23 }
+const messageTextStyle = { fontSize: 15, lineHeight: 22 }
 const typingBounce = {
   '0%, 55%, 100%': { transform: [{ translateY: 0 }] },
   '27%': { transform: [{ translateY: -4 }] },
@@ -1286,19 +1285,19 @@ const chatStyles = StyleSheet.create({
     alignSelf: 'center',
   },
   iconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bubble: {
     alignSelf: 'flex-start',
-    maxWidth: '92%',
-    borderRadius: 22,
+    maxWidth: '90%',
+    borderRadius: 16,
     borderCurve: 'continuous',
-    paddingHorizontal: 15,
-    paddingVertical: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
   },
 })
 
@@ -1435,7 +1434,7 @@ function CoachChatScreen() {
     conversationExcerpt?: string
     draft: CoachReportDraft | null
   } | null>(null)
-  const [headerHeight, setHeaderHeight] = useState(insets.top + 96)
+  const [headerHeight, setHeaderHeight] = useState(insets.top + 56)
   const [composerHeight, setComposerHeight] = useState(108)
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const restorePosition = useRef(true)
@@ -1491,125 +1490,77 @@ function CoachChatScreen() {
           onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
           style={[chatStyles.overlay, { top: 0 }]}
         >
-          <LinearGradient
-            pointerEvents="none"
-            colors={[c.canvas, `${c.canvas}F5`, `${c.canvas}00`]}
-            locations={[0, 0.53, 1]}
-            style={[StyleSheet.absoluteFill, { bottom: -16 }]}
-          />
           <View
-            pointerEvents="box-none"
             style={[
               chatStyles.column,
               {
                 flexDirection: 'row',
-                alignItems: 'flex-start',
-                paddingHorizontal: 16,
-                paddingTop: insets.top + 10,
-                paddingBottom: 8,
+                alignItems: 'center',
+                paddingHorizontal: 8,
+                paddingTop: insets.top + 4,
+                paddingBottom: 4,
+                backgroundColor: c.canvas,
               },
             ]}
           >
-            <View pointerEvents="box-none" style={{ flex: 1, alignItems: 'flex-start' }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  backgroundColor: c.card,
-                  borderWidth: 1,
-                  borderColor: c.line,
-                  borderRadius: 24,
-                  boxShadow: `0 2px 9px ${c.shadow}`,
-                }}
-              >
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Back"
-                  onPress={() => {
-                    if (router.canGoBack()) router.back()
-                    else router.replace('/(tabs)')
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              onPress={() => {
+                if (router.canGoBack()) router.back()
+                else router.replace('/(tabs)')
+              }}
+              className="focus:border focus:border-accent active:bg-raised"
+              style={chatStyles.iconButton}
+            >
+              <ArrowLeft color={c.plum} size={20} />
+            </Pressable>
+            <Text
+              accessibilityRole="header"
+              style={{
+                flex: 1,
+                color: c.ink,
+                fontFamily: 'DM Sans Semibold',
+                fontSize: 22,
+              }}
+            >
+              Coach
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                reports.drafts.length > 0
+                  ? `Open chat history, ${reports.drafts.length} pending report${reports.drafts.length === 1 ? '' : 's'}`
+                  : 'Open chat history'
+              }
+              onPress={() => setShowHistory(true)}
+              className="focus:border focus:border-accent active:bg-raised"
+              style={chatStyles.iconButton}
+            >
+              <History color={c.plum} size={20} />
+              {reports.drafts.length > 0 && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 9,
+                    right: 9,
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    backgroundColor: c.plum,
                   }}
-                  className="focus:border focus:border-accent active:bg-raised"
-                  style={chatStyles.iconButton}
-                >
-                  <ArrowLeft color={c.plum} size={20} />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    reports.drafts.length > 0
-                      ? `Open chat history, ${reports.drafts.length} pending report${reports.drafts.length === 1 ? '' : 's'}`
-                      : 'Open chat history'
-                  }
-                  onPress={() => setShowHistory(true)}
-                  className="focus:border focus:border-accent active:bg-raised"
-                  style={chatStyles.iconButton}
-                >
-                  <History color={c.plum} size={20} />
-                  {reports.drafts.length > 0 && (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        top: 9,
-                        right: 9,
-                        width: 8,
-                        height: 8,
-                        borderRadius: 4,
-                        backgroundColor: c.plum,
-                      }}
-                    />
-                  )}
-                </Pressable>
-              </View>
-            </View>
-            <View pointerEvents="none" style={{ alignItems: 'center' }}>
-              <View
-                style={{
-                  width: 58,
-                  height: 58,
-                  borderRadius: 29,
-                  backgroundColor: c.featured,
-                  borderWidth: 2,
-                  borderColor: c.card,
-                  boxShadow: `0 3px 12px ${c.shadow}`,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Dumbbell color={c.onFeatured} size={26} />
-              </View>
-              <Text
-                accessibilityRole="header"
-                style={{
-                  color: c.ink,
-                  backgroundColor: c.card,
-                  borderColor: c.line,
-                  borderWidth: 1,
-                  borderRadius: 14,
-                  overflow: 'hidden',
-                  marginTop: -8,
-                  paddingHorizontal: 10,
-                  paddingVertical: 3,
-                  fontFamily: 'DM Sans Semibold',
-                  fontSize: 13,
-                }}
-              >
-                Coach
-              </Text>
-            </View>
-            <View pointerEvents="box-none" style={{ flex: 1, alignItems: 'flex-end' }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Start a new conversation"
-                onPress={coach.newConversation}
-                className="border border-divider focus:border-accent active:opacity-70"
-                style={[
-                  chatStyles.iconButton,
-                  { backgroundColor: c.card, boxShadow: `0 2px 9px ${c.shadow}` },
-                ]}
-              >
-                <SquarePen color={c.plum} size={19} />
-              </Pressable>
-            </View>
+                />
+              )}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Start a new conversation"
+              onPress={coach.newConversation}
+              className="focus:border focus:border-accent active:bg-raised"
+              style={chatStyles.iconButton}
+            >
+              <SquarePen color={c.plum} size={19} />
+            </Pressable>
           </View>
         </View>
         <Modal
@@ -1964,8 +1915,8 @@ function CoachChatScreen() {
                 style={{
                   color: c.ink,
                   fontFamily: 'DM Sans Semibold',
-                  fontSize: 28,
-                  lineHeight: 34,
+                  fontSize: 23,
+                  lineHeight: 29,
                 }}
               >
                 {coach.progressionOnly ? 'What exercise would you like to review?' : 'What would you like to work on?'}
@@ -1990,7 +1941,7 @@ function CoachChatScreen() {
                   key={i}
                   style={[
                     chatStyles.bubble,
-                    { alignSelf: 'flex-end', backgroundColor: c.featured },
+                    { alignSelf: 'flex-end', borderBottomEndRadius: 4, backgroundColor: c.featured },
                   ]}
                 >
                   <Text
@@ -2018,9 +1969,7 @@ function CoachChatScreen() {
                       : null
             return (
               <View key={item.reviewId} style={{ gap: 10 }}>
-                <View
-                  style={choices ? undefined : [chatStyles.bubble, { backgroundColor: c.surface }]}
-                >
+                <View>
                   <Response
                     response={item.response}
                     onChange={(draft) => coach.updateReview(item.reviewId, draft)}
@@ -2155,12 +2104,9 @@ function CoachChatScreen() {
                 alignItems: 'flex-end',
                 gap: 8,
                 backgroundColor: c.card,
-                borderColor: c.line,
-                borderWidth: 1,
-                borderRadius: 28,
+                borderRadius: 26,
                 borderCurve: 'continuous',
-                boxShadow: `0 3px 14px ${c.shadow}`,
-                padding: 5,
+                padding: 2,
                 paddingLeft: 16,
               }}
             >

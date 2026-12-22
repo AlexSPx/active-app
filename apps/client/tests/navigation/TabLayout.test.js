@@ -34,7 +34,21 @@ jest.mock('@expo/ui/jetpack-compose', () => {
   const HorizontalFloatingToolbar = mockComponent('HorizontalFloatingToolbar')
   const FloatingActionButton = mockComponent('FloatingActionButton')
   FloatingActionButton.Icon = mockComponent('FloatingActionButtonIcon')
-  const components = ['Box', 'Column', 'Host', 'Icon', 'Row', 'Text']
+  const TopAppBar = mockComponent('TopAppBar')
+  TopAppBar.Title = mockComponent('Title')
+  TopAppBar.Actions = mockComponent('Actions')
+  const SegmentedButton = mockComponent('SegmentedButton')
+  SegmentedButton.Label = mockComponent('Label')
+  const components = [
+    'Box',
+    'Column',
+    'Host',
+    'Icon',
+    'Row',
+    'Text',
+    'IconButton',
+    'SingleChoiceSegmentedButtonRow',
+  ]
   return {
     ...Object.fromEntries(
       components.map((name) => [name, (props) => React.createElement(name, props, props.children)])
@@ -42,6 +56,8 @@ jest.mock('@expo/ui/jetpack-compose', () => {
     AnimatedVisibility: ({ visible, children }) => (visible ? children : null),
     EnterTransition: { fadeIn: () => ({ plus: jest.fn() }), expandHorizontally: jest.fn() },
     ExitTransition: { fadeOut: () => ({ plus: jest.fn() }), shrinkHorizontally: jest.fn() },
+    TopAppBar,
+    SegmentedButton,
     HorizontalFloatingToolbar,
     FloatingActionButton,
   }
@@ -171,6 +187,33 @@ test('idle tabs reserve content space and grow for larger text', () => {
   expect(bottomInset()).toBeGreaterThan(normalInset)
 })
 
+test('Android tab header renders the page title and opens settings', () => {
+  const { TabHeader } = require('../../navigation/TabHeader.android')
+  act(() => {
+    view = create(React.createElement(TabHeader, { title: 'Today' }))
+  })
+  expect(view.root.findByType('Title').findByType('Text').props.children).toBe('Today')
+  const settings = view.root.findByType('IconButton')
+  expect(settings.findByType('Icon').props.contentDescription).toBe('Settings')
+  act(settings.props.onClick)
+  expect(mockPush).toHaveBeenCalledWith('/settings')
+})
+
+test('Android library selection only navigates on a change of destination', () => {
+  const { WorkoutTabs } = require('../../navigation/WorkoutTabs.android')
+  const onSelect = jest.fn()
+  act(() => {
+    view = create(React.createElement(WorkoutTabs, { current: 'Workouts', onSelect }))
+  })
+  const [workouts, routines] = view.root.findAllByType('SegmentedButton')
+  expect(workouts.props.selected).toBe(true)
+  act(workouts.props.onClick)
+  expect(onSelect).not.toHaveBeenCalled()
+  act(routines.props.onClick)
+  expect(onSelect).toHaveBeenCalledWith('Routines')
+  expect(mockSelectionHaptic).toHaveBeenCalledTimes(1)
+})
+
 test('the native toolbar selects the current route and honors tab press listeners', () => {
   const { AnimatedTabBar } = require('../../navigation/AnimatedTabBar.android')
   const routes = [
@@ -184,7 +227,7 @@ test('the native toolbar selects the current route and honors tab press listener
   const props = {
     state: { routes, index: 0 },
     descriptors: {
-      home: { options: { title: 'Home' } },
+      home: { options: { title: 'Today', tabBarLabel: 'Home' } },
       history: { options: { title: 'History' } },
       workouts: { options: { title: 'Workouts' } },
       exercises: { options: { title: 'Exercises' } },

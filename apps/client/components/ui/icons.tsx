@@ -1,11 +1,13 @@
 import { useCSSVariable } from 'uniwind'
 import {
+  Activity as ActivityIcon,
   AlertTriangle as AlertTriangleIcon,
   ArrowDown as ArrowDownIcon,
   ArrowRight as ArrowRightIcon,
   ArrowUp as ArrowUpIcon,
   BarChart2 as BarChart2Icon,
   Bell as BellIcon,
+  BicepsFlexed as BicepsFlexedIcon,
   Calendar as CalendarIcon,
   Camera as CameraIcon,
   Check as CheckIcon,
@@ -39,6 +41,8 @@ import {
   Settings as SettingsIcon,
   Share as ShareIcon,
   ShieldCheck as ShieldCheckIcon,
+  SlidersHorizontal as SlidersHorizontalIcon,
+  Star as StarIcon,
   Timer as TimerIcon,
   Trash2 as Trash2Icon,
   Trophy as TrophyIcon,
@@ -65,12 +69,14 @@ function cadenceIcon(Icon: LucideIcon) {
   }
 }
 
+export const Activity = cadenceIcon(ActivityIcon)
 export const AlertTriangle = cadenceIcon(AlertTriangleIcon)
 export const ArrowDown = cadenceIcon(ArrowDownIcon)
 export const ArrowRight = cadenceIcon(ArrowRightIcon)
 export const ArrowUp = cadenceIcon(ArrowUpIcon)
 export const BarChart2 = cadenceIcon(BarChart2Icon)
 export const Bell = cadenceIcon(BellIcon)
+export const BicepsFlexed = cadenceIcon(BicepsFlexedIcon)
 export const Calendar = cadenceIcon(CalendarIcon)
 export const Camera = cadenceIcon(CameraIcon)
 export const Check = cadenceIcon(CheckIcon)
@@ -104,6 +110,8 @@ export const Search = cadenceIcon(SearchIcon)
 export const Settings = cadenceIcon(SettingsIcon)
 export const Share = cadenceIcon(ShareIcon)
 export const ShieldCheck = cadenceIcon(ShieldCheckIcon)
+export const SlidersHorizontal = cadenceIcon(SlidersHorizontalIcon)
+export const Star = cadenceIcon(StarIcon)
 export const Timer = cadenceIcon(TimerIcon)
 export const Trash2 = cadenceIcon(Trash2Icon)
 export const Trophy = cadenceIcon(TrophyIcon)
