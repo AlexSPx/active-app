@@ -1,3 +1,4 @@
+import { RecordBadge } from './RecordBadge'
 import { displayLoad } from '../../../utils/load'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { FlashList } from '@shopify/flash-list'
@@ -19,8 +20,7 @@ export type HistoryListItem = {
   strengthSets: number
   intervals: number
   exerciseNames: string[]
-  prOneRm?: boolean
-  prVolume?: boolean
+  prCount: number
 }
 
 type Props = {
@@ -68,15 +68,11 @@ const shortMonthFormatter = new Intl.DateTimeFormat(undefined, {
   month: 'short',
 })
 
-const HistoryRecordCard = memo(function HistoryRecordCard({
+const HistoryRecordRow = memo(function HistoryRecordRow({
   item,
-  first,
-  last,
   onPressItem,
 }: {
   item: HistoryListItem
-  first: boolean
-  last: boolean
   onPressItem: (item: HistoryListItem) => void
 }) {
   const colors = useCadenceColors()
@@ -91,35 +87,42 @@ const HistoryRecordCard = memo(function HistoryRecordCard({
     ...(item.intervals > 0
       ? [`${item.intervals} ${item.intervals === 1 ? 'interval' : 'intervals'}`]
       : []),
-    ...(item.strengthSets > 0
-      ? [`${displayLoad(item.totalVolume, unit, 0).toLocaleString()} ${unit}·reps`]
-      : []),
   ]
+  const volume =
+    item.strengthSets > 0
+      ? `, ${displayLoad(item.totalVolume, unit, 0).toLocaleString()} ${unit}·reps`
+      : ''
+  const records = item.prCount
+    ? `, ${item.prCount} personal ${item.prCount === 1 ? 'record' : 'records'}`
+    : ''
 
   return (
     <Pressable
-      className={`min-h-[68px] flex-row items-center gap-field bg-surface px-card py-field active:bg-raised ${first ? 'rounded-t-[22px]' : ''} ${last ? 'rounded-b-[22px]' : ''}`}
+      className="min-h-[58px] flex-row items-center gap-field border-b border-divider py-2 active:bg-raised"
       accessibilityRole="button"
-      accessibilityLabel={`View ${item.name}, ${dateLabel} at ${timeLabel}`}
+      accessibilityLabel={`View ${item.name}, ${dateLabel} at ${timeLabel}, ${metrics.join(', ')}${volume}${records}`}
       onPress={() => onPressItem(item)}
     >
-      {!first && (
-        <View
-          pointerEvents="none"
-          className="absolute left-card right-card top-0 h-px bg-divider"
-        />
-      )}
-      <View className="min-w-0 flex-1 gap-[3px]">
-        <UiText textRole="rowTitle">{item.name}</UiText>
-        <UiText textRole="rowSummary" style={{ fontVariant: ['tabular-nums'] }}>
-          {shortMonthFormatter.format(item.date)} {item.date.getDate()}
-          {item.date.getFullYear() !== new Date().getFullYear()
-            ? ', ' + item.date.getFullYear()
-            : ''}{' '}
-          · {metrics.join(' · ')}
+      <View className="min-w-[36px] items-center">
+        <UiText textRole="rowTitle" tabular>
+          {item.date.getDate()}
+        </UiText>
+        <UiText textRole="meta">{shortMonthFormatter.format(item.date)}</UiText>
+        {item.date.getFullYear() !== new Date().getFullYear() && (
+          <UiText textRole="meta">{item.date.getFullYear()}</UiText>
+        )}
+      </View>
+      <View className="min-w-0 flex-1">
+        <UiText textRole="bodyEmphasis">{item.name}</UiText>
+        <UiText textRole="caption" tabular>
+          {metrics.join(' · ')}
         </UiText>
       </View>
-      <ChevronRight size={16} color={colors.muted} opacity={0.65} />
+      {item.prCount ? (
+        <RecordBadge count={item.prCount} />
+      ) : (
+        <ChevronRight size={16} color={colors.muted} />
+      )}
     </Pressable>
   )
 })
@@ -141,12 +144,14 @@ export default function HistoryList({
   const listHeader = (
     <View className="w-full max-w-3xl self-center gap-field">
       {screenHeader}
-      <View className="gap-field px-page pb-field pt-compact">
+      <View className="gap-field px-page pt-compact">
         <View className="flex-row flex-wrap items-center justify-between gap-compact">
-          <UiText textRole="sectionHeading" accessibilityRole="header">
-            {dateTitle ?? 'All sessions'}
-          </UiText>
-          <UiText textRole="rowSummary" style={{ fontVariant: ['tabular-nums'] }}>
+          {dateTitle && (
+            <UiText textRole="rowTitle" accessibilityRole="header">
+              {dateTitle}
+            </UiText>
+          )}
+          <UiText textRole="captionEmphasis" accessibilityRole="header" tabular>
             {data.length} completed {data.length === 1 ? 'session' : 'sessions'}
           </UiText>
           {filterDate && (
@@ -203,14 +208,9 @@ export default function HistoryList({
   return (
     <FlashList
       data={data}
-      renderItem={({ item, index }) => (
+      renderItem={({ item }) => (
         <View className="px-page">
-          <HistoryRecordCard
-            item={item}
-            first={index === 0}
-            last={index === data.length - 1}
-            onPressItem={onPressItem}
-          />
+          <HistoryRecordRow item={item} onPressItem={onPressItem} />
         </View>
       )}
       keyExtractor={(item) => item.id}
