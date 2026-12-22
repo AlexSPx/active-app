@@ -54,8 +54,8 @@ export default function ThemeSettingsScreen() {
 
   return (
     <SettingsPage title="Appearance">
-      <View className="gap-field">
-        <UiText accessibilityRole="header" textRole="cardTitle">
+      <View className="gap-2">
+        <UiText accessibilityRole="header" textRole="captionEmphasis">
           Mode
         </UiText>
         <SegmentedSelection
@@ -66,29 +66,29 @@ export default function ThemeSettingsScreen() {
         />
       </View>
 
-      <View className="gap-field">
-        <UiText accessibilityRole="header" textRole="cardTitle">
+      <View className="gap-2">
+        <UiText accessibilityRole="header" textRole="captionEmphasis">
           Preview
         </UiText>
-        <View className="gap-field rounded-card bg-surface p-card">
-          <UiText textRole="cardTitle">Lower body foundations</UiText>
-          <UiText textRole="meta">2 exercises / 6 sets</UiText>
-          <UiText textRole="meta">Barbell squat / Barbell lunge</UiText>
-          <View className="min-h-touch flex-row items-center justify-center gap-compact rounded-button bg-accent px-field py-field">
-            <Play size={18} color={colors.onAccent} aria-hidden />
+        <View className="gap-compact rounded-card bg-featured p-field">
+          <UiText textRole="featuredTitle">Lower body foundations</UiText>
+          <UiText textRole="featuredMeta">2 exercises / 6 sets</UiText>
+          <UiText textRole="featuredMeta">Barbell squat / Barbell lunge</UiText>
+          <View className="mt-1 min-h-9 flex-row items-center self-start gap-compact rounded-full bg-accent px-field">
+            <Play size={14} color={colors.onAccent} aria-hidden />
             <UiText textRole="buttonOnAccent">Start workout</UiText>
           </View>
         </View>
       </View>
 
-      <View className="gap-field">
-        <UiText accessibilityRole="header" textRole="cardTitle">
+      <View className="gap-2">
+        <UiText accessibilityRole="header" textRole="captionEmphasis">
           Color scheme
         </UiText>
         <View
           accessibilityRole="radiogroup"
           accessibilityLabel="Color scheme"
-          className="flex-row flex-wrap justify-between gap-y-field"
+          className="flex-row flex-wrap justify-between gap-y-2"
         >
           {swatches.map((option) => {
             const selected = scheme === option.value
@@ -96,7 +96,7 @@ export default function ThemeSettingsScreen() {
               <Pressable
                 key={option.value}
                 style={{ width: tileWidth }}
-                className={`min-h-action gap-field rounded-card border bg-surface p-field active:opacity-80 focus:border-accent ${selected ? 'border-accent' : 'border-divider'}`}
+                className={`min-h-action gap-compact rounded-control border px-field py-2 active:opacity-80 focus:border-accent ${selected ? 'border-accent bg-raised' : 'border-divider'}`}
                 accessibilityRole="radio"
                 accessibilityLabel={option.label}
                 accessibilityState={{ checked: selected }}
@@ -104,7 +104,7 @@ export default function ThemeSettingsScreen() {
               >
                 <View className="flex-row items-center justify-between gap-field">
                   <View
-                    className="h-6 w-[76px] flex-row overflow-hidden rounded-full border border-divider"
+                    className="h-4 w-[66px] flex-row overflow-hidden rounded-full border border-divider"
                     aria-hidden
                   >
                     {option.colors.map((color, index) => (

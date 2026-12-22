@@ -81,13 +81,13 @@ const ExerciseRow = memo(function ExerciseRow({
   const muscle = exercise.primaryMuscles[0] || 'Other'
   return (
     <Pressable
-      className={`mb-compact min-h-touch flex-row items-center justify-between gap-field rounded-control border p-field active:bg-raised ${isSelected ? 'border-accent bg-raised' : 'border-divider bg-background'}`}
+      className={`min-h-[55px] flex-row items-center justify-between gap-field border-b border-divider py-[6px] active:bg-raised ${isSelected ? 'bg-surface' : ''}`}
       onPress={() => onSelect(exercise)}
       accessibilityRole="checkbox"
       accessibilityLabel={`${exercise.name}, ${muscle}${exercise.equipment ? `, equipment: ${exercise.equipment}` : ''}`}
       accessibilityState={{ checked: isSelected }}
     >
-      <View className="min-w-0 flex-1 gap-compact">
+      <View className="min-w-0 flex-1">
         <UiText textRole="bodyEmphasis">{exercise.name}</UiText>
         <UiText textRole={isSelected ? 'captionEmphasis' : 'caption'}>
           {muscle}
@@ -95,7 +95,7 @@ const ExerciseRow = memo(function ExerciseRow({
         </UiText>
       </View>
       <View
-        className={`h-8 w-8 items-center justify-center rounded-control border ${isSelected ? 'border-accent bg-accent' : 'border-divider bg-surface'}`}
+        className={`h-7 w-7 items-center justify-center rounded-full border ${isSelected ? 'border-accent bg-accent' : 'border-divider bg-surface'}`}
         accessible={false}
         importantForAccessibility="no"
       >

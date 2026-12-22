@@ -24,6 +24,22 @@ import { useAuth } from '../../contexts/AuthContext'
 import { launchFacade } from '../../features/launch/launchFacade'
 import { Button, SettingsGroup, SettingsRow, UiText } from '../../components/ui/Controls'
 import { useCadenceColors } from '../../components/ui/useCadenceColors'
+import { useSettingsStore } from '../../features/settings/stores/settingsStore'
+import { materialVariants } from '../../features/settings/appearance/palettes'
+
+function SettingValue({ value }: { value?: string | null }) {
+  const colors = useCadenceColors()
+  return (
+    <View className="max-w-[40%] flex-row items-center gap-2">
+      {value && (
+        <UiText textRole="caption" className="shrink">
+          {value}
+        </UiText>
+      )}
+      <ChevronRight size={15} color={colors.muted} aria-hidden />
+    </View>
+  )
+}
 
 export default function SettingsMenuScreen() {
   const bottomInset = useTabContentInset()
@@ -31,6 +47,16 @@ export default function SettingsMenuScreen() {
   const localProfile = launchFacade.auth.getStartupPlan().kind === 'local-profile'
   const { logout, user } = useAuth()
   const colors = useCadenceColors()
+  const place = useSettingsStore((state) => state.trainingPreferences.place)
+  const zone = useSettingsStore((state) => state.timeZone)
+  const timer = useSettingsStore((state) =>
+    state.restTimerEnabled ? `${state.restTimerDefaultSeconds}s` : 'Off'
+  )
+  const scheme = useSettingsStore((state) => state.colorScheme)
+  const appearance =
+    scheme === 'device'
+      ? 'Wallpaper'
+      : (materialVariants.find((option) => option.value === scheme)?.label ?? 'Cadence')
   const account = launchFacade.settings.menuAccount(user)
   const version = Application.nativeApplicationVersion || Constants.expoConfig?.version || 'Unknown'
   const confirmSignOut = () =>
@@ -58,25 +84,15 @@ export default function SettingsMenuScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: bottomInset }}
       >
-        <View className="w-full max-w-[720px] self-center gap-section p-page">
+        <View className="w-full max-w-[720px] self-center gap-4 px-page py-2">
           <Link href={launchFacade.settings.profileRoute() as any} asChild>
-            <Button
-              variant="surface"
-              shape="card"
-              density="card"
+            <SettingsRow
+              title={account.name}
+              description={account.email || undefined}
               accessibilityLabel={account.accessibilityLabel}
-            >
-              <View className="w-full flex-row items-center gap-field">
-                <View className="h-touch w-touch items-center justify-center rounded-button bg-raised">
-                  <UserRound size={24} color={colors.accent} />
-                </View>
-                <View className="flex-1 gap-compact">
-                  <UiText textRole="bodyEmphasis">{account.name}</UiText>
-                  {account.email && <UiText textRole="caption">{account.email}</UiText>}
-                </View>
-                <ChevronRight size={20} color={colors.muted} />
-              </View>
-            </Button>
+              icon={<UserRound size={18} color={colors.foreground} />}
+              trailing={<SettingValue />}
+            />
           </Link>
 
           <SettingsGroup title="Training">
@@ -84,30 +100,56 @@ export default function SettingsMenuScreen() {
               <Link href="/settings/training-location" asChild>
                 <SettingsRow
                   title="Location and equipment"
-                  icon={<Library size={22} color={colors.accent} />}
-                  trailing={<ChevronRight size={20} color={colors.muted} />}
+                  icon={<Library size={18} color={colors.foreground} />}
+                  trailing={<SettingValue value={place} />}
                 />
               </Link>
             )}
             <Link href="/settings/body" asChild>
               <SettingsRow
                 title="Body measurements"
-                icon={<Ruler size={22} color={colors.accent} />}
-                trailing={<ChevronRight size={20} color={colors.muted} />}
+                icon={<Ruler size={18} color={colors.foreground} />}
+                trailing={<SettingValue />}
               />
             </Link>
             <Link href="/settings/rest-timer" asChild>
               <SettingsRow
                 title="Rest timer"
-                icon={<Clock3 size={22} color={colors.accent} />}
-                trailing={<ChevronRight size={20} color={colors.muted} />}
+                icon={<Clock3 size={18} color={colors.foreground} />}
+                trailing={<SettingValue value={timer} />}
               />
             </Link>
             <Link href="/settings/workout-logging" asChild>
               <SettingsRow
                 title="Workout logging"
-                icon={<Dumbbell size={22} color={colors.accent} />}
-                trailing={<ChevronRight size={20} color={colors.muted} />}
+                icon={<Dumbbell size={18} color={colors.foreground} />}
+                trailing={<SettingValue />}
+              />
+            </Link>
+          </SettingsGroup>
+
+          <SettingsGroup title="Preferences">
+            <Link href="/settings/theme" asChild>
+              <SettingsRow
+                title="Appearance"
+                icon={<Palette size={18} color={colors.foreground} />}
+                trailing={<SettingValue value={appearance} />}
+              />
+            </Link>
+            {!localProfile && (
+              <Link href="/settings/time-zone" asChild>
+                <SettingsRow
+                  title="Time zone"
+                  icon={<Globe2 size={18} color={colors.foreground} />}
+                  trailing={<SettingValue value={zone.split('/').pop()?.replaceAll('_', ' ')} />}
+                />
+              </Link>
+            )}
+            <Link href="/settings/permissions" asChild>
+              <SettingsRow
+                title="Permissions"
+                icon={<Bell size={18} color={colors.foreground} />}
+                trailing={<SettingValue />}
               />
             </Link>
           </SettingsGroup>
@@ -117,52 +159,26 @@ export default function SettingsMenuScreen() {
               <Link href="/settings/backup" asChild>
                 <SettingsRow
                   title="Backup and restore"
-                  icon={<Database size={22} color={colors.accent} />}
-                  trailing={<ChevronRight size={20} color={colors.muted} />}
+                  icon={<Database size={18} color={colors.foreground} />}
+                  trailing={<SettingValue />}
                 />
               </Link>
               <Link href="/settings/data" asChild>
                 <SettingsRow
                   title="Data on this device"
-                  icon={<Database size={22} color={colors.accent} />}
-                  trailing={<ChevronRight size={20} color={colors.muted} />}
+                  icon={<Database size={18} color={colors.foreground} />}
+                  trailing={<SettingValue />}
                 />
               </Link>
             </SettingsGroup>
           )}
 
-          <SettingsGroup title="Preferences">
-            <Link href="/settings/theme" asChild>
-              <SettingsRow
-                title="Appearance"
-                icon={<Palette size={22} color={colors.accent} />}
-                trailing={<ChevronRight size={20} color={colors.muted} />}
-              />
-            </Link>
-            {!localProfile && (
-              <Link href="/settings/time-zone" asChild>
-                <SettingsRow
-                  title="Time zone"
-                  icon={<Globe2 size={22} color={colors.accent} />}
-                  trailing={<ChevronRight size={20} color={colors.muted} />}
-                />
-              </Link>
-            )}
-            <Link href="/settings/permissions" asChild>
-              <SettingsRow
-                title="Permissions"
-                icon={<Bell size={22} color={colors.accent} />}
-                trailing={<ChevronRight size={20} color={colors.muted} />}
-              />
-            </Link>
-          </SettingsGroup>
-
           <SettingsGroup title="About">
             <Link href="/settings/about" asChild>
               <SettingsRow
                 title="About Active"
-                icon={<Library size={22} color={colors.accent} />}
-                trailing={<ChevronRight size={20} color={colors.muted} />}
+                icon={<Library size={18} color={colors.foreground} />}
+                trailing={<SettingValue />}
               />
             </Link>
           </SettingsGroup>
@@ -171,15 +187,15 @@ export default function SettingsMenuScreen() {
             <Link href="/legal/privacy-policy" asChild>
               <SettingsRow
                 title="Privacy policy"
-                icon={<ShieldCheck size={22} color={colors.accent} />}
-                trailing={<ChevronRight size={20} color={colors.muted} />}
+                icon={<ShieldCheck size={18} color={colors.foreground} />}
+                trailing={<SettingValue />}
               />
             </Link>
             <Link href="/legal/terms-of-service" asChild>
               <SettingsRow
                 title="Terms of service"
-                icon={<ScrollText size={22} color={colors.accent} />}
-                trailing={<ChevronRight size={20} color={colors.muted} />}
+                icon={<ScrollText size={18} color={colors.foreground} />}
+                trailing={<SettingValue />}
               />
             </Link>
           </SettingsGroup>

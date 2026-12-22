@@ -14,10 +14,8 @@ export default function AboutScreen() {
   return (
     <SettingsPage title="About">
       <SettingsGroup title="Active">
-        <View className="-my-1 min-h-touch flex-row items-center gap-field px-2 py-2">
-          <View className="h-touch w-touch items-center justify-center rounded-control bg-raised">
-            <Settings size={22} color={colors.accent} />
-          </View>
+        <View className="min-h-[55px] flex-row items-center gap-field border-b border-divider py-[6px]">
+          <Settings size={18} color={colors.foreground} />
           <View className="flex-1 gap-compact">
             <UiText textRole="bodyEmphasis">App version</UiText>
             <UiText textRole="caption">{version}</UiText>
@@ -25,8 +23,8 @@ export default function AboutScreen() {
         </View>
         <SettingsRow
           title="GitHub"
-          icon={<Globe2 size={22} color={colors.accent} />}
-          trailing={<ChevronRight size={20} color={colors.muted} />}
+          icon={<Globe2 size={18} color={colors.foreground} />}
+          trailing={<ChevronRight size={15} color={colors.muted} />}
           onPress={() => {
             void Linking.openURL('https://github.com/AlexSPx/active-app').catch(() =>
               Alert.alert('Could not open GitHub', 'Please try again later.')
@@ -36,8 +34,8 @@ export default function AboutScreen() {
         <Link href="/settings/dependencies" asChild>
           <SettingsRow
             title="Dependencies"
-            icon={<Library size={22} color={colors.accent} />}
-            trailing={<ChevronRight size={20} color={colors.muted} />}
+            icon={<Library size={18} color={colors.foreground} />}
+            trailing={<ChevronRight size={15} color={colors.muted} />}
           />
         </Link>
       </SettingsGroup>
