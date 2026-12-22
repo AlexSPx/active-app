@@ -134,7 +134,8 @@ function SessionExerciseWithAddSet({
       secondaryMuscles: [],
       sets,
     },
-    index: 0,
+    expanded: true,
+    onToggle: jest.fn(),
     previousExercise,
     onUpdateSet: (exerciseId, setId, values) => {
       updateSet(exerciseId, setId, values)
@@ -175,6 +176,7 @@ test.each([
   ['Warm-up set', 'Warm-up set, change set type'],
   ['Working set', 'Working set 2, change set type'],
   ['Drop set', 'Working set 2, drop 1 reps'],
+  ['AMRAP set', 'Working set 2, AMRAP, change set type'],
 ])('choosing %s from the arrow adds the selected set type', async (choice, rowLabel) => {
   let renderer
   await act(async () => {
@@ -533,3 +535,21 @@ test.each([
     await act(async () => renderer.unmount())
   }
 )
+
+test('switching a live set to AMRAP and back keeps the actual load and reps', async () => {
+  let renderer
+  await act(async () => {
+    renderer = create(React.createElement(SessionExerciseWithAddSet, { category: 'STRENGTH' }))
+  })
+  const control = (accessibilityLabel) => renderer.root.findByProps({ accessibilityLabel })
+  const press = async (label) => act(async () => control(label).props.onPress())
+  await press('Working set 1, change set type')
+  await press('AMRAP')
+  expect(updateSet.mock.lastCall[2]).toMatchObject({ amrap: true, setType: 'working' })
+  await press('Working set 1, AMRAP, change set type')
+  await press('Working set')
+  expect(updateSet.mock.lastCall[2]).toMatchObject({ amrap: false })
+  expect(control('Working set 1 reps').props.value).toBe(8)
+  expect(control('Working set 1 weight in kilograms').props.value).toBe(50)
+  await act(async () => renderer.unmount())
+})

@@ -155,7 +155,8 @@ interface RunningWorkoutStore {
     durationSeconds?: number | null,
     setType?: Set['setType'],
     rir?: Set['rir'],
-    stagedSet?: Set['stagedSet']
+    stagedSet?: Set['stagedSet'],
+    amrap?: boolean
   ) => void
   completeSet: (exerciseId: string, setId: string) => void
   removeExerciseSet: (exerciseId: string, setIndex: number) => void
@@ -405,7 +406,8 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
         durationSeconds,
         setType,
         rir,
-        stagedSet
+        stagedSet,
+        amrap
       ) => {
         const state = get()
         if (state.runningWorkout) {
@@ -418,6 +420,7 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
                     const updatedSet = {
                       ...set,
                       setType: setType ?? set.setType,
+                      ...(amrap !== undefined ? { amrap } : {}),
                       ...(rir !== undefined ? { rir } : {}),
                       ...(stagedSet !== undefined ? { stagedSet } : {}),
                       reps,

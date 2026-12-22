@@ -61,7 +61,7 @@ export function hasSetValues(
 
 export const EMPTY_DROP: DropEffort = { weight: null, reps: null }
 
-export type NewSessionSetKind = NonNullable<SessionSet['setType']> | 'drop-set'
+export type NewSessionSetKind = NonNullable<SessionSet['setType']> | 'drop-set' | 'amrap'
 
 export function addSessionSet(
   sets: SessionSet[],
@@ -78,7 +78,8 @@ export function addSessionSet(
     reps: null,
     weight: null,
     completed: false,
-    setType: kind === 'drop-set' ? 'working' : kind,
+    setType: kind === 'drop-set' || kind === 'amrap' ? 'working' : kind,
+    ...(kind === 'amrap' && { amrap: true }),
     ...(kind === 'drop-set' && {
       stagedSet: { technique: kind, efforts: [EMPTY_DROP] },
     }),

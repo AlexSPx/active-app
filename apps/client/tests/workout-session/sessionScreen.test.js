@@ -58,9 +58,11 @@ jest.mock('@shopify/flash-list', () => {
         null,
         React.isValidElement(ListHeaderComponent)
           ? ListHeaderComponent
-          : React.createElement(ListHeaderComponent),
+          : ListHeaderComponent
+            ? React.createElement(ListHeaderComponent)
+            : null,
         ListFooterComponent ? React.createElement(ListFooterComponent) : null,
-        data.length ? renderItem({ item: data[0], index: 0 }) : null
+        ...data.map((item, index) => renderItem({ item, index }))
       ),
   }
 })
@@ -388,6 +390,36 @@ test('dismisses keyboard after completing a set and undo clears rest', async () 
     dismiss.mockRestore()
     mockSession.exercises = []
     mockSession.activeTimer = null
+    await act(async () => renderer?.unmount())
+  }
+})
+
+test('repeated exercises expand independently and advancing opens the next group', async () => {
+  mockSession.exercises = ['a', 'b', 'c'].map((sessionId) => ({
+    id: 'squat',
+    name: 'Squat',
+    sessionId,
+    sets: [{ id: sessionId, completed: false }],
+  }))
+  let renderer
+  try {
+    await act(async () => {
+      renderer = create(React.createElement(WorkoutSessionScreen))
+    })
+    const rows = () => renderer.root.findAllByType('Exercise')
+    const expanded = () => rows().map((row) => row.props.expanded)
+    expect(expanded()).toEqual([true, false, false])
+    await act(async () => rows()[2].props.onToggle('c'))
+    expect(expanded()).toEqual([true, false, true])
+    await act(async () => rows()[0].props.onToggle('a'))
+    expect(expanded()).toEqual([false, false, true])
+    mockSession.exercises = mockSession.exercises.map((exercise, index) =>
+      index ? exercise : { ...exercise, sets: [{ id: 'a', completed: true }] }
+    )
+    await act(async () => renderer.update(React.createElement(WorkoutSessionScreen)))
+    expect(expanded()).toEqual([false, true, true])
+  } finally {
+    mockSession.exercises = []
     await act(async () => renderer?.unmount())
   }
 })

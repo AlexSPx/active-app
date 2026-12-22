@@ -1,4 +1,4 @@
-import { ActionMenu } from './ActionMenu'
+import { AddStrengthSetButtonMenu } from './AddStrengthSetButtonMenu'
 
 export function AddStrengthSetButton({
   exerciseName,
@@ -14,7 +14,7 @@ export function AddStrengthSetButton({
   onAddDropSet?: () => void
 }) {
   return (
-    <ActionMenu
+    <AddStrengthSetButtonMenu
       label={`Choose set type for ${exerciseName}`}
       compact={compact}
       primaryAction={{
@@ -25,8 +25,8 @@ export function AddStrengthSetButton({
       actions={[
         { label: 'Working set', onPress: () => onAddSet() },
         { label: 'Warm-up set', onPress: () => onAddSet('warmup') },
-        ...(onAddAmrapSet ? [{ label: 'AMRAP set', onPress: onAddAmrapSet }] : []),
         ...(onAddDropSet ? [{ label: 'Drop set', onPress: onAddDropSet }] : []),
+        ...(onAddAmrapSet ? [{ label: 'AMRAP set', onPress: onAddAmrapSet }] : []),
       ]}
     />
   )

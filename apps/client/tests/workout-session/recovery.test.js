@@ -99,20 +99,22 @@ test('rest follows the clock across navigation, lock, failed finish and restart'
     act(() => {
       screen = create(React.createElement(Screen))
     })
-    expect(screen.root.findAllByType('Button')).toHaveLength(0)
-    expect(
-      screen.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue.now
-    ).toBe(33)
+    expect(screen.root.findAllByProps({ accessibilityRole: 'progressbar' })).toHaveLength(0)
     const toggle = () =>
       screen.root
         .findAllByType('Pressable')
         .find((node) => node.props.accessibilityLabel?.startsWith('Rest '))
     expect(screen.root.findByProps({ accessibilityLabel: 'Skip rest timer' })).toBeTruthy()
     act(() => toggle().props.onPress())
-    expect(screen.root.findAllByType('Button')).toHaveLength(2)
+    expect(
+      screen.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue.now
+    ).toBe(33)
+    expect(
+      screen.root.findByProps({ accessibilityLabel: 'Extend rest timer by 15 seconds' })
+    ).toBeTruthy()
     expect(toggle().props.accessibilityLabel).toContain('0:50')
     act(() => toggle().props.onPress())
-    expect(screen.root.findAllByType('Button')).toHaveLength(0)
+    expect(screen.root.findAllByProps({ accessibilityRole: 'progressbar' })).toHaveLength(0)
     const change = AppState.addEventListener.mock.calls.at(-1)[1]
     act(() => change('background'))
     now.mockReturnValue(165000)
@@ -149,6 +151,7 @@ jest.mock('expo-router', () => ({
 }))
 jest.mock('../../components/ui/icons', () => ({
   Clock: 'Clock',
+  Timer: 'Timer',
   ChevronDown: 'ChevronDown',
   ChevronRight: 'ChevronRight',
 }))

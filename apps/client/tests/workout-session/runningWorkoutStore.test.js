@@ -245,6 +245,9 @@ describe('running workout ID remapping', () => {
     store.updateExerciseSet('squat', 'squat-set-3', 9, 65)
     store.completeSet('squat', 'squat-set-3')
     store.updateExerciseSet('squat', 'squat-set-2', 7, 70, undefined, undefined, 3)
+    store.addExerciseSet('squat', 'amrap')
+    store.updateExerciseSet('squat', 'squat-set-4', 12, 0)
+    store.completeSet('squat', 'squat-set-4')
 
     await store.stopWorkout()
 
@@ -255,10 +258,10 @@ describe('running workout ID remapping', () => {
             exerciseId: 'squat',
             occurrence: 0,
             warmupSetIndices: [],
-            reps: [8, 9],
-            weight: [60, 65],
-            rir: [null, 0],
-            amrapSetIndices: [1],
+            reps: [8, 9, 12],
+            weight: [60, 65, 0],
+            rir: [null, 0, null],
+            amrapSetIndices: [1, 2],
           },
         ],
       }),

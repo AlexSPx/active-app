@@ -12,8 +12,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
-import { Button, UiText } from '../../../components/ui/Controls'
-import { ChevronDown, ChevronRight } from '../../../components/ui/icons'
+import { UiText } from '../../../components/ui/Controls'
+import { ChevronDown, Timer } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { haptics } from '../../../utils/haptics'
 import { formatSeconds, remainingSeconds, useSessionClock } from '../hooks/useSessionClock'
@@ -43,7 +43,6 @@ function ActiveRest({
   const [expanded, setExpanded] = useState(false)
   const colors = useCadenceColors()
   const reducedMotion = useReducedMotion()
-  const Chevron = expanded ? ChevronDown : ChevronRight
   const now = useSessionClock()
   const remaining = remainingSeconds(deadlineMs, now)
   const progress = total <= 0 ? 0 : Math.max(0, Math.min(1, 1 - remaining / total))
@@ -108,58 +107,46 @@ function ActiveRest({
       exiting={reducedMotion ? undefined : FadeOutDown.duration(160)}
       layout={reducedMotion ? undefined : LinearTransition.duration(180)}
     >
-      <View className="rounded-card border border-accent bg-raised px-field">
+      <View className="rounded-card bg-secondary-container px-field">
         <View className="min-h-touch flex-row items-center gap-compact">
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded }}
             accessibilityLabel={`Rest ${formatted}, ${expanded ? 'collapse' : 'expand'} controls`}
-            className="min-h-touch flex-1 flex-row items-center gap-compact"
+            className="min-h-touch flex-1 flex-row flex-wrap items-center gap-compact"
             onPress={handleToggleExpanded}
           >
-            <UiText textRole="bodyEmphasis" style={{ fontVariant: ['tabular-nums'] }}>
+            <Timer size={17} color={colors.onSecondaryContainer} aria-hidden />
+            <UiText textRole="captionOnSecondary">Rest</UiText>
+            <UiText
+              textRole="bodyEmphasis"
+              style={{
+                color: colors.onSecondaryContainer,
+                fontSize: 21,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
               {formatted}
             </UiText>
-            <View
-              accessibilityRole="progressbar"
-              accessibilityLabel="Rest timer progress"
-              accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
-              className="h-1.5 flex-1 overflow-hidden rounded-full bg-divider"
-            >
-              <Animated.View
-                className="h-full w-full rounded-full bg-accent"
-                style={[{ transformOrigin: 'left' }, progressBarStyle]}
-              />
+            <View style={{ transform: [{ rotate: expanded ? '0deg' : '180deg' }] }} aria-hidden>
+              <ChevronDown size={16} color={colors.onSecondaryContainer} />
             </View>
           </Pressable>
-          {!expanded && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Extend rest timer by 15 seconds"
-              className="min-h-touch min-w-touch items-center justify-center"
-              onPress={handleExtend}
-            >
-              <UiText textRole="captionEmphasis">+15s</UiText>
-            </Pressable>
-          )}
-          {!expanded && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Skip rest timer"
-              className="min-h-touch justify-center px-compact"
-              onPress={handleSkip}
-            >
-              <UiText textRole="captionEmphasis">Skip</UiText>
-            </Pressable>
-          )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={expanded ? 'Collapse rest controls' : 'Expand rest controls'}
-            accessibilityState={{ expanded }}
-            className="min-h-touch justify-center"
-            onPress={handleToggleExpanded}
+            accessibilityLabel="Extend rest timer by 15 seconds"
+            className="min-h-touch min-w-touch items-center justify-center"
+            onPress={handleExtend}
           >
-            <Chevron size={22} color={colors.accent} aria-hidden />
+            <UiText textRole="captionOnSecondary">+15s</UiText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Skip rest timer"
+            className="min-h-touch min-w-touch items-center justify-center"
+            onPress={handleSkip}
+          >
+            <UiText textRole="captionOnSecondary">Skip</UiText>
           </Pressable>
         </View>
         {expanded && (
@@ -168,29 +155,18 @@ function ActiveRest({
             entering={reducedMotion ? undefined : FadeIn.duration(150)}
             exiting={reducedMotion ? undefined : FadeOut.duration(120)}
           >
-            <View className="flex-row gap-compact">
-              <Button
-                variant="surface"
-                shape="control"
-                className="flex-1"
-                onPress={handleSkip}
-                accessibilityLabel="Skip rest timer"
-              >
-                Skip
-              </Button>
-              <Button
-                variant="primary"
-                shape="control"
-                className="flex-1"
-                onPress={handleExtend}
-                accessibilityLabel="Extend rest timer by 15 seconds"
-              >
-                +15s
-              </Button>
+            <View
+              accessibilityRole="progressbar"
+              accessibilityLabel="Rest timer progress"
+              accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-divider"
+            >
+              <Animated.View
+                className="h-full w-full rounded-full bg-accent"
+                style={[{ transformOrigin: 'left' }, progressBarStyle]}
+              />
             </View>
-            <UiText textRole="caption" className="text-center">
-              {nextStepText}
-            </UiText>
+            <UiText textRole="captionOnSecondary">{nextStepText}</UiText>
           </Animated.View>
         )}
       </View>

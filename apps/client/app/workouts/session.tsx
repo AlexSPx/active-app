@@ -32,10 +32,6 @@ import { getRestTimerNextStepText, hasSetValues } from '../../features/workout-s
 import { useWorkoutRecords } from '../../features/workouts/hooks/useWorkoutRecords'
 import { previousByExercise } from '../../features/workout-session/previous'
 
-function SessionExerciseSeparator() {
-  return <View style={{ height: 12 }} />
-}
-
 export default function WorkoutSessionScreen() {
   const { goBack } = useAppNavigation()
   const [demo, setDemo] = useState<Exercise | null>(null)
@@ -90,6 +86,24 @@ export default function WorkoutSessionScreen() {
   const nextExercise = exercises.find((exercise) => exercise.sets.some((set) => !set.completed))
   const nextExerciseId = nextExercise?.sessionId
   const nextSetId = nextExercise?.sets.find((set) => !set.completed)?.id
+
+  // FlashList recycles rows, including repeated occurrences of the same exercise.
+  const [expandedIds, setExpandedIds] = useState(
+    () => new Set(nextExerciseId ? [nextExerciseId] : [])
+  )
+  useEffect(() => {
+    if (nextExerciseId)
+      setExpandedIds((ids) => (ids.has(nextExerciseId) ? ids : new Set(ids).add(nextExerciseId)))
+  }, [nextExerciseId])
+  const toggleExercise = useCallback((id: string) => {
+    Keyboard.dismiss()
+    setPlateKeyboardAction(null)
+    setExpandedIds((ids) => {
+      const next = new Set(ids)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }, [])
 
   const [lastCompletion, setLastCompletion] = useState<{
     exerciseId: string
@@ -153,7 +167,8 @@ export default function WorkoutSessionScreen() {
     ({ item: exercise, index }: { item: Exercise; index: number }) => (
       <WorkoutSessionExercise
         exercise={exercise}
-        index={index}
+        expanded={expandedIds.has(exercise.sessionId)}
+        onToggle={toggleExercise}
         nextSetId={exercise.sessionId === nextExerciseId ? nextSetId : undefined}
         previousExercise={previousSets.get(exercise.id)?.get(occurrence[index])}
         onDemo={setDemo}
@@ -167,6 +182,8 @@ export default function WorkoutSessionScreen() {
     ),
     [
       addSet,
+      expandedIds,
+      toggleExercise,
       nextExerciseId,
       nextSetId,
       onPlateKeyboardAction,
@@ -179,15 +196,7 @@ export default function WorkoutSessionScreen() {
     ]
   )
 
-  const sessionDate = useMemo(
-    () =>
-      new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
-    []
-  )
-  const listHeader = useMemo(
-    () => <WorkoutSessionHeader startTime={startTime} date={sessionDate} />,
-    [sessionDate, startTime]
-  )
+  const headerRight = useCallback(() => <WorkoutSessionHeader startTime={startTime} />, [startTime])
   const sessionList = useMemo(
     () => (
       <FlashList
@@ -195,15 +204,13 @@ export default function WorkoutSessionScreen() {
         data={exercises}
         renderItem={renderExercise}
         keyExtractor={(item) => item.sessionId}
-        ItemSeparatorComponent={SessionExerciseSeparator}
-        ListHeaderComponent={listHeader}
-        ListHeaderComponentStyle={{ marginBottom: 12 }}
+        extraData={expandedIds}
         showsVerticalScrollIndicator={false}
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         keyboardShouldPersistTaps="handled"
       />
     ),
-    [listHeader, exercises, renderExercise]
+    [exercises, renderExercise, expandedIds]
   )
   const nextStepText = useMemo(
     () =>
@@ -240,7 +247,7 @@ export default function WorkoutSessionScreen() {
             headerTitleAlign: 'left',
             headerBackVisible: false,
             headerLeft: backAction,
-            headerRight: () => null,
+            headerRight,
           }}
         />
         {sessionList}

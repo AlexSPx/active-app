@@ -11,6 +11,13 @@ import { EMPTY_DROP, isCompleteDrop } from '../utils'
 import { sessionSetAppearance } from './sessionSetAppearance'
 import { haptics } from '../../../utils/haptics'
 
+const setTypes = [
+  { kind: 'working', label: 'Working set' },
+  { kind: 'warmup', label: 'Warm-up' },
+  { kind: 'drop-set', label: 'Drop set' },
+  { kind: 'amrap', label: 'AMRAP' },
+] as const
+
 type PreviousStrengthSet = { weight: number; reps: number }
 
 interface WorkoutSessionSetRowProps {
@@ -78,8 +85,7 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
   const rowClassName = `min-h-touch w-full min-w-0 flex-row ${stackFields ? 'flex-wrap' : ''} gap-compact rounded-[11px] items-center ${rowBackground}`
 
   const handleDelete = () => onRemoveSet(index)
-  const handleChangeSetType = (setType: NonNullable<Set['setType']>) =>
-    onUpdateSet(exerciseId, set.id, { setType })
+  const currentType = isDropSet ? 'drop-set' : warmup ? 'warmup' : set.amrap ? 'amrap' : 'working'
   const handleChangeStagedSet = (nextStagedSet: Set['stagedSet']) =>
     onUpdateSet(exerciseId, set.id, { stagedSet: nextStagedSet })
   const handleCopyPrevious = (values: Partial<PreviousStrengthSet>) =>
@@ -352,61 +358,37 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
           )}
           <View className="gap-compact">
             <UiText textRole="caption">Set type</UiText>
-            <View className="flex-row gap-compact">
-              <Button
-                variant={!isDropSet && warmup ? 'selected' : 'surface'}
-                shape="pill"
-                density="compact"
-                className="flex-1"
-                accessibilityLabel="Warm-up"
-                accessibilityState={{ selected: !isDropSet && warmup }}
-                onPress={() => {
-                  haptics.selection()
-                  handleChangeSetType('warmup')
-                  setOptionsOpen(false)
-                }}
-              >
-                <UiText textRole={!isDropSet && warmup ? 'captionOnSecondary' : 'captionEmphasis'}>
-                  Warm-up
-                </UiText>
-              </Button>
-              <Button
-                variant={!isDropSet && !warmup ? 'selected' : 'surface'}
-                shape="pill"
-                density="compact"
-                className="flex-1"
-                accessibilityLabel="Working set"
-                accessibilityState={{ selected: !isDropSet && !warmup }}
-                onPress={() => {
-                  haptics.selection()
-                  handleChangeSetType('working')
-                  setOptionsOpen(false)
-                }}
-              >
-                <UiText textRole={!isDropSet && !warmup ? 'captionOnSecondary' : 'captionEmphasis'}>
-                  Working set
-                </UiText>
-              </Button>
-              <Button
-                variant={isDropSet ? 'selected' : 'surface'}
-                shape="pill"
-                density="compact"
-                className="flex-1"
-                accessibilityLabel="Drop set"
-                accessibilityState={{ selected: isDropSet }}
-                onPress={() => {
-                  haptics.selection()
-                  handleChangeStagedSet({
-                    technique: 'drop-set',
-                    efforts: stagedSet?.efforts ?? [EMPTY_DROP],
-                  })
-                  setOptionsOpen(false)
-                }}
-              >
-                <UiText textRole={isDropSet ? 'captionOnSecondary' : 'captionEmphasis'}>
-                  Drop set
-                </UiText>
-              </Button>
+            <View className="flex-row flex-wrap gap-compact">
+              {setTypes.map(({ kind, label }) => (
+                <Button
+                  key={kind}
+                  variant={currentType === kind ? 'selected' : 'surface'}
+                  shape="pill"
+                  density="compact"
+                  className="grow basis-[45%]"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected: currentType === kind }}
+                  onPress={() => {
+                    haptics.selection()
+                    if (currentType !== kind)
+                      onUpdateSet(exerciseId, set.id, {
+                        setType: kind === 'warmup' ? 'warmup' : 'working',
+                        amrap: kind === 'amrap',
+                        stagedSet:
+                          kind === 'drop-set'
+                            ? { technique: 'drop-set', efforts: [EMPTY_DROP] }
+                            : null,
+                      })
+                    setOptionsOpen(false)
+                  }}
+                >
+                  <UiText
+                    textRole={currentType === kind ? 'captionOnSecondary' : 'captionEmphasis'}
+                  >
+                    {label}
+                  </UiText>
+                </Button>
+              ))}
             </View>
           </View>
           {canFillFromPlan && target && (

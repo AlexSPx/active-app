@@ -31,7 +31,7 @@ export interface WorkoutSessionActions {
     exerciseId: string,
     setId: string,
     values: Partial<
-      Pick<Set, 'reps' | 'weight' | 'durationSeconds' | 'setType' | 'rir' | 'stagedSet'>
+      Pick<Set, 'reps' | 'weight' | 'durationSeconds' | 'setType' | 'rir' | 'stagedSet' | 'amrap'>
     >
   ) => void
   toggleSetComplete: (exerciseId: string, setId: string) => void
@@ -118,7 +118,8 @@ export function useWorkoutSession(
         next.durationSeconds,
         values.setType,
         values.rir,
-        values.stagedSet
+        values.stagedSet,
+        values.amrap
       )
       return
     }
