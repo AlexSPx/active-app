@@ -9,7 +9,7 @@ import type { ApiWorkout } from '../../../types/api'
 
 export function useWorkoutLibrary() {
   const router = useRouter()
-  const { startWorkout, isWorkoutRunning } = useWorkoutManagement()
+  const { startWorkout, isWorkoutRunning, runningWorkoutId } = useWorkoutManagement()
   const { navigateToNewWorkout, navigateToEditWorkout } = useAppNavigation()
   const { workouts, loading, error, refetch } = useWorkouts()
   const { deleteWorkout, loading: deleting, error: deleteError, clearError } = useWorkoutMutations()
@@ -73,6 +73,8 @@ export function useWorkoutLibrary() {
     refresh,
     startWorkout,
     running: isWorkoutRunning(),
+    runningWorkoutId,
+    resumeWorkout: () => router.push('/workouts/session'),
     deleting: busy,
     deleteError,
     confirmOpen,

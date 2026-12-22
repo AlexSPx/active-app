@@ -5,7 +5,11 @@ jest.mock('../../features/routines', () => ({
 }))
 jest.mock('../../features/workouts', () => ({
   useWorkouts: () => ({ workouts: [{ id: 'strength', title: 'Strength' }], loading: false }),
-  useWorkoutRecords: () => ({ workoutRecords: [], loading: false, error: null }),
+  useWorkoutRecords: () => ({
+    workoutRecords: global.__homeRecords ?? [],
+    loading: false,
+    error: null,
+  }),
   useWorkoutManagement: () => ({ isWorkoutRunning: () => false }),
 }))
 
@@ -38,6 +42,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => renderer.unmount())
   jest.useRealTimers()
+  delete global.__homeRecords
   delete global.__homeRoutine
 })
 
@@ -83,4 +88,18 @@ it('keeps flexible routines as an undated workout list', () => {
   expect(home.state.weekPlan.kind).toBe('flexible')
   expect(home.state.weekPlan.workouts.map(({ id }) => id)).toEqual(['strength'])
   expect(home.state.selectedSession).toBeNull()
+})
+
+it('counts scheduled workouts once per matching day in the current week', () => {
+  global.__homeRecords = [
+    { workoutId: 'strength', createdAt: new Date(2026, 9, 19, 9).toISOString() },
+    { workoutId: 'strength', createdAt: new Date(2026, 9, 19, 18).toISOString() },
+    { workoutId: 'unrelated', createdAt: new Date(2026, 9, 21, 12).toISOString() },
+    { workoutId: 'strength', createdAt: new Date(2026, 9, 27, 12).toISOString() },
+  ]
+  act(() => {
+    renderer = create(React.createElement(Harness))
+  })
+  expect(home.weeklyProgress).toBe('1 of 4 done')
+  expect(home.state.weekPlan.days[2].completed).toBe(false)
 })

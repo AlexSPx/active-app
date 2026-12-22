@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { LoadingSpinner } from '../../../components/ui/LoadingSpinner'
 import { ErrorDisplay } from '../../../components/ui/ErrorDisplay'
-import { StartWorkoutButton } from '../../../components/ui/StartWorkoutButton'
 import { ChevronDown, ChevronRight } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { MuscleHeatMap } from './MuscleHeatMap'
@@ -142,10 +141,8 @@ export function WorkoutDetailView({
   exercises,
   loading,
   error,
-  running,
   setsLabel,
   goBack,
-  startWorkout,
 }: ReturnType<typeof useWorkoutDetail>) {
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
@@ -172,84 +169,63 @@ export function WorkoutDetailView({
           </Button>
         </View>
       ) : (
-        <>
-          <ScrollView
-            className="flex-1"
-            showsVerticalScrollIndicator={false}
-            contentInsetAdjustmentBehavior="automatic"
-          >
-            <View className="w-full max-w-3xl self-center gap-section p-page">
-              <View className="gap-field">
-                <UiText
-                  textRole={width <= 350 ? 'compactScreenTitle' : 'screenTitle'}
-                  accessibilityRole="header"
-                  selectable
-                >
-                  {workout.title}
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
+          className="flex-1"
+          showsVerticalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="automatic"
+        >
+          <View className="w-full max-w-3xl self-center gap-field p-page">
+            <View className="gap-field">
+              <UiText
+                textRole={width <= 350 ? 'compactScreenTitle' : 'screenTitle'}
+                accessibilityRole="header"
+                selectable
+              >
+                {workout.title}
+              </UiText>
+              <View className="flex-row flex-wrap gap-field">
+                <UiText textRole="meta">
+                  {exercises.length} {exercises.length === 1 ? 'exercise' : 'exercises'}
                 </UiText>
-                <View className="flex-row flex-wrap gap-field">
-                  <UiText textRole="meta">
-                    {exercises.length} {exercises.length === 1 ? 'exercise' : 'exercises'}
-                  </UiText>
-                  {!!setsLabel && <UiText textRole="meta">{setsLabel}</UiText>}
-                </View>
-                {!!workout.notes?.trim() && (
-                  <UiText textRole="bodyMuted" selectable>
-                    {workout.notes.trim()}
-                  </UiText>
-                )}
+                {!!setsLabel && <UiText textRole="meta">{setsLabel}</UiText>}
               </View>
-              <View className="gap-field">
-                <UiText textRole="bodyEmphasis" accessibilityRole="header">
-                  Muscle groups
-                </UiText>
-                <MuscleHeatMap
-                  primaryMuscles={primaryMuscles}
-                  secondaryMuscles={secondaryMuscles}
-                />
-              </View>
-              <View className="gap-field">
-                <View className="flex-row items-center justify-between gap-field">
-                  <UiText textRole="bodyEmphasis" accessibilityRole="header">
-                    Exercises
-                  </UiText>
-                  <UiText textRole="meta" className="flex-1 text-right">
-                    In workout order
-                  </UiText>
-                </View>
-                {exercises.map((exercise, index) => (
-                  <WorkoutExerciseRow
-                    key={`${exercise.exerciseId}-${index}`}
-                    exercise={exercise}
-                    index={index}
-                  />
-                ))}
-                {!exercises.length && (
-                  <UiText textRole="bodyMuted">
-                    No exercises in this workout yet. Edit it to add exercises.
-                  </UiText>
-                )}
-              </View>
-            </View>
-          </ScrollView>
-          <View
-            className="border-t border-divider px-page pt-field"
-            style={{ paddingBottom: Math.max(20, insets.bottom) }}
-          >
-            <View className="w-full max-w-3xl self-center gap-compact">
-              {running && (
-                <UiText textRole="caption">
-                  Finish your current workout before starting another.
+              {!!workout.notes?.trim() && (
+                <UiText textRole="bodyMuted" selectable>
+                  {workout.notes.trim()}
                 </UiText>
               )}
-              <StartWorkoutButton
-                isWorkoutRunning={running}
-                disabled={!exercises.length}
-                onPress={startWorkout}
-              />
+            </View>
+            <View className="gap-field">
+              <View className="flex-row items-center justify-between gap-field">
+                <UiText textRole="bodyEmphasis" accessibilityRole="header">
+                  Exercises
+                </UiText>
+                <UiText textRole="meta" className="flex-1 text-right">
+                  In workout order
+                </UiText>
+              </View>
+              {exercises.map((exercise, index) => (
+                <WorkoutExerciseRow
+                  key={`${exercise.exerciseId}-${index}`}
+                  exercise={exercise}
+                  index={index}
+                />
+              ))}
+              {!exercises.length && (
+                <UiText textRole="bodyMuted">
+                  No exercises in this workout yet. Edit it to add exercises.
+                </UiText>
+              )}
+            </View>
+            <View className="gap-field">
+              <UiText textRole="bodyEmphasis" accessibilityRole="header">
+                Muscle groups
+              </UiText>
+              <MuscleHeatMap primaryMuscles={primaryMuscles} secondaryMuscles={secondaryMuscles} />
             </View>
           </View>
-        </>
+        </ScrollView>
       )}
     </View>
   )

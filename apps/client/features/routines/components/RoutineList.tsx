@@ -21,7 +21,7 @@ export interface RoutineListProps {
 }
 
 function RoutineListSeparator() {
-  return <View className="h-field" />
+  return <View className="h-1" />
 }
 
 export const RoutineList = memo(function RoutineList({
@@ -58,7 +58,9 @@ export const RoutineList = memo(function RoutineList({
     <View className="w-full max-w-3xl flex-1 self-center">
       <FlashList
         contentInsetAdjustmentBehavior="automatic"
-        data={routines}
+        data={[...routines].sort(
+          (a, b) => Number(b.id === activeRoutineId) - Number(a.id === activeRoutineId)
+        )}
         renderItem={renderRoutine}
         keyExtractor={(item) => item.id}
         style={{ flex: 1 }}

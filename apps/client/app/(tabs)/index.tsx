@@ -25,12 +25,14 @@ export default function HomeScreen() {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: bottomInset }}
     >
-      <View className="mx-auto w-full max-w-3xl gap-[14px] px-page pb-section">
+      <View className="mx-auto w-full max-w-3xl gap-[10px] px-page pb-section">
         <View className="flex-row flex-wrap items-center justify-between gap-compact">
-          <UiText textRole="heroHeading" accessibilityRole="header">
-            Today
-          </UiText>
-          <UiText textRole="bodyMuted">{home.todayLabel}</UiText>
+          <UiText textRole="caption">{home.todayLabel}</UiText>
+          {!!home.weeklyProgress && (
+            <UiText textRole="captionEmphasis" style={{ color: colors.accent }}>
+              {home.weeklyProgress}
+            </UiText>
+          )}
         </View>
 
         {home.state.kind === 'loading' ? (
@@ -80,9 +82,10 @@ export default function HomeScreen() {
             </View>
           </View>
         ) : (
-          <View className="gap-[14px]">
+          <View className="gap-[10px]">
             {home.state.weekPlan.kind === 'flexible' ? (
               <FlexibleRoutineView
+                onStartWorkout={home.startWorkout}
                 plan={home.state.weekPlan}
                 onOpenWorkout={home.openWorkout}
                 onOpenRecord={home.openCompletedRecord}
@@ -97,6 +100,7 @@ export default function HomeScreen() {
             )}
             {home.state.weekPlan.kind === 'cycle' && home.state.selectedSession && (
               <TodayView
+                routineName={home.state.weekPlan.routineName}
                 session={home.state.selectedSession}
                 isWorkoutRunning={home.isWorkoutRunning}
                 onResume={home.resumeWorkout}

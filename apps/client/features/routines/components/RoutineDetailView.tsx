@@ -72,8 +72,8 @@ export function RoutineDetailView({
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="automatic"
       >
-        <View className="w-full max-w-3xl self-center gap-section p-page">
-          <View className="gap-field">
+        <View className="w-full max-w-3xl self-center gap-field p-page">
+          <View className="gap-2">
             <View className="flex-row items-start gap-field">
               <UiText
                 accessibilityRole="header"
@@ -104,7 +104,7 @@ export function RoutineDetailView({
               </UiText>
             )}
           </View>
-          <View className="gap-field">
+          <View className="gap-2">
             <UiText accessibilityRole="header" textRole="bodyEmphasis">
               Muscle groups
             </UiText>
@@ -124,7 +124,7 @@ export function RoutineDetailView({
               />
             )}
           </View>
-          <View className="gap-field">
+          <View className="gap-2">
             <UiText accessibilityRole="header" textRole="bodyEmphasis">
               {weekly ? 'Workouts this week' : 'Repeating cycle'}
             </UiText>
@@ -179,7 +179,7 @@ export function RoutineDetailView({
               return (
                 <Pressable
                   key={`${day.dayIndex}-${index}`}
-                  className="min-h-touch justify-center gap-compact border-b border-divider py-field active:bg-raised"
+                  className="min-h-[54px] flex-row items-center gap-field border-b border-divider py-2 active:bg-raised"
                   disabled={!workout}
                   onPress={workout ? () => openWorkout(workout.id) : undefined}
                   accessibilityRole={workout ? 'button' : undefined}
@@ -189,15 +189,17 @@ export function RoutineDetailView({
                       : undefined
                   }
                 >
-                  <UiText textRole="meta">{weekly ? 'Any order' : `Day ${day.dayIndex}`}</UiText>
-                  <View className="flex-row items-center gap-field">
-                    <UiText textRole={rest ? 'bodyMuted' : 'bodyEmphasis'} className="flex-1">
-                      {title}
+                  {!weekly && (
+                    <UiText textRole="caption" className="w-12" tabular>
+                      Day {day.dayIndex}
                     </UiText>
-                    {workout && <ChevronRight size={17} color={colors.muted} aria-hidden />}
-                    {rest && <Clock3 size={17} color={colors.muted} aria-hidden />}
+                  )}
+                  <View className="min-w-0 flex-1">
+                    <UiText textRole={rest ? 'bodyMuted' : 'bodyEmphasis'}>{title}</UiText>
+                    <UiText textRole="caption">{details}</UiText>
                   </View>
-                  <UiText textRole="meta">{details}</UiText>
+                  {workout && <ChevronRight size={17} color={colors.muted} aria-hidden />}
+                  {rest && <Clock3 size={17} color={colors.muted} aria-hidden />}
                 </Pressable>
               )
             })}

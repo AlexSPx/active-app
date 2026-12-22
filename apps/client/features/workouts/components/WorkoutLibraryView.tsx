@@ -17,6 +17,8 @@ export function WorkoutLibraryView({
   refresh,
   startWorkout,
   running,
+  runningWorkoutId,
+  resumeWorkout,
   deleting,
   deleteError,
   confirmOpen,
@@ -51,16 +53,15 @@ export function WorkoutLibraryView({
         workouts={workouts}
         onStartWorkout={startWorkout}
         isWorkoutRunning={running}
+        runningWorkoutId={runningWorkoutId}
+        onResume={resumeWorkout}
         onEditWorkout={handleEditWorkout}
         focusId={focusId}
         listHeader={
-          <View className="mb-field flex-row items-center justify-between gap-field py-field">
-            <View className="min-w-0 flex-1 gap-compact">
-              <UiText textRole="bodyEmphasis" accessibilityRole="header">
-                Your workouts
-              </UiText>
-              <UiText textRole="meta">{workouts.length} saved</UiText>
-            </View>
+          <View className="flex-row items-center justify-between gap-field">
+            <UiText textRole="meta" accessibilityRole="header">
+              {workouts.length} saved {workouts.length === 1 ? 'workout' : 'workouts'}
+            </UiText>
             <Button
               variant="ghost"
               accessibilityLabel="Create workout"

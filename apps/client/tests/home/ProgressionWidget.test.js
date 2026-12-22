@@ -431,3 +431,24 @@ it.each([0, 23])('filters by local day at hour %i', (hour) => {
   const points = [{ date: '2026-09-01' }, { date: '2026-09-02' }]
   expect(filterProgression(points, '1M', new Date(2026, 8, 1, hour, 15))).toEqual([points[0]])
 })
+
+test('Home shows the latest value and change and opens progress from the chart', () => {
+  const onOpen = jest.fn()
+  const renderer = render(
+    {
+      data: {
+        maxWeightProgression: [
+          { value: 35, date: '2026-09-07' },
+          { value: 45, date: '2026-09-28' },
+        ],
+      },
+    },
+    { compactHome: true, onOpen }
+  )
+  expect(text(renderer)).toEqual(expect.arrayContaining(['45 kg', '+10 kg']))
+  const chart = renderer.root.findAll((node) =>
+    node.props.accessibilityLabel?.startsWith('Open Bench press maxWeight progress, Trend')
+  )[0]
+  act(() => chart.props.onPress())
+  expect(onOpen).toHaveBeenCalledTimes(1)
+})

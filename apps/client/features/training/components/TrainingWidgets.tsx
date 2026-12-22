@@ -23,7 +23,7 @@ export function TrainingWidgets() {
     <>
       <View className="gap-[6px]">
         <View className="flex-row items-center justify-between gap-field">
-          <UiText textRole="sectionHeading" accessibilityRole="header">
+          <UiText textRole="rowTitle" accessibilityRole="header">
             Progress
           </UiText>
           <Button

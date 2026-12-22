@@ -11,6 +11,8 @@ export interface WorkoutListProps {
   workouts: ApiWorkout[]
   onStartWorkout: (workout: ApiWorkout) => void
   isWorkoutRunning: boolean
+  runningWorkoutId?: string
+  onResume?: () => void
   onEditWorkout?: (workout: ApiWorkout) => void
   onDeleteWorkout?: (workoutId: string) => void
   onWorkoutPress?: (workout: ApiWorkout) => void
@@ -21,13 +23,15 @@ export interface WorkoutListProps {
 }
 
 function WorkoutListSeparator() {
-  return <View className="h-field" />
+  return <View className="border-b border-divider" />
 }
 
 export const WorkoutList = memo(function WorkoutList({
   workouts,
   onStartWorkout,
   isWorkoutRunning,
+  runningWorkoutId,
+  onResume,
   onEditWorkout,
   onDeleteWorkout,
   onWorkoutPress,
@@ -58,6 +62,7 @@ export const WorkoutList = memo(function WorkoutList({
         workout={workout}
         onStartWorkout={() => onStartWorkout(workout)}
         isWorkoutRunning={isWorkoutRunning}
+        onResume={runningWorkoutId === workout.id ? onResume : undefined}
         onEdit={onEditWorkout ? () => onEditWorkout(workout) : undefined}
         onDelete={onDeleteWorkout ? () => onDeleteWorkout(workout.id) : undefined}
         onPress={onWorkoutPress}

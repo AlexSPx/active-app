@@ -406,9 +406,10 @@ describe('Flexible Home', () => {
   }
 
   function setupFlexible(count, completedCount = 0, extra = {}) {
-    const workouts = Array.from({ length: count }, (_, index) =>
-      workout(`workout-${index}`, `Workout ${index}`)
-    )
+    const workouts = Array.from({ length: count }, (_, index) => ({
+      ...workout(`workout-${index}`, `Workout ${index}`),
+      workoutTemplate: { exercises: [{ reps: [8] }] },
+    }))
     const records = workouts.slice(0, completedCount).map((item, index) => ({
       id: `record-${index}`,
       workoutId: item.id,
@@ -436,9 +437,9 @@ describe('Flexible Home', () => {
         const tree = setupFlexible(count, done)
         expect(visibleText(tree)).toContain(`${done}/${count}`)
         expect(visibleText(tree)).toContain('Strength plan')
-        expect(visibleText(tree).includes('Workout 0')).toBe(done === 0)
-        expect(Boolean(getDayButton(tree, 'Preview Workout 2'))).toBe(count === 5 && done === 1)
-        expect(tree.root.findAllByType('WorkoutCard')).toHaveLength(0)
+        const cards = tree.root.findAllByType('WorkoutCard')
+        expect(cards).toHaveLength(done === count ? 0 : 1)
+        if (done < count) expect(cards[0].props.workout.title).toBe(`Workout ${done}`)
         const progress = tree.root.findAll(
           (node) => node.props.accessibilityRole === 'progressbar'
         )[0]
@@ -473,15 +474,26 @@ describe('Flexible Home', () => {
 
   it('previews a banner workout directly without starting it or opening the chooser', () => {
     const tree = setupFlexible(5, 1)
-    expect(getDayButton(tree, 'Preview Workout 0')).toBeUndefined()
-    expect(getDayButton(tree, 'Preview Workout 3')).toBeUndefined()
+    const card = tree.root.findByType('WorkoutCard')
+    expect(card.props.workout.title).toBe('Workout 1')
     expect(getDayButton(tree, 'View all 5 workouts')).toBeDefined()
-    act(() => getDayButton(tree, 'Preview Workout 1').props.onPress())
+    act(() => card.props.onPress())
     expect(mockPush).toHaveBeenLastCalledWith({
       pathname: '/workouts/[id]',
       params: { id: 'workout-1' },
     })
     expect(tree.root.findByType('Overlay').props.open).toBe(false)
+  })
+
+  it('starts the chosen flexible workout once the chooser closes', () => {
+    const tree = setupFlexible(3, 1)
+    const start = useWorkoutManagement().startWorkout
+    openFlexibleChooser(tree)
+    act(() => getDayButton(tree, 'Start workout: Workout 2').props.onPress())
+    expect(start).not.toHaveBeenCalled()
+    act(() => tree.root.findByType('Overlay').props.onClosed())
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ id: 'workout-2' }))
+    expect(mockPush).not.toHaveBeenCalled()
   })
 
   it('routes remaining workouts through the existing preview and completed sessions by record ID after closing', () => {

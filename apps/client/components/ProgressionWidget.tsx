@@ -363,7 +363,7 @@ export function ProgressionWidget({
     <View className="w-full gap-field">
       {detail && (
         <View className="gap-compact">
-          <UiText textRole="heroHeading" accessibilityRole="header">
+          <UiText textRole="sectionHeading" accessibilityRole="header">
             {data?.exerciseName ?? config.exerciseName}
           </UiText>
           <UiText textRole="bodyMuted">{getMetricLabel(config.metric)} by session</UiText>
@@ -400,7 +400,7 @@ export function ProgressionWidget({
       )}
 
       <View
-        className={`w-full gap-compact rounded-card px-card ${compactHome ? 'pb-field' : 'pb-card'} ${detail ? 'pt-card' : 'pt-compact'} ${pressed ? 'bg-raised' : 'bg-surface'}`}
+        className={`w-full gap-compact ${compactHome ? 'border-b border-divider pb-field' : 'rounded-card px-card pb-card'} ${detail ? 'pt-card' : 'pt-compact'} ${pressed ? 'bg-raised' : compactHome ? 'bg-background' : 'bg-surface'}`}
       >
         {!detail && (
           <View className="flex-row items-start justify-between gap-compact">
@@ -417,13 +417,31 @@ export function ProgressionWidget({
               onPressIn={() => setPressed(true)}
               onPressOut={() => setPressed(false)}
             >
-              <View className="min-w-0 flex-1 flex-row flex-wrap items-baseline justify-between gap-compact">
+              <View className="min-w-0 flex-1 gap-[2px]">
                 <UiText textRole="rowTitle" accessibilityRole="header">
                   {data?.exerciseName ?? config.exerciseName}
                 </UiText>
                 <UiText textRole="rowSummary">{getMetricLabel(config.metric)}</UiText>
               </View>
-              {onOpen && !preview && <ChevronRight size={18} color={colors.muted} aria-hidden />}
+              {compactHome && value !== undefined && (
+                <View className="shrink items-end">
+                  <UiText textRole="rowTitle">
+                    {value.toLocaleString()} {axisUnitLabel}
+                  </UiText>
+                  {delta !== undefined && (
+                    <UiText
+                      textRole="rowSummary"
+                      style={{ color: delta >= 0 ? colors.trend : colors.muted }}
+                    >
+                      {delta > 0 ? '+' : ''}
+                      {delta.toLocaleString()} {axisUnitLabel}
+                    </UiText>
+                  )}
+                </View>
+              )}
+              {onOpen && !preview && !compactHome && (
+                <ChevronRight size={18} color={colors.muted} aria-hidden />
+              )}
             </Pressable>
             {!preview && (onManage || onRemove) && (
               <ActionMenu
@@ -438,7 +456,7 @@ export function ProgressionWidget({
             )}
           </View>
         )}
-        {value !== undefined && (
+        {!compactHome && value !== undefined && (
           <View className="flex-row flex-wrap items-center justify-between gap-compact">
             <View>
               {detail && <UiText textRole="rowSummary">Latest</UiText>}
@@ -462,7 +480,7 @@ export function ProgressionWidget({
               >
                 {delta > 0 ? '+' : ''}
                 {delta.toLocaleString()} {axisUnitLabel}
-                {compactHome ? '' : ' since start'}
+                {' since start'}
               </UiText>
             ) : null}
           </View>

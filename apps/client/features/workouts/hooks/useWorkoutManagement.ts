@@ -10,20 +10,25 @@ export interface UseWorkoutManagementActions {
   startWorkout: (workout: ApiWorkout) => void
   stopWorkout: (notes?: string) => Promise<void>
   isWorkoutRunning: () => boolean
+  runningWorkoutId?: string
   isRecording: boolean
   recordingError: string | null
 }
 
 export function useWorkoutManagement(): UseWorkoutManagementActions {
-  const running = useRunningWorkoutStore((state) => state.runningWorkout !== null)
+  const runningWorkoutId = useRunningWorkoutStore((state) => state.runningWorkout?.id)
   const isRecording = useRunningWorkoutStore((state) => state.isRecording)
   const recordingError = useRunningWorkoutStore((state) => state.recordingError)
-  const isWorkoutRunning = useCallback(() => running, [running])
+  const isWorkoutRunning = useCallback(() => runningWorkoutId !== undefined, [runningWorkoutId])
   const { navigateToWorkoutSession } = useAppNavigation()
   const ownerKeys = useProfileQueryKeys()
 
   const startWorkout = (workout: ApiWorkout) => {
-    // Start the workout in the store
+    if (
+      useRunningWorkoutStore.getState().runningWorkout ||
+      !workout.workoutTemplate.exercises.length
+    )
+      return
     useRunningWorkoutStore.getState().startWorkout({
       id: workout.id,
       name: workout.title || 'Untitled Workout',
@@ -113,6 +118,7 @@ export function useWorkoutManagement(): UseWorkoutManagementActions {
     startWorkout,
     stopWorkout,
     isWorkoutRunning,
+    runningWorkoutId,
     isRecording,
     recordingError,
   }

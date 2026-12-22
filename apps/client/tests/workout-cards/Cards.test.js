@@ -181,16 +181,32 @@ it('keeps workout detail navigation separate from start, edit, and delete', () =
   expect(handlers.onPress).toHaveBeenCalledTimes(1)
 })
 
-it('disables starting another workout while one is running', () => {
+it('only offers resume on the running workout and hides play for empty workouts', () => {
   const onStartWorkout = jest.fn()
-  const renderer = render(WorkoutCard, {
-    workout,
+  const onResume = jest.fn()
+  const props = {
+    workouts: [
+      workout,
+      { ...workout, id: 'other', title: 'Legs' },
+      { id: 'empty', title: 'Empty', workoutTemplate: { exercises: [] } },
+    ],
     onStartWorkout,
+    onResume,
     isWorkoutRunning: true,
-  })
-  expect(button(renderer, 'Workout in Progress: Upper body').props.disabled).toBe(true)
-  act(() => button(renderer, 'Workout in Progress: Upper body').props.onPress())
+    runningWorkoutId: workout.id,
+  }
+  const renderer = render(WorkoutList, props)
+  expect(button(renderer, 'Start workout: Legs')).toBeUndefined()
+  expect(button(renderer, 'Resume workout: Legs')).toBeUndefined()
+  act(() => button(renderer, 'Resume workout: Upper body').props.onPress())
+  expect(onResume).toHaveBeenCalledTimes(1)
   expect(onStartWorkout).not.toHaveBeenCalled()
+  act(() =>
+    renderer.update(React.createElement(WorkoutList, { ...props, isWorkoutRunning: false }))
+  )
+  expect(button(renderer, 'Start workout: Empty')).toBeUndefined()
+  act(() => button(renderer, 'Start workout: Legs').props.onPress())
+  expect(onStartWorkout).toHaveBeenCalledWith(props.workouts[1])
 })
 
 it('updates edited sets and callbacks even when exercise IDs and names are unchanged', () => {
@@ -302,7 +318,7 @@ it('bounds exercise summaries and preserves every day in long cycles', () => {
     ...routine,
     pattern: Array.from({ length: 9 }, (_, i) => ({ ...routine.pattern[0], dayIndex: i + 1 })),
   }
-  const routineRenderer = render(RoutineCard, { routine: longCycle })
+  const routineRenderer = render(RoutineCard, { routine: longCycle, isActive: true })
   expect(
     routineRenderer.root
       .findAllByType('View')
@@ -356,7 +372,7 @@ it('opens saved targets from Preview without starting, and starts the selected w
   expect(button(renderer, 'View workout Upper body').props.accessibilityHint).toContain(
     'Bench press, Row, Bike'
   )
-  act(() => button(renderer, 'Preview workout').props.onPress())
+  act(() => button(renderer, 'View workout Upper body').props.onPress())
   expect(onPress).toHaveBeenCalledWith(sessionWorkout)
   expect(onStartWorkout).not.toHaveBeenCalled()
   act(() => button(renderer, 'Start workout').props.onPress())

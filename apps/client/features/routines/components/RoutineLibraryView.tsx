@@ -39,14 +39,11 @@ export function RoutineLibraryView(props: Props) {
         refreshing={props.refreshing}
         onRefresh={() => void props.refresh()}
         listHeader={
-          <View className="mb-field gap-field">
-            <View className="flex-row items-center justify-between gap-field py-field">
-              <View className="gap-compact">
-                <UiText textRole="bodyEmphasis" accessibilityRole="header">
-                  Your routines
-                </UiText>
-                <UiText textRole="meta">{props.routines.length} saved</UiText>
-              </View>
+          <View className="gap-field">
+            <View className="flex-row items-center justify-between gap-field">
+              <UiText textRole="meta" accessibilityRole="header">
+                {props.routines.length} saved {props.routines.length === 1 ? 'routine' : 'routines'}
+              </UiText>
               <Button variant="ghost" accessibilityLabel="Create routine" onPress={props.create}>
                 <View className="flex-row items-center gap-compact">
                   <Plus size={16} color={colors.accent} aria-hidden />

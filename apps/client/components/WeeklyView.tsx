@@ -90,7 +90,7 @@ export function WeeklyView({ plan, onSelectDate }: WeeklyViewProps) {
               return (
                 <Pressable
                   key={day.date.toISOString()}
-                  className={`min-h-[72px] min-w-0 flex-1 items-center justify-center gap-[5px] rounded-[22px] border py-compact ${background}`}
+                  className={`min-h-[54px] min-w-0 flex-1 items-center justify-center gap-[3px] rounded-full border py-1 ${background}`}
                   accessibilityRole={canSelect ? 'button' : undefined}
                   accessibilityLabel={`${dayLabel}, ${describeDay(day)}${day.completed ? ', completed session' : ''}`}
                   accessibilityState={{ selected, disabled: !canSelect }}
@@ -108,7 +108,7 @@ export function WeeklyView({ plan, onSelectDate }: WeeklyViewProps) {
                     style={{ fontSize: 12, lineHeight: 15 }}
                     textRole={selected ? 'captionOnAccent' : 'caption'}
                   >
-                    {day.weekday}
+                    {day.weekday.slice(0, 1)}
                   </UiText>
                   <UiText
                     style={{ fontSize: 16, lineHeight: 18, fontVariant: ['tabular-nums'] }}

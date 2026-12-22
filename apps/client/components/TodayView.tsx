@@ -5,6 +5,7 @@ import type { ApiWorkout } from '../types/api'
 import type { TrainingHomeSession } from '../features/training/hooks/useTrainingHomeController'
 
 type TodayViewProps = {
+  routineName: string
   session: TrainingHomeSession
   isWorkoutRunning: boolean
   onResume?: () => void
@@ -14,17 +15,18 @@ type TodayViewProps = {
   onManageRoutines: () => void
 }
 
-function sessionHeading(date: Date, dateLabel: string): string {
+function sessionHeading(date: Date, dateLabel: string, routineName: string): string {
   const today = new Date()
   return today.getFullYear() === date.getFullYear() &&
     today.getMonth() === date.getMonth() &&
     today.getDate() === date.getDate()
-    ? 'Today’s workout'
+    ? routineName
     : dateLabel
 }
 
 export function TodayView({
   session,
+  routineName,
   isWorkoutRunning,
   onResume,
   onStartWorkout,
@@ -42,7 +44,7 @@ export function TodayView({
     <View className="gap-field">
       {session.kind === 'scheduled' ? (
         <WorkoutCard
-          sessionLabel={sessionHeading(session.date, dateLabel)}
+          sessionLabel={sessionHeading(session.date, dateLabel, routineName)}
           workout={session.workout}
           isWorkoutRunning={isWorkoutRunning}
           onResume={onResume}
@@ -50,7 +52,7 @@ export function TodayView({
           onPress={() => onOpenWorkout(session.workout.id)}
         />
       ) : (
-        <View className="gap-field rounded-[22px] bg-featured p-card">
+        <View className="gap-compact rounded-[22px] bg-featured p-card">
           <UiText textRole="featuredMeta">{dateLabel}</UiText>
           <UiText textRole="featuredTitle" accessibilityRole="header">
             {session.kind === 'rest'

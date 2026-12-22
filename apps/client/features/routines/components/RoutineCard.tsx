@@ -40,7 +40,7 @@ export function RoutineCard({
   }
   return (
     <View
-      className={`gap-field rounded-card border p-card bg-surface ${isActive ? 'border-accent' : 'border-transparent'} ${disabled ? 'opacity-70' : ''}`}
+      className={`gap-compact ${isActive ? 'rounded-card bg-surface p-field' : 'border-b border-divider py-2'} ${disabled ? 'opacity-70' : ''}`}
     >
       <View className="flex-row items-start gap-field">
         <Pressable
@@ -51,8 +51,25 @@ export function RoutineCard({
           accessibilityLabel={onPress ? `View routine ${routine.name}` : undefined}
           accessibilityState={{ disabled }}
         >
-          <UiText textRole="cardTitle">{routine.name}</UiText>
+          <UiText textRole={isActive ? 'cardTitle' : 'bodyEmphasis'}>{routine.name}</UiText>
+          <UiText textRole="meta">{weekly ? 'Flexible week' : 'Repeating cycle'}</UiText>
+          {weekly ? (
+            <UiText textRole="meta">
+              {training.length} {training.length === 1 ? 'workout' : 'workouts'} / Any order
+            </UiText>
+          ) : (
+            !isActive && (
+              <UiText textRole="meta">
+                {days.length} {days.length === 1 ? 'day' : 'days'}
+              </UiText>
+            )
+          )}
         </Pressable>
+        {isActive && (
+          <Badge variant="pill" icon={<Check size={11} color={colors.accent} aria-hidden />}>
+            Active
+          </Badge>
+        )}
         {(onEdit || onDelete || onStartFromToday || (onActivate && !isActive)) && (
           <ActionMenu
             label={`More actions for ${routine.name}`}
@@ -80,26 +97,12 @@ export function RoutineCard({
           />
         )}
       </View>
-      <View className="flex-row items-center justify-between gap-field">
-        <UiText textRole="meta" className="flex-1">
-          {weekly ? 'Flexible week' : 'Repeating cycle'}
-        </UiText>
-        {isActive && (
-          <Badge variant="pill" icon={<Check size={11} color={colors.accent} aria-hidden />}>
-            Active
-          </Badge>
-        )}
-      </View>
       {!!routine.description?.trim() && (
         <UiText textRole="meta" numberOfLines={2}>
           {routine.description.trim()}
         </UiText>
       )}
-      {weekly ? (
-        <UiText textRole="meta">
-          {training.length} {training.length === 1 ? 'workout' : 'workouts'} / Any order
-        </UiText>
-      ) : (
+      {!weekly && isActive && (
         <View className="flex-row flex-wrap gap-compact">
           {days.map((day) => {
             const trainingDay = day.dayType === 'WORKOUT'
