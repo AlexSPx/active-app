@@ -1,4 +1,4 @@
-# Release Notes - v2.3.2
+# Release Notes - v2.3.1
 
 - Refreshed the training and workout screens and made Vibrant the default theme.
 - Share a finished workout over a camera photo or export it as a transparent PNG.
