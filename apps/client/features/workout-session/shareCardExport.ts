@@ -250,7 +250,7 @@ export async function saveWorkoutCardImage(input: {
     }
   }
 
-  const permission = await MediaLibrary.requestPermissionsAsync(true, ['photo'])
+  const permission = await MediaLibrary.requestPermissionsAsync(true)
   if (!permission.granted) {
     return {
       saved: false,

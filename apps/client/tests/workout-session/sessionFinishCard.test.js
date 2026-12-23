@@ -296,7 +296,7 @@ describe('shareCardExport', () => {
       workoutTitle: 'Upper Body',
       style: 'transparent',
     })
-    expect(MediaLibrary.requestPermissionsAsync).toHaveBeenCalledWith(true, ['photo'])
+    expect(MediaLibrary.requestPermissionsAsync).toHaveBeenCalledWith(true)
     expect(MediaLibrary.Asset.create).toHaveBeenCalledWith('file:///tmp/sticker.png')
     expect(ok).toEqual({
       saved: true,
