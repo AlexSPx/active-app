@@ -379,7 +379,7 @@ it('exports PNG via Share and Download PNG buttons and closes on Done', async ()
   await act(async () => {
     await renderer.root.findByProps({ testID: 'finish-save-png-button' }).props.onPress()
   })
-  expect(mockMediaRequestPermissions).toHaveBeenCalledWith(true, ['photo'])
+  expect(mockMediaRequestPermissions).toHaveBeenCalledWith(true)
   expect(mockMediaAssetCreate).toHaveBeenCalledWith('file:///tmp/workout-card.png')
 
   act(() => renderer.root.findByProps({ accessibilityLabel: 'Back to recap' }).props.onPress())
