@@ -12,7 +12,7 @@ jest.mock('uniwind', () => ({
 jest.mock('../../features/settings', () => ({
   useSettingsStore: require('zustand').create((set) => ({
     theme: 'light',
-    colorScheme: 'cadence',
+    colorScheme: 'vibrant',
     setColorScheme: (colorScheme) => set({ colorScheme }),
     setTheme: (theme) => set({ theme }),
   })),
@@ -64,38 +64,35 @@ test('saved and system appearance update navigation and Uniwind themes', async (
   })
   const probe = () => view.root.findByType('Probe').props
   expect(probe()).toMatchObject({ navigationDark: false })
-  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('light')
+  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('material-light')
   expect(global.document.body.style).toMatchObject({
-    backgroundColor: '#FAF7FC',
-    color: '#2D2235',
+    backgroundColor: '#fef7ff',
+    color: '#1d1a24',
   })
-  expect(themeColorMeta.setAttribute).toHaveBeenLastCalledWith('content', '#FAF7FC')
+  expect(themeColorMeta.setAttribute).toHaveBeenLastCalledWith('content', '#fef7ff')
 
   await act(async () => useSettingsStore.getState().setTheme('dark'))
   expect(probe()).toMatchObject({ navigationDark: true })
-  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('dark')
+  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('material-dark')
   expect(global.document.body.style).toMatchObject({
-    backgroundColor: '#211927',
-    color: '#FBF6FD',
+    backgroundColor: '#15121c',
+    color: '#e7e0ee',
   })
 
   await act(async () => useSettingsStore.getState().setTheme('system'))
   expect(probe()).toMatchObject({ navigationDark: false })
-  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('system')
-  expect(global.document.body.style.backgroundColor).toBe('#FAF7FC')
+  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('material-light')
+  expect(global.document.body.style.backgroundColor).toBe('#fef7ff')
 
   useColorScheme.mockReturnValue('dark')
   await act(async () => useSettingsStore.getState().setTheme('light'))
   expect(probe()).toMatchObject({ navigationDark: false })
-  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('light')
+  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('material-light')
   await act(async () => useSettingsStore.getState().setTheme('system'))
   expect(probe()).toMatchObject({ navigationDark: true })
-  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('system')
-  expect(global.document.body.style.backgroundColor).toBe('#211927')
-
-  await act(async () => useSettingsStore.getState().setColorScheme('vibrant'))
   expect(Uniwind.setTheme).toHaveBeenLastCalledWith('material-dark')
-  expect(probe()).toMatchObject({ navigationDark: true })
+  expect(global.document.body.style.backgroundColor).toBe('#15121c')
+
   expect(themeColorMeta.setAttribute).toHaveBeenLastCalledWith('content', '#15121c')
   expect(Uniwind.updateCSSVariables).toHaveBeenLastCalledWith(
     'material-dark',
@@ -114,9 +111,6 @@ test('saved and system appearance update navigation and Uniwind themes', async (
   expect(Uniwind.setTheme).toHaveBeenLastCalledWith('material-light')
   expect(Appearance.setColorScheme).toHaveBeenLastCalledWith('light')
   expect(probe()).toMatchObject({ navigationDark: false })
-
-  await act(async () => useSettingsStore.getState().setColorScheme('cadence'))
-  expect(Uniwind.setTheme).toHaveBeenLastCalledWith('light')
 
   await act(async () => view.unmount())
   global.document = priorDocument

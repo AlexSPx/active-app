@@ -49,7 +49,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   Platform.OS = 'ios'
   global.__widgetAvailable = true
-  global.__widgetAppearance = { theme: 'system', colorScheme: 'cadence' }
+  global.__widgetAppearance = { theme: 'system', colorScheme: 'vibrant' }
   global.__widgetTransition = false
   global.__widgetWorkoutTitle = 'Upper body'
   global.__widgetRecords = []

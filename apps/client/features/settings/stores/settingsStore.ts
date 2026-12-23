@@ -1,7 +1,11 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { parseColorSchemePreference, type ColorSchemePreference } from '../appearance/palettes'
+import {
+  defaultColorScheme,
+  parseColorSchemePreference,
+  type ColorSchemePreference,
+} from '../appearance/palettes'
 import { isCurrentProfile, type ProfileScope } from '../../../lib/profileScope'
 
 import { emptyTrainingPreferences, type TrainingPreferences } from '../trainingPreferences'
@@ -122,7 +126,7 @@ const defaultSettings = () => ({
   showRir: false,
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   theme: 'system' as const,
-  colorScheme: 'cadence' as const,
+  colorScheme: defaultColorScheme,
   bodyWeight: null,
   height: null,
   bodyWeightUnit: 'kg' as const,

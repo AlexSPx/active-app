@@ -138,16 +138,18 @@ test('favorite variation stays pending until Done, then appears in Recent', asyn
   await act(async () => {
     renderer = create(mockReact.createElement(SearchExerciseScreen))
   })
-  const scope = () => renderer.root.findByProps({ accessibilityLabel: 'Exercise shortcuts' })
+  const scope = (label) => renderer.root.findByProps({ accessibilityLabel: label }).props
   const list = () => renderer.root.findByType('ExerciseList').props
-  await act(async () => scope().props.onValueChange('Favorites'))
+  await act(async () => scope('Favorites').onPress())
+  expect(scope('Favorites').accessibilityState.checked).toBe(true)
+  expect(scope('All').accessibilityState.checked).toBe(false)
   expect(list().exercises).toEqual([item])
   await act(async () => list().onExerciseSelect(item))
   expect(settings.getState().recentExercises).toEqual([])
   await act(async () =>
     renderer.root.findByProps({ accessibilityLabel: 'Done, 1 selected' }).props.onPress()
   )
-  await act(async () => scope().props.onValueChange('Recent'))
+  await act(async () => scope('Recent').onPress())
   expect(list().exercises).toEqual([item])
   expect(useWorkoutStore.getState().selectedExercises.map((x) => x.id)).toEqual([item.id])
   await act(async () => renderer.unmount())

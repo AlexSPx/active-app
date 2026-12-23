@@ -10,6 +10,7 @@ export { useWorkoutRecording, convertRunningWorkoutToRecord } from './hooks/useW
 // Components
 export { default as RunningWorkoutStrip } from './components/RunningWorkoutStrip'
 export { WorkoutSessionExercise } from './components/WorkoutSessionExercise'
+export { WorkoutSessionSuperset } from './components/WorkoutSessionSuperset'
 export { WorkoutSessionSetRow } from './components/WorkoutSessionSetRow'
 export { CardioSessionSetRow } from './components/CardioSessionSetRow'
 export { WorkoutSessionHeader } from './components/WorkoutSessionHeader'

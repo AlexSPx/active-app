@@ -106,7 +106,7 @@ export const MuscleHeatMap = memo(function MuscleHeatMap({
   )
   return (
     <View className="gap-field">
-      <View className="gap-field">
+      <View className="gap-compact">
         {groups.map(({ muscles, title, color }) => (
           <View key={title} className="flex-row items-start gap-field">
             <View className="min-w-20 shrink-0 flex-row items-center gap-compact">
@@ -124,7 +124,7 @@ export const MuscleHeatMap = memo(function MuscleHeatMap({
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       >
         {(['front', 'back'] as const).map((side) => (
-          <View key={side} className="min-w-0 flex-1 items-center gap-field">
+          <View key={side} className="min-w-0 flex-1 items-center gap-compact">
             <UiText textRole="caption">{side === 'front' ? 'Front' : 'Back'}</UiText>
             <View
               accessible

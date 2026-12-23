@@ -23,6 +23,7 @@ jest.mock('react-native', () => {
   }
   return {
     AppState: appState,
+    Appearance: { setColorScheme: jest.fn() },
     useColorScheme: jest.fn(() => 'light'),
     Platform: { OS: 'android' },
   }
@@ -33,7 +34,9 @@ jest.mock('../../config/launchPolicy', () => ({
   isBackendEnabledForLaunch: () => true,
   isSyncEnabledForLaunch: () => true,
 }))
-jest.mock('uniwind', () => ({ Uniwind: { setTheme: jest.fn() } }))
+jest.mock('uniwind', () => ({
+  Uniwind: { setTheme: jest.fn(), updateCSSVariables: jest.fn() },
+}))
 jest.mock(
   'expo-network',
   () => {
@@ -87,7 +90,7 @@ jest.mock('../../services/apiService', () => ({
 jest.mock('../../features/settings', () => ({
   useSettingsStore: require('zustand').create((set) => ({
     theme: 'light',
-    colorScheme: 'cadence',
+    colorScheme: 'vibrant',
     setTheme: (theme) => set({ theme }),
   })),
 }))

@@ -3,27 +3,12 @@ jest.mock('../../features/settings/stores/settingsStore', () => ({
 }))
 const mockPush = jest.fn()
 jest.mock('react-native-reanimated', () => ({
-  __esModule: true,
-  default: { View: require('react-native').View },
-  Easing: { out: () => (value) => value, cubic: (value) => value },
-  ReduceMotion: { System: 'system' },
-  useSharedValue: (value) => require('react').useRef({ value }).current,
-  useAnimatedStyle: (callback) => callback(),
   useReducedMotion: jest.fn(() => false),
-  withTiming: (value) => value,
 }))
-jest.mock('react-native-svg', () => {
-  const React = require('react')
-  return {
-    __esModule: true,
-    default: ({ children, ...props }) => React.createElement('Svg', props, children),
-    Line: (props) => React.createElement('SvgLine', props),
-  }
-})
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('react-native-gifted-charts', () => {
   const React = require('react')
-  return { LineChart: (props) => React.createElement('LineChart', props), yAxisSides: { RIGHT: 1 } }
+  return { LineChart: (props) => React.createElement('LineChart', props), yAxisSides: { LEFT: 0 } }
 })
 jest.mock('../../components/ui/Controls', () => {
   const React = require('react')
@@ -41,7 +26,12 @@ jest.mock('../../components/ui/icons', () => {
   return { ChevronRight: (props) => React.createElement('ChevronRight', props) }
 })
 jest.mock('../../components/ui/useCadenceColors', () => ({
-  useCadenceColors: () => ({ accent: '#2D2235', divider: '#DCD0E4', muted: '#76627D' }),
+  useCadenceColors: () => ({
+    trend: '#207333',
+    accent: '#2D2235',
+    divider: '#DCD0E4',
+    muted: '#76627D',
+  }),
 }))
 jest.mock('../../features/exercises', () => ({ useExerciseProgression: jest.fn() }))
 jest.mock('../../stores/widgetStore', () => ({
@@ -139,13 +129,13 @@ test('fits the chart and value labels inside the card with readable date endpoin
   expect(
     chart.props.width + chart.props.yAxisLabelWidth + chart.props.dataPointsRadius
   ).toBeLessThanOrEqual(300)
-  expect(chart.props.yAxisSide).toBe(1)
+  expect(chart.props.yAxisSide).toBe(0)
   expect(chart.props.hideYAxisText).not.toBe(true)
   expect(chart.props.formatYLabel('12500')).toBe('13K')
   expect(chart.props.showFractionalValues).toBe(false)
   expect(chart.props.formatYLabel('52.5')).toBe('53')
   expect(chart.props.height).toBe(48)
-  expect(text(renderer)).toEqual(expect.arrayContaining(['45', 'Sep 7', 'Sep 28']))
+  expect(text(renderer)).toEqual(expect.arrayContaining(['45', '7 Sept', '28 Sept']))
   expect(text(renderer)).not.toContain('2 sessions')
   expect(text(renderer)).not.toContain('Last recorded Sep 28')
 })
@@ -337,19 +327,21 @@ test('detail positions points by elapsed dates and shows the selected period bes
     },
     { detail: true }
   )
-  const group = renderer.root.findByProps({ accessibilityLabel: 'Progress period' })
-  act(() => group.props.onLayout({ nativeEvent: { layout: { width: 300 } } }))
   const plot = renderer.root.findAll((node) => typeof node.props.onLayout === 'function').at(-1)
   act(() => plot.props.onLayout({ nativeEvent: { layout: { width: 300 } } }))
-  expect(text(renderer)).toEqual(expect.arrayContaining(['Best in selected period', '70']))
+  expect(text(renderer)).toEqual(expect.arrayContaining(['Recent sessions', '70 kg', '+20 kg']))
   const chart = renderer.root.findByType('LineChart')
-  expect(chart.props.height).toBe(160)
+  expect(chart.props.height).toBe(176)
+  expect(chart.props.spacing * 2).toBeCloseTo(
+    chart.props.data[0].spacing + chart.props.data[1].spacing
+  )
   expect(chart.props.data[0].spacing / chart.props.data[1].spacing).toBeCloseTo(30 / 31)
-  const highlights = () =>
-    renderer.root.findAll(
-      (node) => typeof node.type === 'string' && node.props.testID === 'progress-range-highlight'
-    )
-  expect(highlights()).toHaveLength(1)
+  expect(chart.props).toMatchObject({
+    startOpacity: 0.08,
+    endOpacity: 0.08,
+    noOfSections: 2,
+    color: '#207333',
+  })
   const radios = () =>
     renderer.root.findAll(
       (node) =>
@@ -358,14 +350,15 @@ test('detail positions points by elapsed dates and shows the selected period bes
         typeof node.props.className === 'string'
     )
   expect(radios().filter((node) => node.props.accessibilityState.checked)).toHaveLength(1)
+  expect(radios()[1].props.accessibilityState.checked).toBe(true)
   act(() => radios()[0].props.onPress())
   expect(renderer.root.findByType('LineChart')).toBe(chart)
-  expect(highlights()).toHaveLength(1)
+  expect(text(renderer)).toContain('+0 kg')
   expect(renderer.root.findByType('LineChart').props.data.map((point) => point.value)).toEqual([
     70, 60,
   ])
   expect(radios()[0].props.accessibilityState.checked).toBe(true)
-  expect(radios()[0].props.className).toContain('h-8')
+  expect(radios()[0].props.className).toContain('bg-raised')
   jest.useRealTimers()
 })
 
@@ -396,23 +389,17 @@ test('positions a single point in each calendar domain and opens its actual reco
         typeof node.props.onPress === 'function' &&
         typeof node.props.className === 'string'
     )
+  expect(radios()[1].props.accessibilityState.checked).toBe(true)
   act(() => radios()[0].props.onPress())
   const oneMonth = renderer.root.findByType('LineChart').props.initialSpacing
   const grid = renderer.root.findByType('LineChart').props
-  const lines = renderer.root.findAllByType('SvgLine')
-  expect(lines).toHaveLength(3)
-  expect(lines.map((line) => line.props.x1)).toEqual([
-    8,
-    8 + (16 / 31) * (grid.width - 16),
-    grid.width - 8,
-  ])
-  expect(lines.every((line) => line.props.y1 === 0 && line.props.y2 === 160)).toBe(true)
-  expect(text(renderer)).toContain('Oct 28')
-  expect(text(renderer)).toEqual(expect.arrayContaining(['Oct 12', 'Nov 12', 'Squat practice']))
+  expect(oneMonth).toBeCloseTo(8 + (20 / 31) * (grid.width - 16))
+  expect(text(renderer)).not.toContain('28 Oct')
+  expect(text(renderer)).toEqual(expect.arrayContaining(['12 Oct', '12 Nov', '1 Nov']))
   expect(text(renderer)).not.toContain('Old workout')
   act(() =>
     renderer.root
-      .findByProps({ accessibilityLabel: 'Squat practice, Nov 1, 2026, 70 kg' })
+      .findByProps({ accessibilityLabel: 'Squat practice, 1 Nov 2026, 70 kg' })
       .props.onPress()
   )
   expect(mockPush).toHaveBeenCalledWith({
@@ -421,8 +408,8 @@ test('positions a single point in each calendar domain and opens its actual reco
   })
   act(() => radios()[2].props.onPress())
   expect(renderer.root.findByType('LineChart').props.initialSpacing).not.toBe(oneMonth)
-  expect(text(renderer)).toContain('May 12')
-  expect(renderer.root.findAllByType('SvgLine')).toHaveLength(3)
+  expect(text(renderer)).toContain('12 May')
+  expect(text(renderer)).toContain('1 Sept')
   jest.useRealTimers()
 })
 
@@ -430,4 +417,59 @@ it.each([0, 23])('filters by local day at hour %i', (hour) => {
   const { filterProgression } = require('../../components/ProgressionWidget')
   const points = [{ date: '2026-09-01' }, { date: '2026-09-02' }]
   expect(filterProgression(points, '1M', new Date(2026, 8, 1, hour, 15))).toEqual([points[0]])
+})
+
+test('Home shows three-month peak and change and opens progress from the chart', () => {
+  jest.useFakeTimers().setSystemTime(new Date('2026-11-12T12:00:00Z'))
+  const onOpen = jest.fn()
+  const renderer = render(
+    {
+      data: {
+        maxWeightProgression: [
+          { value: 100, date: '2026-04-04' },
+          { value: 35, date: '2026-09-07' },
+          { value: 45, date: '2026-09-28' },
+          { value: 40, date: '2026-10-12' },
+        ],
+      },
+    },
+    { compactHome: true, onOpen }
+  )
+  expect(text(renderer)).toEqual(
+    expect.arrayContaining(['maxWeight · 3 months', '45 kg', '+10 kg ↗'])
+  )
+  const chart = renderer.root.findAll((node) =>
+    node.props.accessibilityLabel?.startsWith('Open Bench press maxWeight progress, Trend')
+  )[0]
+  act(() => chart.props.onPress())
+  expect(onOpen).toHaveBeenCalledTimes(1)
+  jest.useRealTimers()
+})
+
+test('detail caps the recent list at three rows and expands the selected range on demand', () => {
+  jest.useFakeTimers().setSystemTime(new Date('2026-11-12T12:00:00Z'))
+  const renderer = render(
+    {
+      data: {
+        maxWeightProgression: [1, 2, 3, 4].map((day) => ({ date: '2026-10-0' + day, value: day })),
+      },
+    },
+    { detail: true, config: { ...config, position: 1 } }
+  )
+  const plot = renderer.root.findAll((node) => typeof node.props.onLayout === 'function').at(-1)
+  act(() => plot.props.onLayout({ nativeEvent: { layout: { width: 300 } } }))
+  expect(renderer.root.findByType('LineChart').props.color).toBe('#2D2235')
+  expect(text(renderer).filter((t) => t.endsWith(' Oct'))).toEqual(['4 Oct', '3 Oct', '2 Oct'])
+  act(() => renderer.root.findByType('Button').props.onPress())
+  expect(text(renderer)).toContain('1 Oct')
+  const radios = renderer.root.findAll(
+    (node) => node.props.accessibilityRole === 'radio' && typeof node.props.onPress === 'function'
+  )
+  act(() => radios[0].props.onPress())
+  expect(text(renderer)).toContain('No progress recorded in this period.')
+  expect(text(renderer)).not.toContain('Recent sessions')
+  act(() => radios.at(-1).props.onPress())
+  expect(text(renderer)).toContain('Recent sessions')
+  expect(text(renderer).filter((t) => t === '1 Oct')).toHaveLength(1)
+  jest.useRealTimers()
 })

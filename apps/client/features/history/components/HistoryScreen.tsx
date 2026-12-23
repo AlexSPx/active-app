@@ -22,7 +22,15 @@ export function HistoryScreen({
   onViewChange,
   onShowAll,
   onOpenRecord,
-}: ControllerState & { onOpenRecord: (item: HistoryListItem) => void }) {
+  hasWorkouts,
+  onCreateWorkout,
+  onGoHome,
+}: ControllerState & {
+  onOpenRecord: (item: HistoryListItem) => void
+  hasWorkouts?: boolean
+  onCreateWorkout?: () => void
+  onGoHome?: () => void
+}) {
   const calendarHeader = useMemo(
     () => (
       <HistoryCalendar
@@ -44,6 +52,7 @@ export function HistoryScreen({
         <HistoryList
           screenHeader={calendarHeader}
           data={data}
+          monthDate={monthDate}
           filterDate={filterDate}
           loading={loading}
           error={error}
@@ -52,6 +61,9 @@ export function HistoryScreen({
           onRetry={onRetry}
           onShowAll={onShowAll}
           onPressItem={onOpenRecord}
+          hasWorkouts={hasWorkouts}
+          onCreateWorkout={onCreateWorkout}
+          onGoHome={onGoHome}
         />
       </View>
     </View>

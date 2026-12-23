@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'expo-router'
 import { View } from 'react-native'
 import { Button, UiText } from '../../../components/ui/Controls'
-import { BarChart2, Plus } from '../../../components/ui/icons'
+import { Activity, Plus } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { ProgressionWidget } from '../../../components/ProgressionWidget'
 import { WidgetManager } from '../../../components/WidgetManager'
@@ -23,7 +23,7 @@ export function TrainingWidgets() {
     <>
       <View className="gap-[6px]">
         <View className="flex-row items-center justify-between gap-field">
-          <UiText textRole="sectionHeading" accessibilityRole="header">
+          <UiText textRole="rowTitle" accessibilityRole="header">
             Progress
           </UiText>
           <Button
@@ -52,16 +52,16 @@ export function TrainingWidgets() {
             ))}
           </View>
         ) : (
-          <View className="gap-field py-compact">
-            <View className="flex-row items-center gap-field">
-              <BarChart2 size={22} color={colors.muted} aria-hidden />
-              <View className="flex-1 gap-compact">
-                <UiText textRole="bodyEmphasis">No progress widgets</UiText>
-              </View>
+          <View className="flex-row items-center gap-3 border-t border-divider py-[14px]">
+            <View className="size-[34px] items-center justify-center rounded-[12px] bg-secondary-container">
+              <Activity size={18} color={colors.onSecondaryContainer} aria-hidden />
             </View>
-            <Button variant="ghost" className="w-full" onPress={() => setWidgetMode('add')}>
-              <UiText textRole="captionEmphasis">Add your first widget</UiText>
-            </Button>
+            <View className="min-w-0 flex-1">
+              <UiText textRole="bodyEmphasis">No progress yet</UiText>
+              <UiText textRole="caption">
+                Finish a workout to see your exercise history here.
+              </UiText>
+            </View>
           </View>
         )}
       </View>

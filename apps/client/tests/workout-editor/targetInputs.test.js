@@ -102,3 +102,30 @@ test('blank compact reps use a dash, keep their field label and accept actual re
   expect(onChange).toHaveBeenCalledWith(10)
   await act(async () => renderer.unmount())
 })
+
+test('editor inputs share the compact session surface box, font size, and dash placeholder', async () => {
+  let renderer
+  await act(async () => {
+    renderer = create(
+      React.createElement(StrengthTargetInput, {
+        mode: 'editor',
+        index: 0,
+        field: 'weight',
+        value: null,
+        onChange: jest.fn(),
+      })
+    )
+  })
+  const field = renderer.root.findByType('TextField')
+  expect(field.props).toMatchObject({
+    placeholder: '–',
+    appearance: 'compactSet',
+    style: { fontSize: 13 },
+  })
+  const box = renderer.root
+    .findAll((node) => typeof node.props?.className === 'string')
+    .find((node) => node.props.className.includes('rounded-[7px]'))
+  expect(box.props.className).toContain('bg-surface')
+  expect(box.props.className).not.toContain('border-outline')
+  await act(async () => renderer.unmount())
+})

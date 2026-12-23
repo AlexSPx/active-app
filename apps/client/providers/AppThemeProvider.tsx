@@ -14,11 +14,6 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   const activeTheme = theme === 'system' ? (colorScheme === 'dark' ? 'dark' : 'light') : theme
 
   useEffect(() => {
-    if (palette === 'cadence') {
-      Uniwind.setTheme(theme)
-      return
-    }
-
     const materialTheme = activeTheme === 'dark' ? 'material-dark' : 'material-light'
     const updatePalette = () => {
       Uniwind.updateCSSVariables(materialTheme, getMaterialThemeColors(palette, activeTheme))
@@ -41,11 +36,9 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof document === 'undefined') return
 
-    const colors = palette === 'cadence' ? undefined : getMaterialThemeColors(palette, activeTheme)
-    const background =
-      colors?.['--color-background'] ?? (activeTheme === 'dark' ? '#211927' : '#FAF7FC')
-    const foreground =
-      colors?.['--color-foreground'] ?? (activeTheme === 'dark' ? '#FBF6FD' : '#2D2235')
+    const colors = getMaterialThemeColors(palette, activeTheme)
+    const background = colors['--color-background']
+    const foreground = colors['--color-foreground']
     document.documentElement.style.colorScheme = activeTheme
     document.documentElement.style.backgroundColor = background
     document.body.style.backgroundColor = background

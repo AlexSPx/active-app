@@ -1,30 +1,66 @@
 import { displayLoad } from '../../../utils/load'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, UiText } from '../../../components/ui/Controls'
+import { ExerciseBadge } from '../../../components/ui/TrainingBadge'
 import { LoadingSpinner } from '../../../components/ui/LoadingSpinner'
 import { ErrorDisplay } from '../../../components/ui/ErrorDisplay'
-import { StartWorkoutButton } from '../../../components/ui/StartWorkoutButton'
-import { ChevronDown, ChevronRight } from '../../../components/ui/icons'
-import { useCadenceColors } from '../../../components/ui/useCadenceColors'
+import { exerciseCatalog } from '../../../lib/data/exercises'
 import { MuscleHeatMap } from './MuscleHeatMap'
+import { SupersetPlanCard } from './SupersetPlanCard'
+import { groupSupersetItems } from '../supersets'
 import { formatSeconds } from '../../../utils/workoutUtils'
 import type { useWorkoutDetail } from '../hooks/useWorkoutDetail'
 
 type WorkoutDetailExercise = ReturnType<typeof useWorkoutDetail>['exercises'][number]
 
+const equipmentById = new Map(exerciseCatalog.map((item) => [item.id, item.equipment]))
+const equipmentByName = new Map(exerciseCatalog.map((item) => [item.name, item.equipment]))
+
+function formatEquipment(raw: string | null | undefined): string | null {
+  if (!raw || raw === 'OTHER') return null
+  if (raw === 'BODY_ONLY') return 'Bodyweight'
+  return raw
+    .replace(/[_-]/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase())
+}
+
+function formatPlanPrescription(
+  exercise: WorkoutDetailExercise,
+  timed: boolean,
+  setCount: number
+): string {
+  if (timed) {
+    return `${setCount} ${setCount === 1 ? 'interval' : 'intervals'}`
+  }
+  const reps = exercise.reps ?? []
+  if (!setCount) return '0 sets'
+  const numericReps = reps.filter(
+    (value): value is number => typeof value === 'number' && value > 0
+  )
+  if (!numericReps.length) {
+    if (exercise.amrapSetIndices?.length) return `${setCount} × AMRAP`
+    return `${setCount} ${setCount === 1 ? 'set' : 'sets'}`
+  }
+  const min = Math.min(...numericReps)
+  const max = Math.max(...numericReps)
+  return min === max ? `${setCount} × ${min}` : `${setCount} × ${min}–${max}`
+}
+
 function WorkoutExerciseRow({
   exercise,
   index,
+  isLast,
 }: {
   exercise: WorkoutDetailExercise
   index: number
+  isLast: boolean
 }) {
   const unit = useSettingsStore((s) => s.bodyWeightUnit)
   const [expanded, setExpanded] = useState(false)
-  const colors = useCadenceColors()
   const exerciseName = exercise.exerciseTitle?.trim() || exercise.exerciseId.replace(/_/g, ' ')
   const durations = exercise.durationSeconds ?? []
   const timed =
@@ -33,6 +69,8 @@ function WorkoutExerciseRow({
     ? durations.length
     : Math.max(exercise.reps?.length ?? 0, exercise.weight?.length ?? 0)
   const setLabel = `${setCount} ${timed ? (setCount === 1 ? 'interval' : 'intervals') : setCount === 1 ? 'set' : 'sets'}`
+  const rawEquipment = equipmentById.get(exercise.exerciseId) ?? equipmentByName.get(exerciseName)
+  const equipment = formatEquipment(rawEquipment)
   const muscles = [...new Set(exercise.primaryMuscles ?? [])]
     .map((muscle) =>
       muscle
@@ -41,38 +79,33 @@ function WorkoutExerciseRow({
         .replace(/\b\w/g, (letter) => letter.toUpperCase())
     )
     .join(' / ')
-  const accessibilityLabel = `${exerciseName}, ${setLabel}${muscles ? `, ${muscles}` : ''}`
+  const subtitle = equipment ?? (muscles || (timed ? 'Cardio' : 'Strength'))
+  const prescription = formatPlanPrescription(exercise, timed, setCount)
+  const accessibilityLabel = `${exerciseName}, ${setLabel}${subtitle ? `, ${subtitle}` : ''}`
 
   return (
-    <View className="border-b border-divider">
+    <View className={isLast ? '' : 'border-b border-divider'}>
       <Pressable
-        className="min-h-[60px] flex-row items-center gap-field py-compact active:bg-raised"
+        className="min-h-[55px] flex-row items-center gap-3 py-[6px] active:bg-raised"
         onPress={() => setExpanded((value) => !value)}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ expanded }}
         accessibilityHint={expanded ? 'Hides saved targets' : 'Shows saved targets'}
       >
-        <UiText textRole="meta" className="w-6">
-          {index + 1}
-        </UiText>
-        <View className="min-w-0 flex-1 gap-compact">
+        <ExerciseBadge cardio={exercise.category === 'CARDIO'} equipment={rawEquipment} />
+        <View className="min-w-0 flex-1 gap-[2px]">
           <UiText textRole="bodyEmphasis" selectable>
             {exerciseName}
           </UiText>
-          <UiText textRole="meta">
-            {setLabel}
-            {muscles ? ` / ${muscles}` : ''}
-          </UiText>
+          <UiText textRole="caption">{subtitle}</UiText>
         </View>
-        {expanded ? (
-          <ChevronDown size={17} color={colors.muted} aria-hidden />
-        ) : (
-          <ChevronRight size={17} color={colors.muted} aria-hidden />
-        )}
+        <UiText textRole="caption" tabular>
+          {prescription}
+        </UiText>
       </Pressable>
       {expanded && (
-        <View className="ml-10">
+        <View className="mb-2 ml-[46px]">
           {exercise.coachPrescription?.guidance?.effort && (
             <UiText textRole="caption">
               Effort: {exercise.coachPrescription.guidance.effort.value}{' '}
@@ -142,13 +175,13 @@ export function WorkoutDetailView({
   exercises,
   loading,
   error,
-  running,
-  setsLabel,
+  totalSets,
+  routineName,
+  duplicateWorkout,
   goBack,
-  startWorkout,
 }: ReturnType<typeof useWorkoutDetail>) {
   const insets = useSafeAreaInsets()
-  const { width } = useWindowDimensions()
+  const restSeconds = useSettingsStore((s) => s.restTimerDefaultSeconds) ?? 90
   const primaryMuscles = useMemo(
     () => exercises.flatMap((exercise) => exercise.primaryMuscles ?? []),
     [exercises]
@@ -157,6 +190,7 @@ export function WorkoutDetailView({
     () => exercises.flatMap((exercise) => exercise.secondaryMuscles ?? []),
     [exercises]
   )
+  const displayBlocks = useMemo(() => groupSupersetItems(exercises), [exercises])
   return (
     <View className="flex-1 bg-background">
       {loading && !workout ? (
@@ -172,35 +206,80 @@ export function WorkoutDetailView({
           </Button>
         </View>
       ) : (
-        <>
-          <ScrollView
-            className="flex-1"
-            showsVerticalScrollIndicator={false}
-            contentInsetAdjustmentBehavior="automatic"
-          >
-            <View className="w-full max-w-3xl self-center gap-section p-page">
-              <View className="gap-field">
-                <UiText
-                  textRole={width <= 350 ? 'compactScreenTitle' : 'screenTitle'}
-                  accessibilityRole="header"
-                  selectable
-                >
-                  {workout.title}
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
+          className="flex-1"
+          showsVerticalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="automatic"
+        >
+          <View className="w-full max-w-3xl self-center gap-field px-page pb-section pt-2">
+            <View className="gap-compact">
+              {!!routineName && (
+                <UiText textRole="captionEmphasis" selectable>
+                  {routineName}
                 </UiText>
-                <View className="flex-row flex-wrap gap-field">
-                  <UiText textRole="meta">
-                    {exercises.length} {exercises.length === 1 ? 'exercise' : 'exercises'}
-                  </UiText>
-                  {!!setsLabel && <UiText textRole="meta">{setsLabel}</UiText>}
-                </View>
-                {!!workout.notes?.trim() && (
-                  <UiText textRole="bodyMuted" selectable>
-                    {workout.notes.trim()}
-                  </UiText>
-                )}
+              )}
+              <UiText textRole="sectionHeading" accessibilityRole="header" selectable>
+                {workout.title}
+              </UiText>
+              {!!workout.notes?.trim() && (
+                <UiText textRole="bodyMuted" selectable>
+                  {workout.notes.trim()}
+                </UiText>
+              )}
+            </View>
+
+            <View className="my-1 flex-row items-center">
+              <View className="flex-1 items-center border-r border-divider">
+                <UiText textRole="cardTitle" tabular>
+                  {exercises.length}
+                </UiText>
+                <UiText textRole="caption">
+                  {exercises.length === 1 ? 'Exercise' : 'Exercises'}
+                </UiText>
               </View>
-              <View className="gap-field">
-                <UiText textRole="bodyEmphasis" accessibilityRole="header">
+              <View className="flex-1 items-center border-r border-divider">
+                <UiText textRole="cardTitle" tabular>
+                  {totalSets}
+                </UiText>
+                <UiText textRole="caption">{totalSets === 1 ? 'Set' : 'Sets'}</UiText>
+              </View>
+              <View className="flex-1 items-center">
+                <UiText textRole="cardTitle" tabular>
+                  {restSeconds}s
+                </UiText>
+                <UiText textRole="caption">Rest</UiText>
+              </View>
+            </View>
+
+            <View>
+              {displayBlocks.map((block, index) =>
+                block.kind === 'superset' ? (
+                  <SupersetPlanCard
+                    key={block.groupId}
+                    letter={block.letter}
+                    label={block.label}
+                    exercises={block.items}
+                  />
+                ) : (
+                  <WorkoutExerciseRow
+                    key={`${block.item.exerciseId}-${block.index}`}
+                    exercise={block.item}
+                    index={block.index}
+                    isLast={index === displayBlocks.length - 1}
+                  />
+                )
+              )}
+              {!exercises.length && (
+                <UiText textRole="bodyMuted">
+                  No exercises in this workout yet. Edit it to add exercises.
+                </UiText>
+              )}
+            </View>
+
+            {(primaryMuscles.length > 0 || secondaryMuscles.length > 0) && (
+              <View className="mt-4 gap-field">
+                <UiText textRole="captionEmphasis" accessibilityRole="header">
                   Muscle groups
                 </UiText>
                 <MuscleHeatMap
@@ -208,48 +287,18 @@ export function WorkoutDetailView({
                   secondaryMuscles={secondaryMuscles}
                 />
               </View>
-              <View className="gap-field">
-                <View className="flex-row items-center justify-between gap-field">
-                  <UiText textRole="bodyEmphasis" accessibilityRole="header">
-                    Exercises
-                  </UiText>
-                  <UiText textRole="meta" className="flex-1 text-right">
-                    In workout order
-                  </UiText>
-                </View>
-                {exercises.map((exercise, index) => (
-                  <WorkoutExerciseRow
-                    key={`${exercise.exerciseId}-${index}`}
-                    exercise={exercise}
-                    index={index}
-                  />
-                ))}
-                {!exercises.length && (
-                  <UiText textRole="bodyMuted">
-                    No exercises in this workout yet. Edit it to add exercises.
-                  </UiText>
-                )}
-              </View>
-            </View>
-          </ScrollView>
-          <View
-            className="border-t border-divider px-page pt-field"
-            style={{ paddingBottom: Math.max(20, insets.bottom) }}
-          >
-            <View className="w-full max-w-3xl self-center gap-compact">
-              {running && (
-                <UiText textRole="caption">
-                  Finish your current workout before starting another.
-                </UiText>
-              )}
-              <StartWorkoutButton
-                isWorkoutRunning={running}
-                disabled={!exercises.length}
-                onPress={startWorkout}
-              />
-            </View>
+            )}
+
+            <Button
+              variant="ghost"
+              accessibilityLabel="Copy workout"
+              onPress={duplicateWorkout}
+              className="self-start px-0"
+            >
+              <UiText textRole="captionEmphasis">Copy workout</UiText>
+            </Button>
           </View>
-        </>
+        </ScrollView>
       )}
     </View>
   )

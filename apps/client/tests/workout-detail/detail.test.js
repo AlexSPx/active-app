@@ -16,9 +16,17 @@ jest.mock('react-native', () => {
   }
 })
 jest.mock('../../components/ui/icons', () => ({
+  Activity: () => null,
+  ArrowLeft: () => null,
+  BicepsFlexed: () => null,
+  CalendarDays: () => null,
   ChevronLeft: () => null,
   ChevronDown: () => null,
   ChevronRight: () => null,
+  Dumbbell: () => null,
+  Pencil: () => null,
+  Repeat2: () => null,
+  Weight: () => null,
 }))
 jest.mock('uniwind', () => ({
   useCSSVariable: () => ['#faf7fc', '#2d2235', '#76627e', '#dcd0e4', '#624572', '#faf5fc'],
@@ -35,6 +43,9 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: (props) => require('react').createElement('Screen', props) },
 }))
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 24 }) }))
+jest.mock('../../features/routines', () => ({
+  useActiveRoutine: () => ({ activeRoutine: null }),
+}))
 jest.mock('../../features/workouts/hooks/useWorkout', () => ({ useWorkout: jest.fn() }))
 jest.mock('../../features/workouts/hooks/useWorkoutManagement', () => ({
   useWorkoutManagement: jest.fn(),
@@ -54,7 +65,6 @@ const mockPush = jest.fn()
 const { MuscleHeatMap } = require('../../features/workouts/components/MuscleHeatMap')
 const Detail = require('../../app/workouts/[id]').default
 const { useWorkout } = require('../../features/workouts/hooks/useWorkout')
-const { useWorkoutManagement } = require('../../features/workouts/hooks/useWorkoutManagement')
 const text = (view) =>
   view.root
     .findAllByType('Text')
@@ -94,7 +104,7 @@ test('muscle diagrams preserve named groups, primary precedence, themed neutral 
   act(() => view.unmount())
 })
 
-test('mixed targets expand to saved set details and Start respects an active workout', () => {
+test('mixed targets expand to saved set details without a start action', () => {
   const workout = {
     id: 'workout',
     title: 'Mixed session',
@@ -119,15 +129,13 @@ test('mixed targets expand to saved set details and Start respects an active wor
     },
   }
   setWorkoutState(workout)
-  const startWorkout = jest.fn()
-  let running = false
-  useWorkoutManagement.mockImplementation(() => ({ startWorkout, isWorkoutRunning: () => running }))
   let view
   act(() => {
     view = create(React.createElement(Detail))
   })
-  expect(text(view)).toContain('2 exercises')
-  expect(text(view)).toContain('4 sets')
+  expect(text(view)).toContain('Exercises')
+  expect(text(view)).toContain('Sets')
+  expect(text(view)).toContain('90s')
   expect(text(view)).not.toContain('~17 min')
   const exercise = () =>
     view.root
@@ -149,19 +157,8 @@ test('mixed targets expand to saved set details and Start respects an active wor
   expect(text(view)).toContain('Duration')
   expect(text(view)).toContain('10:00')
   expect(text(view)).toContain('1:00')
-  act(() => view.root.findByType('Start').props.onPress())
-  expect(startWorkout).toHaveBeenCalledWith(workout)
-  running = true
-  act(() => view.update(React.createElement(Detail)))
-  expect(text(view)).not.toContain('~14 min')
-  expect(view.root.findByType('Start').props.isWorkoutRunning).toBe(true)
-  act(() => view.root.findByType('Start').props.onPress())
-  expect(startWorkout).toHaveBeenCalledTimes(1)
-  const footer = view.root
-    .findAllByType('View')
-    .find((node) => node.props.className?.includes('border-t border-divider'))
-  expect(footer.props.style.paddingBottom).toBe(24)
-  expect(footer.findAllByType('ScrollView')).toHaveLength(0)
+  expect(view.root.findAllByType('Start')).toHaveLength(0)
+  expect(view.root.findByType('ScrollView').props.contentContainerStyle.paddingBottom).toBe(24)
   setWorkoutState(null)
   act(() => view.update(React.createElement(Detail)))
   expect(view.root.findByType('Error').props.message).toBe('Workout not found')
@@ -169,16 +166,14 @@ test('mixed targets expand to saved set details and Start respects an active wor
   act(() => view.unmount())
 })
 
-test('detail preserves long names and notes, opens the saved workout editor, and disables empty templates', () => {
+test('detail preserves long names and notes, opens the saved workout editor, and explains empty workouts', () => {
   const workout = {
     id: 'workout',
     title: 'A long workout name that wraps across several lines without hiding any words',
     notes: 'Keep the planned targets and train at a comfortable pace.',
     workoutTemplate: { exercises: [] },
   }
-  const startWorkout = jest.fn()
   setWorkoutState(workout)
-  useWorkoutManagement.mockReturnValue({ startWorkout, isWorkoutRunning: () => false })
   let view, edit
   act(() => {
     view = create(React.createElement(Detail))
@@ -186,16 +181,17 @@ test('detail preserves long names and notes, opens the saved workout editor, and
   expect(text(view)).toContain(workout.title)
   expect(text(view)).toContain(workout.notes)
   expect(text(view)).toContain('No exercises in this workout yet')
-  expect(view.root.findByType('Start').props.disabled).toBe(true)
-  act(() => view.root.findByType('Start').props.onPress())
-  expect(startWorkout).not.toHaveBeenCalled()
+  expect(view.root.findAllByType('Start')).toHaveLength(0)
   act(() => {
     edit = create(view.root.findByType('Screen').props.options.headerRight())
   })
   const actions = edit.root.findAllByType('Pressable')
   act(() => actions[0].props.onPress())
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/workouts/edit', params: { id: workout.id } })
-  act(() => actions[1].props.onPress())
+  const copyButton = view.root
+    .findAllByType('Pressable')
+    .find((node) => node.props.accessibilityLabel === 'Copy workout')
+  act(() => copyButton.props.onPress())
   expect(mockPush).toHaveBeenCalledWith({
     pathname: '/workouts/new',
     params: { duplicateId: workout.id },
@@ -208,7 +204,6 @@ test('detail preserves long names and notes, opens the saved workout editor, and
 
 test('detail shows loading and missing-workout errors without a start action', () => {
   setWorkoutState(null, true)
-  useWorkoutManagement.mockReturnValue({ startWorkout: jest.fn(), isWorkoutRunning: () => false })
   let view
   act(() => {
     view = create(React.createElement(Detail))

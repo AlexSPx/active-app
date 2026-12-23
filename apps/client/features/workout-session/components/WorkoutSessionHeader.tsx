@@ -1,10 +1,10 @@
 import { memo, useEffect, useState } from 'react'
+import { Timer } from '../../../components/ui/icons'
 import { View } from 'react-native'
-import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { Button, UiText } from '../../../components/ui/Controls'
+import { useCadenceColors } from '../../../components/ui/useCadenceColors'
+import { UiText } from '../../../components/ui/Controls'
 
 interface WorkoutSessionHeaderProps {
-  date: string
   startTime: string | null
 }
 
@@ -12,15 +12,13 @@ function formatElapsedTime(startTimestamp: number | null, now: number) {
   const elapsed = startTimestamp == null ? 0 : Math.max(0, now - startTimestamp)
   const minutes = Math.floor(elapsed / 60_000)
   const seconds = Math.floor((elapsed % 60_000) / 1000)
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
 export const WorkoutSessionHeader = memo(function WorkoutSessionHeader({
-  date,
   startTime,
 }: WorkoutSessionHeaderProps) {
-  const showRir = useSettingsStore((s) => s.showRir)
-  const setShowRir = useSettingsStore((s) => s.setShowRir)
+  const { muted } = useCadenceColors()
   const startTimestamp = startTime ? Date.parse(startTime) : null
   const [now, setNow] = useState(() => Date.now())
 
@@ -38,20 +36,11 @@ export const WorkoutSessionHeader = memo(function WorkoutSessionHeader({
   )
 
   return (
-    <View className="flex-row flex-wrap items-center justify-between gap-compact border-b border-divider">
+    <View className="flex-row items-center gap-compact">
+      <Timer color={muted} size={15} aria-hidden />
       <UiText textRole="rowSummary" style={{ fontVariant: ['tabular-nums'] }}>
-        {date} · {duration}
+        {duration}
       </UiText>
-      <Button
-        variant="ghost"
-        density="compact"
-        accessibilityRole="switch"
-        accessibilityLabel="Show reps in reserve"
-        accessibilityState={{ checked: showRir }}
-        onPress={() => setShowRir(!showRir)}
-      >
-        <UiText textRole="captionEmphasis">RIR {showRir ? 'on' : 'off'}</UiText>
-      </Button>
     </View>
   )
 })

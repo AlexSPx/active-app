@@ -1,3 +1,6 @@
+jest.mock('../../features/settings/stores/settingsStore', () => ({
+  useSettingsStore: (select) => select({ showRir: false, setShowRir: jest.fn() }),
+}))
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   default: {
@@ -41,7 +44,10 @@ jest.mock('../../features/workouts/hooks/useWorkoutRecords', () => ({
 }))
 jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 80 }))
 jest.mock('expo-router', () => ({
-  Stack: { Screen: (props) => require('react').createElement('Screen', props) },
+  Stack: {
+    Screen: (props) =>
+      require('react').createElement('Screen', props, props.options?.headerRight?.() ?? null),
+  },
 }))
 jest.mock('uniwind', () => ({
   useCSSVariable: () => ['#faf7fc', '#2d2235', '#76627e', '#dcd0e4', '#624572', '#faf5fc'],
@@ -58,9 +64,11 @@ jest.mock('@shopify/flash-list', () => {
         null,
         React.isValidElement(ListHeaderComponent)
           ? ListHeaderComponent
-          : React.createElement(ListHeaderComponent),
-        ListFooterComponent ? React.createElement(ListFooterComponent) : null,
-        data.length ? renderItem({ item: data[0], index: 0 }) : null
+          : ListHeaderComponent
+            ? React.createElement(ListHeaderComponent)
+            : null,
+        React.isValidElement(ListFooterComponent) ? ListFooterComponent : null,
+        ...data.map((item, index) => renderItem({ item, index }))
       ),
   }
 })
@@ -75,7 +83,7 @@ jest.mock('../../features/workout-session', () => {
     },
     useWorkoutSession: () => mockSession,
     useRunningWorkoutStore: mockUseRunningWorkoutStore,
-    RestTimerOverlay: () => null,
+    RestTimerOverlay: (props) => React.createElement('RestTimerOverlay', props),
   }
 })
 jest.mock('../../navigation/useAppNavigation', () => ({
@@ -350,7 +358,7 @@ describe('workout session completion', () => {
   })
 })
 
-test('dismisses keyboard after completing a set and undo clears rest', async () => {
+test('dismisses keyboard after completing a set and unchecking clears rest', async () => {
   const dismiss = jest.spyOn(require('react-native').Keyboard, 'dismiss')
   const exercise = {
     sessionId: 'a',
@@ -377,11 +385,10 @@ test('dismisses keyboard after completing a set and undo clears rest', async () 
     })
     expect(dismiss).toHaveBeenCalledTimes(1)
     expect(renderer.root.findByType('Exercise').props.nextSetId).toBe('two')
-    await act(async () =>
-      renderer.root
-        .findByProps({ accessibilityLabel: 'Undo completion of Squat, set 1' })
-        .props.onPress()
-    )
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: 'Undo completion of Squat, set 1' })
+    ).toHaveLength(0)
+    await act(async () => renderer.root.findByType('Exercise').props.onToggleSetComplete('a', 'one'))
     expect(mockSession.skipRestTimer).toHaveBeenCalled()
     expect(mockSession.toggleSetComplete).toHaveBeenLastCalledWith('a', 'one')
   } finally {
@@ -391,3 +398,71 @@ test('dismisses keyboard after completing a set and undo clears rest', async () 
     await act(async () => renderer?.unmount())
   }
 })
+
+test('repeated exercises expand independently and advancing opens the next group', async () => {
+  mockSession.exercises = ['a', 'b', 'c'].map((sessionId) => ({
+    id: 'squat',
+    name: 'Squat',
+    sessionId,
+    sets: [{ id: sessionId, completed: false }],
+  }))
+  let renderer
+  try {
+    await act(async () => {
+      renderer = create(React.createElement(WorkoutSessionScreen))
+    })
+    const rows = () => renderer.root.findAllByType('Exercise')
+    const expanded = () => rows().map((row) => row.props.expanded)
+    expect(expanded()).toEqual([true, false, false])
+    await act(async () => rows()[2].props.onToggle('c'))
+    expect(expanded()).toEqual([true, false, true])
+    await act(async () => rows()[0].props.onToggle('a'))
+    expect(expanded()).toEqual([false, false, true])
+    mockSession.exercises = mockSession.exercises.map((exercise, index) =>
+      index ? exercise : { ...exercise, sets: [{ id: 'a', completed: true }] }
+    )
+    await act(async () => renderer.update(React.createElement(WorkoutSessionScreen)))
+    expect(expanded()).toEqual([false, true, true])
+  } finally {
+    mockSession.exercises = []
+    await act(async () => renderer?.unmount())
+  }
+})
+
+test.each([
+  [false, false, 'Next · Squat'],
+  [true, false, 'Next · Run'],
+  [true, true, 'Next · Workout complete'],
+])(
+  'rest bar follows the first unfinished exercise (%s, %s)',
+  async (strengthDone, timedDone, next) => {
+    mockSession.exercises = [
+      { id: 's', sessionId: 's', name: 'Squat', sets: [{ id: 'one', completed: strengthDone }] },
+      {
+        id: 'r',
+        sessionId: 'r',
+        name: 'Run',
+        category: 'CARDIO',
+        sets: [{ id: 'two', completed: timedDone }],
+      },
+    ]
+    mockSession.activeTimer = 'one'
+    let renderer
+    try {
+      await act(async () => {
+        renderer = create(React.createElement(WorkoutSessionScreen))
+      })
+      expect(renderer.root.findByType('RestTimerOverlay').props.nextStepText).toBe(next)
+      const list = renderer.root.findByType('FlashList')
+      const screen = renderer.root.findByType('Screen')
+      expect(renderer.root.findByType('WorkoutActions')).toBeDefined()
+      expect(screen.findByProps({ accessibilityLabel: 'Show reps in reserve' })).toBeDefined()
+      expect(list.findAllByType('WorkoutActions')).toHaveLength(0)
+      expect(list.findAllByType('RestTimerOverlay')).toHaveLength(0)
+    } finally {
+      mockSession.exercises = []
+      mockSession.activeTimer = null
+      await act(async () => renderer?.unmount())
+    }
+  }
+)

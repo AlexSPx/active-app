@@ -6,3 +6,4 @@ export { useExerciseProgression } from './hooks/useExerciseProgression'
 // Components
 export { ExerciseList } from './components/ExerciseList'
 export { default as ExerciseEditor } from './components/ExerciseEditor'
+export { SupersetDraftCard } from '../workouts/components/SupersetDraftCard'

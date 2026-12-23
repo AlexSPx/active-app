@@ -12,8 +12,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
-import { Button, UiText } from '../../../components/ui/Controls'
-import { ChevronDown, ChevronRight } from '../../../components/ui/icons'
+import { UiText } from '../../../components/ui/Controls'
+import { ChevronDown, Timer } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { haptics } from '../../../utils/haptics'
 import { formatSeconds, remainingSeconds, useSessionClock } from '../hooks/useSessionClock'
@@ -43,10 +43,9 @@ function ActiveRest({
   const [expanded, setExpanded] = useState(false)
   const colors = useCadenceColors()
   const reducedMotion = useReducedMotion()
-  const Chevron = expanded ? ChevronDown : ChevronRight
   const now = useSessionClock()
   const remaining = remainingSeconds(deadlineMs, now)
-  const progress = total <= 0 ? 0 : Math.max(0, Math.min(1, 1 - remaining / total))
+  const progress = total <= 0 ? 0 : Math.max(0, Math.min(1, remaining / total))
   const progressValue = useSharedValue(progress)
 
   useEffect(() => {
@@ -60,13 +59,13 @@ function ActiveRest({
     }
     const remainingMs = Math.max(0, deadlineMs - Date.now())
     const totalMs = total * 1000
-    const currentProgress = Math.max(0, Math.min(1, 1 - remainingMs / totalMs))
+    const currentProgress = Math.max(0, Math.min(1, remainingMs / totalMs))
     progressValue.value = currentProgress
     if (reducedMotion || remainingMs <= 0) {
-      if (remainingMs <= 0) progressValue.value = 1
+      if (remainingMs <= 0) progressValue.value = 0
       return
     }
-    progressValue.value = withTiming(1, {
+    progressValue.value = withTiming(0, {
       duration: remainingMs,
       easing: Easing.linear,
     })
@@ -98,7 +97,7 @@ function ActiveRest({
   }
 
   if (!remaining) return null
-  const formatted = formatSeconds(remaining)
+  const formatted = formatSeconds(remaining).padStart(5, '0')
 
   return (
     <Animated.View
@@ -108,87 +107,84 @@ function ActiveRest({
       exiting={reducedMotion ? undefined : FadeOutDown.duration(160)}
       layout={reducedMotion ? undefined : LinearTransition.duration(180)}
     >
-      <View className="rounded-card border border-accent bg-raised px-field">
+      <View className="rounded-[16px] bg-featured px-[14px] py-[3px]">
         <View className="min-h-touch flex-row items-center gap-compact">
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded }}
             accessibilityLabel={`Rest ${formatted}, ${expanded ? 'collapse' : 'expand'} controls`}
-            className="min-h-touch flex-1 flex-row items-center gap-compact"
+            className="min-h-touch flex-1 flex-row flex-wrap content-center items-center gap-compact"
             onPress={handleToggleExpanded}
           >
-            <UiText textRole="bodyEmphasis" style={{ fontVariant: ['tabular-nums'] }}>
+            <Timer size={17} color={colors.onFeatured} aria-hidden />
+            <UiText
+              textRole="captionEmphasis"
+              style={{ color: colors.onFeatured, fontSize: 13, includeFontPadding: false }}
+            >
+              Rest
+            </UiText>
+            <UiText
+              textRole="bodyEmphasis"
+              style={{
+                color: colors.onFeatured,
+                fontSize: 23,
+                lineHeight: 28,
+                letterSpacing: -0.6,
+                includeFontPadding: false,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
               {formatted}
             </UiText>
-            <View
-              accessibilityRole="progressbar"
-              accessibilityLabel="Rest timer progress"
-              accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
-              className="h-1.5 flex-1 overflow-hidden rounded-full bg-divider"
-            >
-              <Animated.View
-                className="h-full w-full rounded-full bg-accent"
-                style={[{ transformOrigin: 'left' }, progressBarStyle]}
-              />
+            <View style={{ transform: [{ rotate: expanded ? '0deg' : '180deg' }] }} aria-hidden>
+              <ChevronDown size={16} color={colors.onFeatured} />
             </View>
           </Pressable>
-          {!expanded && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Extend rest timer by 15 seconds"
-              className="min-h-touch min-w-touch items-center justify-center"
-              onPress={handleExtend}
-            >
-              <UiText textRole="captionEmphasis">+15s</UiText>
-            </Pressable>
-          )}
-          {!expanded && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Skip rest timer"
-              className="min-h-touch justify-center px-compact"
-              onPress={handleSkip}
-            >
-              <UiText textRole="captionEmphasis">Skip</UiText>
-            </Pressable>
-          )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={expanded ? 'Collapse rest controls' : 'Expand rest controls'}
-            accessibilityState={{ expanded }}
-            className="min-h-touch justify-center"
-            onPress={handleToggleExpanded}
+            accessibilityLabel="Extend rest timer by 15 seconds"
+            className="min-h-touch min-w-touch items-center justify-center"
+            onPress={handleExtend}
           >
-            <Chevron size={22} color={colors.accent} aria-hidden />
+            <UiText
+              textRole="captionEmphasis"
+              style={{ color: colors.onFeatured, fontSize: 13, includeFontPadding: false }}
+            >
+              +15s
+            </UiText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Skip rest timer"
+            className="min-h-touch min-w-touch items-center justify-center"
+            onPress={handleSkip}
+          >
+            <UiText
+              textRole="captionEmphasis"
+              style={{ color: colors.onFeatured, fontSize: 13, includeFontPadding: false }}
+            >
+              Skip
+            </UiText>
           </Pressable>
         </View>
         {expanded && (
           <Animated.View
-            className="gap-compact pb-card"
+            className="gap-2 pb-[10px]"
             entering={reducedMotion ? undefined : FadeIn.duration(150)}
             exiting={reducedMotion ? undefined : FadeOut.duration(120)}
           >
-            <View className="flex-row gap-compact">
-              <Button
-                variant="surface"
-                shape="control"
-                className="flex-1"
-                onPress={handleSkip}
-                accessibilityLabel="Skip rest timer"
-              >
-                Skip
-              </Button>
-              <Button
-                variant="primary"
-                shape="control"
-                className="flex-1"
-                onPress={handleExtend}
-                accessibilityLabel="Extend rest timer by 15 seconds"
-              >
-                +15s
-              </Button>
+            <View
+              accessibilityRole="progressbar"
+              accessibilityLabel="Rest time remaining"
+              accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-on-featured/15"
+            >
+              <Animated.View
+                className="h-full w-full rounded-full bg-on-featured"
+                style={[{ transformOrigin: 'left' }, progressBarStyle]}
+              />
             </View>
-            <UiText textRole="caption" className="text-center">
+            <UiText textRole="captionEmphasis" style={{ color: colors.onFeatured, fontSize: 13 }}>
               {nextStepText}
             </UiText>
           </Animated.View>

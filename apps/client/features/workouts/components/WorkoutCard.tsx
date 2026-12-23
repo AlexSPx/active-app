@@ -5,22 +5,22 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated'
-import Svg, { Path } from 'react-native-svg'
-import { Button, UiText } from '../../../components/ui/Controls'
+import { UiText } from '../../../components/ui/Controls'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { Play } from '../../../components/ui/icons'
 import { ActionMenu } from '../../../components/ui/ActionMenu'
 import { useCallback, memo, useMemo } from 'react'
 import type { ApiWorkout } from '../../../types/api'
 import { haptics } from '../../../utils/haptics'
-import { workoutBanner } from '../../../types/workoutBanner'
-import { bannerColors, WorkoutBannerArt } from './WorkoutBannerArt'
+import { TrainingBadge } from '../../../components/ui/TrainingBadge'
+import { WorkoutEmblem } from './WorkoutEmblem'
 
 const VISIBLE_EXERCISES = 4
 const PRESS_SPRING = { damping: 18, stiffness: 420, mass: 0.7 }
 
 export interface WorkoutCardProps {
   workout: ApiWorkout
+  index?: number
   sessionLabel?: string
   onStartWorkout: (workout: ApiWorkout) => void
   isWorkoutRunning: boolean
@@ -32,6 +32,7 @@ export interface WorkoutCardProps {
 
 export const WorkoutCard = memo(function WorkoutCard({
   workout,
+  index = 0,
   sessionLabel,
   onStartWorkout,
   isWorkoutRunning,
@@ -41,7 +42,7 @@ export const WorkoutCard = memo(function WorkoutCard({
   onPress,
 }: WorkoutCardProps) {
   const handleStartWorkout = useCallback(() => {
-    if (isWorkoutRunning) return
+    if (isWorkoutRunning || !workout.workoutTemplate.exercises.length) return
     haptics.medium()
     onStartWorkout(workout)
   }, [isWorkoutRunning, onStartWorkout, workout])
@@ -74,17 +75,11 @@ export const WorkoutCard = memo(function WorkoutCard({
   const colors = useCadenceColors()
   const reducedMotion = useReducedMotion()
   const ctaScale = useSharedValue(1)
-  const previewScale = useSharedValue(1)
   const ctaAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: ctaScale.value }],
   }))
-  const previewAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: previewScale.value }],
-  }))
-  const banner = workoutBanner(workout.workoutTemplate.bannerId)
-  const palette = bannerColors(banner)
   const action = {
-    disabled: isWorkoutRunning && !onResume,
+    disabled: isWorkoutRunning ? !onResume : !workout.workoutTemplate.exercises.length,
     onPress: isWorkoutRunning && onResume ? onResume : handleStartWorkout,
     accessibilityLabel: isWorkoutRunning
       ? onResume
@@ -100,14 +95,6 @@ export const WorkoutCard = memo(function WorkoutCard({
     if (reducedMotion) return
     ctaScale.value = withSpring(1, PRESS_SPRING)
   }, [ctaScale, reducedMotion])
-  const handlePreviewPressIn = useCallback(() => {
-    if (reducedMotion) return
-    previewScale.value = withSpring(0.98, PRESS_SPRING)
-  }, [previewScale, reducedMotion])
-  const handlePreviewPressOut = useCallback(() => {
-    if (reducedMotion) return
-    previewScale.value = withSpring(1, PRESS_SPRING)
-  }, [previewScale, reducedMotion])
   const preview = {
     onPress: onPress ? handleOpen : undefined,
     disabled: !onPress,
@@ -117,153 +104,86 @@ export const WorkoutCard = memo(function WorkoutCard({
   }
 
   if (sessionLabel !== undefined) {
+    const size = compact ? 69 : 86
     return (
-      <View
-        style={{
-          backgroundColor: palette.paper,
-          borderRadius: 28,
-          padding: compact ? 16 : 20,
-          gap: 18,
-          overflow: 'hidden',
-        }}
-      >
-        <WorkoutBannerArt banner={banner} compact={compact} />
+      <View className="gap-2 overflow-hidden rounded-[17px] bg-featured px-[15px] py-[13px]">
+        <WorkoutEmblem size={size} />
         <Pressable
           {...preview}
-          className="min-h-touch justify-center active:opacity-75"
-          style={{ maxWidth: banner === 'none' ? '100%' : '65%', gap: 6 }}
+          className="gap-[2px] active:opacity-75"
+          style={{ marginRight: size }}
         >
-          <UiText
-            textRole="captionEmphasis"
-            style={{
-              color: palette.muted,
-              fontSize: 11,
-              lineHeight: 15,
-              letterSpacing: 1.1,
-              textTransform: 'uppercase',
-            }}
-          >
+          <UiText textRole="caption" style={{ color: colors.onFeatured }}>
             {sessionLabel}
           </UiText>
-          <UiText
-            textRole="featuredTitle"
-            numberOfLines={2}
-            style={{
-              color: palette.ink,
-              fontSize: compact ? 26 : 31,
-              lineHeight: compact ? 28 : 33,
-              letterSpacing: compact ? -1.6 : -2,
-            }}
-          >
+          <UiText textRole="sectionHeading" style={{ color: colors.onFeatured }}>
             {workout.title}
           </UiText>
-          <UiText
-            textRole="bodyEmphasis"
-            style={{
-              color: palette.ink,
-              fontSize: 13,
-              lineHeight: 19,
-              fontVariant: ['tabular-nums'],
-            }}
-          >
+          <UiText textRole="caption" style={{ color: colors.onFeatured }}>
             {summary.counts}
           </UiText>
         </Pressable>
-        <View className="flex-row items-center gap-2">
-          <Animated.View style={ctaAnimatedStyle} className="min-w-0 flex-1">
-            <Pressable
-              {...action}
-              onPressIn={handleCtaPressIn}
-              onPressOut={handleCtaPressOut}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: action.disabled }}
-              className="min-w-0 flex-1 flex-row items-center justify-center gap-2 px-field py-field active:opacity-80"
-              style={{
-                minHeight: 50,
-                borderRadius: 18,
-                backgroundColor: palette.button,
-                opacity: action.disabled ? 0.6 : 1,
-              }}
-            >
-              <Play size={20} color="#f2fff9" aria-hidden />
-              <UiText
-                textRole="featuredButton"
-                className="shrink text-center"
-                style={{ color: '#f2fff9', fontSize: compact ? 14 : 16, lineHeight: 21 }}
-              >
-                {action.accessibilityLabel}
-              </UiText>
-            </Pressable>
-          </Animated.View>
-          {onPress && (
-            <Animated.View style={previewAnimatedStyle}>
-              <Pressable
-                onPress={handleOpen}
-                onPressIn={handlePreviewPressIn}
-                onPressOut={handlePreviewPressOut}
-                accessibilityRole="button"
-                accessibilityLabel="Preview workout"
-                className="size-12 items-center justify-center rounded-full active:opacity-75"
-                style={{ backgroundColor: palette.light }}
-              >
-                <Svg width={21} height={21} viewBox="0 0 24 24" aria-hidden>
-                  <Path
-                    d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"
-                    stroke={palette.ink}
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                  />
-                </Svg>
-              </Pressable>
-            </Animated.View>
-          )}
-        </View>
+        <Animated.View style={ctaAnimatedStyle} className="mt-1 self-start">
+          <Pressable
+            {...action}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: action.disabled }}
+            onPressIn={handleCtaPressIn}
+            onPressOut={handleCtaPressOut}
+            hitSlop={4}
+            className="min-h-9 flex-row items-center gap-[6px] rounded-full bg-accent px-[15px] active:opacity-80 disabled:opacity-60"
+          >
+            <Play size={14} color={colors.onAccent} aria-hidden />
+            <UiText textRole="buttonOnAccent">{action.accessibilityLabel}</UiText>
+          </Pressable>
+        </Animated.View>
       </View>
     )
   }
 
+  const badge = <TrainingBadge index={index} />
+
   return (
-    <View className="flex-row items-center gap-compact rounded-card bg-surface py-field pl-field pr-compact">
+    <View className="min-h-[55px] flex-row items-center gap-3 py-[4px]">
+      {onEdit || onDelete ? (
+        <View className="-mx-[5px]">
+          <ActionMenu
+            label={`More actions for ${workout.title}`}
+            trigger={badge}
+            onOpen={() => haptics.light()}
+            actions={[
+              ...(onEdit ? [{ label: 'Edit', onPress: () => onEdit(workout) }] : []),
+              ...(onDelete
+                ? [{ label: 'Delete', destructive: true, onPress: () => onDelete(workout.id) }]
+                : []),
+            ]}
+          />
+        </View>
+      ) : (
+        badge
+      )}
       <Pressable
         {...preview}
-        className="min-h-touch min-w-0 flex-1 flex-row items-center gap-2 active:opacity-75"
+        className="min-h-touch min-w-0 flex-1 justify-center gap-[2px] py-1 active:opacity-75"
       >
-        {banner !== 'none' && (
-          <View
-            className="size-touch items-center justify-center overflow-hidden rounded-control"
-            style={{ backgroundColor: palette.paper }}
-          >
-            <WorkoutBannerArt banner={banner} thumbnail />
-          </View>
-        )}
-        <View className="min-w-0 flex-1 gap-compact">
-          <UiText textRole="bodyEmphasis" numberOfLines={2}>
-            {workout.title}
-          </UiText>
-          <UiText textRole="caption" style={{ fontVariant: ['tabular-nums'] }}>
-            {summary.counts}
-          </UiText>
-        </View>
+        <UiText textRole="bodyEmphasis" numberOfLines={2}>
+          {workout.title}
+        </UiText>
+        <UiText textRole="caption" tabular>
+          {summary.counts}
+        </UiText>
       </Pressable>
-      <Button
-        {...action}
-        accessibilityLabel={action.accessibilityLabel + ': ' + workout.title}
-        className="size-touch"
-        density="compact"
-      >
-        <Play size={18} color={colors.onAccent} aria-hidden />
-      </Button>
-      {(onEdit || onDelete) && (
-        <ActionMenu
-          label={`More actions for ${workout.title}`}
-          onOpen={() => haptics.light()}
-          actions={[
-            ...(onEdit ? [{ label: 'Edit', onPress: () => onEdit(workout) }] : []),
-            ...(onDelete
-              ? [{ label: 'Delete', destructive: true, onPress: () => onDelete(workout.id) }]
-              : []),
-          ]}
-        />
+      {!action.disabled && (
+        <Pressable
+          {...action}
+          accessibilityRole="button"
+          accessibilityLabel={`${action.accessibilityLabel}: ${workout.title}`}
+          className="size-action items-center justify-center active:opacity-75"
+        >
+          <View className="size-[34px] items-center justify-center rounded-[13px] bg-raised">
+            <Play size={16} color={colors.accent} aria-hidden />
+          </View>
+        </Pressable>
       )}
     </View>
   )
