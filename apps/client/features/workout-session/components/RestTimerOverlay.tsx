@@ -45,7 +45,7 @@ function ActiveRest({
   const reducedMotion = useReducedMotion()
   const now = useSessionClock()
   const remaining = remainingSeconds(deadlineMs, now)
-  const progress = total <= 0 ? 0 : Math.max(0, Math.min(1, 1 - remaining / total))
+  const progress = total <= 0 ? 0 : Math.max(0, Math.min(1, remaining / total))
   const progressValue = useSharedValue(progress)
 
   useEffect(() => {
@@ -59,13 +59,13 @@ function ActiveRest({
     }
     const remainingMs = Math.max(0, deadlineMs - Date.now())
     const totalMs = total * 1000
-    const currentProgress = Math.max(0, Math.min(1, 1 - remainingMs / totalMs))
+    const currentProgress = Math.max(0, Math.min(1, remainingMs / totalMs))
     progressValue.value = currentProgress
     if (reducedMotion || remainingMs <= 0) {
-      if (remainingMs <= 0) progressValue.value = 1
+      if (remainingMs <= 0) progressValue.value = 0
       return
     }
-    progressValue.value = withTiming(1, {
+    progressValue.value = withTiming(0, {
       duration: remainingMs,
       easing: Easing.linear,
     })
@@ -97,7 +97,7 @@ function ActiveRest({
   }
 
   if (!remaining) return null
-  const formatted = formatSeconds(remaining)
+  const formatted = formatSeconds(remaining).padStart(5, '0')
 
   return (
     <Animated.View
@@ -107,29 +107,37 @@ function ActiveRest({
       exiting={reducedMotion ? undefined : FadeOutDown.duration(160)}
       layout={reducedMotion ? undefined : LinearTransition.duration(180)}
     >
-      <View className="rounded-card bg-secondary-container px-field">
+      <View className="rounded-[16px] bg-featured px-[14px] py-[3px]">
         <View className="min-h-touch flex-row items-center gap-compact">
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded }}
             accessibilityLabel={`Rest ${formatted}, ${expanded ? 'collapse' : 'expand'} controls`}
-            className="min-h-touch flex-1 flex-row flex-wrap items-center gap-compact"
+            className="min-h-touch flex-1 flex-row flex-wrap content-center items-center gap-compact"
             onPress={handleToggleExpanded}
           >
-            <Timer size={17} color={colors.onSecondaryContainer} aria-hidden />
-            <UiText textRole="captionOnSecondary">Rest</UiText>
+            <Timer size={17} color={colors.onFeatured} aria-hidden />
+            <UiText
+              textRole="captionEmphasis"
+              style={{ color: colors.onFeatured, fontSize: 13, includeFontPadding: false }}
+            >
+              Rest
+            </UiText>
             <UiText
               textRole="bodyEmphasis"
               style={{
-                color: colors.onSecondaryContainer,
-                fontSize: 21,
+                color: colors.onFeatured,
+                fontSize: 23,
+                lineHeight: 28,
+                letterSpacing: -0.6,
+                includeFontPadding: false,
                 fontVariant: ['tabular-nums'],
               }}
             >
               {formatted}
             </UiText>
             <View style={{ transform: [{ rotate: expanded ? '0deg' : '180deg' }] }} aria-hidden>
-              <ChevronDown size={16} color={colors.onSecondaryContainer} />
+              <ChevronDown size={16} color={colors.onFeatured} />
             </View>
           </Pressable>
           <Pressable
@@ -138,7 +146,12 @@ function ActiveRest({
             className="min-h-touch min-w-touch items-center justify-center"
             onPress={handleExtend}
           >
-            <UiText textRole="captionOnSecondary">+15s</UiText>
+            <UiText
+              textRole="captionEmphasis"
+              style={{ color: colors.onFeatured, fontSize: 13, includeFontPadding: false }}
+            >
+              +15s
+            </UiText>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -146,27 +159,34 @@ function ActiveRest({
             className="min-h-touch min-w-touch items-center justify-center"
             onPress={handleSkip}
           >
-            <UiText textRole="captionOnSecondary">Skip</UiText>
+            <UiText
+              textRole="captionEmphasis"
+              style={{ color: colors.onFeatured, fontSize: 13, includeFontPadding: false }}
+            >
+              Skip
+            </UiText>
           </Pressable>
         </View>
         {expanded && (
           <Animated.View
-            className="gap-compact pb-card"
+            className="gap-2 pb-[10px]"
             entering={reducedMotion ? undefined : FadeIn.duration(150)}
             exiting={reducedMotion ? undefined : FadeOut.duration(120)}
           >
             <View
               accessibilityRole="progressbar"
-              accessibilityLabel="Rest timer progress"
+              accessibilityLabel="Rest time remaining"
               accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-divider"
+              className="h-1.5 w-full overflow-hidden rounded-full bg-on-featured/15"
             >
               <Animated.View
-                className="h-full w-full rounded-full bg-accent"
+                className="h-full w-full rounded-full bg-on-featured"
                 style={[{ transformOrigin: 'left' }, progressBarStyle]}
               />
             </View>
-            <UiText textRole="captionOnSecondary">{nextStepText}</UiText>
+            <UiText textRole="captionEmphasis" style={{ color: colors.onFeatured, fontSize: 13 }}>
+              {nextStepText}
+            </UiText>
           </Animated.View>
         )}
       </View>

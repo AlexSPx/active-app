@@ -18,6 +18,11 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
     headerShadowVisible: false,
     headerTitleStyle: { ...titleStyles, color: colors.foreground },
   }
+  const compactHeader = {
+    ...pageHeader,
+    headerTitleStyle: { ...pageHeader.headerTitleStyle, fontSize: 23, letterSpacing: -0.7 },
+    headerBackButtonDisplayMode: 'minimal' as const,
+  }
   return (
     <SafeAreaView
       edges={['bottom', 'left', 'right']}
@@ -49,7 +54,7 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
 
           <Stack.Screen
             name="progress"
-            options={{ title: 'Progress', headerBackTitle: 'Home', ...pageHeader }}
+            options={{ title: 'Progress', headerBackTitle: 'Home', ...compactHeader }}
           />
 
           <Stack.Screen
@@ -116,7 +121,7 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
             options={{
               title: 'Workout Session',
               headerBackTitle: 'Workouts',
-              ...pageHeader,
+              ...compactHeader,
               animation: 'slide_from_bottom',
             }}
           />

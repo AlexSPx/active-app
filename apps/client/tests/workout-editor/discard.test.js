@@ -44,12 +44,16 @@ jest.mock('../../components/ui/icons', () => ({
   ChevronLeft: 'ChevronLeft',
   ChevronRight: 'ChevronRight',
   Plus: 'Plus',
+  Repeat: 'Repeat',
 }))
 jest.mock('../../components/ui/CadenceOverlay', () => ({
   CadenceOverlay: ({ children, open }) => (open ? children : null),
 }))
 jest.mock('../../components/ui/useCadenceColors', () => ({ useCadenceColors: () => ({}) }))
-jest.mock('../../features/exercises', () => ({ ExerciseEditor: 'ExerciseEditor' }))
+jest.mock('../../features/exercises', () => ({
+  ExerciseEditor: 'ExerciseEditor',
+  SupersetDraftCard: 'SupersetDraftCard',
+}))
 jest.mock('../../navigation/BackHeaderButton', () => ({ BackHeaderButton: 'BackHeaderButton' }))
 
 const { WorkoutDraftEditor } = require('../../features/workouts/components/WorkoutDraftEditor')
@@ -175,5 +179,104 @@ test('artwork behaves as a draft: named choices, dirty-state guard and save', as
   await act(async () => button('Next: Exercises').props.onPress())
   await act(async () => button('Save workout').props.onPress())
   expect(onSave).toHaveBeenCalledWith('Leg day', 'Light', 'plates')
+  await act(async () => tree.unmount())
+})
+
+test('edit mode uses the same guided flow as create, preserves prefilled data, supersets, and edit context', async () => {
+  const bench = {
+    id: 'bench',
+    name: 'Bench press',
+    category: 'STRENGTH',
+    primaryMuscles: ['chest'],
+    supersetGroup: 'superset-1',
+    sets: [{ weight: 60, reps: 8 }],
+  }
+  const row = {
+    id: 'row',
+    name: 'Seated row',
+    category: 'STRENGTH',
+    primaryMuscles: ['back'],
+    supersetGroup: 'superset-1',
+    sets: [{ weight: 50, reps: 10 }],
+  }
+  const squat = {
+    id: 'squat',
+    name: 'Squat',
+    category: 'STRENGTH',
+    primaryMuscles: ['quads'],
+    sets: [{ weight: 80, reps: 5 }],
+  }
+  const onSave = jest.fn()
+  const setExercises = jest.fn()
+  let tree
+  await act(async () => {
+    tree = create(
+      mockReact.createElement(WorkoutDraftEditor, {
+        editing: true,
+        initialName: 'Upper & Lower',
+        initialNotes: 'Warm up well',
+        initialBanner: 'kettlebell',
+        initialSignature: JSON.stringify([bench, row, squat]),
+        exercises: [bench, row, squat],
+        setExercises,
+        updateExerciseSets: jest.fn(),
+        addSetToExercise: jest.fn(),
+        removeSetFromExercise: jest.fn(),
+        clearExercises: jest.fn(),
+        saving: false,
+        error: null,
+        onSave,
+      })
+    )
+  })
+
+  const texts = () =>
+    tree.root
+      .findAllByType('UiText')
+      .map((node) => mockReact.Children.toArray(node.props.children).join(''))
+  const button = (label) =>
+    tree.root.findAllByType('Button').find((node) => node.props.children === label)
+
+  // Step 1 shows guided edit details with prefilled name, banner, and notes
+  expect(texts()).toContain('Edit workout')
+  expect(tree.root.findAllByType('TextField')[0].props.value).toBe('Upper & Lower')
+  expect(
+    tree.root
+      .findAllByType('Pressable')
+      .find((node) => node.props.accessibilityLabel === 'Workout banner, Kettlebell')
+  ).toBeDefined()
+  expect(
+    tree.root.findAllByType('Button').find((node) => node.props.accessibilityLabel === 'Edit notes')
+  ).toBeDefined()
+  expect(tree.root.findAllByType('ExerciseEditor')).toHaveLength(0)
+
+  // Step 2 shows unified exercises + supersets and uses ctx: edit when adding exercises
+  await act(async () => button('Next: Exercises').props.onPress())
+  expect(texts()).toContain('Edit exercises')
+  expect(tree.root.findAllByType('SupersetDraftCard')).toHaveLength(1)
+  expect(tree.root.findAllByType('ExerciseEditor')).toHaveLength(1)
+
+  const addButton = tree.root
+    .findAllByType('Button')
+    .find((node) => node.props.accessibilityLabel === 'Add exercises')
+  await act(async () => addButton.props.onPress())
+  expect(mockRouter.push).toHaveBeenCalledWith({
+    pathname: '/exercises/search',
+    params: { ctx: 'edit', workoutName: 'Upper & Lower' },
+  })
+
+  // Step 2 header left navigates back to Step 1 details
+  const headerLeft = tree.root.findByType('Screen').props.options.headerLeft()
+  await act(async () => headerLeft.props.onPress())
+  expect(texts()).toContain('Edit workout')
+  await act(async () =>
+    tree.root.findAllByType('TextField')[0].props.onChangeText('Upper & Lower B')
+  )
+  expect(mockPreventRemoveEnabled).toBe(true)
+
+  // Step 2 primary action saves changes
+  await act(async () => button('Next: Exercises').props.onPress())
+  await act(async () => button('Save changes').props.onPress())
+  expect(onSave).toHaveBeenCalledWith('Upper & Lower B', 'Warm up well', 'kettlebell')
   await act(async () => tree.unmount())
 })

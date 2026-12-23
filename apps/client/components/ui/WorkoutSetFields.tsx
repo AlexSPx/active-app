@@ -4,19 +4,16 @@ import { TextField } from './Controls'
 
 function SetValueInput({
   completed,
-  isNext,
   inputRef,
   ...props
 }: TextInputProps & { inputRef?: React.Ref<TextInputInstance> } & {
   completed: boolean
-  isNext: boolean
 }) {
   return (
     <View className="min-w-0 flex-1 items-center justify-center">
-      <View
-        pointerEvents="none"
-        className={`absolute h-[39px] w-full rounded-[10px] border ${completed ? 'bg-session-complete border-session-complete-outline' : 'bg-field border-outline'}`}
-      />
+      {!completed && (
+        <View pointerEvents="none" className="absolute h-[38px] w-full rounded-[7px] bg-surface" />
+      )}
       <TextField
         ref={inputRef}
         {...props}
@@ -33,6 +30,7 @@ type StrengthTargetInputProps = {
   index: number
   inputRef?: React.Ref<TextInputInstance>
   accessibilityLabel?: string
+  amrap?: boolean
   weightUnit?: 'kg' | 'lb'
   field: StrengthField
   value: number | null | undefined
@@ -57,12 +55,12 @@ export function StrengthTargetInput({
   index,
   field,
   inputRef,
+  amrap = false,
   weightUnit = 'kg',
   accessibilityLabel = strengthLabel(field, index),
   value,
   mode,
   completed = false,
-  isNext = false,
   onChange,
   onFocus,
   onBlur,
@@ -83,16 +81,10 @@ export function StrengthTargetInput({
     <SetValueInput
       inputRef={inputRef}
       completed={completed}
-      isNext={isNext}
       accessibilityLabel={accessibilityLabel}
       keyboardType={field === 'weight' ? 'decimal-pad' : 'number-pad'}
-      placeholder={
-        isFocused
-          ? ''
-          : mode === 'session'
-            ? '–'
-            : { weight: weightUnit, reps: 'reps', rir: 'RIR' }[field]
-      }
+      style={{ fontSize: amrap && !text && !isFocused ? 11 : 13 }}
+      placeholder={isFocused ? '' : amrap ? 'AMRAP' : '–'}
       onFocus={() => {
         setIsFocused(true)
         onFocus?.()
@@ -193,13 +185,15 @@ export function DurationTargetInput(props: DurationTargetInputProps) {
     <SetValueInput
       completed={completed}
       inputRef={props.inputRef}
-      isNext={props.mode === 'session' && props.isNext}
+      style={{ fontSize: 13 }}
       accessibilityLabel={
         props.accessibilityLabel ?? `Interval ${index + 1} duration in minutes and seconds`
       }
       keyboardType="number-pad"
       placeholder="0:00"
-      value={formatDigits(digits)}
+      value={
+        props.mode === 'session' ? formatDigits(digits).padStart(5, '0') : formatDigits(digits)
+      }
       onChangeText={(next) => {
         const nextDigits = next.replace(/\D/g, '')
         setDigits(nextDigits)

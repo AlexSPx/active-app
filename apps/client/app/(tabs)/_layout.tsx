@@ -1,16 +1,10 @@
 import type { BottomTabBarButtonProps, BottomTabBarProps } from 'expo-router/js-tabs'
 import { PlatformPressable } from 'expo-router/react-navigation'
-import { Link, Tabs, useFocusEffect, useRouter } from 'expo-router'
+import { Link, Tabs, useFocusEffect, usePathname, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  Keyboard,
-  Platform,
-  Pressable,
-  Text,
-  View,
-  useWindowDimensions,
-  type LayoutChangeEvent,
-} from 'react-native'
+import { Keyboard, Platform, Pressable, View, type LayoutChangeEvent } from 'react-native'
+import { dockShadow, useDockLayout } from '../../navigation/useDockLayout'
+import { LinearGradient } from 'expo-linear-gradient'
 import { MessageCircle } from 'lucide-react-native'
 import Animated, {
   useAnimatedStyle,
@@ -18,7 +12,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
-import { Dumbbell, History, Home, Library } from '../../components/ui/icons'
+import { Clock, Dumbbell, Home, Library } from '../../components/ui/icons'
 import { useCadenceColors } from '../../components/ui/useCadenceColors'
 import { RunningWorkoutStrip } from '../../features/workout-session'
 import { useRunningWorkoutStore } from '../../features/workout-session/stores/runningWorkoutStore'
@@ -35,10 +29,8 @@ const TAB_BAR_LABEL_STYLE = {
   fontFamily: 'DM Sans Medium',
   fontSize: 12,
   lineHeight: 16,
-  marginTop: 4,
 } as const
-const TAB_BAR_ICON_STYLE = { width: 24, height: 24 } as const
-const TAB_BAR_ITEM_STYLE = { padding: 4 } as const
+const TAB_BAR_ICON_STYLE = { width: 20, height: 20 } as const
 const SCENE_STYLE = { backgroundColor: 'transparent' } as const
 
 function renderTabBarButton(props: BottomTabBarButtonProps) {
@@ -50,11 +42,13 @@ function renderTabHeader({ options }: { options: { title?: string } }) {
 }
 
 function TabBarButton(props: BottomTabBarButtonProps) {
+  const { labelPadding } = useDockLayout()
   const reducedMotion = useReducedMotion()
+  const selected = props['aria-selected'] === true
   const pressProgress = useSharedValue(0)
   const overlayStyle = useAnimatedStyle(() => ({
-    opacity: pressProgress.value * 0.5,
-    transform: [{ scale: 0.96 + pressProgress.value * 0.04 }],
+    opacity: selected ? 1 : pressProgress.value * 0.5,
+    transform: [{ scale: 1 - pressProgress.value * 0.03 }],
   }))
 
   return (
@@ -74,7 +68,9 @@ function TabBarButton(props: BottomTabBarButtonProps) {
         props.style,
         {
           justifyContent: 'center',
-          padding: 0,
+          paddingVertical: 0,
+          paddingHorizontal: selected ? labelPadding : 0,
+          flex: 1,
           borderRadius: 28,
         },
       ]}
@@ -86,10 +82,10 @@ function TabBarButton(props: BottomTabBarButtonProps) {
         style={[
           {
             position: 'absolute',
-            top: 4,
-            bottom: 4,
-            left: -4,
-            right: -4,
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0,
             borderRadius: 9999,
           },
           overlayStyle,
@@ -101,7 +97,8 @@ function TabBarButton(props: BottomTabBarButtonProps) {
 }
 
 export default function TabLayout() {
-  const { fontScale } = useWindowDimensions()
+  const { side, gap, coachSize, height: tabBarHeight } = useDockLayout()
+  const pathname = usePathname()
   const router = useRouter()
   const colors = useCadenceColors()
   const nativeCoach = Platform.OS === 'android'
@@ -109,10 +106,10 @@ export default function TabLayout() {
   const [keyboardVisible, setKeyboardVisible] = useState(false)
   const [runningStripHeight, setRunningStripHeight] = useState(RUNNING_STRIP_ESTIMATED_HEIGHT)
   const [androidBarHeight, setAndroidBarHeight] = useState(0)
-  const tabBarHeight = Math.max(72, 72 + (fontScale - 1) * 18)
+  const hideDock = keyboardVisible || pathname.startsWith('/record/')
   const visibleBarHeight =
     Platform.OS === 'android' && androidBarHeight > 0 ? androidBarHeight : tabBarHeight
-  const contentBottomClearance = keyboardVisible
+  const contentBottomClearance = hideDock
     ? 0
     : workoutRunning
       ? visibleBarHeight + TAB_BAR_MARGIN + runningStripHeight + CONTROLS_GAP + CONTENT_GAP
@@ -147,20 +144,33 @@ export default function TabLayout() {
 
   const renderTabBar = useCallback(
     (props: BottomTabBarProps) =>
-      keyboardVisible ? null : (
+      hideDock ? null : (
         <View
           style={{
             position: 'absolute',
-            left: 16,
-            right: 16,
+            pointerEvents: 'box-none',
+            left: side,
+            right: side,
             bottom: TAB_BAR_MARGIN,
             gap: CONTROLS_GAP,
           }}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${colors.background}00`, colors.background, colors.background]}
+            locations={[0, 0.5, 1]}
+            style={{
+              position: 'absolute',
+              top: -4,
+              bottom: -TAB_BAR_MARGIN,
+              left: -side,
+              right: -side,
+            }}
+          />
           <RunningWorkoutStrip onHeightChange={handleRunningStripHeight} />
           <View
             onLayout={handleAndroidBarLayout}
-            style={{ flexDirection: 'row', alignItems: 'stretch', gap: CONTROLS_GAP }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap }}
           >
             <View style={{ flex: 1 }}>
               <AnimatedTabBar {...props} onOpenCoach={nativeCoach ? handleOpenCoach : undefined} />
@@ -170,18 +180,10 @@ export default function TabLayout() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Open Coach"
-                  className="items-center justify-center rounded-full bg-surface active:bg-raised"
-                  style={{ width: 68, minHeight: tabBarHeight, gap: 4 }}
+                  className="items-center justify-center rounded-full bg-navigation active:bg-raised"
+                  style={{ width: coachSize, height: coachSize, ...dockShadow }}
                 >
-                  <MessageCircle color={colors.foreground} size={24} />
-                  <Text
-                    className="font-dm-medium text-foreground"
-                    style={{ fontSize: 12 }}
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.5}
-                  >
-                    Coach
-                  </Text>
+                  <MessageCircle color={colors.foreground} size={22} />
                 </Pressable>
               </Link>
             )}
@@ -189,12 +191,15 @@ export default function TabLayout() {
         </View>
       ),
     [
-      keyboardVisible,
+      hideDock,
+      side,
+      gap,
+      coachSize,
+      colors.background,
       handleRunningStripHeight,
       handleAndroidBarLayout,
       nativeCoach,
       handleOpenCoach,
-      tabBarHeight,
       colors.foreground,
     ]
   )
@@ -203,15 +208,17 @@ export default function TabLayout() {
     () => ({
       tabBarActiveTintColor: colors.onSecondaryContainer,
       tabBarInactiveTintColor: colors.muted,
-      tabBarLabelPosition: 'below-icon' as const,
+      tabBarLabelPosition: 'beside-icon' as const,
       tabBarHideOnKeyboard: true,
       tabBarAllowFontScaling: true,
       tabBarLabelStyle: TAB_BAR_LABEL_STYLE,
       tabBarIconStyle: TAB_BAR_ICON_STYLE,
-      tabBarItemStyle: TAB_BAR_ITEM_STYLE,
       tabBarButton: renderTabBarButton,
       tabBarStyle: {
         height: tabBarHeight,
+        paddingTop: 4,
+        paddingBottom: 4,
+        paddingHorizontal: 4,
         borderTopWidth: 0,
         backgroundColor: 'transparent',
         elevation: 0,
@@ -236,7 +243,7 @@ export default function TabLayout() {
               title: 'Today',
               tabBarLabel: 'Home',
               tabBarAccessibilityLabel: 'Home',
-              tabBarIcon: ({ color }) => <Home color={color} size={24} />,
+              tabBarIcon: ({ color }) => <Home color={color} size={20} />,
             }}
           />
           <Tabs.Screen
@@ -244,7 +251,7 @@ export default function TabLayout() {
             options={{
               title: 'History',
               tabBarAccessibilityLabel: 'History',
-              tabBarIcon: ({ color }) => <History color={color} size={24} />,
+              tabBarIcon: ({ color }) => <Clock color={color} size={20} />,
               // Use the nested stack header for History screens
               headerShown: false,
             }}
@@ -252,10 +259,10 @@ export default function TabLayout() {
           <Tabs.Screen
             name="(workouts)"
             options={{
-              title: 'Workouts',
+              title: pathname.endsWith('/routines') ? 'Routines' : 'Workouts',
               tabBarLabel: 'Workouts',
               tabBarAccessibilityLabel: 'Workouts',
-              tabBarIcon: ({ color }) => <Dumbbell color={color} size={24} />,
+              tabBarIcon: ({ color }) => <Dumbbell color={color} size={20} />,
             }}
           />
           <Tabs.Screen
@@ -263,7 +270,7 @@ export default function TabLayout() {
             options={{
               title: 'Exercises',
               tabBarAccessibilityLabel: 'Exercises',
-              tabBarIcon: ({ color }) => <Library color={color} size={24} />,
+              tabBarIcon: ({ color }) => <Library color={color} size={20} />,
             }}
           />
         </Tabs>

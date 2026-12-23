@@ -30,7 +30,9 @@ jest.mock('../../components/ui/icons', () => ({
   ChevronDown: 'ChevronDown',
   ChevronLeft: 'ChevronLeft',
   ChevronRight: 'ChevronRight',
+  Clock: 'Clock',
   MoreHorizontal: 'MoreHorizontal',
+  Plus: 'Plus',
 }))
 jest.mock('../../components/ui/CadenceOverlay', () => {
   const React = require('react')
@@ -102,6 +104,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: mockReplace, push: mockPush }),
 }))
 jest.mock('../../features/workouts', () => ({
+  useWorkouts: () => ({ workouts: mockWorkouts }),
   useWorkoutRecords: () => ({
     workoutRecords: mockRecords,
     loading: mockLoading,
@@ -134,6 +137,7 @@ let mockDeleteError
 let mockDeleting
 let mockRefetch
 let mockRouteId
+let mockWorkouts
 const mockRecord = {
   id: 'record-1',
   workoutId: 'workout-1',
@@ -154,6 +158,7 @@ const mockRecord = {
 }
 
 beforeEach(() => {
+  mockWorkouts = []
   mockRecords = [mockRecord]
   mockLoading = false
   mockError = null
@@ -224,7 +229,7 @@ test('month and week calendars show the right period and expose 44px day targets
       node.props.accessibilityState?.selected !== undefined &&
       typeof node.props.accessibilityLabel === 'string'
   )
-  expect(new Set(monthDays.map((node) => node.props.accessibilityLabel)).size).toBe(35)
+  expect(new Set(monthDays.map((node) => node.props.accessibilityLabel)).size).toBe(31)
   expect(
     new Set(
       monthDays
@@ -424,6 +429,7 @@ test('date selection filters records; Show all and record navigation work', () =
     },
   ]
   const tree = mount(React.createElement(HistoryPage))
+  pressLabel(tree, 'Previous month')
   const completedDay = `${longDate(new Date(2026, 8, 30))}, completed session`
   pressLabel(tree, completedDay)
   expect(hasText(tree, '1 completed session')).toBe(true)
@@ -433,7 +439,8 @@ test('date selection filters records; Show all and record navigation work', () =
   expect(hasText(tree, 'Squat · Run')).toBe(false)
   expect(hasText(tree, 'Today run')).toBe(false)
   pressLabel(tree, 'Show all sessions')
-  expect(hasText(tree, '2 completed sessions')).toBe(true)
+  expect(hasText(tree, '1 workout in Sep')).toBe(true)
+  pressLabel(tree, 'Next month')
   pressLabel(tree, `${longDate(new Date(2026, 9, 1))}, today, completed session`)
   expect(hasText(tree, 'Today run')).toBe(true)
   expect(hasText(tree, '60 min · 2 intervals')).toBe(true)
@@ -538,7 +545,8 @@ test('empty, loading, and error states keep the calendar usable and history refr
   mockError = null
   mockRecords = []
   tree = mount(React.createElement(HistoryPage))
-  expect(hasText(tree, 'No records yet')).toBe(true)
+  expect(hasText(tree, 'No workouts logged')).toBe(true)
+  expect(hasText(tree, 'Create workout')).toBe(true)
   const list = tree.root.findByProps({ testID: 'history-flash-list' })
   expect(list.props.onRefresh).toEqual(expect.any(Function))
   await act(async () => {
@@ -637,5 +645,102 @@ test('personal records use the achievements available for this launch', () => {
   } finally {
     workout.mockRestore()
     exercise.mockRestore()
+  }
+})
+
+test('session record keeps each lift’s rounds together, including skipped sets and a lone B2', () => {
+  mockRecords = [
+    {
+      ...mockRecord,
+      exerciseRecords: [
+        {
+          exerciseName: 'Press',
+          weight: [20, 22],
+          reps: [10, 8],
+          superset: { letter: 'A', position: 1, rounds: [1, 3] },
+        },
+        {
+          exerciseName: 'Row',
+          weight: [45, 50],
+          reps: [12, 9],
+          superset: { letter: 'A', position: 2, rounds: [1, 2] },
+        },
+        {
+          exerciseName: 'Curl',
+          weight: [15],
+          reps: [7],
+          superset: { letter: 'B', position: 2, rounds: [2] },
+        },
+        mockRecord.exerciseRecords[1],
+      ],
+    },
+  ]
+  const tree = mount(React.createElement(RecordScreen))
+  const labels = tree.root
+    .findAllByType(require('react-native').Text)
+    .map((node) => textContent(node.props.children))
+  expect(labels.slice(labels.indexOf('A1'), labels.indexOf('Run'))).toEqual([
+    'A1',
+    'Press',
+    'Round',
+    'kg',
+    'Reps',
+    'RIR',
+    '1',
+    '20',
+    '10',
+    '—',
+    '3',
+    '22',
+    '8',
+    '—',
+    'A2',
+    'Row',
+    'Round',
+    'kg',
+    'Reps',
+    'RIR',
+    '1',
+    '45',
+    '12',
+    '—',
+    '2',
+    '50',
+    '9',
+    '—',
+    'B2',
+    'Curl',
+    'Round',
+    'kg',
+    'Reps',
+    'RIR',
+    '2',
+    '15',
+    '7',
+    '—',
+  ])
+  expect(labels).toContain('Run')
+  expect(labels).toContain('Easy pace')
+  act(() => tree.unmount())
+})
+
+test('old records recover grouping only from a matching workout unchanged since the session', () => {
+  const exerciseRecords = ['press', 'row'].map((exerciseId) => ({
+    exerciseId,
+    exerciseName: exerciseId,
+    weight: [20],
+    reps: [10],
+  }))
+  mockRecords = [{ ...mockRecord, exerciseRecords }]
+  const exercises = exerciseRecords.map((e) => ({ ...e, supersetGroup: 'pair' }))
+  for (const [updatedAt, plan, expected] of [
+    ['2026-09-29', exercises, true],
+    ['2026-10-01', exercises, false],
+    ['2026-09-29', [...exercises].reverse(), false],
+  ]) {
+    mockWorkouts = [{ id: mockRecord.workoutId, updatedAt, workoutTemplate: { exercises: plan } }]
+    const tree = mount(React.createElement(RecordScreen))
+    expect(hasText(tree, 'A1')).toBe(expected)
+    act(() => tree.unmount())
   }
 })

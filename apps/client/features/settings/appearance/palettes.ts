@@ -16,8 +16,8 @@ import type { MaterialColors } from '@expo/ui/jetpack-compose'
 import { getSystemMaterialColors } from './systemColors'
 
 const variants = {
-  'tonal-spot': { label: 'Tonal Spot', scheme: SchemeTonalSpot },
   vibrant: { label: 'Vibrant', scheme: SchemeVibrant },
+  'tonal-spot': { label: 'Tonal Spot', scheme: SchemeTonalSpot },
   expressive: { label: 'Expressive', scheme: SchemeExpressive },
   'fruit-salad': { label: 'Fruit Salad', scheme: SchemeFruitSalad },
   rainbow: { label: 'Rainbow', scheme: SchemeRainbow },
@@ -28,7 +28,8 @@ const variants = {
 }
 
 type MaterialVariant = keyof typeof variants
-export type ColorSchemePreference = 'cadence' | 'device' | MaterialVariant
+export type ColorSchemePreference = 'device' | MaterialVariant
+export const defaultColorScheme = 'vibrant' as const satisfies ColorSchemePreference
 export type AppearanceMode = 'light' | 'dark'
 
 const seed = Hct.fromInt(argbFromHex('#7542D8'))
@@ -64,13 +65,13 @@ function isMaterialVariant(value: unknown): value is MaterialVariant {
 }
 
 export function parseColorSchemePreference(value: unknown): ColorSchemePreference {
-  return value === 'device' || isMaterialVariant(value) ? value : 'cadence'
+  return value === 'device' || isMaterialVariant(value) ? value : defaultColorScheme
 }
 
 const materialThemeCache = new Map<string, Record<string, string>>()
 
 export function getMaterialThemeColors(
-  scheme: Exclude<ColorSchemePreference, 'cadence'>,
+  scheme: ColorSchemePreference,
   mode: AppearanceMode
 ): Record<string, string> {
   if (scheme !== 'device') {
@@ -92,8 +93,4 @@ export function getMaterialThemeColors(
   return Object.fromEntries(
     Object.entries(colorRoles).map(([token, role]) => [token, device[role] ?? fallback[token]])
   )
-}
-
-export function getCadenceSwatches(mode: AppearanceMode) {
-  return mode === 'dark' ? ['#e2cdf8', '#435675', '#302638'] : ['#543363', '#d3ddf2', '#f0e9f5']
 }

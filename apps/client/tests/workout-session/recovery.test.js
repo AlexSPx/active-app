@@ -108,7 +108,7 @@ test('rest follows the clock across navigation, lock, failed finish and restart'
     act(() => toggle().props.onPress())
     expect(
       screen.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue.now
-    ).toBe(33)
+    ).toBe(67)
     expect(
       screen.root.findByProps({ accessibilityLabel: 'Extend rest timer by 15 seconds' })
     ).toBeTruthy()

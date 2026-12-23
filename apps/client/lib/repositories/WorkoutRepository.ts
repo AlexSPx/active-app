@@ -88,7 +88,7 @@ export class WorkoutRepository extends BaseRepository {
   async create(
     workout: CreateWorkoutRequest,
     selectedExercises: (ApiExercise &
-      Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription'>>)[],
+      Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription' | 'supersetGroup'>>)[],
     bannerId?: WorkoutBannerId
   ): Promise<ApiWorkout> {
     const localId = this.generateLocalId()
@@ -141,7 +141,7 @@ export class WorkoutRepository extends BaseRepository {
     workoutId: string,
     payload: UpdateWorkoutRequest,
     selectedExercises: (ApiExercise &
-      Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription'>>)[],
+      Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription' | 'supersetGroup'>>)[],
     bannerId?: WorkoutBannerId
   ): Promise<void> {
     return this.commitMutation(async (tx) => {
@@ -308,6 +308,7 @@ export class WorkoutRepository extends BaseRepository {
           ({
             exerciseName: _name,
             occurrence: _occurrence,
+            superset: _superset,
             warmupSetIndices: _warmups,
             rir: _rir,
             amrapSetIndices: _amrap,
@@ -339,6 +340,7 @@ export class WorkoutRepository extends BaseRepository {
       // Build the exercise records array for local storage
       const exerciseRecords: WorkoutRecordExercise[] = request.exerciseRecords.map((er) => ({
         exerciseId: er.exerciseId,
+        ...(er.superset ? { superset: er.superset } : {}),
         ...(er.occurrence != null ? { occurrence: er.occurrence } : {}),
         ...(er.warmupSetIndices ? { warmupSetIndices: er.warmupSetIndices } : {}),
         exerciseName:
@@ -356,6 +358,7 @@ export class WorkoutRepository extends BaseRepository {
 
       const localSetDetails = exerciseRecords.some(
         (exercise) =>
+          exercise.superset ||
           exercise.occurrence != null ||
           exercise.warmupSetIndices ||
           exercise.rir ||
@@ -432,6 +435,38 @@ export class WorkoutRepository extends BaseRepository {
     const syncedAt = new Date().toISOString()
     await this.db.withTransactionAsync(async () => {
       for (const w of serverWorkouts) {
+        let templateToStore = w.workoutTemplate
+        const existing = await this.queryFirst<Pick<WorkoutRow, 'is_deleted' | 'workout_template'>>(
+          'SELECT is_deleted, workout_template FROM workouts WHERE id = ?',
+          w.id
+        )
+        if (existing && !existing.is_deleted && existing.workout_template) {
+          try {
+            const localTemplate = JSON.parse(existing.workout_template) as ApiWorkoutTemplate
+            const localExercises = Array.isArray(localTemplate?.exercises)
+              ? localTemplate.exercises
+              : null
+            if (
+              localExercises &&
+              localExercises.length === templateToStore.exercises.length &&
+              localExercises.every(
+                (ex, idx) => ex.exerciseId === templateToStore.exercises[idx]?.exerciseId
+              ) &&
+              localExercises.some((ex) => ex.supersetGroup)
+            ) {
+              templateToStore = {
+                ...templateToStore,
+                exercises: templateToStore.exercises.map((ex, idx) =>
+                  localExercises[idx]?.supersetGroup
+                    ? { ...ex, supersetGroup: localExercises[idx].supersetGroup }
+                    : ex
+                ),
+              }
+            }
+          } catch {
+            // Ignore malformed local template JSON during hydration.
+          }
+        }
         await this.run(
           `INSERT INTO workouts (id, title, notes, created_at, updated_at, workout_template, is_synced, synced_at, server_version)
            SELECT ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE NOT EXISTS
@@ -452,7 +487,7 @@ export class WorkoutRepository extends BaseRepository {
           w.notes || null,
           w.createdAt,
           w.updatedAt,
-          JSON.stringify(w.workoutTemplate),
+          JSON.stringify(templateToStore),
           syncedAt,
           w.version ?? null,
           w.id
@@ -526,17 +561,20 @@ export class WorkoutRepository extends BaseRepository {
   private withExerciseMetadata(
     templateExercises: TemplateExercise[],
     selectedExercises: (ApiExercise &
-      Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription'>>)[]
+      Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription' | 'supersetGroup'>>)[]
   ): ApiWorkoutTemplate['exercises'] {
     const exercisesById = new Map(selectedExercises.map((exercise) => [exercise.id, exercise]))
-    return templateExercises.map((exercise) => {
-      const details = exercisesById.get(exercise.exerciseId)
+    return templateExercises.map((exercise, index) => {
+      const byPosition = selectedExercises[index]
+      const details =
+        byPosition?.id === exercise.exerciseId ? byPosition : exercisesById.get(exercise.exerciseId)
       if (!details) throw new Error(`Missing selected exercise: ${exercise.exerciseId}`)
 
       return {
         exerciseId: exercise.exerciseId,
         exerciseTitle: details.name,
         notes: exercise.notes ?? null,
+        ...(details.supersetGroup ? { supersetGroup: details.supersetGroup } : {}),
         reps: exercise.reps || [],
         weight: exercise.weight || [],
         ...(exercise.warmupSetIndices?.length
@@ -597,6 +635,7 @@ export class WorkoutRepository extends BaseRepository {
           const [local] = localExercises.splice(index, 1)
           return {
             ...exercise,
+            ...(local.superset ? { superset: local.superset } : {}),
             ...(local.occurrence != null ? { occurrence: local.occurrence } : {}),
             ...(local.warmupSetIndices ? { warmupSetIndices: local.warmupSetIndices } : {}),
             ...(!exercise.stagedSets && local.stagedSets ? { stagedSets: local.stagedSets } : {}),

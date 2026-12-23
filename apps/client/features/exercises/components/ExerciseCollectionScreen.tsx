@@ -13,16 +13,14 @@ import Animated, {
 } from 'react-native-reanimated'
 import { Button, IconButton, TextField, UiText } from '../../../components/ui/Controls'
 import {
-  Activity,
   BicepsFlexed,
   Check,
-  Dumbbell,
   Search,
   SlidersHorizontal,
   Star,
-  Weight,
   X,
 } from '../../../components/ui/icons'
+import { ExerciseBadge } from '../../../components/ui/TrainingBadge'
 import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { useTabContentInset } from '../../../navigation/TabContentInset'
@@ -92,60 +90,40 @@ const ExerciseRow = memo(function ExerciseRow({
     return exercise.equipment ? `${primary} · ${exerciseLabel(exercise.equipment)}` : primary
   }, [exercise])
 
-  const bodyweight = exercise.equipment === 'BODY_ONLY'
-  const cardio = exercise.category === 'CARDIO'
-  const freeWeight = exercise.equipment === 'DUMBBELL' || exercise.equipment === 'BARBELL'
-  const Icon = cardio ? Activity : bodyweight ? BicepsFlexed : freeWeight ? Dumbbell : Weight
-  const badge = cardio
-    ? 'rounded-[12px] bg-secondary-container'
-    : bodyweight
-      ? 'rounded-full rounded-br-[5px] bg-raised'
-      : freeWeight
-        ? 'rounded-full bg-featured'
-        : 'rounded-[12px] bg-surface'
   return (
-    <View className={`flex-row items-center ${isLast ? '' : 'border-b border-divider'}`}>
-      <Pressable
-        ref={rowRef}
-        accessibilityRole="button"
-        className="min-h-[54px] min-w-0 flex-1 flex-row items-center gap-field py-[6px] focus:border active:bg-raised focus:border-accent"
-        accessibilityLabel={accessibilityLabel}
-        onPress={() => onSelect(exercise, rowRef.current)}
-      >
-        <View className={`h-[34px] w-[34px] items-center justify-center ${badge}`}>
-          <Icon
-            size={18}
-            color={
-              cardio
-                ? colors.onSecondaryContainer
-                : freeWeight
-                  ? colors.featuredMuted
-                  : colors.accent
-            }
-            aria-hidden
-          />
-        </View>
-        <View className="min-w-0 flex-1">
-          <UiText textRole="rowTitle">{exercise.name}</UiText>
-          <UiText textRole="rowSummary">{subtitle}</UiText>
-        </View>
-      </Pressable>
-      <IconButton
-        variant="ghost"
-        accessibilityRole="checkbox"
-        accessibilityLabel={`Favorite ${exercise.name}`}
-        accessibilityState={{ checked: favorite }}
-        onPress={() => onFavorite(exercise.id)}
-      >
-        <Animated.View style={starAnimatedStyle}>
-          <Star
-            size={17}
-            color={favorite ? colors.accent : colors.muted}
-            fill={favorite ? colors.accent : 'none'}
-            aria-hidden
-          />
-        </Animated.View>
-      </IconButton>
+    <View>
+      <View className="flex-row items-center py-[4px]">
+        <Pressable
+          ref={rowRef}
+          accessibilityRole="button"
+          className="min-h-[52px] min-w-0 flex-1 flex-row items-center gap-field rounded-control px-2 py-[6px] focus:border active:bg-raised focus:border-accent"
+          accessibilityLabel={accessibilityLabel}
+          onPress={() => onSelect(exercise, rowRef.current)}
+        >
+          <ExerciseBadge cardio={exercise.category === 'CARDIO'} equipment={exercise.equipment} />
+          <View className="min-w-0 flex-1">
+            <UiText textRole="rowTitle">{exercise.name}</UiText>
+            <UiText textRole="rowSummary">{subtitle}</UiText>
+          </View>
+        </Pressable>
+        <IconButton
+          variant="ghost"
+          accessibilityRole="checkbox"
+          accessibilityLabel={`Favorite ${exercise.name}`}
+          accessibilityState={{ checked: favorite }}
+          onPress={() => onFavorite(exercise.id)}
+        >
+          <Animated.View style={starAnimatedStyle}>
+            <Star
+              size={17}
+              color={favorite ? colors.accent : colors.muted}
+              fill={favorite ? colors.accent : 'none'}
+              aria-hidden
+            />
+          </Animated.View>
+        </IconButton>
+      </View>
+      {!isLast && <View className="mx-2 border-b border-divider" />}
     </View>
   )
 })
@@ -329,12 +307,13 @@ export function ExerciseCollectionScreen({
           snapPoints={[70]}
           returnFocusRef={muscleRef}
         >
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 2 }}>
             {muscleGroups.map((group) => (
               <Button
                 key={group.label}
                 variant="ghost"
-                density="none"
+                shape="control"
+                density="regular"
                 accessibilityRole="radio"
                 accessibilityState={{ checked: muscles.label === group.label }}
                 onPress={() => {
@@ -360,7 +339,7 @@ export function ExerciseCollectionScreen({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottomInset }}
+          contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: bottomInset }}
           renderItem={renderItem}
           ListEmptyComponent={
             <View className="gap-field py-section">
@@ -387,7 +366,7 @@ export function ExerciseCollectionScreen({
         snapPoints={[70]}
         returnFocusRef={filterRef}
       >
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 2 }}>
           {[
             { value: null, label: 'All equipment' },
             ...equipmentOptions.map((value) => ({ value, label: exerciseLabel(value) })),
@@ -395,7 +374,8 @@ export function ExerciseCollectionScreen({
             <Button
               key={option.value ?? 'all'}
               variant="ghost"
-              density="none"
+              shape="control"
+              density="regular"
               accessibilityRole="radio"
               accessibilityState={{ checked: equipment === option.value }}
               onPress={() => {

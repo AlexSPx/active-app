@@ -56,6 +56,18 @@ async function waitForWriteCount(key, count) {
   throw new Error(`Expected ${count} writes for ${key}`)
 }
 
+test.each([
+  [undefined, 'vibrant'],
+  ['cadence', 'vibrant'],
+  ['expressive', 'expressive'],
+])('loads saved color scheme %s as %s', async (colorScheme, expected) => {
+  const app = boot()
+  expect(app.useSettingsStore.getState().colorScheme).toBe('vibrant')
+  mockValues.set(SETTINGS_KEY, JSON.stringify({ state: { colorScheme }, version: 0 }))
+  await app.hydrateProfileStores(OWNER, OWNER)
+  expect(app.useSettingsStore.getState().colorScheme).toBe(expected)
+})
+
 test('settings save resolves only after the owner-scoped row is durable', async () => {
   const app = boot()
   await app.hydrateProfileStores(OWNER, OWNER)

@@ -1,7 +1,8 @@
 const React = require('react')
 const { act, create } = require('react-test-renderer')
 
-jest.mock('lucide-react-native', () => ({ MessageCircle: () => null }))
+jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }))
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }))
 
 jest.mock('react-native', () => ({
   Pressable: (props) => require('react').createElement('Pressable', props, props.children),
@@ -67,6 +68,7 @@ jest.mock('@expo/ui/jetpack-compose/modifiers', () => ({
   clip: jest.fn(),
   defaultMinSize: jest.fn(),
   fillMaxWidth: jest.fn(),
+  height: jest.fn(),
   padding: jest.fn(),
   selectable: (selected, onPress, role) => ({ selected, onPress, role }),
   selectableGroup: jest.fn(),
@@ -102,7 +104,7 @@ jest.mock('uniwind', () => ({
   ],
   useResolveClassNames: (className) =>
     ({
-      'bg-surface': { backgroundColor: '#f0e9f5' },
+      'bg-navigation': { backgroundColor: '#f0e9f5' },
       'bg-secondary-container': { backgroundColor: '#d3ddf2' },
     })[className] ?? {},
 }))
@@ -120,19 +122,32 @@ jest.mock('expo-router', () => {
       'Tabs',
       { ...props, contentBottomInset: useTabContentInset() },
       props.children,
-      props.tabBar({ state: { index: 0, routes: [{}, {}, {}, {}] } })
+      props.tabBar({
+        state: {
+          index: 0,
+          routes: React.Children.map(props.children, (child) => ({ key: child.props.name })),
+        },
+        descriptors: Object.fromEntries(
+          React.Children.map(props.children, (child) => child.props).map(({ name, options }) => [
+            name,
+            { options },
+          ])
+        ),
+      })
     )
   }
-  Tabs.Screen = () => null
+  Tabs.Screen = (props) => React.createElement('TabScreen', props)
   return {
     Tabs,
-    usePathname: () => '/',
+    usePathname: jest.fn(() => '/'),
     useSegments: () => ['(tabs)', 'index'],
     useFocusEffect: (callback) => React.useEffect(callback, [callback]),
     useRouter: () => ({ push: mockPush }),
   }
 })
 jest.mock('../../components/ui/icons', () => ({
+  CalendarDays: () => null,
+  Check: () => null,
   Home: () => null,
   History: () => null,
   Dumbbell: () => null,
@@ -199,17 +214,17 @@ test('Android tab header renders the page title and opens settings', () => {
   expect(mockPush).toHaveBeenCalledWith('/settings')
 })
 
-test('Android library selection only navigates on a change of destination', () => {
-  const { WorkoutTabs } = require('../../navigation/WorkoutTabs.android')
+test('library selection only navigates on a change of destination', () => {
+  const { WorkoutTabs } = require('../../navigation/WorkoutTabs')
   const onSelect = jest.fn()
   act(() => {
     view = create(React.createElement(WorkoutTabs, { current: 'Workouts', onSelect }))
   })
-  const [workouts, routines] = view.root.findAllByType('SegmentedButton')
-  expect(workouts.props.selected).toBe(true)
-  act(workouts.props.onClick)
+  const [workouts, routines] = view.root.findAllByType('Pressable')
+  expect(workouts.props.accessibilityState.selected).toBe(true)
+  act(workouts.props.onPress)
   expect(onSelect).not.toHaveBeenCalled()
-  act(routines.props.onClick)
+  act(routines.props.onPress)
   expect(onSelect).toHaveBeenCalledWith('Routines')
   expect(mockSelectionHaptic).toHaveBeenCalledTimes(1)
 })
@@ -246,7 +261,12 @@ test('the native toolbar selects the current route and honors tab press listener
     toolbarContentColor: '#2d2235',
   })
   const coachButton = view.root.findByType('FloatingActionButton')
-  expect(coachButton.findByType('Icon').props.contentDescription).toBe('Open Coach')
+  expect(coachButton.findByType('Icon').props).toMatchObject({
+    contentDescription: 'Open Coach',
+    size: 22,
+  })
+  const { size } = require('@expo/ui/jetpack-compose/modifiers')
+  expect(size).toHaveBeenLastCalledWith(56, 56)
   act(coachButton.props.onClick)
   expect(props.onOpenCoach).toHaveBeenCalledTimes(1)
   const tabs = view.root
@@ -280,6 +300,7 @@ test('the native toolbar selects the current route and honors tab press listener
   act(() => {
     view.update(React.createElement(AnimatedTabBar, { ...props, state: { routes, index: 1 } }))
   })
+  expect(size).toHaveBeenLastCalledWith(50, 50)
   expect(view.root.findAllByType('Text').map(({ props }) => props.children)).toEqual(['History'])
   const { semantics } = require('@expo/ui/jetpack-compose/modifiers')
   expect(semantics.mock.calls.map(([{ contentDescription }]) => contentDescription)).toEqual([
@@ -305,10 +326,10 @@ test('tab press animates a pill overlay on the UI thread and preserves handlers'
   const overlay = button.root.findByType('AnimatedView')
   expect(overlay.props.pointerEvents).toBe('none')
   expect(overlay.props.style[0]).toMatchObject({
-    top: 4,
-    bottom: 4,
-    left: -4,
-    right: -4,
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
     borderRadius: 9999,
   })
   expect(overlay.props.style[1].opacity).toBe(0)
@@ -358,79 +379,60 @@ test('a measured running shortcut clears the content, resumes the session, and h
   expect(bottomInset()).toBe(options().tabBarStyle.height + 8 + 16)
 })
 
-test('the shared highlight follows selection, bar width, and right-to-left layout', () => {
-  const { AnimatedTabBar } = require('../../navigation/AnimatedTabBar')
-  const { I18nManager } = require('react-native')
-  const { withSpring } = require('react-native-reanimated')
-  const routes = [{}, {}, {}, {}]
-  const render = (index) => React.createElement(AnimatedTabBar, { state: { index, routes } })
-  const highlight = () => view.root.findByType('AnimatedView').props
-  act(() => {
-    view = create(render(2))
-  })
-  act(() => {
-    view.root
-      .findByType('View')
-      .props.onLayout({ nativeEvent: { layout: { width: 400, height: 72 } } })
-  })
-  expect(highlight().pointerEvents).toBe('none')
-  expect(highlight().style[0].start).toBe(8)
-  expect(highlight().style[0].left).toBeUndefined()
-  expect(highlight().style[0].width).toBe(96)
-  expect(highlight().style[0].top).toBe(8)
-  expect(highlight().style[0].bottom).toBe(8)
-  expect(highlight().style[0].borderRadius).toBe(28)
-  expect(highlight().style[2].transform).toEqual([{ translateX: 192 }])
-  expect(mockSelectionHaptic).not.toHaveBeenCalled()
-
-  act(() => view.update(render(0)))
-  expect(withSpring).toHaveBeenLastCalledWith(
-    0,
-    expect.objectContaining({ damping: 22, stiffness: 260, mass: 0.7 })
-  )
-  expect(mockSelectionHaptic).toHaveBeenCalledTimes(1)
-  act(() => view.update(render(3)))
-  expect(withSpring).toHaveBeenLastCalledWith(
-    3,
-    expect.objectContaining({ damping: 22, stiffness: 260, mass: 0.7 })
-  )
-  expect(mockSelectionHaptic).toHaveBeenCalledTimes(2)
-  act(() => {
-    view.root
-      .findByType('View')
-      .props.onLayout({ nativeEvent: { layout: { width: 800, height: 90 } } })
-  })
-  expect(highlight().style[0].width).toBe(196)
-  expect(highlight().style[0].borderRadius).toBe(37)
-  expect(highlight().style[2].transform).toEqual([{ translateX: 588 }])
-
-  I18nManager.isRTL = true
-  act(() => view.update(render(3)))
-  expect(highlight().style[2].transform).toEqual([{ translateX: -588 }])
-  I18nManager.isRTL = false
-})
-
-test.each([0, 1, 2, 3])('RTL highlight aligns with tab %i from the logical start', (index) => {
-  const { AnimatedTabBar } = require('../../navigation/AnimatedTabBar')
-  const { I18nManager } = require('react-native')
-  I18nManager.isRTL = true
-  try {
+test.each([0, 1, 2, 3])(
+  'only the selected tab %i displays a label in either layout direction',
+  (index) => {
+    const { AnimatedTabBar } = require('../../navigation/AnimatedTabBar')
+    const { I18nManager } = require('react-native')
+    const routes = ['home', 'history', 'workouts', 'exercises'].map((key) => ({ key }))
+    const descriptors = Object.fromEntries(
+      routes.map(({ key }) => [key, { options: { title: key } }])
+    )
+    const render = (index) =>
+      React.createElement(AnimatedTabBar, { state: { index, routes }, descriptors })
     act(() => {
-      view = create(
-        React.createElement(AnimatedTabBar, { state: { index, routes: [{}, {}, {}, {}] } })
-      )
+      view = create(render(index))
     })
-    act(() => {
-      view.root
-        .findByType('View')
-        .props.onLayout({ nativeEvent: { layout: { width: 400, height: 72 } } })
-    })
-    const styles = view.root.findByType('AnimatedView').props.style
-    const { start, width } = styles[0]
-    const { translateX } = styles[2].transform[0]
-    expect(start).toBe(8)
-    expect(400 - start - width + translateX).toBe((3 - index) * 96 + 8)
-  } finally {
-    I18nManager.isRTL = false
+    const labels = () =>
+      Object.values(bar().props.descriptors)
+        .map(({ options }) =>
+          typeof options.tabBarLabel === 'function'
+            ? options.tabBarLabel()
+            : (options.tabBarLabel ?? options.title)
+        )
+        .filter(Boolean)
+    expect(labels()).toEqual([routes[index].key])
+    I18nManager.isRTL = true
+    try {
+      const next = (index + 1) % routes.length
+      act(() => view.update(render(next)))
+      expect(labels()).toEqual([routes[next].key])
+      expect(mockSelectionHaptic).toHaveBeenCalledTimes(1)
+    } finally {
+      I18nManager.isRTL = false
+    }
   }
+)
+
+test('the dock adapts to narrow screens and hides on session records', () => {
+  const { usePathname } = require('expo-router')
+  useWindowDimensions.mockReturnValue({ width: 320, fontScale: 1 })
+  usePathname.mockReturnValueOnce('/routines')
+  act(() => {
+    view = create(React.createElement(TabLayout))
+  })
+  const library = view.root
+    .findAllByType('TabScreen')
+    .find((tab) => tab.props.name === '(workouts)')
+  expect(library.props.options).toMatchObject({ title: 'Routines', tabBarLabel: 'Workouts' })
+  expect(view.root.findByType('LinearGradient').parent.props.style).toMatchObject({
+    left: 6,
+    right: 6,
+  })
+  expect(options().tabBarLabelPosition).toBe('beside-icon')
+  expect(options().tabBarStyle.height).toBe(56)
+  usePathname.mockReturnValueOnce('/record/123')
+  act(() => view.update(React.createElement(TabLayout)))
+  expect(view.root.findAllByType('BottomTabBar')).toHaveLength(0)
+  expect(bottomInset()).toBe(0)
 })

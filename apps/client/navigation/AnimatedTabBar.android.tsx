@@ -15,6 +15,7 @@ import {
   clip,
   defaultMinSize,
   fillMaxWidth,
+  height,
   padding,
   selectable,
   selectableGroup,
@@ -27,6 +28,7 @@ import {
 import type { ImageSourcePropType } from 'react-native'
 import { useResolveClassNames } from 'uniwind'
 import { useCadenceColors } from '../components/ui/useCadenceColors'
+import { useDockLayout } from './useDockLayout'
 import { haptics } from '../utils/haptics'
 
 const labelEnter = EnterTransition.fadeIn().plus(EnterTransition.expandHorizontally())
@@ -50,13 +52,14 @@ export function AnimatedTabBar(props: AnimatedTabBarProps) {
 
 function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: AnimatedTabBarProps) {
   const colors = useCadenceColors()
-  const surface = useResolveClassNames('bg-surface')
+  const { gap, coachSize, labelGap, labelPadding, largeText, height: barHeight } = useDockLayout()
+  const surface = useResolveClassNames('bg-navigation')
   const selection = useResolveClassNames('bg-secondary-container')
 
   return (
     <Row
       modifiers={[fillMaxWidth()]}
-      horizontalArrangement={{ spacedBy: 8 }}
+      horizontalArrangement={{ spacedBy: gap }}
       verticalAlignment="center"
     >
       <HorizontalFloatingToolbar
@@ -64,7 +67,7 @@ function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: An
           toolbarContainerColor: surface.backgroundColor,
           toolbarContentColor: colors.foreground,
         }}
-        modifiers={[weight(1)]}
+        modifiers={[weight(1), height(barHeight)]}
       >
         <Row modifiers={[fillMaxWidth(), selectableGroup()]} verticalAlignment="center">
           {state.routes.map((route, index) => {
@@ -95,7 +98,7 @@ function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: An
                 horizontalArrangement="center"
                 verticalAlignment="center"
                 modifiers={[
-                  weight(selected ? 2.5 : 1),
+                  ...(selected && !largeText ? [] : [weight(selected ? 2.5 : 1)]),
                   defaultMinSize({ minHeight: 48 }),
                   clip(Shapes.RoundedCorner(24)),
                   background(
@@ -104,7 +107,7 @@ function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: An
                   ),
                   selectable(selected, press, 'tab'),
                   ...(!showLabel ? [semantics({ contentDescription: accessibilityLabel })] : []),
-                  padding(selected ? 8 : 0, 0, selected ? 8 : 0, 0),
+                  padding(selected ? labelPadding : 0, 0, selected ? labelPadding : 0, 0),
                 ]}
               >
                 {icon !== undefined && (
@@ -121,7 +124,7 @@ function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: An
                 >
                   <Text
                     color={selected ? colors.onSecondaryContainer : colors.muted}
-                    modifiers={icon === undefined ? undefined : [padding(6, 0, 0, 0)]}
+                    modifiers={icon === undefined ? undefined : [padding(labelGap, 0, 0, 0)]}
                     style={{ typography: 'labelMedium', textAlign: 'center' }}
                     maxLines={1}
                     overflow="ellipsis"
@@ -138,12 +141,12 @@ function Toolbar({ state, descriptors, emitter, navigateToTab, onOpenCoach }: An
         <FloatingActionButton
           onClick={onOpenCoach}
           containerColor={surface.backgroundColor}
-          modifiers={[size(64, 64), clip(Shapes.RoundedCorner(32))]}
+          modifiers={[size(coachSize, coachSize), clip(Shapes.RoundedCorner(32))]}
         >
           <FloatingActionButton.Icon>
             <Icon
               source={require('../assets/icons/navigation/coach.xml')}
-              size={24}
+              size={22}
               tint={colors.foreground}
               contentDescription="Open Coach"
             />

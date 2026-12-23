@@ -34,6 +34,7 @@ export interface WorkoutSet {
 export interface WorkoutExercise extends Exercise {
   sets: WorkoutSet[]
   notes?: string
+  supersetGroup?: string
   coachPrescription?: CoachPrescription
   additionalTemplateSets?: Pick<TemplateExercise, 'reps' | 'weight' | 'durationSeconds'>
 }

@@ -10,10 +10,10 @@ export function TabHeader({ title }: { title: string }) {
 
   return (
     <View className="bg-background" style={{ paddingTop: top }}>
-      <View className="min-h-14 flex-row items-center justify-between gap-field pl-4 pr-2">
+      <View className="min-h-[53px] flex-row items-center justify-between gap-field pl-4 pr-2">
         <Text
           accessibilityRole="header"
-          className="flex-1 text-[22px] leading-[28px] font-dm-semibold text-foreground"
+          className="flex-1 text-[23px] tracking-[-0.7px] leading-[28px] font-dm-semibold text-foreground"
         >
           {title}
         </Text>

@@ -11,6 +11,9 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'local-workout' }),
   useRouter: () => mockRouter,
 }))
+jest.mock('../../features/routines', () => ({
+  useActiveRoutine: () => ({ activeRoutine: null }),
+}))
 jest.mock('../../features/workouts/hooks/useWorkout', () => ({ useWorkout: mockUseWorkout }))
 jest.mock('../../features/workouts/hooks/useWorkoutManagement', () => ({
   useWorkoutManagement: () => ({ startWorkout: jest.fn(), isWorkoutRunning: () => false }),

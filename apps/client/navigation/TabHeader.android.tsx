@@ -1,22 +1,22 @@
 import { Host, Icon, IconButton, Text, TopAppBar } from '@expo/ui/jetpack-compose'
 import { useRouter } from 'expo-router'
-import { View } from 'react-native'
+import { height } from '@expo/ui/jetpack-compose/modifiers'
+import { useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useCadenceColors } from '../components/ui/useCadenceColors'
 
 export function TabHeader({ title }: { title: string }) {
   const router = useRouter()
-  const { top, left, right } = useSafeAreaInsets()
+  const { top } = useSafeAreaInsets()
+  const { fontScale } = useWindowDimensions()
   const colors = useCadenceColors()
 
   return (
-    <View
-      className="bg-background"
-      style={{ paddingTop: top, paddingLeft: left, paddingRight: right }}
-    >
+    <View className="bg-background" style={{ paddingTop: top }}>
       <Host matchContents={{ vertical: true }} ignoreSafeAreaKeyboardInsets>
         <TopAppBar
           windowInsets={{}}
+          modifiers={[height(Math.max(53, 28 * fontScale + 12))]}
           colors={{
             containerColor: colors.background,
             titleContentColor: colors.foreground,
@@ -24,7 +24,11 @@ export function TabHeader({ title }: { title: string }) {
           }}
         >
           <TopAppBar.Title>
-            <Text style={{ typography: 'titleLarge' }} maxLines={1} overflow="ellipsis">
+            <Text
+              style={{ typography: 'titleLarge', fontSize: 23, letterSpacing: -0.7 }}
+              maxLines={1}
+              overflow="ellipsis"
+            >
               {title}
             </Text>
           </TopAppBar.Title>

@@ -14,7 +14,7 @@ import {
 } from '../../../utils/workoutUtils'
 import { parseServerUtcDate } from '../../../utils/date'
 import { launchFacade } from '../../launch/launchFacade'
-import type { WorkoutRecord } from '../../../types/api'
+import type { WorkoutRecord, WorkoutRecordExercise } from '../../../types/api'
 import { RecordBadge } from './RecordBadge'
 import { recordDurationSeconds } from './record'
 
@@ -97,6 +97,148 @@ function RecordTableCell({ header = false, children }: { header?: boolean; child
         {children}
       </UiText>
     </View>
+  )
+}
+
+function recordBlocks(exercises: WorkoutRecordExercise[]) {
+  const blocks: WorkoutRecordExercise[][] = []
+  for (const exercise of exercises) {
+    const last = blocks[blocks.length - 1]
+    if (exercise.superset && last?.[0].superset?.letter === exercise.superset.letter) {
+      last.push(exercise)
+    } else blocks.push([exercise])
+  }
+  return blocks
+}
+
+type RecordedExerciseProps = { exercise: WorkoutRecordExercise; unit: 'kg' | 'lb' }
+
+function RecordedExerciseHeader({ exercise, unit }: RecordedExerciseProps) {
+  const achievements = launchFacade.training.getExerciseAchievements(exercise)
+  const oneRm = achievements.some((achievement) => achievement.type === '1RM')
+  const volumePr = achievements.some((achievement) => achievement.type === 'VOLUME')
+
+  return (
+    <View>
+      <View className="flex-row items-center gap-field">
+        {exercise.superset && (
+          <UiText
+            textRole="captionEmphasis"
+            accessibilityLabel={`Superset ${exercise.superset.letter}, exercise ${exercise.superset.position}`}
+          >
+            {exercise.superset.letter}
+            {exercise.superset.position}
+          </UiText>
+        )}
+        <UiText
+          className="flex-1"
+          textRole="captionEmphasis"
+          style={{ fontSize: 15, lineHeight: 21 }}
+          accessibilityRole="header"
+          selectable
+        >
+          {exercise.exerciseName}
+        </UiText>
+        {(oneRm || volumePr) && <RecordBadge />}
+      </View>
+      {(oneRm || volumePr) && (
+        <View className="gap-compact pt-field">
+          {oneRm && (
+            <UiText textRole="captionEmphasis">
+              Est. 1RM record ·{' '}
+              {displayLoad(exercise.achievedOneRmValue ?? 0, unit).toLocaleString()} {unit}
+            </UiText>
+          )}
+          {volumePr && (
+            <UiText textRole="captionEmphasis">
+              Volume record ·{' '}
+              {displayLoad(exercise.achievedTotalVolumeValue ?? 0, unit, 0).toLocaleString()} {unit}
+              ·reps
+            </UiText>
+          )}
+        </View>
+      )}
+      {!!exercise.notes && (
+        <UiText textRole="bodyMuted" selectable>
+          {exercise.notes}
+        </UiText>
+      )}
+    </View>
+  )
+}
+
+function RecordedExercise({ exercise, unit }: RecordedExerciseProps) {
+  const cardio = isCardioExerciseRecord(exercise)
+  const values = cardio ? (exercise.durationSeconds ?? []) : exercise.reps
+  return (
+    <View>
+      <RecordedExerciseHeader exercise={exercise} unit={unit} />
+      <View style={[styles.row, styles.tableHeader]}>
+        <RecordTableCell header>
+          {cardio ? 'Interval' : exercise.superset ? 'Round' : 'Set'}
+        </RecordTableCell>
+        {!cardio && <RecordTableCell header>{unit}</RecordTableCell>}
+        <RecordTableCell header>{cardio ? 'Duration' : 'Reps'}</RecordTableCell>
+        {!cardio && <RecordTableCell header>RIR</RecordTableCell>}
+      </View>
+      {values.map((value, rowIndex) => (
+        <RecordedSet
+          key={rowIndex}
+          exercise={exercise}
+          cardio={cardio}
+          unit={unit}
+          value={value}
+          rowIndex={rowIndex}
+        />
+      ))}
+      {!values.length && <UiText textRole="bodyMuted">No recorded sets.</UiText>}
+    </View>
+  )
+}
+
+function RecordedSet({
+  exercise,
+  cardio,
+  unit,
+  value,
+  rowIndex,
+}: RecordedExerciseProps & {
+  cardio: boolean
+  value: number
+  rowIndex: number
+}) {
+  const staged = cardio
+    ? undefined
+    : exercise.stagedSets?.find((set) => set.setIndex === rowIndex && set.technique === 'drop-set')
+  return (
+    <Fragment key={rowIndex}>
+      <View className="border-divider" style={[styles.row, styles.tableRow]}>
+        <RecordTableCell>{exercise.superset?.rounds[rowIndex] ?? rowIndex + 1}</RecordTableCell>
+        {!cardio && (
+          <RecordTableCell>
+            {displayLoad(exercise.weight?.[rowIndex] ?? 0, unit).toLocaleString()}
+          </RecordTableCell>
+        )}
+        <RecordTableCell>
+          {cardio ? formatSeconds(value) : value}
+          {!cardio && exercise.warmupSetIndices?.includes(rowIndex) && ' · Warm-up'}
+          {staged && ' · Drop set'}
+          {!cardio && exercise.amrapSetIndices?.includes(rowIndex) && ' · AMRAP'}
+        </RecordTableCell>
+        {!cardio && <RecordTableCell>{exercise.rir?.[rowIndex] ?? '—'}</RecordTableCell>}
+      </View>
+      {staged?.efforts.map((effort, effortIndex) => (
+        <View key={effortIndex} className="border-divider" style={[styles.row, styles.tableRow]}>
+          <RecordTableCell>↳ {effortIndex + 1}</RecordTableCell>
+          <RecordTableCell>{displayLoad(effort.weight, unit).toLocaleString()}</RecordTableCell>
+          <RecordTableCell>
+            {effort.reps}
+            {effort.restSeconds != null && ` · ${formatSeconds(effort.restSeconds)} rest`}
+          </RecordTableCell>
+          <RecordTableCell>—</RecordTableCell>
+        </View>
+      ))}
+    </Fragment>
   )
 }
 
@@ -208,112 +350,19 @@ export function RecordDetailView({
           </View>
 
           <View style={styles.exerciseList}>
-            {record.exerciseRecords.map((exercise, index) => {
-              const cardio = isCardioExerciseRecord(exercise)
-              const rows = cardio ? exercise.durationSeconds || [] : exercise.reps || []
-              const achievements = launchFacade.training.getExerciseAchievements(exercise)
-              const oneRm = achievements.some((achievement) => achievement.type === '1RM')
-              const volumePr = achievements.some((achievement) => achievement.type === 'VOLUME')
-
-              return (
-                <View key={`${exercise.exerciseName}-${index}`}>
-                  <View className="flex-row items-center gap-field">
-                    <UiText
-                      className="flex-1"
-                      textRole="captionEmphasis"
-                      style={{ fontSize: 15, lineHeight: 21 }}
-                      accessibilityRole="header"
-                      selectable
-                    >
-                      {exercise.exerciseName}
-                    </UiText>
-                    {(oneRm || volumePr) && <RecordBadge />}
-                  </View>
-                  <View style={[styles.row, styles.tableHeader]}>
-                    <RecordTableCell header>{cardio ? 'Interval' : 'Set'}</RecordTableCell>
-                    {!cardio && <RecordTableCell header>{unit}</RecordTableCell>}
-                    <RecordTableCell header>{cardio ? 'Duration' : 'Reps'}</RecordTableCell>
-                    {!cardio && <RecordTableCell header>RIR</RecordTableCell>}
-                  </View>
-                  {rows.map((value, rowIndex) => {
-                    const staged = cardio
-                      ? undefined
-                      : exercise.stagedSets?.find(
-                          (set) => set.setIndex === rowIndex && set.technique === 'drop-set'
-                        )
-                    return (
-                      <Fragment key={rowIndex}>
-                        <View className="border-divider" style={[styles.row, styles.tableRow]}>
-                          <RecordTableCell>{rowIndex + 1}</RecordTableCell>
-                          {!cardio && (
-                            <RecordTableCell>
-                              {displayLoad(exercise.weight?.[rowIndex] ?? 0, unit).toLocaleString()}
-                            </RecordTableCell>
-                          )}
-                          <RecordTableCell>
-                            {cardio ? formatSeconds(value) : value}
-                            {!cardio &&
-                              exercise.warmupSetIndices?.includes(rowIndex) &&
-                              ' · Warm-up'}
-                            {staged && ' · Drop set'}
-                            {!cardio && exercise.amrapSetIndices?.includes(rowIndex) && ' · AMRAP'}
-                          </RecordTableCell>
-                          {!cardio && (
-                            <RecordTableCell>{exercise.rir?.[rowIndex] ?? '—'}</RecordTableCell>
-                          )}
-                        </View>
-                        {staged?.efforts.map((effort, effortIndex) => (
-                          <View
-                            key={effortIndex}
-                            className="border-divider"
-                            style={[styles.row, styles.tableRow]}
-                          >
-                            <RecordTableCell>↳ {effortIndex + 1}</RecordTableCell>
-                            <RecordTableCell>
-                              {displayLoad(effort.weight, unit).toLocaleString()}
-                            </RecordTableCell>
-                            <RecordTableCell>
-                              {effort.reps}
-                              {effort.restSeconds != null &&
-                                ` · ${formatSeconds(effort.restSeconds)} rest`}
-                            </RecordTableCell>
-                            <RecordTableCell>—</RecordTableCell>
-                          </View>
-                        ))}
-                      </Fragment>
-                    )
-                  })}
-                  {rows.length === 0 && <UiText textRole="bodyMuted">No recorded sets.</UiText>}
-                  {(oneRm || volumePr) && (
-                    <View className="gap-compact pt-field">
-                      {oneRm && (
-                        <UiText textRole="captionEmphasis">
-                          Est. 1RM record ·{' '}
-                          {displayLoad(exercise.achievedOneRmValue ?? 0, unit).toLocaleString()}{' '}
-                          {unit}
-                        </UiText>
-                      )}
-                      {volumePr && (
-                        <UiText textRole="captionEmphasis">
-                          Volume record ·{' '}
-                          {displayLoad(
-                            exercise.achievedTotalVolumeValue ?? 0,
-                            unit,
-                            0
-                          ).toLocaleString()}{' '}
-                          {unit}·reps
-                        </UiText>
-                      )}
-                    </View>
-                  )}
-                  {!!exercise.notes && (
-                    <UiText textRole="bodyMuted" selectable>
-                      {exercise.notes}
-                    </UiText>
-                  )}
-                </View>
-              )
-            })}
+            {recordBlocks(record.exerciseRecords).map((items, index) => (
+              <View key={index} style={styles.pair}>
+                {items.length > 1 && (
+                  <View
+                    aria-hidden
+                    className="absolute inset-y-0 -left-[10px] w-[2px] rounded-full bg-accent opacity-50"
+                  />
+                )}
+                {items.map((exercise, member) => (
+                  <RecordedExercise key={member} exercise={exercise} unit={unit} />
+                ))}
+              </View>
+            ))}
           </View>
 
           {!!record.notes && (
@@ -372,6 +421,7 @@ const styles = StyleSheet.create({
   title: { marginTop: 4 },
   summary: { marginVertical: 18 },
   exerciseList: { gap: 18 },
+  pair: { gap: 10 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 29 },
   tableHeader: { marginTop: 4 },
   tableRow: { borderTopWidth: 1, paddingVertical: 4 },

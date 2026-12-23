@@ -4,7 +4,9 @@ import { memo, useEffect, useRef } from 'react'
 import type { ApiWorkout } from '../../../types/api'
 import { WorkoutCard } from './WorkoutCard'
 import { View } from 'react-native'
-import { UiText } from '../../../components/ui/Controls'
+import { Button, UiText } from '../../../components/ui/Controls'
+import { Dumbbell, Plus } from '../../../components/ui/icons'
+import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 export interface WorkoutListProps {
@@ -16,6 +18,7 @@ export interface WorkoutListProps {
   onEditWorkout?: (workout: ApiWorkout) => void
   onDeleteWorkout?: (workoutId: string) => void
   onWorkoutPress?: (workout: ApiWorkout) => void
+  onCreateWorkout?: () => void
   listHeader?: React.ReactElement
   refreshing?: boolean
   onRefresh?: () => void
@@ -35,6 +38,7 @@ export const WorkoutList = memo(function WorkoutList({
   onEditWorkout,
   onDeleteWorkout,
   onWorkoutPress,
+  onCreateWorkout,
   listHeader,
   refreshing,
   onRefresh,
@@ -43,6 +47,7 @@ export const WorkoutList = memo(function WorkoutList({
   const listRef = useRef<FlashListRef<ApiWorkout>>(null)
   const insets = useSafeAreaInsets()
   const bottomInset = useTabContentInset()
+  const colors = useCadenceColors()
 
   useEffect(() => {
     if (!focusId || !workouts?.length) return
@@ -56,10 +61,11 @@ export const WorkoutList = memo(function WorkoutList({
       return () => clearTimeout(t)
     }
   }, [focusId, workouts])
-  const renderWorkout = ({ item: workout }: { item: ApiWorkout }) => {
+  const renderWorkout = ({ item: workout, index }: { item: ApiWorkout; index: number }) => {
     return (
       <WorkoutCard
         workout={workout}
+        index={index}
         onStartWorkout={() => onStartWorkout(workout)}
         isWorkoutRunning={isWorkoutRunning}
         onResume={runningWorkoutId === workout.id ? onResume : undefined}
@@ -81,15 +87,32 @@ export const WorkoutList = memo(function WorkoutList({
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingBottom: 24 + insets.bottom + bottomInset,
-          paddingHorizontal: 20,
+          paddingHorizontal: 16,
         }}
         ListHeaderComponent={listHeader}
         refreshing={refreshing}
         onRefresh={onRefresh}
         ListEmptyComponent={
-          <View className="mt-field gap-field border-t border-divider py-section">
-            <UiText textRole="cardTitle">Make your first workout.</UiText>
-            <UiText textRole="caption">Choose exercises and set your sets and reps.</UiText>
+          <View className="mt-1 gap-3">
+            <View className="flex-row items-center gap-3 border-t border-divider py-[14px]">
+              <View className="size-[34px] items-center justify-center rounded-[12px] bg-secondary-container">
+                <Dumbbell size={18} color={colors.onSecondaryContainer} aria-hidden />
+              </View>
+              <View className="min-w-0 flex-1">
+                <UiText textRole="bodyEmphasis">Create your first workout</UiText>
+                <UiText textRole="caption">Choose exercises and set your targets.</UiText>
+              </View>
+            </View>
+            {onCreateWorkout && (
+              <Button
+                shape="pill"
+                onPress={onCreateWorkout}
+                className="min-h-9 flex-row gap-[6px] self-start px-[14px]"
+              >
+                <Plus size={16} color={colors.onAccent} aria-hidden />
+                <UiText textRole="buttonOnAccent">Create workout</UiText>
+              </Button>
+            )}
           </View>
         }
         ItemSeparatorComponent={WorkoutListSeparator}

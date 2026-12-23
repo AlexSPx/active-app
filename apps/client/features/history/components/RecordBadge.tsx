@@ -3,9 +3,10 @@ import { UiText } from '../../../components/ui/Controls'
 
 export function RecordBadge({ count }: { count?: number }) {
   return (
-    <View className="min-h-6 justify-center rounded-[9px] bg-secondary-container px-2">
+    <View className="min-h-6 justify-center rounded-[9px] bg-peach px-2">
       <UiText
-        textRole="captionOnSecondary"
+        textRole="captionEmphasis"
+        className="text-on-peach"
         accessibilityLabel={
           count ? `${count} personal ${count === 1 ? 'record' : 'records'}` : 'Personal record'
         }

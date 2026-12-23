@@ -16,9 +16,17 @@ jest.mock('react-native', () => {
   }
 })
 jest.mock('../../components/ui/icons', () => ({
+  Activity: () => null,
+  ArrowLeft: () => null,
+  BicepsFlexed: () => null,
+  CalendarDays: () => null,
   ChevronLeft: () => null,
   ChevronDown: () => null,
   ChevronRight: () => null,
+  Dumbbell: () => null,
+  Pencil: () => null,
+  Repeat2: () => null,
+  Weight: () => null,
 }))
 jest.mock('uniwind', () => ({
   useCSSVariable: () => ['#faf7fc', '#2d2235', '#76627e', '#dcd0e4', '#624572', '#faf5fc'],
@@ -35,6 +43,9 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: (props) => require('react').createElement('Screen', props) },
 }))
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 24 }) }))
+jest.mock('../../features/routines', () => ({
+  useActiveRoutine: () => ({ activeRoutine: null }),
+}))
 jest.mock('../../features/workouts/hooks/useWorkout', () => ({ useWorkout: jest.fn() }))
 jest.mock('../../features/workouts/hooks/useWorkoutManagement', () => ({
   useWorkoutManagement: jest.fn(),
@@ -122,8 +133,9 @@ test('mixed targets expand to saved set details without a start action', () => {
   act(() => {
     view = create(React.createElement(Detail))
   })
-  expect(text(view)).toContain('2 exercises')
-  expect(text(view)).toContain('4 sets')
+  expect(text(view)).toContain('Exercises')
+  expect(text(view)).toContain('Sets')
+  expect(text(view)).toContain('90s')
   expect(text(view)).not.toContain('~17 min')
   const exercise = () =>
     view.root
@@ -176,7 +188,10 @@ test('detail preserves long names and notes, opens the saved workout editor, and
   const actions = edit.root.findAllByType('Pressable')
   act(() => actions[0].props.onPress())
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/workouts/edit', params: { id: workout.id } })
-  act(() => actions[1].props.onPress())
+  const copyButton = view.root
+    .findAllByType('Pressable')
+    .find((node) => node.props.accessibilityLabel === 'Copy workout')
+  act(() => copyButton.props.onPress())
   expect(mockPush).toHaveBeenCalledWith({
     pathname: '/workouts/new',
     params: { duplicateId: workout.id },

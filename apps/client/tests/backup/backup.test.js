@@ -88,7 +88,7 @@ function profile() {
         restTimerDefaultSeconds: 60,
         timeZone: 'UTC',
         theme: 'system',
-        colorScheme: 'cadence',
+        colorScheme: 'vibrant',
         bodyWeight: 70,
         height: 171,
         bodyWeightUnit: 'lb',
@@ -179,6 +179,17 @@ test('interruption before commit rolls back and after commit replays preferences
   await finishRestore(db, apply)
   expect(apply).toHaveBeenCalledWith(next.preferences)
   expect((await capture(db, data.preferences)).workouts).toEqual(next.workouts)
+})
+
+test('restores Cadence from an older backup as Vibrant', async () => {
+  const file = JSON.parse(await encodeBackup(profile()))
+  const data = JSON.parse(file.payload)
+  data.preferences.settings.colorScheme = 'cadence'
+  file.payload = JSON.stringify(data)
+  file.sha256 = require('node:crypto').createHash('sha256').update(file.payload).digest('hex')
+
+  const restored = await decodeBackup(JSON.stringify(file))
+  expect(restored.preferences.settings.colorScheme).toBe('vibrant')
 })
 
 test('rejects truncation, changed content, newer formats and oversized files', async () => {

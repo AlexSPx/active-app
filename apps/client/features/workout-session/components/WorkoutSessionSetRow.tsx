@@ -1,5 +1,5 @@
 import { memo, useRef, useState } from 'react'
-import { View, Keyboard } from 'react-native'
+import { View, Keyboard, ScrollView } from 'react-native'
 import { displayLoad, canonicalLoad } from '../../../utils/load'
 import { PlateCalculator } from './PlateCalculator'
 import { SetCompletionButton } from './SetCompletionButton'
@@ -10,13 +10,8 @@ import type { WorkoutSessionActions } from '../hooks/useWorkoutSession'
 import { EMPTY_DROP, isCompleteDrop } from '../utils'
 import { sessionSetAppearance } from './sessionSetAppearance'
 import { haptics } from '../../../utils/haptics'
-
-const setTypes = [
-  { kind: 'working', label: 'Working set' },
-  { kind: 'warmup', label: 'Warm-up' },
-  { kind: 'drop-set', label: 'Drop set' },
-  { kind: 'amrap', label: 'AMRAP' },
-] as const
+import { X } from '../../../components/ui/icons'
+import { SetTypeOptions } from '../../../components/ui/SetTypeOptions'
 
 type PreviousStrengthSet = { weight: number; reps: number }
 
@@ -82,10 +77,25 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
     set.completed,
     isNext
   )
-  const rowClassName = `min-h-touch w-full min-w-0 flex-row ${stackFields ? 'flex-wrap' : ''} gap-compact rounded-[11px] items-center ${rowBackground}`
+  const rowClassName = `min-h-touch w-full min-w-0 flex-row ${stackFields ? 'flex-wrap' : ''} gap-compact rounded-[10px] items-center`
 
   const handleDelete = () => onRemoveSet(index)
   const currentType = isDropSet ? 'drop-set' : warmup ? 'warmup' : set.amrap ? 'amrap' : 'working'
+  const openOptions = () => {
+    Keyboard.dismiss()
+    setOptionsOpen(true)
+  }
+  const changeType = (kind: typeof currentType) => () => {
+    haptics.selection()
+    if (currentType !== kind) {
+      onUpdateSet(exerciseId, set.id, {
+        setType: kind === 'warmup' ? 'warmup' : 'working',
+        amrap: kind === 'amrap',
+        stagedSet: kind === 'drop-set' ? { technique: 'drop-set', efforts: [EMPTY_DROP] } : null,
+      })
+    }
+    setOptionsOpen(false)
+  }
   const handleChangeStagedSet = (nextStagedSet: Set['stagedSet']) =>
     onUpdateSet(exerciseId, set.id, { stagedSet: nextStagedSet })
   const handleCopyPrevious = (values: Partial<PreviousStrengthSet>) =>
@@ -194,32 +204,15 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
     activeEffort != null && activeEffort >= 0 ? stagedSet?.efforts[activeEffort] : undefined
 
   return (
-    <View className={isDropSet ? 'mb-field gap-compact' : 'mb-[3px]'}>
-      {isDropSet && (
-        <UiText
-          textRole="captionEmphasis"
-          className="w-full rounded-control bg-surface px-field py-compact"
-        >
-          {warmup ? 'Warm-up drop set' : `Drop set · Set ${workingSetNumber}`}
-        </UiText>
-      )}
+    <View>
       <SwipeToDeleteRow onDelete={handleDelete} canDelete={canDelete}>
-        <View className={rowClassName}>
-          {highlightRow && (
-            <View
-              pointerEvents="none"
-              className="absolute inset-0 rounded-[11px] border-l-2 border-accent"
-            />
-          )}
+        <View className={`${rowClassName} ${rowBackground}`}>
           <Button
             variant="ghost"
             density="compact"
             className="w-touch px-0"
-            accessibilityLabel={`${setName}${set.amrap ? ', AMRAP' : ''}${highlightRow ? ', up next' : ''}, change set type`}
-            onPress={() => {
-              Keyboard.dismiss()
-              setOptionsOpen(true)
-            }}
+            accessibilityLabel={`${isDropSet ? `Drop set ${workingSetNumber ?? 'warm-up'}` : setName}${set.amrap ? ', AMRAP' : ''}${highlightRow ? ', up next' : ''}, change set type`}
+            onPress={openOptions}
             accessibilityHint={
               canDelete
                 ? 'Swipe left or use the Delete action to remove this set.'
@@ -234,11 +227,10 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
               textRole={
                 set.completed ? 'captionOnSessionComplete' : warmup ? 'caption' : 'captionEmphasis'
               }
-              className="text-center"
+              className={warmup ? 'text-center text-[#873e1e] dark:text-[#ffc6a5]' : 'text-center'}
               style={{ fontVariant: ['tabular-nums'] }}
             >
-              {isDropSet ? 'Start' : warmup ? 'W' : workingSetNumber}
-              {set.amrap && ' A'}
+              {warmup ? 'W' : workingSetNumber}
             </UiText>
           </Button>
           {renderPrevious(previous, set, setName, handleCopyPrevious, set.amrap)}
@@ -249,6 +241,7 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
           <StrengthTargetInput
             mode="session"
             field="reps"
+            amrap={set.amrap}
             accessibilityLabel={`${setName} reps`}
             index={index}
             inputRef={set.weight != null && set.reps == null ? inputRef : undefined}
@@ -278,30 +271,31 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
         </View>
       </SwipeToDeleteRow>
       {stagedSet && (
-        <View className="gap-compact pb-compact">
+        <View>
           {stagedSet.efforts.map((effort, effortIndex) => {
             const effortName = `Drop ${effortIndex + 1}`
             const effortLabel = `${setName}, ${effortName.toLowerCase()}`
             const removeDrop = () => {
+              if (effortCount <= 1) return
               dropKeysRef.current.splice(effortIndex, 1)
               const efforts = stagedSet.efforts.filter((_, idx) => idx !== effortIndex)
-              handleChangeStagedSet(efforts.length ? { ...stagedSet, efforts } : null)
+              handleChangeStagedSet({ ...stagedSet, efforts })
             }
             return (
-              <SwipeToDeleteRow key={dropKeysRef.current[effortIndex]} onDelete={removeDrop}>
-                <View className={rowClassName}>
+              <SwipeToDeleteRow
+                key={dropKeysRef.current[effortIndex]}
+                canDelete={effortCount > 1}
+                onDelete={removeDrop}
+              >
+                <View className={`${rowClassName} bg-background`}>
                   <View className="min-h-action w-touch justify-center">
                     <UiText
                       textRole={set.completed ? 'captionOnSessionComplete' : 'captionEmphasis'}
                       className="text-center"
                       style={{ fontVariant: ['tabular-nums'] }}
-                      accessibilityHint="Swipe left or use the Delete action to remove this drop."
-                      accessibilityActions={[{ name: 'delete', label: 'Delete drop' }]}
-                      onAccessibilityAction={(event) => {
-                        if (event.nativeEvent.actionName === 'delete') removeDrop()
-                      }}
+                      accessibilityLabel={effortName}
                     >
-                      {effortName}
+                      {`↳ ${effortIndex + 1}`}
                     </UiText>
                   </View>
                   {renderPrevious(previousDrops?.[effortIndex], effort, effortLabel, (values) =>
@@ -322,7 +316,19 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
                     onChange={(reps) => updateEffort(effortIndex, { reps })}
                   />
                   {showRir && <View className="flex-1" />}
-                  <View className="w-touch" />
+                  {effortCount > 1 ? (
+                    <Button
+                      variant="ghost"
+                      density="compact"
+                      className="w-touch px-0"
+                      accessibilityLabel={`Remove drop ${effortIndex + 1}`}
+                      onPress={removeDrop}
+                    >
+                      <X size={16} aria-hidden />
+                    </Button>
+                  ) : (
+                    <View className="w-touch" />
+                  )}
                 </View>
               </SwipeToDeleteRow>
             )
@@ -330,7 +336,8 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
           <Button
             variant="ghost"
             density="compact"
-            className="self-start"
+            className="self-start px-field"
+            accessibilityLabel={`Add drop to ${setName.toLowerCase()}`}
             onPress={() => {
               haptics.light()
               handleChangeStagedSet({
@@ -345,80 +352,56 @@ export const WorkoutSessionSetRow = memo(function WorkoutSessionSetRow({
       )}
       {optionsOpen && (
         <CadenceOverlay
-          title={setName}
+          title="Set options"
           open
           onOpenChange={(open) => {
             if (!open) setOptionsOpen(false)
           }}
         >
-          {target && (
-            <UiText textRole="bodyMuted" style={{ fontVariant: ['tabular-nums'] }}>
-              Plan: {displayWeight(target.weight)} {unit} × {set.amrap ? 'AMRAP' : target.reps}
-            </UiText>
-          )}
-          <View className="gap-compact">
-            <UiText textRole="caption">Set type</UiText>
-            <View className="flex-row flex-wrap gap-compact">
-              {setTypes.map(({ kind, label }) => (
-                <Button
-                  key={kind}
-                  variant={currentType === kind ? 'selected' : 'surface'}
-                  shape="pill"
-                  density="compact"
-                  className="grow basis-[45%]"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected: currentType === kind }}
-                  onPress={() => {
-                    haptics.selection()
-                    if (currentType !== kind)
-                      onUpdateSet(exerciseId, set.id, {
-                        setType: kind === 'warmup' ? 'warmup' : 'working',
-                        amrap: kind === 'amrap',
-                        stagedSet:
-                          kind === 'drop-set'
-                            ? { technique: 'drop-set', efforts: [EMPTY_DROP] }
-                            : null,
-                      })
-                    setOptionsOpen(false)
-                  }}
-                >
-                  <UiText
-                    textRole={currentType === kind ? 'captionOnSecondary' : 'captionEmphasis'}
-                  >
-                    {label}
-                  </UiText>
-                </Button>
-              ))}
-            </View>
-          </View>
-          {canFillFromPlan && target && (
-            <Button
-              variant="secondary"
-              accessibilityLabel="Fill blanks from plan"
-              onPress={() => {
-                haptics.light()
-                handleCopyPrevious({
-                  ...(set.weight == null ? { weight: target.weight } : {}),
-                  ...(!set.amrap && set.reps == null ? { reps: target.reps } : {}),
-                })
-                setOptionsOpen(false)
+          <ScrollView contentContainerClassName="gap-field">
+            {target && (
+              <UiText textRole="bodyMuted" style={{ fontVariant: ['tabular-nums'] }}>
+                Plan: {displayWeight(target.weight)} {unit} × {set.amrap ? 'AMRAP' : target.reps}
+              </UiText>
+            )}
+            <SetTypeOptions
+              selected={currentType}
+              actions={{
+                working: changeType('working'),
+                warmup: changeType('warmup'),
+                'drop-set': changeType('drop-set'),
+                amrap: changeType('amrap'),
               }}
-            >
-              Fill blanks from plan
-            </Button>
-          )}
-          {canDelete && (
-            <Button
-              variant="ghost"
-              accessibilityLabel="Remove set"
-              onPress={() => {
-                setOptionsOpen(false)
-                handleDelete()
-              }}
-            >
-              <UiText textRole="bodyDestructive">Remove set</UiText>
-            </Button>
-          )}
+            />
+            {canFillFromPlan && target && (
+              <Button
+                variant="secondary"
+                accessibilityLabel="Fill blanks from plan"
+                onPress={() => {
+                  haptics.light()
+                  handleCopyPrevious({
+                    ...(set.weight == null ? { weight: target.weight } : {}),
+                    ...(!set.amrap && set.reps == null ? { reps: target.reps } : {}),
+                  })
+                  setOptionsOpen(false)
+                }}
+              >
+                Fill blanks from plan
+              </Button>
+            )}
+            {canDelete && (
+              <Button
+                variant="ghost"
+                accessibilityLabel="Delete set"
+                onPress={() => {
+                  setOptionsOpen(false)
+                  handleDelete()
+                }}
+              >
+                <UiText textRole="bodyDestructive">Delete set</UiText>
+              </Button>
+            )}
+          </ScrollView>
         </CadenceOverlay>
       )}
       {barbellExerciseId && activeEffort != null && (activeEffort < 0 || activeDrop) && (

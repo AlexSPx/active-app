@@ -17,7 +17,7 @@ export type HistoryCalendarProps = {
   onSelectDate: (date: Date) => void
 }
 
-const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const weekDays = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 const fullDateFormatter = new Intl.DateTimeFormat(undefined, {
   weekday: 'long',
   day: 'numeric',
@@ -102,9 +102,13 @@ export function HistoryCalendar({
       </View>
       <View className={width < 348 ? 'px-1' : 'px-page'}>
         <View className="flex-row">
-          {weekDays.map((day) => (
-            <UiText key={day} textRole="meta" className="flex-1 pb-compact text-center">
-              {compact ? day[0] : day}
+          {weekDays.map((day, index) => (
+            <UiText
+              key={`${day}-${index}`}
+              textRole="meta"
+              className="flex-1 pb-compact text-center"
+            >
+              {day}
             </UiText>
           ))}
         </View>
@@ -114,11 +118,19 @@ export function HistoryCalendar({
             return (
               <View key={toISODate(rowDays[0].date)} className="flex-row">
                 {rowDays.map((day) => {
+                  if (view === 'month' && !day.inCurrentMonth) {
+                    return (
+                      <View key={toISODate(day.date)} className="min-h-touch min-w-touch flex-1" />
+                    )
+                  }
                   const hasWorkouts = workoutDays.has(toISODate(day.date))
                   const label = fullDateFormatter.format(day.date)
                   const selected = day.isSelected
                   const today = day.isToday
                   const highlighted = selected || (today && !selectedDate)
+                  const shapeClass = today
+                    ? 'rounded-tl-[12px] rounded-tr-[12px] rounded-bl-[12px] rounded-br-[4px]'
+                    : 'rounded-[10px]'
                   return (
                     <Pressable
                       key={toISODate(day.date)}
@@ -132,7 +144,7 @@ export function HistoryCalendar({
                       }}
                     >
                       <View
-                        className={`min-h-[32px] w-[85%] max-w-[42px] items-center justify-center rounded-[9px] ${
+                        className={`h-[34px] w-[85%] max-w-[39px] items-center justify-center ${shapeClass} ${
                           highlighted ? 'bg-accent' : hasWorkouts ? 'bg-session-complete' : ''
                         } ${today && !highlighted ? 'border border-accent' : ''}`}
                       >
@@ -146,17 +158,9 @@ export function HistoryCalendar({
                           }
                           tabular
                           style={{ fontSize: 13 }}
-                          className={
-                            !highlighted && !hasWorkouts && !day.inCurrentMonth && view === 'month'
-                              ? 'opacity-60'
-                              : ''
-                          }
                         >
                           {day.date.getDate()}
                         </UiText>
-                        {highlighted && hasWorkouts && (
-                          <View className="absolute bottom-[2px] h-[3px] w-2 rounded-full bg-on-accent" />
-                        )}
                       </View>
                     </Pressable>
                   )

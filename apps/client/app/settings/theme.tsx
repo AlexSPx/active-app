@@ -7,7 +7,6 @@ import { useCadenceColors } from '../../components/ui/useCadenceColors'
 import { useSettingsStore } from '../../features/settings'
 import {
   type ColorSchemePreference,
-  getCadenceSwatches,
   getMaterialThemeColors,
   materialVariants,
 } from '../../features/settings/appearance/palettes'
@@ -20,7 +19,6 @@ const modes = [
 ] as const
 
 const schemes: readonly { label: string; value: ColorSchemePreference }[] = [
-  { label: 'Cadence', value: 'cadence' },
   ...(supportsSystemMaterialColors ? [{ label: 'Wallpaper', value: 'device' as const }] : []),
   ...materialVariants,
 ]
@@ -38,7 +36,6 @@ export default function ThemeSettingsScreen() {
   const swatches = useMemo(
     () =>
       schemes.map((option) => {
-        if (option.value === 'cadence') return { ...option, colors: getCadenceSwatches(activeMode) }
         const palette = getMaterialThemeColors(option.value, activeMode)
         return {
           ...option,

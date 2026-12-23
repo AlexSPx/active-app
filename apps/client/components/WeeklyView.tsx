@@ -81,16 +81,20 @@ export function WeeklyView({ plan, onSelectDate }: WeeklyViewProps) {
               const selected = plan.kind === 'cycle' && day.isSelected
               const canSelect = plan.kind === 'cycle'
               const dayLabel = dayLabelFormatter.format(day.date)
-              const background = selected
-                ? 'border-accent bg-accent'
-                : day.isToday
-                  ? 'border-divider'
-                  : 'border-transparent'
+              const circleClass = selected
+                ? 'bg-accent'
+                : day.completed
+                  ? 'bg-session-complete'
+                  : day.kind === 'scheduled'
+                    ? 'border border-dashed border-accent'
+                    : day.isToday
+                      ? 'border border-divider'
+                      : ''
 
               return (
                 <Pressable
                   key={day.date.toISOString()}
-                  className={`min-h-[54px] min-w-0 flex-1 items-center justify-center gap-[3px] rounded-full border py-1 ${background}`}
+                  className="min-h-touch min-w-0 flex-1 items-center justify-center gap-[4px] py-[2px]"
                   accessibilityRole={canSelect ? 'button' : undefined}
                   accessibilityLabel={`${dayLabel}, ${describeDay(day)}${day.completed ? ', completed session' : ''}`}
                   accessibilityState={{ selected, disabled: !canSelect }}
@@ -104,36 +108,29 @@ export function WeeklyView({ plan, onSelectDate }: WeeklyViewProps) {
                       : undefined
                   }
                 >
-                  <UiText
-                    style={{ fontSize: 12, lineHeight: 15 }}
-                    textRole={selected ? 'captionOnAccent' : 'caption'}
-                  >
+                  <UiText textRole="caption" style={{ fontSize: 12, lineHeight: 15 }}>
                     {day.weekday.slice(0, 1)}
                   </UiText>
-                  <UiText
-                    style={{ fontSize: 16, lineHeight: 18, fontVariant: ['tabular-nums'] }}
-                    textRole={selected ? 'bodyOnAccent' : 'rowTitle'}
+                  <View
+                    className={`size-[30px] items-center justify-center rounded-full ${circleClass}`}
                   >
-                    {day.date.getDate()}
-                  </UiText>
-                  <View className="h-[7px] items-center justify-center">
-                    {day.completed ? (
+                    {day.completed && !selected ? (
                       <Check
-                        size={12}
-                        strokeWidth={3}
-                        color={selected ? colors.onAccent : colors.foreground}
+                        size={15}
+                        strokeWidth={2.3}
+                        color={colors.onSessionComplete}
                         aria-hidden
                       />
-                    ) : day.kind === 'unavailable' ? (
-                      <AlertTriangle
-                        size={12}
-                        color={selected ? colors.onAccent : colors.muted}
-                        aria-hidden
-                      />
+                    ) : day.kind === 'unavailable' && !selected ? (
+                      <AlertTriangle size={14} color={colors.muted} aria-hidden />
                     ) : (
-                      <View
-                        className={`h-[6px] w-[6px] rounded-full ${selected ? 'bg-on-accent' : day.kind === 'scheduled' ? 'bg-accent' : 'bg-outline'}`}
-                      />
+                      <UiText
+                        tabular
+                        style={{ fontSize: 13, lineHeight: 16 }}
+                        textRole={selected ? 'captionOnAccent' : 'bodyEmphasis'}
+                      >
+                        {day.date.getDate()}
+                      </UiText>
                     )}
                   </View>
                 </Pressable>

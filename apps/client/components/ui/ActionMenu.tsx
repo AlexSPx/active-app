@@ -16,6 +16,7 @@ export function ActionMenu({
   label,
   actions,
   primaryAction,
+  trigger,
   compact = false,
   disabled = false,
   onOpen,
@@ -23,6 +24,7 @@ export function ActionMenu({
   label: string
   actions: MenuAction[]
   compact?: boolean
+  trigger?: React.ReactNode
   primaryAction?: MenuAction & { accessibilityLabel: string }
   disabled?: boolean
   onOpen?: () => void
@@ -86,7 +88,7 @@ export function ActionMenu({
           className="size-touch items-center justify-center rounded-control active:bg-raised"
           onPress={openMenu}
         >
-          <MoreHorizontal size={20} />
+          {trigger ?? <MoreHorizontal size={20} />}
         </Pressable>
       )}
       <CadenceOverlay

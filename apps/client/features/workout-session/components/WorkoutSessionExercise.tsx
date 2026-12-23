@@ -1,12 +1,12 @@
-import { ChevronDown, CirclePlay } from '../../../components/ui/icons'
+import { ChevronDown } from '../../../components/ui/icons'
 import { AddStrengthSetButton } from '../../../components/ui/AddStrengthSetButton'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { exerciseCatalog } from '../../../lib/data/exercises'
 import type { WorkoutRecordExercise } from '../../../types/api'
 import type { WorkoutSessionActions } from '../hooks/useWorkoutSession'
 import { previousWorkingIndex } from '../previous'
-import { Pressable, View, useWindowDimensions } from 'react-native'
-import { useCallback, useMemo, useState, memo } from 'react'
+import { Pressable, View, useWindowDimensions, type TextInputInstance } from 'react-native'
+import { useCallback, useMemo, useState, memo, useRef, useEffect } from 'react'
 import type { Exercise, Set } from '../../../types/workout-session'
 import { WorkoutSessionSetRow } from './WorkoutSessionSetRow'
 import { CardioSessionSetRow } from './CardioSessionSetRow'
@@ -24,7 +24,6 @@ interface WorkoutSessionExerciseProps {
   expanded: boolean
   onToggle: (id: string) => void
   previousExercise?: WorkoutRecordExercise
-  onDemo?: (exercise: Exercise) => void
   onUpdateSet: WorkoutSessionActions['updateSet']
   onToggleSetComplete: (exerciseId: string, setId: string) => void
   onAddSet: WorkoutSessionActions['addSet']
@@ -39,7 +38,6 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
   onToggle,
   nextSetId,
   previousExercise,
-  onDemo,
   onUpdateSet,
   onToggleSetComplete,
   onAddSet,
@@ -56,10 +54,7 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
   const fieldCount = showRir ? 3 : 2
   // Set and Done use 44 each, Last uses 58, and every column gap is 4.
   const minimumStrengthWidth = 2 * 44 + 58 + fieldCount * 44 + (fieldCount + 2) * 4
-  const minimumCardioWidth = 3 * 44 + 72 + 3 * 4
-  const preferredGutter = 12
-  const minimumGridWidth = isCardio ? minimumCardioWidth : minimumStrengthWidth
-  const gutter = gridWidth >= minimumGridWidth + 2 * preferredGutter ? preferredGutter : 4
+  const gutter = 3
   const stackFields = gridWidth - 2 * gutter < minimumStrengthWidth || fontScale > 1.15
   const equipment =
     exercise.equipment && exercise.equipment !== 'OTHER'
@@ -112,53 +107,36 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
     [exercise.sessionId, onRemoveSet]
   )
 
-  const handleAddCardioInterval = useCallback(() => {
+  const [beforeAdd, setBeforeAdd] = useState<Set[] | null>(null)
+  const addedInput = useRef<TextInputInstance>(null)
+  function addSet(kind?: 'warmup' | 'drop-set' | 'amrap') {
     haptics.light()
-    onAddSet(exercise.sessionId)
-  }, [exercise.sessionId, onAddSet])
+    setBeforeAdd(exercise.sets)
+    onAddSet(exercise.sessionId, kind)
+  }
+  useEffect(() => {
+    if (!beforeAdd || beforeAdd === exercise.sets) return
+    const input = addedInput.current
+    setBeforeAdd(null)
+    input?.focus()
+  }, [beforeAdd, exercise.sets])
 
-  const handleAddStrengthSet = useCallback(
-    (setType?: 'warmup') => {
-      haptics.light()
-      onAddSet(exercise.sessionId, setType)
-    },
-    [exercise.sessionId, onAddSet]
-  )
-
-  const handleAddDropSet = useCallback(() => {
-    haptics.light()
-    onAddSet(exercise.sessionId, 'drop-set')
-  }, [exercise.sessionId, onAddSet])
-
-  const summary = [
-    exercise.primaryMuscles[0] || (isCardio ? 'Cardio' : 'Strength'),
-    equipment
-      ? equipment.charAt(0).toUpperCase() + equipment.slice(1).toLowerCase().replace(/_/g, ' ')
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-  const demo = onDemo && equipmentById.has(exercise.id) && (
-    <Button
-      variant="ghost"
-      density="compact"
-      className="w-touch rounded-full bg-surface"
-      accessibilityLabel={'Watch demonstration of ' + exercise.name}
-      onPress={() => onDemo(exercise)}
-    >
-      <CirclePlay size={18} aria-hidden />
-    </Button>
-  )
-
+  const equipmentName = equipment
+    ? equipment.charAt(0).toUpperCase() + equipment.slice(1).toLowerCase().replace(/_/g, ' ')
+    : null
+  const summary = isCardio
+    ? 'Cardio · min:sec'
+    : [equipmentName ?? exercise.primaryMuscles[0] ?? 'Strength', showRir && 'RIR enabled']
+        .filter(Boolean)
+        .join(' · ')
   const count = exercise.sets.length
   const noun = isCardio ? 'interval' : 'set'
-  const status = exercise.sets.every((set) => set.completed)
-    ? 'Done'
-    : `${count} ${noun}${count === 1 ? '' : 's'}`
+  const done = exercise.sets.every((set) => set.completed)
+  const status = done ? 'Done' : `${count} ${noun}${count === 1 ? '' : 's'}`
 
   return (
-    <View className="border-b border-divider">
-      <View className="flex-row items-center">
+    <View>
+      <View className="flex-row items-center py-[4px]">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${exercise.name}, ${summary}, ${status}`}
@@ -167,28 +145,31 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
             haptics.selection()
             onToggle(exercise.sessionId)
           }}
-          className="min-h-[56px] min-w-0 flex-1 flex-row items-center gap-compact rounded-control py-compact active:bg-raised"
+          className="min-h-[52px] min-w-0 flex-1 flex-row items-center gap-2 rounded-control px-2 py-[6px] active:bg-raised"
         >
           <View className="min-w-0 flex-1">
             <UiText textRole="bodyEmphasis">{exercise.name}</UiText>
             <UiText textRole="caption">{summary}</UiText>
           </View>
           {!expanded && (
-            <UiText
-              textRole="captionEmphasis"
-              className="rounded-full bg-raised px-field py-compact"
+            <View
+              className={`min-h-6 shrink-0 justify-center rounded-[9px] px-2 ${done ? 'bg-session-complete' : 'bg-raised'}`}
             >
-              {status}
-            </UiText>
+              <UiText
+                textRole={done ? 'captionOnSessionComplete' : 'captionEmphasis'}
+                numberOfLines={1}
+              >
+                {status}
+              </UiText>
+            </View>
           )}
           <View style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} aria-hidden>
             <ChevronDown size={18} />
           </View>
         </Pressable>
-        {demo}
       </View>
       {expanded && (
-        <View className="gap-compact rounded-card bg-surface py-compact mb-compact">
+        <View className="gap-compact px-2 pb-2">
           {exercise.coachPrescription?.guidance?.effort && (
             <UiText textRole="caption">
               Effort: {exercise.coachPrescription.guidance.effort.value}{' '}
@@ -214,7 +195,7 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
               Bodyweight targets are shown as 0 {unit} external load.
             </UiText>
           )}
-          <View className="gap-compact pt-[5px]">
+          <View className="gap-compact">
             <View
               testID="logger-set-grid"
               className="min-w-0 gap-compact"
@@ -239,7 +220,7 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
                 </UiText>
                 {!isCardio && stackFields && <View className="w-full" />}
                 <UiText textRole="caption" className="min-w-0 flex-1 text-center">
-                  {isCardio ? 'Duration (min:sec)' : unit}
+                  {isCardio ? 'Time' : unit}
                 </UiText>
                 {!isCardio && (
                   <UiText textRole="caption" className="min-w-0 flex-1 text-center">
@@ -259,10 +240,15 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
               {/* Sets */}
               <View>
                 {exercise.sets.map((set, setIndex) => {
+                  const inputRef =
+                    beforeAdd && !beforeAdd.some((existing) => existing.id === set.id)
+                      ? addedInput
+                      : undefined
                   if (isCardio) {
                     return (
                       <CardioSessionSetRow
                         key={set.id}
+                        inputRef={inputRef}
                         set={set}
                         index={setIndex}
                         isNext={set.id === nextSetId}
@@ -279,6 +265,7 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
                   return (
                     <WorkoutSessionSetRow
                       key={set.id}
+                      inputRef={inputRef}
                       exerciseId={exercise.sessionId}
                       barbellExerciseId={barbellExerciseId}
                       onPlateKeyboardAction={onPlateKeyboardAction}
@@ -304,16 +291,16 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
             {isCardio ? (
               <Button
                 variant="ghost"
-                className="self-start"
+                className="w-full"
                 accessibilityLabel={`Add interval to ${exercise.name}`}
-                onPress={handleAddCardioInterval}
+                onPress={() => addSet()}
               >
                 <UiText textRole="captionEmphasis">+ Add interval</UiText>
               </Button>
             ) : (
               <View style={{ marginHorizontal: gutter }}>
                 {exercise.sets.some((set) => set.amrap) && (
-                  <UiText textRole="caption">A · AMRAP · As many reps as possible</UiText>
+                  <UiText textRole="caption">AMRAP · As many reps as possible</UiText>
                 )}
                 {exercise.sets.some((set) => set.setType === 'warmup') && (
                   <UiText textRole="caption">W · Warm-up</UiText>
@@ -321,18 +308,16 @@ export const WorkoutSessionExercise = memo(function WorkoutSessionExercise({
                 <AddStrengthSetButton
                   compact
                   exerciseName={exercise.name}
-                  onAddAmrapSet={() => {
-                    haptics.light()
-                    onAddSet(exercise.sessionId, 'amrap')
-                  }}
-                  onAddSet={handleAddStrengthSet}
-                  onAddDropSet={handleAddDropSet}
+                  onAddAmrapSet={() => addSet('amrap')}
+                  onAddSet={addSet}
+                  onAddDropSet={() => addSet('drop-set')}
                 />
               </View>
             )}
           </View>
         </View>
       )}
+      <View className="mx-2 border-b border-divider" />
     </View>
   )
 })

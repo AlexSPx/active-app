@@ -1,18 +1,10 @@
 import { displayLoad } from '../utils/load'
 import { useSettingsStore } from '../features/settings/stores/settingsStore'
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'expo-router'
-import { ActivityIndicator, I18nManager, Pressable, useWindowDimensions, View } from 'react-native'
+import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native'
 import { LineChart, yAxisSides } from 'react-native-gifted-charts'
-import Svg, { Line } from 'react-native-svg'
-import Animated, {
-  Easing,
-  ReduceMotion,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated'
+import { useReducedMotion } from 'react-native-reanimated'
 import { ActionMenu } from './ui/ActionMenu'
 import { Button, UiText } from './ui/Controls'
 import { useCadenceColors } from './ui/useCadenceColors'
@@ -22,7 +14,7 @@ import type { WidgetConfig } from '../stores/widgetStore'
 import { getMetricLabel, getMetricUnit } from '../stores/widgetStore'
 
 interface ProgressionWidgetProps {
-  config: Pick<WidgetConfig, 'exerciseId' | 'exerciseName' | 'metric'>
+  config: Pick<WidgetConfig, 'exerciseId' | 'exerciseName' | 'metric'> & { position?: number }
   preview?: boolean
   onOpen?: () => void
   detail?: boolean
@@ -35,15 +27,11 @@ const Y_AXIS_LABEL_WIDTH = 44
 const PLOT_INSET = 8
 const RANGES = ['1M', '3M', '6M', 'All'] as const
 
-function showYearWidth(firstDate?: string, lastDate?: string) {
-  return firstDate && lastDate && firstDate.slice(0, 4) !== lastDate.slice(0, 4) ? 100 : 65
-}
-
-const progressionDateFormatter = new Intl.DateTimeFormat('en-US', {
+const progressionDateFormatter = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
 })
-const progressionDateWithYearFormatter = new Intl.DateTimeFormat('en-US', {
+const progressionDateWithYearFormatter = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
@@ -62,9 +50,7 @@ function formatProgressionDate(date: string, year = false): string {
   return (year ? progressionDateWithYearFormatter : progressionDateFormatter).format(parsed)
 }
 
-type ChartPoint = { value: number; label: string; spacing?: number; dataPointRadius?: number }
-type DateTick = { date: string; x: number }
-
+type ChartPoint = { value: number; label: string; spacing?: number }
 const yAxisLabelContainerStyle = {
   justifyContent: 'flex-end' as const,
   alignItems: 'center' as const,
@@ -73,7 +59,6 @@ const yAxisLabelContainerStyle = {
 
 const ProgressionChart = memo(function ProgressionChart({
   chartData,
-  dateTicks,
   chartWidth,
   chartScale,
   detail,
@@ -83,6 +68,7 @@ const ProgressionChart = memo(function ProgressionChart({
   dividerColor,
   mutedColor,
   yAxisLabelWidth,
+  alignYAxisLeft,
   sections,
   axisStart,
   axisStep,
@@ -91,7 +77,6 @@ const ProgressionChart = memo(function ProgressionChart({
   onPlotWidth,
 }: {
   chartData: ChartPoint[]
-  dateTicks: DateTick[]
   chartWidth: number
   chartScale: number
   detail: boolean
@@ -101,6 +86,7 @@ const ProgressionChart = memo(function ProgressionChart({
   dividerColor: string
   mutedColor: string
   yAxisLabelWidth: number
+  alignYAxisLeft?: boolean
   sections: number
   axisStart: number
   axisStep: number
@@ -114,11 +100,11 @@ const ProgressionChart = memo(function ProgressionChart({
       fontSize: 10,
       lineHeight: 14,
       width: '100%' as const,
-      textAlign: 'right' as const,
+      textAlign: (alignYAxisLeft ? 'left' : 'right') as 'left' | 'right',
       includeFontPadding: false,
       fontVariant: ['tabular-nums' as const],
     }),
-    [mutedColor]
+    [alignYAxisLeft, mutedColor]
   )
   const formatYLabel = useCallback(
     (label: string) =>
@@ -126,53 +112,35 @@ const ProgressionChart = memo(function ProgressionChart({
     [hasDecimalValues]
   )
 
+  // Gifted Charts closes the area using the default spacing even when points have individual gaps.
+  const intervals = chartData.length - 1
+  const plotSpan =
+    chartData[0]?.spacing == null
+      ? Math.max(0, chartWidth - PLOT_INSET * 2)
+      : chartData.reduce((sum, point) => sum + (point.spacing ?? 0), 0)
+
   return (
     <View className="w-full" onLayout={(event) => onPlotWidth(event.nativeEvent.layout.width)}>
-      {detail && dateTicks.length > 0 && (
-        <Svg
-          pointerEvents="none"
-          style={{ position: 'absolute', top: 10, left: 0 }}
-          width={chartWidth}
-          height={160 * chartScale}
-        >
-          {dateTicks.map((tick) => (
-            <Line
-              key={tick.date}
-              x1={tick.x}
-              x2={tick.x}
-              y1={0}
-              y2={160 * chartScale}
-              stroke={dividerColor}
-              strokeWidth={1}
-              strokeDasharray="2,4"
-            />
-          ))}
-        </Svg>
-      )}
       {chartWidth > 0 && (
         <LineChart
           data={chartData}
           isAnimated={!preview && !reduceMotion}
           animationDuration={650}
           width={chartWidth}
-          height={(detail ? 160 : 48) * chartScale}
+          height={(detail ? 176 : 48) * chartScale}
           color={accentColor}
-          thickness={2.5}
+          thickness={2.4}
           areaChart
           startFillColor={accentColor}
           endFillColor={accentColor}
-          startOpacity={0.19}
-          endOpacity={0}
+          startOpacity={0.08}
+          endOpacity={0.08}
           dashWidth={3}
-          dashGap={5}
+          dashGap={3}
           dataPointsColor={accentColor}
-          dataPointsRadius={3}
-          spacing={
-            chartData.length > 1
-              ? Math.max(0, chartWidth - PLOT_INSET * 2) / (chartData.length - 1)
-              : 0
-          }
-          yAxisSide={yAxisSides.RIGHT}
+          dataPointsRadius={detail ? 3.5 : 2.6}
+          spacing={intervals > 0 ? plotSpan / intervals : 0}
+          yAxisSide={yAxisSides.LEFT}
           yAxisLabelWidth={yAxisLabelWidth}
           yAxisLabelContainerStyle={yAxisLabelContainerStyle}
           yAxisThickness={0}
@@ -218,28 +186,13 @@ export function ProgressionWidget({
   const colors = useCadenceColors()
   const [width, setWidth] = useState(0)
   const [pressed, setPressed] = useState(false)
-  const [range, setRange] = useState<'1M' | '3M' | '6M' | 'All'>('All')
-  const [rangeWidth, setRangeWidth] = useState(0)
-  const selectedIndex = useSharedValue(RANGES.indexOf(range))
-  const rangeButtonWidth = Math.max(0, (rangeWidth - 8) / RANGES.length)
-  const isRTL = I18nManager.isRTL
-  useEffect(() => {
-    selectedIndex.value = withTiming(RANGES.indexOf(range), {
-      duration: 260,
-      easing: Easing.out(Easing.cubic),
-      reduceMotion: ReduceMotion.System,
-    })
-  }, [range, selectedIndex])
-  const highlightStyle = useAnimatedStyle(() => ({
-    transform: [
-      {
-        translateX: (isRTL ? -selectedIndex.value : selectedIndex.value) * rangeButtonWidth,
-      },
-    ],
-  }))
+  const [range, setRange] = useState<ProgressionRange>('3M')
+  const [expanded, setExpanded] = useState(false)
+  const showPeak = detail || compactHome
+  const period = showPeak ? range : 'All'
   const { fontScale } = useWindowDimensions()
   const chartScale = Math.max(1, fontScale)
-  const yAxisLabelWidth = Y_AXIS_LABEL_WIDTH * chartScale
+  const yAxisLabelWidth = (showPeak ? 32 : Y_AXIS_LABEL_WIDTH) * chartScale
   const axisUnitLabel = getMetricUnit(config.metric).replace('kg', unit)
   const points =
     config.metric === 'oneRm'
@@ -248,16 +201,16 @@ export function ProgressionWidget({
         ? data?.volumeProgression
         : data?.maxWeightProgression
   const chartWidth = Math.max(0, width - yAxisLabelWidth - PLOT_INSET)
-  const sections = detail ? 4 : 2
+  const sections = 2
   const {
     visiblePoints,
+    value,
     chartData,
     hasDecimalValues,
     axisStart,
     axisStep,
     firstDate,
     lastDate,
-    dateTicks,
     showYear,
     initialSpacing,
     dateRangeLabel,
@@ -266,50 +219,26 @@ export function ProgressionWidget({
       ...point,
       value: displayLoad(point.value, unit, config.metric === 'volume' ? 0 : 2),
     }))
-    const domain = progressionDomain(source, range)
-    const filtered = detail ? filterProgression(source, range) : source
-    const computedData: ChartPoint[] = filtered.map((point, index) => ({
+    const { start: startDate, end: endDate } = progressionDomain(source, period)
+    const filtered = pointsInDomain(source, startDate, endDate)
+    const computedData: ChartPoint[] = filtered.map((point) => ({
       value: point.value,
       label: '',
-      ...(index === filtered.length - 1 ? { dataPointRadius: 5 } : {}),
-      ...(detail && index < filtered.length - 1 ? { spacing: 0 } : {}),
     }))
     const decimals = computedData.some((point) => !Number.isInteger(point.value))
     const axisUnit = 5
     const minimum = computedData.length ? Math.min(...computedData.map((point) => point.value)) : 0
     const maximum = computedData.length ? Math.max(...computedData.map((point) => point.value)) : 0
     const padding = Math.max((maximum - minimum) * 0.1, maximum * 0.05, axisUnit)
-    const start = Math.max(0, Math.floor((minimum - padding) / axisUnit) * axisUnit)
-    const step = Math.ceil((maximum + padding - start) / sections / axisUnit) * axisUnit
-    const startDate = detail ? domain.start : filtered[0]?.date
-    const endDate = detail ? domain.end : filtered[filtered.length - 1]?.date
-    const dayCount =
-      startDate && endDate
-        ? Math.max(1, (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000)
-        : 1
-    const tickCount =
-      startDate === endDate
-        ? 1
-        : Math.min(
-            dayCount + 1,
-            5,
-            Math.max(2, Math.floor(chartWidth / (showYearWidth(startDate, endDate) * chartScale)))
-          )
-    const ticks: DateTick[] =
-      detail && startDate && endDate && chartWidth > 0
-        ? Array.from({ length: tickCount }, (_, index) => {
-            const day = startDate === endDate ? 0 : Math.round((dayCount * index) / (tickCount - 1))
-            return {
-              date: new Date(Date.parse(startDate) + day * 86_400_000).toISOString().slice(0, 10),
-              x:
-                startDate === endDate
-                  ? chartWidth / 2
-                  : PLOT_INSET + (day / dayCount) * Math.max(0, chartWidth - PLOT_INSET * 2),
-            }
-          })
-        : []
+    const fitToData = showPeak && maximum > minimum
+    const start = fitToData
+      ? minimum
+      : Math.max(0, Math.floor((minimum - padding) / axisUnit) * axisUnit)
+    const step = fitToData
+      ? (maximum - minimum) / sections
+      : Math.ceil((maximum + padding - start) / sections / axisUnit) * axisUnit
     const includeYear = !!startDate && !!endDate && startDate.slice(0, 4) !== endDate.slice(0, 4)
-    if (detail && computedData.length > 1 && startDate && endDate) {
+    if (showPeak && computedData.length > 1 && startDate && endDate) {
       const span = Date.parse(endDate) - Date.parse(startDate)
       computedData.forEach((point, index) => {
         if (index < computedData.length - 1)
@@ -320,7 +249,7 @@ export function ProgressionWidget({
       })
     }
     const initSpacing =
-      detail && startDate && endDate && filtered[0]
+      showPeak && startDate && endDate && filtered[0]
         ? PLOT_INSET +
           (Date.parse(startDate) === Date.parse(endDate)
             ? 0.5
@@ -336,27 +265,26 @@ export function ProgressionWidget({
         : undefined
     return {
       visiblePoints: filtered,
+      value: showPeak && filtered.length ? maximum : filtered.at(-1)?.value,
       chartData: computedData,
-      hasDecimalValues: decimals,
+      hasDecimalValues: decimals || !Number.isInteger(step),
       axisStart: start,
       axisStep: step,
       firstDate: startDate,
       lastDate: endDate,
-      dateTicks: ticks,
       showYear: includeYear,
       initialSpacing: initSpacing,
       dateRangeLabel: rangeLabel,
     }
-  }, [points, unit, config.metric, detail, range, sections, chartWidth, chartScale])
-  const value = visiblePoints.at(-1)?.value
-  const best =
-    detail && visiblePoints.length
-      ? Math.max(...visiblePoints.map((point) => point.value))
-      : undefined
+  }, [points, unit, config.metric, showPeak, period, sections, chartWidth])
   const delta =
-    value === undefined || visiblePoints.length < 2
+    value === undefined || (!showPeak && visiblePoints.length < 2)
       ? undefined
       : Number((value - visiblePoints[0].value).toFixed(2))
+  const gain =
+    delta === undefined
+      ? undefined
+      : `${delta >= 0 ? '+' : ''}${delta.toLocaleString()} ${axisUnitLabel}`
   const noHistory = error === 'No exercise data available'
 
   return (
@@ -366,41 +294,47 @@ export function ProgressionWidget({
           <UiText textRole="sectionHeading" accessibilityRole="header">
             {data?.exerciseName ?? config.exerciseName}
           </UiText>
-          <UiText textRole="bodyMuted">{getMetricLabel(config.metric)} by session</UiText>
+          <UiText textRole="bodyMuted">{getMetricLabel(config.metric)}</UiText>
+        </View>
+      )}
+      {detail && value !== undefined && (
+        <View className="flex-row flex-wrap items-center justify-between gap-compact">
+          <UiText textRole="metric">
+            {value.toLocaleString()} {axisUnitLabel}
+          </UiText>
+          <View className="min-h-6 justify-center rounded-[9px] bg-featured px-2">
+            <UiText textRole="captionEmphasis" style={{ color: colors.onFeatured }}>
+              {gain}
+            </UiText>
+          </View>
         </View>
       )}
       {detail && (
         <View
-          className="flex-row rounded-[19px] bg-surface p-1"
+          className="flex-row gap-[6px]"
           accessibilityRole="radiogroup"
           accessibilityLabel="Progress period"
-          onLayout={(event) => setRangeWidth(event.nativeEvent.layout.width)}
         >
-          {rangeWidth > 0 && (
-            <Animated.View
-              testID="progress-range-highlight"
-              pointerEvents="none"
-              accessible={false}
-              className="absolute rounded-control bg-accent"
-              style={[{ start: 4, top: 4, bottom: 4, width: rangeButtonWidth }, highlightStyle]}
-            />
-          )}
           {RANGES.map((period) => (
             <Pressable
               key={period}
-              className="h-8 min-h-touch min-w-0 flex-1 items-center justify-center rounded-control"
+              className={`min-h-8 flex-1 items-center justify-center rounded-[9px] border ${range === period ? 'bg-raised border-transparent' : 'border-divider'}`}
+              hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="radio"
               accessibilityState={{ checked: range === period }}
-              onPress={() => setRange(period)}
+              onPress={() => {
+                setRange(period)
+                setExpanded(false)
+              }}
             >
-              <UiText textRole={range === period ? 'bodyOnAccent' : 'bodyMuted'}>{period}</UiText>
+              <UiText textRole={range === period ? 'captionEmphasis' : 'caption'}>{period}</UiText>
             </Pressable>
           ))}
         </View>
       )}
 
       <View
-        className={`w-full gap-compact ${compactHome ? 'border-b border-divider pb-field' : 'rounded-card px-card pb-card'} ${detail ? 'pt-card' : 'pt-compact'} ${pressed ? 'bg-raised' : compactHome ? 'bg-background' : 'bg-surface'}`}
+        className={`w-full gap-compact ${detail ? '' : compactHome ? 'border-b border-divider pb-field' : 'rounded-card px-card pb-card pt-compact'} ${pressed ? 'bg-raised' : compactHome || detail ? 'bg-background' : 'bg-surface'}`}
       >
         {!detail && (
           <View className="flex-row items-start justify-between gap-compact">
@@ -421,20 +355,19 @@ export function ProgressionWidget({
                 <UiText textRole="rowTitle" accessibilityRole="header">
                   {data?.exerciseName ?? config.exerciseName}
                 </UiText>
-                <UiText textRole="rowSummary">{getMetricLabel(config.metric)}</UiText>
+                <UiText textRole={compactHome ? 'meta' : 'rowSummary'}>
+                  {getMetricLabel(config.metric)}
+                  {compactHome ? ' · 3 months' : ''}
+                </UiText>
               </View>
               {compactHome && value !== undefined && (
                 <View className="shrink items-end">
                   <UiText textRole="rowTitle">
                     {value.toLocaleString()} {axisUnitLabel}
                   </UiText>
-                  {delta !== undefined && (
-                    <UiText
-                      textRole="rowSummary"
-                      style={{ color: delta >= 0 ? colors.trend : colors.muted }}
-                    >
-                      {delta > 0 ? '+' : ''}
-                      {delta.toLocaleString()} {axisUnitLabel}
+                  {gain && (
+                    <UiText textRole="meta" style={{ color: colors.trend }}>
+                      {gain} ↗
                     </UiText>
                   )}
                 </View>
@@ -443,7 +376,7 @@ export function ProgressionWidget({
                 <ChevronRight size={18} color={colors.muted} aria-hidden />
               )}
             </Pressable>
-            {!preview && (onManage || onRemove) && (
+            {!preview && !compactHome && (onManage || onRemove) && (
               <ActionMenu
                 label={`Actions for ${config.exerciseName} progression widget`}
                 actions={[
@@ -456,24 +389,15 @@ export function ProgressionWidget({
             )}
           </View>
         )}
-        {!compactHome && value !== undefined && (
+        {!showPeak && value !== undefined && (
           <View className="flex-row flex-wrap items-center justify-between gap-compact">
             <View>
-              {detail && <UiText textRole="rowSummary">Latest</UiText>}
               <View className="flex-row items-baseline gap-compact">
                 <UiText textRole="metric">{value.toLocaleString()}</UiText>
                 <UiText textRole="sectionHeading">{axisUnitLabel}</UiText>
               </View>
             </View>
-            {best !== undefined ? (
-              <View className="items-end">
-                <UiText textRole="rowSummary">Best in selected period</UiText>
-                <View className="flex-row items-baseline gap-compact">
-                  <UiText textRole="rowTitle">{best.toLocaleString()}</UiText>
-                  <UiText textRole="rowTitle">{axisUnitLabel}</UiText>
-                </View>
-              </View>
-            ) : delta !== undefined ? (
+            {delta !== undefined ? (
               <UiText
                 textRole="rowSummary"
                 style={{ color: delta >= 0 ? colors.trend : colors.muted }}
@@ -520,16 +444,18 @@ export function ProgressionWidget({
           >
             <ProgressionChart
               chartData={chartData}
-              dateTicks={dateTicks}
               chartWidth={chartWidth}
               chartScale={chartScale}
               detail={detail}
               preview={preview}
               reduceMotion={!!reduceMotion}
-              accentColor={colors.trend ?? colors.accent}
+              accentColor={
+                (config.position ?? 0) % 2 ? colors.accent : (colors.trend ?? colors.accent)
+              }
               dividerColor={colors.divider}
               mutedColor={colors.muted}
               yAxisLabelWidth={yAxisLabelWidth}
+              alignYAxisLeft={showPeak}
               sections={sections}
               axisStart={axisStart}
               axisStep={axisStep}
@@ -537,49 +463,17 @@ export function ProgressionWidget({
               initialSpacing={initialSpacing}
               onPlotWidth={setWidth}
             />
-            {detail && dateTicks.length > 0 ? (
-              <View style={{ width: chartWidth, height: 20 }}>
-                {dateTicks.map((tick) => {
-                  const labelWidth = Math.min(
-                    chartWidth,
-                    showYearWidth(firstDate, lastDate) * chartScale
-                  )
-                  return (
-                    <View
-                      key={tick.date}
-                      style={{
-                        position: 'absolute',
-                        left: Math.max(
-                          0,
-                          Math.min(chartWidth - labelWidth, tick.x - labelWidth / 2)
-                        ),
-                        width: labelWidth,
-                        alignItems:
-                          tick.x < labelWidth / 2
-                            ? 'flex-start'
-                            : tick.x > chartWidth - labelWidth / 2
-                              ? 'flex-end'
-                              : 'center',
-                      }}
-                    >
-                      <UiText textRole="meta">{formatProgressionDate(tick.date, showYear)}</UiText>
-                    </View>
-                  )
-                })}
-              </View>
-            ) : (
-              <View
-                className={`flex-row gap-field ${firstDate === lastDate ? 'justify-center' : 'justify-between'}`}
-                style={{ paddingLeft: PLOT_INSET, paddingRight: yAxisLabelWidth + PLOT_INSET }}
-              >
-                {firstDate && (
-                  <UiText textRole="meta">{formatProgressionDate(firstDate, showYear)}</UiText>
-                )}
-                {lastDate && lastDate !== firstDate && (
-                  <UiText textRole="meta">{formatProgressionDate(lastDate, showYear)}</UiText>
-                )}
-              </View>
-            )}
+            <View
+              className={`flex-row gap-field ${firstDate === lastDate ? 'justify-center' : 'justify-between'}`}
+              style={{ paddingLeft: yAxisLabelWidth + PLOT_INSET, paddingRight: PLOT_INSET }}
+            >
+              {firstDate && (
+                <UiText textRole="meta">{formatProgressionDate(firstDate, showYear)}</UiText>
+              )}
+              {lastDate && lastDate !== firstDate && (
+                <UiText textRole="meta">{formatProgressionDate(lastDate, showYear)}</UiText>
+              )}
+            </View>
           </Pressable>
         )}
 
@@ -591,7 +485,7 @@ export function ProgressionWidget({
         )}
         {!isLoading && (noHistory || (data && chartData.length === 0)) && (
           <UiText textRole="caption">
-            {detail && data
+            {showPeak && data
               ? 'No progress recorded in this period.'
               : compactHome
                 ? 'No history yet.'
@@ -599,42 +493,41 @@ export function ProgressionWidget({
           </UiText>
         )}
       </View>
-      {detail && data && (
-        <View className="gap-field">
-          <UiText textRole="sectionHeading" accessibilityRole="header">
-            By session
+      {detail && visiblePoints.length > 0 && (
+        <View>
+          <UiText textRole="rowTitle" accessibilityRole="header">
+            Recent sessions
           </UiText>
-          <View className="rounded-card bg-surface px-card">
-            {[...visiblePoints]
-              .reverse()
-              .filter((point) => point.workoutRecord)
-              .map((point, index) => (
-                <Pressable
-                  key={`${point.workoutRecord?.id}-${index}`}
-                  className={`min-h-16 flex-row items-center justify-between gap-field py-compact active:bg-raised ${index ? 'border-t border-divider' : ''}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${point.workoutRecord?.name}, ${formatProgressionDate(point.date, true)}, ${point.value} ${axisUnitLabel}`}
-                  onPress={() =>
-                    point.workoutRecord &&
-                    router.push({
-                      pathname: '/(tabs)/(history)/record/[id]',
-                      params: { id: point.workoutRecord.id },
-                    })
-                  }
-                >
-                  <View className="min-w-0 flex-1">
-                    <UiText textRole="rowTitle">{point.workoutRecord?.name}</UiText>
-                    <UiText textRole="rowSummary">{formatProgressionDate(point.date, true)}</UiText>
-                  </View>
-                  <UiText textRole="bodyEmphasis">
-                    {point.value.toLocaleString()} {axisUnitLabel}
-                  </UiText>
-                  <ChevronRight size={18} color={colors.muted} aria-hidden />
-                </Pressable>
-              ))}
-          </View>
-          {!visiblePoints.some((point) => point.workoutRecord) && (
-            <UiText textRole="caption">No linked workout records available for this period.</UiText>
+          {visiblePoints
+            .slice(expanded ? 0 : -3)
+            .reverse()
+            .map((point, index) => (
+              <Pressable
+                key={`${point.workoutRecord?.id}-${index}`}
+                className="min-h-touch flex-row items-center justify-between gap-field border-b border-divider py-compact active:bg-raised"
+                disabled={!point.workoutRecord}
+                accessibilityRole={point.workoutRecord ? 'button' : 'text'}
+                accessibilityLabel={`${point.workoutRecord ? point.workoutRecord.name + ', ' : ''}${formatProgressionDate(point.date, true)}, ${point.value} ${axisUnitLabel}`}
+                onPress={() =>
+                  point.workoutRecord &&
+                  router.push({
+                    pathname: '/(tabs)/(history)/record/[id]',
+                    params: { id: point.workoutRecord.id },
+                  })
+                }
+              >
+                <UiText textRole="bodyEmphasis">
+                  {formatProgressionDate(point.date, showYear)}
+                </UiText>
+                <UiText textRole="body">
+                  {point.value.toLocaleString()} {axisUnitLabel}
+                </UiText>
+              </Pressable>
+            ))}
+          {visiblePoints.length > 3 && (
+            <Button variant="ghost" onPress={() => setExpanded(!expanded)}>
+              {expanded ? 'Show fewer sessions' : 'Show all sessions'}
+            </Button>
           )}
         </View>
       )}
@@ -669,6 +562,10 @@ export function filterProgression<T extends { date: string }>(
   now = new Date()
 ): T[] {
   const { start, end } = progressionDomain(points, range, now)
+  return pointsInDomain(points, start, end)
+}
+
+function pointsInDomain<T extends { date: string }>(points: T[], start?: string, end?: string) {
   return start && end ? points.filter((point) => point.date >= start && point.date <= end) : []
 }
 

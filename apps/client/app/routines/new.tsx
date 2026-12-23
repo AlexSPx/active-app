@@ -5,7 +5,6 @@ export default function NewRoutinePage() {
   const { createRoutine, loading, error, clearError } = useRoutineMutations()
   return (
     <RoutineForm
-      guided
       loading={loading}
       error={error}
       onClearError={clearError}

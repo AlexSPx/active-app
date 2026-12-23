@@ -80,31 +80,33 @@ const ExerciseRow = memo(function ExerciseRow({
   const colors = useCadenceColors()
   const muscle = exercise.primaryMuscles[0] || 'Other'
   return (
-    <Pressable
-      className={`min-h-[55px] flex-row items-center justify-between gap-field border-b border-divider py-[6px] active:bg-raised ${isSelected ? 'bg-surface' : ''}`}
-      onPress={() => onSelect(exercise)}
-      accessibilityRole="checkbox"
-      accessibilityLabel={`${exercise.name}, ${muscle}${exercise.equipment ? `, equipment: ${exercise.equipment}` : ''}`}
-      accessibilityState={{ checked: isSelected }}
-    >
-      <View className="min-w-0 flex-1">
-        <UiText textRole="bodyEmphasis">{exercise.name}</UiText>
-        <UiText textRole={isSelected ? 'captionEmphasis' : 'caption'}>
-          {muscle}
-          {exercise.equipment ? ` · ${exercise.equipment}` : ''}
-        </UiText>
-      </View>
-      <View
-        className={`h-7 w-7 items-center justify-center rounded-full border ${isSelected ? 'border-accent bg-accent' : 'border-divider bg-surface'}`}
-        accessible={false}
-        importantForAccessibility="no"
+    <View className="border-b border-divider py-[4px]">
+      <Pressable
+        className={`min-h-[52px] flex-row items-center justify-between gap-field rounded-control px-2 py-[6px] active:bg-raised ${isSelected ? 'bg-surface' : ''}`}
+        onPress={() => onSelect(exercise)}
+        accessibilityRole="checkbox"
+        accessibilityLabel={`${exercise.name}, ${muscle}${exercise.equipment ? `, equipment: ${exercise.equipment}` : ''}`}
+        accessibilityState={{ checked: isSelected }}
       >
-        {isSelected ? (
-          <Check size={18} color={colors.onAccent} aria-hidden />
-        ) : (
-          <Plus size={18} color={colors.muted} aria-hidden />
-        )}
-      </View>
-    </Pressable>
+        <View className="min-w-0 flex-1">
+          <UiText textRole="bodyEmphasis">{exercise.name}</UiText>
+          <UiText textRole={isSelected ? 'captionEmphasis' : 'caption'}>
+            {muscle}
+            {exercise.equipment ? ` · ${exercise.equipment}` : ''}
+          </UiText>
+        </View>
+        <View
+          className={`h-7 w-7 items-center justify-center rounded-full border ${isSelected ? 'border-accent bg-accent' : 'border-divider bg-surface'}`}
+          accessible={false}
+          importantForAccessibility="no"
+        >
+          {isSelected ? (
+            <Check size={18} color={colors.onAccent} aria-hidden />
+          ) : (
+            <Plus size={18} color={colors.muted} aria-hidden />
+          )}
+        </View>
+      </Pressable>
+    </View>
   )
 })

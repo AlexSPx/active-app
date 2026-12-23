@@ -56,6 +56,7 @@ export function WorkoutLibraryView({
         runningWorkoutId={runningWorkoutId}
         onResume={resumeWorkout}
         onEditWorkout={handleEditWorkout}
+        onCreateWorkout={navigateToNewWorkout}
         focusId={focusId}
         listHeader={
           <View className="flex-row items-center justify-between gap-field">

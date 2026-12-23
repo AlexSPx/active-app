@@ -31,7 +31,6 @@ const MediaLibrary = require('expo-media-library')
 const { captureRef } = require('react-native-view-shot')
 const {
   buildSessionFinishCardModel,
-  buildSmoothTraceGeometry,
   formatDurationStat,
   formatDurationSummary,
 } = require('../../features/workout-session/sessionFinishCard')
@@ -122,29 +121,23 @@ describe('buildSessionFinishCardModel', () => {
       unit: 'kg',
     })
 
-    expect(model.hasPr).toBe(true)
-    expect(model.workoutTitle).toBe('Upper Body')
-    expect(model.summaryLine).toBe('54 min · 4 sets · 1,500 kg')
-    expect(model.heroLabel).toBe('Barbell Bench Press · Est. 1RM')
-    // 90 * (1 + 5/30) = 105 kg; prior max was 85 * (1 + 5/30) = 99.2 kg -> +5.8 kg
-    expect(model.heroValue).toBe('105')
-    expect(model.heroUnit).toBe('kg')
-    expect(model.heroDelta).toBe('+5.8 kg new PR')
-    expect(model.tracePoints).toEqual([93.3, 99.2, 105])
-    expect(model.stats).toEqual([
-      { label: 'Volume', value: '1,500 kg' },
-      { label: 'Sets', value: '4' },
-      { label: 'Time', value: '54m' },
-    ])
+    expect(model).toMatchObject({
+      workoutTitle: 'Upper Body',
+      duration: '54 min',
+      totalSets: 4,
+      exerciseCount: 2,
+      volume: '1,500',
+      unit: 'kg',
+    })
     expect(model.records[0]).toMatchObject({
       name: 'Barbell Bench Press',
-      kind: 'Est. 1RM PR',
+      kind: 'Est. 1RM',
       value: '105 kg',
-      delta: '+5.8',
+      delta: '+5.8 kg',
     })
   })
 
-  it('falls back to session volume progression and consecutive up-streak when no PR is hit', () => {
+  it('shows volume without a record banner when no PR is hit', () => {
     const history = [
       {
         id: 'r1',
@@ -195,22 +188,7 @@ describe('buildSessionFinishCardModel', () => {
       unit: 'kg',
     })
 
-    expect(model.hasPr).toBe(false)
-    expect(model.heroLabel).toBe('Session Volume')
-    expect(model.heroValue).toBe('1,100')
-    expect(model.heroDelta).toBe('+5% vs last session')
-    expect(model.tracePoints).toEqual([1200, 1000, 1050, 1100])
-    expect(model.stats).toEqual([
-      { label: 'This week', value: '3 / wk' },
-      { label: 'Sets', value: '2' },
-      { label: 'Time', value: '48m' },
-    ])
-    expect(model.records[0]).toMatchObject({
-      name: 'Total volume',
-      kind: 'Up 3 sessions in a row',
-      value: '1,100 kg',
-      delta: '+5%',
-    })
+    expect(model).toMatchObject({ volume: '1,100', duration: '48 min', totalSets: 2, records: [] })
   })
 
   it('handles first-time cardio sessions cleanly without fake PR deltas', () => {
@@ -229,12 +207,7 @@ describe('buildSessionFinishCardModel', () => {
       unit: 'lb',
     })
 
-    expect(model.hasPr).toBe(false)
-    expect(model.heroLabel).toBe('Session Time')
-    expect(model.heroValue).toBe('1:30')
-    expect(model.heroUnit).toBe('')
-    expect(model.totalSets).toBe(2)
-    expect(model.summaryLine).toBe('1:30 · 2 sets')
+    expect(model).toMatchObject({ volume: null, duration: '1:30', totalSets: 2, records: [] })
   })
 
   it('merges server achievements when local history is empty', () => {
@@ -256,35 +229,16 @@ describe('buildSessionFinishCardModel', () => {
       unit: 'kg',
     })
 
-    expect(model.hasPr).toBe(true)
-    expect(model.heroLabel).toBe('Overhead Press · Est. 1RM')
-    expect(model.heroValue).toBe('70')
-    expect(model.heroDelta).toBe('New 1RM PR')
+    expect(model.records[0]).toMatchObject({
+      name: 'Overhead Press',
+      kind: 'Est. 1RM',
+      value: '70 kg',
+      delta: undefined,
+    })
   })
 })
 
-describe('buildSmoothTraceGeometry and duration formatting', () => {
-  it('builds cubic Bezier SVG paths for multi-point series and handles 0/1/flat series', () => {
-    expect(buildSmoothTraceGeometry([], 260, 60)).toEqual({
-      path: '',
-      startPoint: null,
-      endPoint: null,
-      coords: [],
-    })
-
-    const single = buildSmoothTraceGeometry([100], 260, 60)
-    expect(single.path).toContain('M ')
-    expect(single.path).toContain('L ')
-
-    const flat = buildSmoothTraceGeometry([100, 100, 100], 260, 60)
-    expect(flat.startPoint[1]).toBe(30)
-    expect(flat.endPoint[1]).toBe(30)
-
-    const curve = buildSmoothTraceGeometry([80, 90, 88, 104], 260, 60)
-    expect(curve.path).toContain('C ')
-    expect(curve.startPoint[1]).toBeGreaterThan(curve.endPoint[1])
-  })
-
+describe('duration formatting', () => {
   it('formats short and long durations', () => {
     expect(formatDurationStat(90)).toBe('1:30')
     expect(formatDurationStat(3240)).toBe('54m')

@@ -26,7 +26,7 @@ test('session duration keeps digit entry and commits before blur', async () => {
   const field = renderer.root.findByType('TextField')
   expect(field.props.keyboardType).toBe('number-pad')
   await act(async () => field.props.onChangeText('700'))
-  expect(field.props.value).toBe('7:00')
+  expect(field.props.value).toBe('07:00')
   expect(onChange).toHaveBeenCalledTimes(1)
   expect(onChange).toHaveBeenCalledWith(420)
   await act(async () => field.props.onBlur())
@@ -34,7 +34,7 @@ test('session duration keeps digit entry and commits before blur', async () => {
   await act(async () => renderer.unmount())
 })
 
-test('completed state wins over next and uses the same semantic row tone', () => {
+test('completed rows have no highlight even if next', () => {
   const {
     sessionSetAppearance,
   } = require('../../features/workout-session/components/sessionSetAppearance')
@@ -44,7 +44,7 @@ test('completed state wins over next and uses the same semantic row tone', () =>
   })
   expect(sessionSetAppearance(false, true)).toEqual({ background: 'bg-raised', highlighted: true })
   expect(sessionSetAppearance(true, true)).toEqual({
-    background: 'bg-session-complete',
+    background: 'bg-background',
     highlighted: false,
   })
 })
@@ -65,4 +65,28 @@ test('completed duration fields use the completion tone instead of the default t
   })
   expect(renderer.root.findByType('TextField').props.tone).toBe('session-complete')
   await act(async () => renderer.unmount())
+})
+
+test('AMRAP is a reps placeholder that clears on focus', () => {
+  const { StrengthTargetInput } = require('../../components/ui/WorkoutSetFields')
+  let renderer
+  act(() => {
+    renderer = create(
+      React.createElement(StrengthTargetInput, {
+        mode: 'session',
+        field: 'reps',
+        index: 0,
+        amrap: true,
+        value: null,
+        completed: false,
+        isNext: true,
+        onChange: jest.fn(),
+      })
+    )
+  })
+  const field = renderer.root.findByType('TextField')
+  expect(field.props.placeholder).toBe('AMRAP')
+  act(() => field.props.onFocus())
+  expect(field.props.placeholder).toBe('')
+  act(() => renderer.unmount())
 })

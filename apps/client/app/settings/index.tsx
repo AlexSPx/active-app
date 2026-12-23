@@ -56,7 +56,7 @@ export default function SettingsMenuScreen() {
   const appearance =
     scheme === 'device'
       ? 'Wallpaper'
-      : (materialVariants.find((option) => option.value === scheme)?.label ?? 'Cadence')
+      : (materialVariants.find((option) => option.value === scheme)?.label ?? 'Vibrant')
   const account = launchFacade.settings.menuAccount(user)
   const version = Application.nativeApplicationVersion || Constants.expoConfig?.version || 'Unknown'
   const confirmSignOut = () =>

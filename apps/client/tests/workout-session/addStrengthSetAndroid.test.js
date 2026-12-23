@@ -1,28 +1,20 @@
-jest.mock('../../components/ui/AddStrengthSetButtonMenu', () =>
-  require('../../components/ui/AddStrengthSetButtonMenu.android')
-)
+jest.mock('../../components/ui/CadenceOverlay', () => ({ CadenceOverlay: 'Overlay' }))
 jest.mock('../../components/ui/ActionMenu', () => ({ ActionMenu: 'ActionMenu' }))
 jest.mock('../../components/ui/Controls', () => ({ UiText: 'UiText' }))
-jest.mock('../../components/ui/icons', () => ({ ChevronDown: 'ChevronDown' }))
-jest.mock('../../components/ui/useCadenceColors', () => ({ useCadenceColors: () => ({}) }))
-jest.mock('@expo/ui/jetpack-compose/modifiers', () => ({ size: jest.fn() }))
-jest.mock('@expo/ui/jetpack-compose', () => {
-  const React = require('react')
-  const component = (name) => (props) => React.createElement(name, props)
-  return {
-    DropdownMenu: Object.assign(component('Menu'), { Trigger: 'Trigger', Items: 'Items' }),
-    DropdownMenuItem: Object.assign(component('Item'), { Text: 'Label' }),
-    Host: 'Host',
-    RNHostView: 'RNHostView',
-    Text: 'Text',
-  }
-})
+jest.mock('../../components/ui/icons', () => ({
+  ChevronDown: 'ChevronDown',
+  Flame: 'Flame',
+  Repeat2: 'Repeat2',
+  ArrowDown: 'ArrowDown',
+  Dumbbell: 'Dumbbell',
+  Timer: 'Timer',
+}))
 
 const React = require('react')
 const { create, act } = require('react-test-renderer')
 const { AddStrengthSetButton } = require('../../components/ui/AddStrengthSetButton')
 
-test('Android compact split button adds directly and closes the Compose menu after a choice', () => {
+test('compact split button adds directly and closes the descriptive options sheet after a choice', () => {
   const add = jest.fn()
   const amrap = jest.fn()
   let renderer
@@ -39,21 +31,28 @@ test('Android compact split button adds directly and closes the Compose menu aft
   })
   const press = (accessibilityLabel) =>
     act(() => renderer.root.findByProps({ accessibilityLabel }).props.onPress())
-  const menu = () => renderer.root.findByType('Menu').props
+  const sheets = () => renderer.root.findAllByType('Overlay')
   press('Add set to Squat')
   expect(add).toHaveBeenCalledWith()
-  expect(menu().expanded).toBe(false)
+  expect(sheets()).toHaveLength(0)
   press('Choose set type for Squat')
-  expect(menu().expanded).toBe(true)
-  const items = renderer.root.findAllByType('Item')
-  expect(items.map((item) => item.findByType('Text').props.children)).toEqual([
+  expect(sheets()[0].props.title).toBe('Add set')
+  expect(
+    sheets()[0]
+      .findAllByType('UiText')
+      .map(({ props }) => props.children)
+  ).toEqual([
     'Working set',
-    'Warm-up set',
+    'Standard weight and reps',
+    'Warm-up',
+    'Prepare for your working sets',
     'Drop set',
-    'AMRAP set',
+    'Start heavy, then reduce the load',
+    'AMRAP',
+    'Log as many reps as possible',
   ])
-  act(() => items[3].props.onClick())
+  press('AMRAP')
   expect(amrap).toHaveBeenCalledTimes(1)
-  expect(menu().expanded).toBe(false)
+  expect(sheets()).toHaveLength(0)
   act(() => renderer.unmount())
 })

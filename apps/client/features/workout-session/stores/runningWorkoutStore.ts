@@ -14,6 +14,7 @@ import { getProfileScope, isCurrentProfile } from '../../../lib/profileScope'
 import type { FinishedCongratsPayload } from '../../../types/congrats'
 import { haptics } from '../../../utils/haptics'
 
+import { supersetPositions } from '../../workouts/supersets'
 import type { Set } from '../../../types/workout-session'
 import { addSessionSet, hasSetValues, isCompleteDrop, type NewSessionSetKind } from '../utils'
 
@@ -96,6 +97,7 @@ export const runningWorkoutProfileStorage = createJSONStorage(() => ({
 
 export interface RunningWorkoutExercise extends ApiExercise {
   sessionId: string
+  supersetGroup?: string
   coachPrescription?: CoachPrescription
   sets: number
   reps: number
@@ -162,6 +164,8 @@ interface RunningWorkoutStore {
   removeExerciseSet: (exerciseId: string, setIndex: number) => void
   appendExercises: (start: string, exercises: ApiExercise[]) => boolean
   addExerciseSet: (exerciseId: string, kind?: NewSessionSetKind) => void
+  addSupersetRound: (supersetGroup: string) => void
+  removeSupersetRound: (supersetGroup: string) => void
   isWorkoutRunning: () => boolean
   getElapsedTime: () => number
   reset: () => void
@@ -239,52 +243,66 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
 
           // Convert running workout to workout record format (strength + cardio)
           const counts = new Map<string, number>()
-          const rawRecords = runningWorkout.exercises.map<ExerciseRecord | null>((exercise) => {
-            const occurrence = counts.get(exercise.id) ?? 0
-            counts.set(exercise.id, occurrence + 1)
-            const identity = { exerciseId: exercise.id, exerciseName: exercise.name, occurrence }
-            const completedSets = exercise.sessionSets.filter((set) => set.completed)
-            const isCardio =
-              exercise.category === 'CARDIO' ||
-              exercise.coachPrescription?.sets[0]?.kind === 'timed'
-            if (isCardio) {
-              const durations = completedSets
-                .map((s) => (typeof s.durationSeconds === 'number' ? s.durationSeconds : null))
-                .filter((v): v is number => v != null)
-              if (durations.length === 0) return null
+          const positions = supersetPositions(runningWorkout.exercises)
+          const rawRecords = runningWorkout.exercises.map<ExerciseRecord | null>(
+            (exercise, index) => {
+              const position = positions.get(index)
+              const occurrence = counts.get(exercise.id) ?? 0
+              counts.set(exercise.id, occurrence + 1)
+              const identity = { exerciseId: exercise.id, exerciseName: exercise.name, occurrence }
+              const completedSets = exercise.sessionSets.filter((set) => set.completed)
+              const isCardio =
+                exercise.category === 'CARDIO' ||
+                exercise.coachPrescription?.sets[0]?.kind === 'timed'
+              if (isCardio) {
+                const durations = completedSets
+                  .map((s) => (typeof s.durationSeconds === 'number' ? s.durationSeconds : null))
+                  .filter((v): v is number => v != null)
+                if (durations.length === 0) return null
+                return {
+                  ...identity,
+                  reps: [],
+                  weight: [],
+                  durationSeconds: durations,
+                }
+              }
+              const repsArr = completedSets.map((set) => set.reps || 0)
+              const weightArr = completedSets.map((set) => set.weight || 0)
+              const rir = completedSets.map((set) => set.rir ?? null)
+              const amrapSetIndices = completedSets.flatMap((set, index) =>
+                set.amrap ? [index] : []
+              )
+              const stagedSets = completedSets.flatMap(({ stagedSet }, setIndex) =>
+                stagedSet?.technique === 'drop-set' &&
+                stagedSet.efforts.length &&
+                stagedSet.efforts.every(isCompleteDrop)
+                  ? [{ setIndex, technique: stagedSet.technique, efforts: stagedSet.efforts }]
+                  : []
+              )
+              if (repsArr.length === 0) return null
               return {
                 ...identity,
-                reps: [],
-                weight: [],
-                durationSeconds: durations,
+                ...(position
+                  ? {
+                      superset: {
+                        ...position,
+                        rounds: exercise.sessionSets.flatMap((set, i) =>
+                          set.completed ? [i + 1] : []
+                        ),
+                      },
+                    }
+                  : {}),
+                warmupSetIndices: completedSets.flatMap((set, i) =>
+                  set.setType === 'warmup' ? [i] : []
+                ),
+                ...(rir.some((value) => value !== null) ? { rir } : {}),
+                ...(amrapSetIndices.length ? { amrapSetIndices } : {}),
+                ...(stagedSets.length ? { stagedSets } : {}),
+                reps: repsArr,
+                weight: weightArr,
               }
             }
-            const repsArr = completedSets.map((set) => set.reps || 0)
-            const weightArr = completedSets.map((set) => set.weight || 0)
-            const rir = completedSets.map((set) => set.rir ?? null)
-            const amrapSetIndices = completedSets.flatMap((set, index) =>
-              set.amrap ? [index] : []
-            )
-            const stagedSets = completedSets.flatMap(({ stagedSet }, setIndex) =>
-              stagedSet?.technique === 'drop-set' &&
-              stagedSet.efforts.length &&
-              stagedSet.efforts.every(isCompleteDrop)
-                ? [{ setIndex, technique: stagedSet.technique, efforts: stagedSet.efforts }]
-                : []
-            )
-            if (repsArr.length === 0) return null
-            return {
-              ...identity,
-              warmupSetIndices: completedSets.flatMap((set, i) =>
-                set.setType === 'warmup' ? [i] : []
-              ),
-              ...(rir.some((value) => value !== null) ? { rir } : {}),
-              ...(amrapSetIndices.length ? { amrapSetIndices } : {}),
-              ...(stagedSets.length ? { stagedSets } : {}),
-              reps: repsArr,
-              weight: weightArr,
-            }
-          })
+          )
           const exerciseRecords = rawRecords.filter((record) => record !== null)
           if (!exerciseRecords.length) {
             set({ isRecording: false, recordingError: 'Complete at least one set to save.' })
@@ -583,6 +601,60 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             },
           })
         }
+      },
+
+      addSupersetRound: (supersetGroup) => {
+        const state = get()
+        if (!state.runningWorkout || !supersetGroup) return
+        const members = state.runningWorkout.exercises.filter(
+          (exercise) => exercise.supersetGroup === supersetGroup
+        )
+        if (members.length < 2) return
+        const updatedExercises = state.runningWorkout.exercises.map((exercise) => {
+          if (exercise.supersetGroup !== supersetGroup) return exercise
+          const nextSets = addSessionSet(exercise.sessionSets, exercise.sessionId)
+          return {
+            ...exercise,
+            sets: nextSets.length,
+            sessionSets: nextSets,
+          }
+        })
+        set({
+          runningWorkout: {
+            ...state.runningWorkout,
+            exercises: updatedExercises,
+          },
+        })
+        void flushRunningWorkoutPersistence()
+      },
+
+      removeSupersetRound: (supersetGroup) => {
+        const state = get()
+        if (!state.runningWorkout || !supersetGroup) return
+        const members = state.runningWorkout.exercises.filter(
+          (exercise) => exercise.supersetGroup === supersetGroup
+        )
+        if (members.length < 2) return
+        const minRounds = Math.min(...members.map((exercise) => exercise.sessionSets.length))
+        if (minRounds <= 1) return
+        const targetRounds = minRounds - 1
+        const updatedExercises = state.runningWorkout.exercises.map((exercise) => {
+          if (exercise.supersetGroup !== supersetGroup) return exercise
+          const nextSets = exercise.sessionSets.slice(0, targetRounds)
+          return {
+            ...exercise,
+            sets: nextSets.length,
+            sessionSets: nextSets,
+          }
+        })
+        set({
+          runningWorkout: {
+            ...state.runningWorkout,
+            exercises: updatedExercises,
+            rest: validRest({ ...state.runningWorkout, exercises: updatedExercises }),
+          },
+        })
+        void flushRunningWorkoutPersistence()
       },
 
       isWorkoutRunning: () => {

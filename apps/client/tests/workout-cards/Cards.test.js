@@ -29,6 +29,7 @@ jest.mock('react-native-svg', () => ({
   LinearGradient: 'LinearGradient',
   Path: 'Path',
   RadialGradient: 'RadialGradient',
+  Rect: 'Rect',
   Stop: 'Stop',
   Text: 'SvgText',
 }))
@@ -40,16 +41,23 @@ jest.mock('../../components/ui/icons', () => {
   const Icon = () => null
   return Object.fromEntries(
     [
-      'MoreHorizontal',
-      'Edit3',
-      'Trash2',
-      'Clock',
-      'Dumbbell',
-      'Play',
+      'Activity',
+      'BicepsFlexed',
+      'Calendar',
+      'CalendarCheck',
+      'CalendarDays',
       'Check',
       'CheckCircle2',
-      'Calendar',
+      'ChevronRight',
+      'Clock',
+      'Dumbbell',
+      'Edit3',
       'Moon',
+      'MoreHorizontal',
+      'Play',
+      'Repeat2',
+      'Trash2',
+      'Weight',
     ].map((name) => [name, Icon])
   )
 })
@@ -246,11 +254,20 @@ it('updates workout titles through the list when IDs and list length stay the sa
   expect(texts(renderer)).toContain('Upper body revised')
 })
 
-it('shows an active routine as a repeating cycle with every day pinned', () => {
-  const renderer = render(RoutineCard, { routine, isActive: true, onActivate: jest.fn() })
-  expect(texts(renderer)).toEqual(expect.arrayContaining(['Repeating cycle', 'Active']))
-  expect(renderer.root.findByProps({ accessibilityLabel: 'Day 1 · Training' })).toBeDefined()
-  expect(renderer.root.findByProps({ accessibilityLabel: 'Day 2 · Rest' })).toBeDefined()
+it('shows an active routine as a hero card with segmented progress', () => {
+  const renderer = render(RoutineCard, {
+    routine,
+    isActive: true,
+    completedCount: 1,
+    totalCount: 3,
+    onActivate: jest.fn(),
+  })
+  expect(texts(renderer)).toEqual(
+    expect.arrayContaining(['Strength & recovery', 'Repeating cycle · 2 days'])
+  )
+  expect(
+    renderer.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue
+  ).toEqual({ min: 0, max: 3, now: 1 })
   expect(button(renderer, 'Set active routine')).toBeUndefined()
 })
 
@@ -260,10 +277,7 @@ it('describes flexible weekly routines without an activation control on the card
     routine: { ...routine, routineType: 'WEEKLY_COMPLETION', pattern: [routine.pattern[0]] },
     onActivate,
   })
-  expect(texts(renderer)).toEqual(
-    expect.arrayContaining(['Flexible week', '1 workout / Any order'])
-  )
-  expect(texts(renderer)).not.toContain('Active')
+  expect(texts(renderer)).toEqual(expect.arrayContaining(['Weekly goal · 1 workout']))
   expect(button(renderer, 'Set active routine')).toBeUndefined()
   act(() => button(renderer, 'Set active').props.onPress())
   expect(onActivate).toHaveBeenCalledWith(routine.id)
@@ -319,11 +333,11 @@ it('bounds exercise summaries and preserves every day in long cycles', () => {
     pattern: Array.from({ length: 9 }, (_, i) => ({ ...routine.pattern[0], dayIndex: i + 1 })),
   }
   const routineRenderer = render(RoutineCard, { routine: longCycle, isActive: true })
+  expect(texts(routineRenderer)).toContain('Repeating cycle · 9 days')
   expect(
-    routineRenderer.root
-      .findAllByType('View')
-      .filter((node) => node.props.accessibilityLabel?.startsWith('Day '))
-  ).toHaveLength(9)
+    routineRenderer.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue
+      .max
+  ).toBe(9)
 })
 
 it('counts only training days in flexible weekly summaries', () => {
@@ -334,12 +348,7 @@ it('counts only training days in flexible weekly summaries', () => {
       pattern: [routine.pattern[0], routine.pattern[1], { ...routine.pattern[0], dayIndex: 3 }],
     },
   })
-  expect(texts(renderer)).toContain('2 workouts / Any order')
-  expect(
-    renderer.root
-      .findAllByType('View')
-      .filter((node) => node.props.accessibilityLabel?.startsWith('Day '))
-  ).toHaveLength(0)
+  expect(texts(renderer)).toContain('Weekly goal · 2 workouts')
 })
 
 it('opens saved targets from Preview without starting, and starts the selected workout from Start', () => {
@@ -365,10 +374,7 @@ it('opens saved targets from Preview without starting, and starts the selected w
   expect(texts(renderer)).toEqual(
     expect.arrayContaining(["Today's session", 'Upper body', '3 exercises · 7 sets'])
   )
-  expect(renderer.root.findAllByType('SvgText').map((n) => n.children[0])).toEqual([
-    '20 KG',
-    '20 KG',
-  ])
+  expect(renderer.root.findByType('Svg').props.viewBox).toBe('0 0 120 120')
   expect(button(renderer, 'View workout Upper body').props.accessibilityHint).toContain(
     'Bench press, Row, Bike'
   )
@@ -379,34 +385,20 @@ it('opens saved targets from Preview without starting, and starts the selected w
   expect(onStartWorkout).toHaveBeenCalledWith(sessionWorkout)
 })
 
-it('shows the chosen art in the library and on Home without replacing Resume', () => {
+it('shows the gallery emblem on Home without replacing Resume', () => {
   const onResume = jest.fn()
   const onStartWorkout = jest.fn()
   const props = {
-    workout: {
-      ...workout,
-      workoutTemplate: { ...workout.workoutTemplate, bannerId: 'kettlebell' },
-    },
+    workout,
     onResume,
     onStartWorkout,
     isWorkoutRunning: true,
   }
   const tree = render(WorkoutCard, props)
-  expect(tree.root.findAllByType('SvgText').map((n) => n.children[0])).toEqual(['16', 'KG'])
-  expect(tree.root.findByType('Svg').props.viewBox).toBe('6 0 210 235')
+  expect(tree.root.findAllByType('Svg')).toHaveLength(0)
   act(() => tree.update(React.createElement(WorkoutCard, { ...props, sessionLabel: 'Today' })))
-  expect(tree.root.findAllByType('SvgText').map((n) => n.children[0])).toEqual(['16', 'KG'])
-  expect(tree.root.findByType('Svg').props.viewBox).toBe('0 0 210 250')
+  expect(tree.root.findByType('Svg').props.viewBox).toBe('0 0 120 120')
   act(() => button(tree, 'Resume workout').props.onPress())
   expect(onResume).toHaveBeenCalledTimes(1)
   expect(onStartWorkout).not.toHaveBeenCalled()
-  act(() =>
-    tree.update(
-      React.createElement(WorkoutCard, {
-        ...props,
-        workout: { ...workout, workoutTemplate: { ...workout.workoutTemplate, bannerId: 'none' } },
-      })
-    )
-  )
-  expect(tree.root.findAllByType('Svg')).toHaveLength(0)
 })

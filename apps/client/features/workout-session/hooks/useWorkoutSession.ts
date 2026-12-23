@@ -37,6 +37,8 @@ export interface WorkoutSessionActions {
   toggleSetComplete: (exerciseId: string, setId: string) => void
   addSet: (exerciseId: string, kind?: NewSessionSetKind) => void
   removeSet: (exerciseId: string, setIndex: number) => void
+  addSupersetRound: (supersetGroup: string) => void
+  removeSupersetRound: (supersetGroup: string) => void
   startRestTimer: (setId: string) => void
   extendRestTimer: () => void
   skipRestTimer: () => void
@@ -217,6 +219,43 @@ export function useWorkoutSession(
     }
   }, [])
 
+  const addSupersetRound = useCallback((supersetGroup: string) => {
+    const store = useRunningWorkoutStore.getState()
+    if (store.runningWorkout) {
+      store.addSupersetRound(supersetGroup)
+    } else {
+      setFallbackExercises((prev) =>
+        prev.map((exercise) =>
+          exercise.supersetGroup === supersetGroup
+            ? {
+                ...exercise,
+                sets: addSessionSet(exercise.sets, exercise.sessionId),
+              }
+            : exercise
+        )
+      )
+    }
+  }, [])
+
+  const removeSupersetRound = useCallback((supersetGroup: string) => {
+    const store = useRunningWorkoutStore.getState()
+    if (store.runningWorkout) {
+      store.removeSupersetRound(supersetGroup)
+    } else {
+      setFallbackExercises((prev) => {
+        const members = prev.filter((exercise) => exercise.supersetGroup === supersetGroup)
+        if (members.length < 2) return prev
+        const minRounds = Math.min(...members.map((exercise) => exercise.sets.length))
+        if (minRounds <= 1) return prev
+        return prev.map((exercise) =>
+          exercise.supersetGroup === supersetGroup
+            ? { ...exercise, sets: exercise.sets.slice(0, minRounds - 1) }
+            : exercise
+        )
+      })
+    }
+  }, [])
+
   const finishRestTimer = useCallback(() => {
     const store = useRunningWorkoutStore.getState()
     if (!rest || store.runningWorkout?.rest !== rest || rest.deadlineMs > Date.now()) return
@@ -279,6 +318,8 @@ export function useWorkoutSession(
     toggleSetComplete,
     addSet,
     removeSet,
+    addSupersetRound,
+    removeSupersetRound,
     startRestTimer,
     finishRestTimer,
     finishWorkout,

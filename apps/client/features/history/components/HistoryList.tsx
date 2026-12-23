@@ -7,7 +7,7 @@ import { Pressable, View } from 'react-native'
 import { useTabContentInset } from '../../../navigation/TabContentInset'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { HistoryListSkeleton } from '../../../components/ui/Skeleton'
-import { ChevronRight } from '../../../components/ui/icons'
+import { ChevronRight, Clock, Plus } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 
 export type HistoryListItem = {
@@ -26,6 +26,7 @@ export type HistoryListItem = {
 type Props = {
   screenHeader: ReactNode
   data: HistoryListItem[]
+  monthDate?: Date
   filterDate: Date | null
   loading: boolean
   error: string | null
@@ -34,6 +35,9 @@ type Props = {
   onRetry: () => Promise<void>
   onShowAll: () => void
   onPressItem: (item: HistoryListItem) => void
+  hasWorkouts?: boolean
+  onCreateWorkout?: () => void
+  onGoHome?: () => void
 }
 
 function ErrorMessage({ error, onRetry }: { error: string; onRetry: () => Promise<void> }) {
@@ -130,6 +134,7 @@ const HistoryRecordRow = memo(function HistoryRecordRow({
 export default function HistoryList({
   screenHeader,
   data,
+  monthDate,
   filterDate,
   loading,
   error,
@@ -138,9 +143,28 @@ export default function HistoryList({
   onRetry,
   onShowAll,
   onPressItem,
+  hasWorkouts = false,
+  onCreateWorkout,
+  onGoHome,
 }: Props) {
   const bottomInset = useTabContentInset()
+  const colors = useCadenceColors()
   const dateTitle = filterDate ? fullDateFormatter.format(filterDate) : undefined
+  const activeMonth = monthDate ?? new Date()
+  const monthCount = filterDate
+    ? 0
+    : data.filter(
+        (item) =>
+          item.date.getFullYear() === activeMonth.getFullYear() &&
+          item.date.getMonth() === activeMonth.getMonth()
+      ).length
+  const now = new Date()
+  const isCurrentMonth =
+    activeMonth.getFullYear() === now.getFullYear() && activeMonth.getMonth() === now.getMonth()
+  const countLabel =
+    !filterDate && monthCount > 0
+      ? `${monthCount} ${monthCount === 1 ? 'workout' : 'workouts'} ${isCurrentMonth ? 'this month' : `in ${shortMonthFormatter.format(activeMonth)}`}`
+      : `${data.length} completed ${data.length === 1 ? 'session' : 'sessions'}`
   const listHeader = (
     <View className="w-full max-w-3xl self-center gap-field">
       {screenHeader}
@@ -152,7 +176,7 @@ export default function HistoryList({
             </UiText>
           )}
           <UiText textRole="captionEmphasis" accessibilityRole="header" tabular>
-            {data.length} completed {data.length === 1 ? 'session' : 'sessions'}
+            {countLabel}
           </UiText>
           {filterDate && (
             <Button
@@ -196,11 +220,34 @@ export default function HistoryList({
     )
   } else {
     emptyState = (
-      <View className="flex-1 items-start justify-center gap-field py-section">
-        <UiText textRole="cardTitle" accessibilityRole="header">
-          No records yet
-        </UiText>
-        <UiText textRole="bodyMuted">Complete a session to see it in your history.</UiText>
+      <View className="mt-1 gap-3">
+        <View className="flex-row items-center gap-3 border-t border-divider py-[14px]">
+          <View className="size-[34px] items-center justify-center rounded-[12px] bg-secondary-container">
+            <Clock size={18} color={colors.onSecondaryContainer} aria-hidden />
+          </View>
+          <View className="min-w-0 flex-1">
+            <UiText textRole="bodyEmphasis">No workouts logged</UiText>
+            <UiText textRole="caption">
+              Completed workouts and personal records will appear here.
+            </UiText>
+          </View>
+        </View>
+        {hasWorkouts
+          ? onGoHome && (
+              <Button shape="pill" onPress={onGoHome} className="min-h-9 self-start px-[14px]">
+                <UiText textRole="buttonOnAccent">Go to Home</UiText>
+              </Button>
+            )
+          : onCreateWorkout && (
+              <Button
+                shape="pill"
+                onPress={onCreateWorkout}
+                className="min-h-9 flex-row gap-[6px] self-start px-[14px]"
+              >
+                <Plus size={16} color={colors.onAccent} aria-hidden />
+                <UiText textRole="buttonOnAccent">Create workout</UiText>
+              </Button>
+            )}
       </View>
     )
   }

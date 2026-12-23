@@ -4,13 +4,14 @@ import * as MediaLibrary from 'expo-media-library'
 import * as Sharing from 'expo-sharing'
 import { captureRef } from 'react-native-view-shot'
 import {
-  buildSmoothTraceGeometry,
   CARD_PALETTES,
   CARD_SCENES,
   type CardScene,
   type SessionFinishCardModel,
   type ShareCardStyle,
 } from './sessionFinishCard'
+
+import { discCenterY, rings, plates, brandPath, posterText } from './shareCardLayout'
 
 export const SHARE_CARD_EXPORT_WIDTH = 1080
 export const SHARE_CARD_EXPORT_HEIGHT = 1350
@@ -105,122 +106,51 @@ async function renderWebCardPngDataUrl(input: {
 
     const scrim = ctx.createLinearGradient(0, 0, 0, height)
     scrim.addColorStop(0, 'rgba(10, 9, 14, 0.40)')
-    scrim.addColorStop(0.45, 'rgba(10, 9, 14, 0.16)')
+    scrim.addColorStop(0.45, 'rgba(10, 9, 14, 0.48)')
     scrim.addColorStop(1, 'rgba(10, 9, 14, 0.62)')
     ctx.fillStyle = scrim
     ctx.fillRect(0, 0, width, height)
   }
   // style === 'transparent' leaves canvas pixels untouched for a true alpha PNG.
 
-  if (palette.shadow) {
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
-    ctx.shadowBlur = 24
-    ctx.shadowOffsetY = 6
-  }
-
-  const pad = 78
-  const fontFamily = '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif'
-
-  ctx.fillStyle = palette.ink
-  ctx.font = `600 44px ${fontFamily}`
-  ctx.fillText(model.workoutTitle, pad, 118)
-
-  if (model.dateLabel) {
-    ctx.fillStyle = palette.sub
-    ctx.font = `500 32px ${fontFamily}`
-    const dateText = model.dateLabel.toUpperCase()
-    ctx.fillText(dateText, width - pad - ctx.measureText(dateText).width, 116)
-  }
-
-  ctx.fillStyle = palette.sub
-  ctx.font = `500 36px ${fontFamily}`
-  ctx.fillText(model.heroLabel, pad, 440)
-
-  ctx.fillStyle = palette.ink
-  ctx.font = `700 156px ${fontFamily}`
-  ctx.fillText(model.heroValue, pad, 590)
-  if (model.heroUnit) {
-    const numW = ctx.measureText(model.heroValue).width
-    ctx.fillStyle = palette.sub
-    ctx.font = `500 64px ${fontFamily}`
-    ctx.fillText(model.heroUnit, pad + numW + 18, 590)
-  }
-
-  if (model.heroDelta) {
-    ctx.fillStyle = palette.accent
-    ctx.font = `600 40px ${fontFamily}`
-    ctx.fillText(model.heroDelta, pad, 656)
-  }
-
-  const trace = buildSmoothTraceGeometry(model.tracePoints, width - pad * 2, 168, 12, 18)
-  if (trace.coords.length >= 2) {
+  ctx.scale(width / 320, height / 400)
+  if (palette.disc) {
     ctx.save()
-    ctx.translate(pad, 725)
+    ctx.translate(239, discCenterY)
+    ctx.rotate(-Math.PI / 6)
+    ctx.fillStyle = palette.disc
     ctx.beginPath()
-    ctx.moveTo(trace.coords[0][0], trace.coords[0][1])
-    for (let i = 0; i < trace.coords.length - 1; i++) {
-      const p0 = trace.coords[Math.max(0, i - 1)]
-      const p1 = trace.coords[i]
-      const p2 = trace.coords[i + 1]
-      const p3 = trace.coords[Math.min(trace.coords.length - 1, i + 2)]
-      ctx.bezierCurveTo(
-        p1[0] + (p2[0] - p0[0]) / 6,
-        p1[1] + (p2[1] - p0[1]) / 6,
-        p2[0] - (p3[0] - p1[0]) / 6,
-        p2[1] - (p3[1] - p1[1]) / 6,
-        p2[0],
-        p2[1]
-      )
-    }
-    ctx.strokeStyle = palette.trace
-    ctx.lineWidth = 9
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    ctx.stroke()
-
-    if (trace.startPoint) {
-      ctx.save()
-      ctx.globalAlpha = 0.48
+    ctx.arc(0, 0, 114, 0, 2 * Math.PI)
+    ctx.fill()
+    ctx.strokeStyle = palette.accent
+    ctx.globalAlpha = 0.22
+    for (const radius of rings) {
       ctx.beginPath()
-      ctx.arc(trace.startPoint[0], trace.startPoint[1], 8.5, 0, Math.PI * 2)
-      ctx.fillStyle = palette.trace
-      ctx.fill()
-      ctx.restore()
+      ctx.arc(0, 0, radius, 0, 2 * Math.PI)
+      ctx.stroke()
     }
-    if (trace.endPoint) {
+    ctx.globalAlpha = 1
+    ctx.fillStyle = palette.accent
+    for (const [x, y, w, h, r] of plates) {
       ctx.beginPath()
-      ctx.arc(trace.endPoint[0], trace.endPoint[1], 15, 0, Math.PI * 2)
-      ctx.fillStyle = palette.accent
+      ctx.roundRect(x, y, w, h, r)
       ctx.fill()
     }
     ctx.restore()
   }
-
-  const colW = (width - pad * 2) / 3
-  model.stats.forEach((stat, index) => {
-    const x = pad + index * colW
-    ctx.fillStyle = palette.sub
-    ctx.font = `500 31px ${fontFamily}`
-    ctx.fillText(stat.label, x, 1110)
-    ctx.fillStyle = palette.ink
-    ctx.font = `600 52px ${fontFamily}`
-    ctx.fillText(stat.value, x, 1172)
-  })
-
-  // Minimalist barbell brand mark + wordmark
-  ctx.save()
-  ctx.translate(pad, 1236)
+  for (const { text, x, y, fontSize, fill } of posterText(model, style)) {
+    ctx.fillStyle = fill
+    ctx.font = `600 ${fontSize}px "DM Sans Semibold", "DM Sans", sans-serif`
+    ctx.fillText(text, x, y)
+  }
   ctx.strokeStyle = palette.ink
-  ctx.globalAlpha = 0.85
-  ctx.lineWidth = 3.2
+  ctx.globalAlpha = 0.28
+  ctx.stroke(new Path2D('M22 278H298'))
+  ctx.globalAlpha = 1
+  ctx.strokeStyle = palette.accent
+  ctx.lineWidth = 2.5
   ctx.lineCap = 'round'
-  const barPath = new Path2D('M5 14v10M11 8v22M29 8v22M35 14v10M11 19h18')
-  ctx.stroke(barPath)
-  ctx.restore()
-
-  ctx.fillStyle = palette.sub
-  ctx.font = `600 34px ${fontFamily}`
-  ctx.fillText('active next', pad + 54, 1266)
+  ctx.stroke(new Path2D(brandPath))
 
   return canvas.toDataURL('image/png')
 }
