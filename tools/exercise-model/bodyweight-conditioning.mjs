@@ -129,19 +129,20 @@ export function createEntries({ scene, onlyExercises }) {
   }
 
   function crawl(left, right, spider) {
-    const height = spider ? .275 : .474;
+    const height = spider ? .320 : .495;
     const slope = Math.asin((height - .19) / .824);
-    torso(v(0, height, spider ? -.824 + .824 * Math.cos(slope) : -.061), spider ? flat - slope : 1.55);
+    torso(v(0, height, spider ? -.824 + .824 * Math.cos(slope) : -.055), spider ? flat - slope : flat - .26);
     for (const [side, s] of sides) {
       const a = s === 1 ? left : right;
       arm(side, v(s * (spider ? .30 : .215), palmHeight, spider ? .40 : .49),
-        spider ? v(s * .36, .1, -.8) : v(s * .12, 0, -1), palm(s), v(0, 0, 1), true);
-      const pole = spider ? v(s, -.22, .35) : v(.14 * s, -.54, .83);
-      const rotation = pitch(1.18 - .30 * a);
+        spider ? v(s * .36, .22, -.8) : v(s * .16, .22, -1), palm(s), v(0, 0, 1), true);
+      const pole = spider ? v(s, -.10, .45) : v(.14 * s, -.18, .98);
+      const rotation = pitch(1.18 - .48 * a);
+      const clearance = spider ? .06 * Math.sin(Math.PI * a) + .02 * a : .035 * Math.sin(Math.PI * a) + .025 * a;
       const ankle = groundedAnkle(side,
-        v(s * (.085 + (spider ? .38 : .045) * a), 0, -.824 + (spider ? .64 : .54) * a),
-        rotation, (spider ? .11 : .20) * a);
-      leg(side, ankle, pole, rotation, spider ? null : v(0, -1, .1));
+        v(s * (.095 + (spider ? .34 : .040) * a), 0, -.824 + (spider ? .58 : .56) * a),
+        rotation, clearance);
+      leg(side, ankle, pole, rotation, null);
     }
   }
 
@@ -160,52 +161,55 @@ export function createEntries({ scene, onlyExercises }) {
       [1, 'Drive the knee outside', 'Bring your knee toward the same-side elbow, then return and switch sides.']]);
 
   add('Push_Up_to_Side_Plank', 'Push Up to Side Plank', ['Chest'], ['Core', 'Shoulders', 'Triceps'], 'floor',
-    [[0, 'High plank', [0, 0]], [.8, 'Push-up bottom', [1, 0]], [1.5, 'Press up', [0, 0]],
-      [2.4, 'Left side plank', [0, 1]], [3.2, 'High plank', [0, 0]],
-      [4, 'Push-up bottom', [1, 0]], [4.7, 'Press up', [0, 0]],
-      [5.6, 'Right side plank', [0, -1]], [6.4, 'High plank', [0, 0]]],
+    [[0, 'High plank', [0, 0]], [.75, 'Push-up bottom', [1, 0]], [1.4, 'Press up', [0, 0]],
+      [2.15, 'Left side plank', [0, 1]], [2.75, 'Hold side plank', [0, 1]], [3.4, 'High plank', [0, 0]],
+      [4.15, 'Push-up bottom', [1, 0]], [4.8, 'Press up', [0, 0]],
+      [5.55, 'Right side plank', [0, -1]], [6.15, 'Hold side plank', [0, -1]], [6.8, 'High plank', [0, 0]]],
     (lower, twist) => {
       const open = Math.abs(twist);
-      const angle = lerp(1.35, 1.515, lower) - .20 * open;
-      torso(v(twist * .18, .19 + .824 * Math.cos(angle) - .035 * open + .028 * lower,
-        -.824 + .81 * Math.sin(angle)), angle, angle, angle, angle, -twist * 1.50);
+      const angle = lerp(1.33, 1.50, lower) - .16 * open;
+      torso(v(twist * .24, .195 + .824 * Math.cos(angle) + .055 * open + .020 * lower,
+        -.824 + .81 * Math.sin(angle)), angle, angle, angle, angle, -twist * flat);
       const support = twist < 0 ? 'R' : 'L';
       const supportSign = twist < 0 ? -1 : 1;
-      const footTurn = roll(-twist * 1.06).multiply(pitch(1.18));
-      const supportAnkle = groundedAnkle(support, v(supportSign * .10, 0, -.824), footTurn, 0, pitch(1.18));
+      const footTurn = roll(-twist * 1.18).multiply(pitch(1.18));
+      const supportAnkle = groundedAnkle(support, v(supportSign * .10, 0, -.824), footTurn, .01, pitch(1.18));
       const kneeFacing = v(0, 0, 1).applyQuaternion(pelvis.quaternion);
       for (const [side, s] of sides) {
         const lift = Math.max(0, -s * twist);
-        const raised = point('Arm' + side).add(v(-s * .025, .51, 0));
-        const wrist = v(s * .29, palmHeight, .45).lerp(raised, lift);
-        wrist.x += s * .28 * 4 * lift * (1 - lift);
+        const shoulder = point('Arm' + side);
+        const raised = shoulder.clone().add(v(-s * .02, .495, .01));
+        const wrist = v(s * .26, palmHeight, .45).lerp(raised, lift);
+        wrist.x += s * .14 * 4 * lift * (1 - lift);
         const planted = palm(s, 1 - lift);
-        arm(side, wrist,
-          v(s * .55, .15 - .75 * lift, -.9), (forearm) => {
-            const release = THREE.MathUtils.smoothstep(lift, 0, .40);
-            return planted.slerp(openHand(s, forearm, v(s * .40, .80, -.50)), release);
-          }, v(0, 0, 1), true);
+        const elbowPole = v(s * .55, .24, -.9).lerp(v(-s * .20, .20, -.95), lift);
+        const dorsal = v(0, 1, 0).lerp(v(-s * .35, .20, -.92), lift).normalize();
+        const armFacing = v(0, 0, 1).lerp(v(-s * .5, .5, .7), lift).normalize();
+        arm(side, wrist, elbowPole, (forearm) => {
+          const release = THREE.MathUtils.smoothstep(lift, 0, .55);
+          return planted.clone().slerp(openHand(s, forearm, dorsal), release);
+        }, armFacing, true);
         const ankle = side === support ? supportAnkle :
-          groundedAnkle(side, v(s * .10, 0, -.824), footTurn, 0, pitch(1.18)).lerp(
-            point('Thigh' + side).sub(point('Thigh' + support)).normalize().multiplyScalar(.075).add(supportAnkle), lift);
+          groundedAnkle(side, v(s * .10, 0, -.824), footTurn, .01, pitch(1.18)).lerp(
+            supportAnkle.clone().add(v(0, .125, 0)), lift);
         leg(side, ankle, kneeFacing, footTurn);
       }
     },
     [[0, 'Set your hands just outside your shoulders', 'Lower your chest and hips together.'],
-      [1.5, 'Press, then rotate', 'Shift onto one arm, stack your legs, and reach your free hand toward the ceiling.'],
-      [3.2, 'Repeat on the other side', 'Return both palms to the floor before lowering again.']]);
+      [1.4, 'Press, then rotate', 'Shift onto one arm, stack your legs, and reach your free hand toward the ceiling.'],
+      [3.4, 'Repeat on the other side', 'Return both palms to the floor before lowering again.']]);
 
   add('Jackknife_Sit-Up', 'Jackknife Sit-Up', ['Core'], ['Quadriceps'], 'floor',
     [[0, 'Extend', [0]], [1.1, 'Fold into a V', [1]], [1.6, 'Hold', [1]], [2.8, 'Extend', [0]]],
     (a) => {
-      torso(v(0, .13, 0), -flat - .10 * a, -flat + .79 * a, -flat + 1.04 * a, -1.88 + 1.28 * a);
+      torso(v(0, .178, 0), -flat - .10 * a, -flat + .79 * a, -flat + 1.04 * a, -1.88 + 1.28 * a);
       for (const [side, s] of sides) {
         const angle = -.095 + .85 * a;
-        leg(side, v(s * .093, .13 + .819 * Math.sin(angle), .819 * Math.cos(angle)),
+        leg(side, v(s * .093, .178 + .819 * Math.sin(angle), .819 * Math.cos(angle)),
           v(0, 1, -.15), pitch(-flat + .75 * a));
         const armAngle = lerp(-Math.PI + .16, -.755, a);
         const direction = v(0, -Math.sin(armAngle), Math.cos(armAngle));
-        direction.y -= .32 * (1 - a);
+        direction.y -= .24 * (1 - a);
         direction.normalize();
         const fingers = v(0, direction.y + .16 * (1 - a), direction.z);
         // Rotate the palm off the floor with the reach, where world up would become parallel to the fingers.
@@ -221,7 +225,7 @@ export function createEntries({ scene, onlyExercises }) {
   add('Frog_Sit-Ups', 'Frog Sit-Ups', ['Core'], [], 'floor',
     [[0, 'Diamond setup', [0]], [.95, 'Curl', [1]], [1.65, 'Hold', [1]], [2.65, 'Lower', [0]]],
     (a) => {
-      torso(v(0, .125, 0), -flat, -flat + .14 * a, -flat + .41 * a, -1.88 + .69 * a);
+      torso(v(0, .178, 0), -flat, -flat + .14 * a, -flat + .41 * a, -1.88 + .69 * a);
       for (const [side, s] of sides) {
         const footTurn = roll(-s * 1.56).multiply(q(v(0, 1, 0), s * .17));
         leg(side, groundedAnkle(side, v(s * .068, 0, .44), footTurn), v(s, .025, 0), footTurn);

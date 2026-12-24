@@ -41,9 +41,9 @@ export function createEntries(asset, helpers) {
         spider ? 'Let your upper arms hang and move only the forearms.' : 'Keep the upper arms against the pad.'], (t) => {
       const a = zottman ? motion([0, .25, 1.4, 1.94, 3.25, 3.6], [0, 0, 1, 1, 0, 0], t) : rep(up, t);
       const turn = zottman ? motion([0, 1.4, 1.94, 2.99, 3.38, 3.6], [0, 0, 1, 1, 0, 0], t) : 0;
-      torso(v(0, spider ? .729 : .555, spider ? -.289 : -.095), pitch(spider ? 1.01 : .25));
-      for (const [side, s] of sides) leg(side, v(s * .22, .074, spider ? -.54 : .287),
-        yaw(s * .16), v(s * .1, .82, .53));
+      torso(v(0, spider ? .735 : .555, spider ? -.295 : -.095), pitch(spider ? 1.01 : .25));
+      for (const [side, s] of sides) leg(side, v(s * (spider ? .31 : .22), .074, spider ? -.58 : .287),
+        yaw(s * (spider ? .26 : .16)), spider ? v(s * .75, .52, .45) : v(s * .1, .82, .53));
       const theta = lerp(spider ? .195 : .78, spider ? 2.40 : 2.57, a);
       const lower = v(0, -Math.cos(theta), Math.sin(theta));
       const upper = v(0, spider ? -1 : -.77, spider ? .065 : .63)
@@ -150,9 +150,10 @@ export function createEntries(asset, helpers) {
   exercise('V-Bar_Pullup', ['Hang from the neutral handles', 'Set the attachment over the main bar and raise your chest slightly.'],
     ['Draw your chest toward the V handle', 'Drive your elbows down and lean back enough to clear the shaft.'], (t) => {
       const a = rep(up, t);
-      torso(v(0, lerp(1.183, 1.802, a), lerp(-.072, -.097, a)), pitch(lerp(-.07, -.31, a)));
+      // Keep head and neck cleanly clear of both the pull-up shaft (y=2.30, z=0) and V-handle hanger.
+      torso(v(.075 * a, lerp(1.183, 1.655, a), lerp(-.115, -.205, a)), pitch(lerp(-.08, -.32, a)));
       for (const [side, s] of sides) {
-        leg(side, v(s * .101, lerp(.506, 1.047, a), lerp(-.39, -.494, a)),
+        leg(side, v(s * .101 + .05 * a, lerp(.506, .92, a), lerp(-.41, -.56, a)),
           pitch(1.12), v(s * .13, -.25, 1));
         const axis = v(s * .61, 0, .792).normalize().multiplyScalar(s);
         const center = v(s * .098, 2.171, -.012);
@@ -187,10 +188,10 @@ export function createEntries(asset, helpers) {
   exercise('Extended_Range_One-Arm_Kettlebell_Floor_Press', ['Lie back with the working-side knee crossed over', 'Start with the bell at the working shoulder.'],
     ['Press up and inward', 'Allow the torso to rotate slightly with the press.'], (t) => {
       const a = rep(up, t);
-      torso(v(0, .144, -.102), pitch(-1.57).multiply(yaw(-.26 + .35 * a)));
+      torso(v(0, .185, -.102), pitch(-1.57).multiply(yaw(-.26 + .35 * a)));
       leg('L', v(.16, .075, .66), pitch(-.19), v(0, 1, .14));
-      leg('R', v(.112, .074, .358), roll(.46), v(.68, 1, .03));
-      arm('L', v(.445, .075, -.11), v(.64, -.2, -.7), openHand(1, v(.71, .04, -.58), v(0, 1, 0)));
+      leg('R', v(.112, .074, .358), roll(.46), v(.68, 1, .03), v(0, 1, 0));
+      arm('L', v(.445, .095, -.11), v(.64, .20, -.7), openHand(1, v(.71, .04, -.58), v(0, 1, 0)));
       const shoulder = point('ArmR');
       return bell('R', shoulder.add(v(lerp(-.199, .107, a), lerp(.235, .576, a), .032)),
         xNegative, v(-.47, -.46, -.72), v(0, 1, .02), out(-1));
@@ -203,11 +204,12 @@ export function createEntries(asset, helpers) {
     ['Turn and swing up toward head height', 'Pass through center and swing up on the other side.'], (t) => {
       const a = motion(swingTimes, [0, 0, 1, 1, 0, -1, -1, 0, 0], t);
       const height = Math.abs(a);
-      const frame = yaw(.87 * a);
-      torso(v(.047 * a, .792 + .063 * height, -.10 + .085 * height), frame.clone().multiply(pitch(.30 * (1 - height))));
+      const frame = yaw(.78 * a);
+      torso(v(.045 * a, .80 + .055 * height, -.08 + .06 * height), frame.clone().multiply(pitch(.26 * (1 - height))));
       for (const [side, s] of sides) leg(side, v(s * .283, .074, -.02), yaw(.28 * a + .27 * s));
-      const center = v(0, lerp(.775, 1.58, height), .45).applyQuaternion(frame);
-      return bar(center, .063, v(0, lerp(-1, .24, height), .84).applyQuaternion(frame), out, { frame });
+      // Keep the swing comfortably within both arms' reach and both hands inside the kettlebell's +/-0.105m grip.
+      const center = v(0, lerp(.78, 1.44, height), .37).applyQuaternion(frame);
+      return bar(center, .052, v(0, lerp(-1, .28, height), .88).applyQuaternion(frame), out, { frame });
     }, { equipment: 'kettlebell' }, swing);
 
   exercise('Double_Kettlebell_Windmill', ['Lock one bell above your shoulder and turn both feet out', 'Set the lower bell beside the front foot.'],

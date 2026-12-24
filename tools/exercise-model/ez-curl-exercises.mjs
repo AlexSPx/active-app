@@ -27,7 +27,7 @@ export function gripFrame(sign, narrow, underhand, gripTransform) {
   const { position: seat, quaternion } = gripTransform(sign);
   const handle = xAxis.clone().applyQuaternion(quaternion);
   // These points and tangents lie on the straight sections between the rounded bends.
-  const center = narrow ? v(sign * .105, 0, .030) : v(sign * .245, 0, .020);
+  const center = narrow ? v(sign * .090, 0, .0225) : v(sign * .255, 0, .015);
   const barAxis = v(2, 0, sign * (narrow ? 1 : -1)).normalize()
     .multiplyScalar(underhand ? 1 : -1);
   return (roll, direction) => {
@@ -78,7 +78,7 @@ export function createEntries({ scene, onlyExercises }, { createPowerGripTracks,
       const shoulder = arm.getWorldPosition(v());
       const upper = forearm.position.length();
       const lower = hand.position.length();
-      const fixed = (standing ? v(sign * (narrow ? -.018 : .03), -1, -.015) : v(0, 1, 0)).setLength(upper);
+      const fixed = (standing ? v(sign * (narrow ? -.055 : .045), -1, narrow ? .015 : -.015) : v(0, 1, 0)).setLength(upper);
       return { arm, forearm, hand, shoulder, upper, lower, fixed, sign,
         frame: gripFrame(sign, narrow, standing, dumbbellGripTransform), samples: [[], [], []] };
     });

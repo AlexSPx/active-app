@@ -122,9 +122,10 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
   function leg(side, ankle, pole, foot = new THREE.Quaternion()) {
     const names = ['Thigh' + side, 'Shin' + side, 'Foot' + side];
     const [upper, distal] = reach(names, ankle, pole);
-    const forward = z.clone().applyQuaternion(foot);
-    world(names[0], orient(bone(names[1]).position, upper, z, forward));
-    world(names[1], orient(bone(names[2]).position, distal, z, forward));
+    const axis = ankle.clone().sub(point(names[0])).normalize();
+    const bend = pole.clone().addScaledVector(axis, -pole.dot(axis)).normalize();
+    world(names[0], orient(bone(names[1]).position, upper, z, bend));
+    world(names[1], orient(bone(names[2]).position, distal, z, bend));
     world(names[2], foot);
   }
 
@@ -211,17 +212,27 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
   for (const [id, name, style] of [
     ['Bent-Arm_Dumbbell_Pullover', 'Bent-Arm Dumbbell Pullover', 'bent'],
     ['Straight-Arm_Dumbbell_Pullover', 'Straight-Arm Dumbbell Pullover', 'straight'],
-    ['Close-Grip_Dumbbell_Press', 'Close-Grip Dumbbell Press', 'press'],
   ]) {
-    const press = style === 'press';
-    add(id, name, press ? 'Triceps' : 'Chest', press ? ['Chest', 'Shoulders'] : ['Upper back', 'Shoulders', 'Triceps'],
+    add(id, name, 'Chest', ['Upper back', 'Shoulders', 'Triceps'],
       'bench-cradle-dumbbell', (a) => cradleRep(a, style),
       ['Set your shoulders across the bench', 'Plant your feet, lower your hips, and support one head of the dumbbell with both palms.'],
-      press ? ['Lower the weight toward your chest', 'Bend both elbows, then press straight back up.']
-        : ['Arc the weight behind your head', style === 'bent' ? 'Keep the same bend in your elbows throughout the arc.'
-          : 'Keep your arms nearly straight throughout the arc.'],
+      ['Arc the weight behind your head', style === 'bent' ? 'Keep the same bend in your elbows throughout the arc.'
+        : 'Keep your arms nearly straight throughout the arc.'],
       { benchTransform: crossPad, phases: lower });
   }
+
+  add('Close-Grip_Dumbbell_Press', 'Close-Grip Dumbbell Press', 'Triceps', ['Chest', 'Shoulders'],
+    'bench-dumbbells', (a) => {
+      supine();
+      for (const [side, sign] of sides) {
+        const shoulder = point('Arm' + side);
+        const wrist = v(sign * lerp(.095, .105, a), shoulder.y + lerp(.495, .210, a), shoulder.z + lerp(.075, .135, a));
+        armTo(side, sign, wrist, v(sign * .48, -.55, .85), v(-sign, 0, 0), { elbow: v(sign * .35, -.55, .85) });
+      }
+    },
+    ['Press the dumbbells together above your chest', 'Lie flat with your feet planted and palms facing each other.'],
+    ['Lower the weights together to your chest', 'Keep your elbows tucked close to your ribs, then press straight back up.'],
+    { phases: lower });
 
   add('Dumbbell_Lying_Supination', 'Dumbbell Lying Supination', 'Forearms', [], 'bench-dumbbell-left', (a) => {
     sideLying();

@@ -139,7 +139,7 @@ export function createEntries({ scene, onlyExercises }) {
   }
 
   function sitUp(a, handStyle, top) {
-    torso(v(0, .129 - .004 * a, 0), pitch(-flat + .61 * a),
+    torso(v(0, .185 + .012 * a, 0), pitch(-flat + .61 * a),
       pitch(-flat + (top + .72) * a), pitch(lerp(-flat, top, a)),
       pitch(lerp(-flat - .31, top + .05, a)));
     for (const [side, s] of sides) {
@@ -184,7 +184,7 @@ export function createEntries({ scene, onlyExercises }) {
     (a) => {
       const tilt = -.63;
       const chest = pitch(tilt).multiply(yaw(.86 * a));
-      torso(v(0, .121, 0), pitch(-.65), pitch(-.69).multiply(yaw(.38 * a)), chest,
+      torso(v(0, .205, 0), pitch(-.65), pitch(-.69).multiply(yaw(.38 * a)), chest,
         pitch(tilt + .10).multiply(yaw(.69 * a)));
       for (const [side, s] of sides) {
         planted(side, s, .53);
@@ -201,7 +201,7 @@ export function createEntries({ scene, onlyExercises }) {
     [[0, 'Cross right ankle over left knee', [0]], [1.15, 'Curl left elbow toward right knee', [1]],
       [1.75, 'Lower shoulder blades', [1]], [3, '', [0]]],
     (a) => {
-      torso(v(0, .129, 0), pitch(-flat), pitch(-flat + .79 * a),
+      torso(v(0, .180, 0), pitch(-flat), pitch(-flat + .79 * a),
         pitch(-flat + 1.38 * a).multiply(yaw(-.79 * a)),
         pitch(-flat - .31 + 1.93 * a).multiply(yaw(-.57 * a)));
       planted('L', 1, .275);
@@ -220,7 +220,7 @@ export function createEntries({ scene, onlyExercises }) {
       [3.9, 'Left elbow toward right knee', [1, 1]], [4.4, 'Lower left shoulder', [1, 1]],
       [5.25, 'Switch hands', [0, 1]], [5.9, '', [0, -1]]],
     (a, working) => {
-      torso(v(0, .129, 0), pitch(-flat), pitch(-flat + .79 * a),
+      torso(v(0, .180, 0), pitch(-flat), pitch(-flat + .79 * a),
         pitch(-flat + 1.39 * a).multiply(yaw(-.79 * a * working)),
         pitch(-flat - .31 + 1.96 * a).multiply(yaw(-.60 * a * working)));
       for (const [side, s] of sides) {
@@ -260,7 +260,7 @@ export function createEntries({ scene, onlyExercises }) {
       [3.05, '', [0]]],
     (a) => {
       const upper = pitch(-.21 - .64 * a).multiply(sideFrame);
-      torso(v(0, .212, 0), sideFrame, pitch(-.21 - .29 * a).multiply(sideFrame),
+      torso(v(0, .245, 0), sideFrame, pitch(-.21 - .29 * a).multiply(sideFrame),
         upper, pitch(-.06 - .75 * a).multiply(sideFrame));
       limb(legs, 'R', ankle('R', .04, -.80, sideFoot), v(.85, .13, 0), v(1, 0, 0), sideFoot);
       const raise = lerp(-.14, .68, a);

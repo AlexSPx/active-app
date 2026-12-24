@@ -107,7 +107,7 @@ export function createEntries({ scene, onlyExercises }) {
     torso(v(0, .862, .021 + .037 * tilt), -.32 * tilt, -.12 * tilt, 0);
     eachSide((side, s) => legs(side, v(s * .15, .074, 0), front, identity));
   };
-  const supine = () => torso(v(0, .129, 0), -flat, -flat, -flat, -flat - .31);
+  const supine = () => torso(v(0, .178, 0), -flat, -flat, -flat, -flat - .31);
   const hold = (key, name, primary, framing, pose, setup, reach, seconds, switchSides = false, supporting = []) =>
     add(key, name, primary, supporting, [[0, 0], [.25, 0], [1.5, 1], [1.5 + seconds, 1], [2.75 + seconds, 0]], pose,
       [[0, 'Setup'], [.25, 'Move into stretch'], [1.5, 'Hold'], [1.5 + seconds, 'Release']],
@@ -181,7 +181,7 @@ export function createEntries({ scene, onlyExercises }) {
       arms(side, v(s * .044, 1.64 + .197 * a, .23 - .32 * a), v(s, 0, .15),
         supportHand(s, fingers, dorsal), front, true);
     });
-  }, 'Stand tall with your palms touching.', 'Lengthen your arms up and gently back without arching your back.', 10);
+  }, 'Stand tall with your palms touching.', 'Lengthen your arms up and gently back without arching your back.', 2.5);
 
   hold('Standing_Pelvic_Tilt', 'Standing Pelvic Tilt', ['Upper back'], 'standing', (a) => {
     standing(a);
@@ -199,7 +199,7 @@ export function createEntries({ scene, onlyExercises }) {
     const wrist = point('ArmR').add(v(-.084, -.49, .02)).lerp(elbow.add(v(-.047, -.067, .055)), support);
     arms('R', wrist, v(-.23, -1, .34),
       (forearm) => openHand(-1, forearm, v(-1, 0, .25)), front, true);
-  }, 'Stand tall with your shoulders relaxed.', 'Reach your straight left arm across your chest and support it near the elbow.', 10, true);
+  }, 'Stand tall with your shoulders relaxed.', 'Reach your straight left arm across your chest and support it near the elbow.', 2.5, true);
 
   hold('Leg-Up_Hamstring_Stretch', 'Leg-Up Hamstring Stretch', ['Hamstrings'], 'floor', (a) => {
     supine();
@@ -210,44 +210,44 @@ export function createEntries({ scene, onlyExercises }) {
     const target = knee.add(v(0, .376 * Math.cos(shin), .376 * Math.sin(shin)));
     const pole = target.clone().sub(point('ThighL')).cross(v(-1, 0, 0));
     legs('L', target, pole, pitch(-1.93 - .86 * a));
-    eachSide((side, s) => arms(side, v(s * .30, .040, .022), v(s, 0, 0), flatHand(s), up, true));
-  }, 'Lie on your back. Keep one foot flat and raise the other leg.', 'Straighten the raised leg and draw it toward your nose.', 10, true);
+    eachSide((side, s) => arms(side, v(s * .30, .055, .022), v(s, .2, 0), flatHand(s), up, true));
+  }, 'Lie on your back. Keep one foot flat and raise the other leg.', 'Straighten the raised leg and draw it toward your nose.', 2.5, true);
 
   hold('The_Straddle', 'The Straddle', ['Adductors'], 'floor', (a) => {
-    torso(v(0, .093, 0), .05 + .34 * a, .05 + .54 * a, .10 + .70 * a);
+    torso(v(0, .225, 0), .05 + .34 * a, .05 + .54 * a, .10 + .70 * a);
     eachSide((side, s) => {
-      legs(side, v(s * .61, .06, .626), up, pitch(-flat));
+      legs(side, v(s * .61, .095, .626), up, pitch(-flat));
       arms(side, v(s * (.235 - .075 * a), palmHeight, .275 + .185 * a),
-        v(s * .6, 0, -.5), supportHand(s, v(0, 0, 1), up, a), up, true);
+        v(s * .6, .15, -.5), supportHand(s, v(0, 0, 1), up, a), up, true);
     });
   }, 'Sit tall with your legs straight in a V.',
-  'Hinge forward between your legs and reach both hands to the floor.', 12, false, ['Hamstrings']);
+  'Hinge forward between your legs and reach both hands to the floor.', 2.5, false, ['Hamstrings']);
 
   hold('Kneeling_Hip_Flexor', 'Kneeling Hip Flexor', ['Quadriceps'], 'floor', (a) => {
-    const knee = v(-.11, .065, .028);
+    const knee = v(-.11, .095, .028);
     const angle = .05 + .38 * a;
     const hip = knee.clone().add(v(0, .446 * Math.cos(angle), .446 * Math.sin(angle)));
     const tilt = -.14 * a;
     torso(hip.sub(bone('ThighR').position.clone().applyQuaternion(pitch(tilt))), tilt, -.08 * a, 0);
     legs('L', v(.15, .074, .57), front, identity);
     world('ThighR', align(bone('ShinR').position, knee.clone().sub(point('ThighR')), front, front));
-    world('ShinR', align(bone('FootR').position, v(0, -.024, -.376), front, front));
+    world('ShinR', align(bone('FootR').position, v(0, -.010, -.376), front, front));
     world('FootR', pitch(Math.PI));
     eachSide(relaxed);
   }, 'Plant your front foot and rest the opposite knee and top of the foot on the floor.',
-  'Shift your hips forward while keeping your torso upright.', 15, true);
+  'Shift your hips forward while keeping your torso upright.', 2.5, true);
 
   function quadruped(shift, reverse) {
-    torso(v(0, .525, -.17 - shift), flat, flat, flat, flat - .16);
+    torso(v(0, .540, -.17 - shift), flat, flat, flat, flat - .16);
     eachSide((side, s) => {
       arms(side, v(s * .19, palmHeight, .30), v(s * .12, 0, reverse ? 1 : -1), flatHand(s, reverse ? -1 : 1), front, true);
-      legs(side, v(s * .108, .041, -.553), v(0, -1, .22), pitch(Math.PI), front);
+      legs(side, v(s * .108, .085, -.553), v(0, -1, .22), pitch(Math.PI), front);
     });
   }
   hold('Kneeling_Forearm_Stretch', 'Kneeling Forearm Stretch', ['Forearms'], 'floor', (a) => {
     quadruped(.125 * a, true);
   }, 'Kneel with palms down and your fingers pointing back toward your knees.',
-  'Gently lean back with your palms flat.', 20);
+  'Gently lean back with your palms flat.', 2.5);
 
   add('Hip_Circles_prone', 'Hip Circles (prone)', ['Glutes'], ['Core'], [[0, 0], [6, 1]], (_, time) => {
     quadruped(0, false);
@@ -263,11 +263,11 @@ export function createEntries({ scene, onlyExercises }) {
   [[0, 'Keep one knee lifted', 'Circle the bent knee from the hip without twisting your torso.'],
     [6, 'Switch sides', 'Repeat with the other leg.']], 'floor');
 
-  add('Lower_Back_Curl', 'Lower Back Curl', ['Upper back'], [], [[0, 0], [.2, 0], [1.35, 1], [1.7, 1], [2.85, 0]],
+  add('Lower_Back_Curl', 'Lower Back Curl', ['Upper back'], ['Core'], [[0, 0], [.2, 0], [1.35, 1], [1.7, 1], [2.85, 0]],
     (a) => {
-      torso(v(0, .151, 0), flat, flat - .10 - .19 * a, flat - .54 * a, flat - .72 * a);
+      torso(v(0, .195, 0), flat, flat - .10 - .19 * a, flat - .54 * a, flat - .72 * a);
       eachSide((side, s) => {
-        legs(side, v(s * .10, .045, -.822), v(0, -1, 0), pitch(3.11), v(0, -1, 0));
+        legs(side, v(s * .10, .092, -.822), v(0, -1, 0), pitch(3.11), v(0, -1, 0));
         const direction = v(s, -.20 + .11 * a, 0).normalize();
         lateralArm(side, direction, hand(s, direction, up));
       });

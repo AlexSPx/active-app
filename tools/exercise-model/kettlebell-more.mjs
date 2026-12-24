@@ -51,7 +51,7 @@ export function createEntries(asset, helpers) {
       // Roll the bell around the outside of the forearm while keeping the handle seated.
       const handle = axis.clone().addScaledVector(forearm, -lift * axis.dot(forearm)).normalize();
       const gripFrame = grip('R', handle, mix(direction, forearm, lift));
-      const cradle = handle.clone().cross(forearm).addScaledVector(forearm, -.45).normalize();
+      const cradle = handle.clone().cross(forearm).multiplyScalar(.42).addScaledVector(forearm, -.91).normalize();
       const bellDown = mix(below, forearm.clone().lerp(cradle, smoothstep(rising, .47, .98)), lift);
       seat = { offset: gripFrame.offset, frame: frameFromDown(handle, bellDown) };
       return gripFrame.hand;
@@ -104,8 +104,10 @@ export function createEntries(asset, helpers) {
       const catchDip = jerk ? peak(t, .68, .95, 1.43) : 0;
       const a = drive ? motion([0, .39, .70, jerk ? .94 : 1.31, 1.94, 3.35], [0, 0, .43, 1, 1, 0], t) : rep(up, t);
       if (seated) {
-        torso(v(0, .145, 0), pitch(.035), pitch(0));
-        for (const [side, sign] of sides) leg(side, v(sign * .51, ankleHeight, .60), yaw(sign * .48), Y);
+        torso(v(0, .145, 0), pitch(.03), pitch(0));
+        for (const [side, sign] of sides) {
+          leg(side, v(sign * .45, .085, .725), yaw(sign * .45).multiply(pitch(-1.35)), v(sign * .15, 1, 0));
+        }
       } else {
         stand(.865 - .121 * dip - .149 * catchDip, -.028 * (dip + catchDip), .07 * (dip + catchDip), .166);
       }
@@ -196,7 +198,7 @@ export function createEntries(asset, helpers) {
       const center = shoulder.add(mix(v(-.179, .12, .251), v(-.031, .598, .044), extension));
       const axis = right.clone().applyQuaternion(yaw(.93 * (1 - extension)));
       if (bentPress) return turnover(center, axis, v(-.03, 1, .03), v(-.33, -1, .95));
-      return one(center, axis, v(lerp(-1, -.34, extension), -.39, lerp(.21, -.81, extension)), v(-.03, 1, .03));
+      return one(center, axis, v(-.18, -.91, -.38), v(-.03, 1, .03));
     }, { equipment: 'kettlebell', fingers: 'R' });
   }
 
@@ -221,13 +223,13 @@ export function createEntries(asset, helpers) {
       const lift = extension ? motion(times, [0, 0, 0, 1, 1, 0, 0, 0], t) : 0;
       const foreAft = Math.cos(theta);
       const behind = (1 - foreAft) * .5;
-      // Keep the horns tilted at the front and back so the wrists can follow the forearms.
-      const inversion = Math.PI / 2 - .49 * foreAft;
+      // Keep the bell inverted in front of the chest and orbiting cleanly outside the head.
+      const inversion = .15 + .86 * (1 - foreAft);
       const angle = .58 * Math.sin(theta);
       const axis = X.clone().applyQuaternion(yaw(angle));
       const bellDown = v(0, Math.cos(inversion), -Math.sin(inversion)).applyQuaternion(yaw(angle));
-      const center = v(.31 * Math.sin(theta), 1.42 + .18 * behind + .40 * lift,
-        .02 + .31 * foreAft + .02 * Math.max(0, foreAft) + .24 * lift);
+      const center = v(.37 * Math.sin(theta), 1.44 + .19 * behind + .38 * lift,
+        .03 + .37 * foreAft + .03 * Math.max(0, foreAft) + .22 * lift);
       // Guide upper-arm roll across vertical as the elbows pass the ears.
       return two(center, axis, bellDown, v(.12 * Math.sin(theta), 1, .40 * foreAft - .38 * behind * (1 - lift)),
         (sign) => v(sign * .34, lerp(-.52, .42, behind), lerp(-.04, .40, behind)), true, X);
@@ -346,13 +348,15 @@ export function createEntries(asset, helpers) {
     ['Press the bell above your shoulder', 'Extend the elbow and keep your torso steady.'],
     ['Lower to the floor', 'Touch down softly with the back of your working arm.']), (t) => {
     const a = rep(up, t);
-    torso(v(0, .141, 0), pitch(-Math.PI / 2), pitch(-1.71));
-    leg('L', v(.182, ankleHeight, .706), pitch(-.41), Y);
-    leg('R', v(.361, ankleHeight, .582), pitch(-.29), Y);
-    free('L', v(.640, .047, -.455), X, v(.0, .34, .42));
-    const center = mix(v(-.423, .386, -.411), v(-.219, .744, -.470), a);
+    torso(v(0, .185, 0), pitch(-Math.PI / 2), pitch(-1.68));
+    leg('L', v(.12, .085, .80), pitch(-1.35), Y);
+    leg('R', v(.35, ankleHeight, .46), yaw(.35), v(.28, 1, .15));
+    free('L', v(.640, .065, -.455), X, v(0, .34, .42));
+    const center = mix(v(-.423, .426, -.411), v(-.219, .784, -.470), a);
     const axis = Z.clone().applyQuaternion(yaw(-a * Math.PI / 2));
-    return one(center, axis, v(-1, -.31, -.62), v(-.36 * (1 - a), 1, -.36 * (1 - a)), v(-.28, -1, .02));
+    const turn = a * Math.PI / 2;
+    return one(center, axis, v(-.42 * Math.cos(turn), -.91, -.42 * Math.sin(turn)),
+      v(-.36 * (1 - a), 1, -.36 * (1 - a)), v(-.28, -1, .02));
   }, { equipment: 'kettlebell', fingers: 'R', ...floor });
 
   return entries;

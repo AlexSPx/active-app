@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createAuthor, cues, down, lerp, motion, pitch, rep, sides, up, v, yaw } from './barbell-standing-more.mjs';
+import { X, createAuthor, cues, down, frameFromDown, lerp, motion, pitch, rep, sides, up, v, yaw } from './barbell-standing-more.mjs';
 import { openHand } from './hand-frame.mjs';
 import { metadata } from './resistance-catalog.mjs';
 
@@ -154,9 +154,17 @@ export function createEntries(asset, helpers) {
         world('Chest', rev(revBase));
         world('Head', rev(revBase + .10));
         for (const [side, s] of sides) {
-          leg(side, v(s * .112, lerp(.34, .96, a), lerp(-1.14, -.44, a)), rev(-.25 + .35 * a), v(s * .08, lerp(1, .65, a), lerp(-.15, .75, a)));
-          const { hand, offset } = grip(side, v(1, 0, 0), v(0, -.85, .52));
-          arm(side, v(s * .149, .64, .41).sub(offset), v(s * .35, .55, .75), hand, true);
+          const ankleTarget = v(-s * .120, lerp(.32, .88, a), lerp(-1.10, -.46, a));
+          const footRot = rev(-.25 + .35 * a);
+          const legGuide = v(-1, 0, 0);
+          leg(side, ankleTarget, footRot, v(-s * .06, lerp(1, .65, a), lerp(.15, .85, a)), legGuide);
+          // Match shin roll to the reversed thigh guide so the shin never flips or hyperextends.
+          const lower = ankleTarget.clone().sub(point('Shin' + side)).normalize();
+          world('Shin' + side, frameFromDown(lower, legGuide)
+            .multiply(frameFromDown(bone('Foot' + side).position.clone().normalize(), X).invert()));
+          world('Foot' + side, footRot);
+          const { hand, offset } = grip(side, v(-1, 0, 0), v(0, -.85, .52));
+          arm(side, v(-s * .149, .64, .41).sub(offset), v(-s * .35, .55, .75), hand, true);
         }
         return;
       }

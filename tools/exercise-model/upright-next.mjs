@@ -235,7 +235,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   }
 
   // The atlas groups its neck muscles under Other anatomy.
-  add('Isometric_Neck_Exercise_-_Front_And_Back', 'Isometric Neck Exercise - Front And Back', [], [],
+  add('Isometric_Neck_Exercise_-_Front_And_Back', 'Isometric Neck Exercise - Front And Back', ['Other anatomy'], [],
     resistance('Resist forward', 'Resist backward'), ([amount]) => {
       stand();
       const front = amount >= 0;
@@ -247,7 +247,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       [1.2, 'Create gentle forward pressure', 'Resist with your hands so your head stays still. Keep breathing.'],
       [6.6, 'Resist in the other direction', 'Place both hands behind your head and gently press back into them.']]);
 
-  add('Isometric_Neck_Exercise_-_Sides', 'Isometric Neck Exercise - Sides', [], [],
+  add('Isometric_Neck_Exercise_-_Sides', 'Isometric Neck Exercise - Sides', ['Other anatomy'], [],
     resistance('Resist left', 'Resist right'), ([amount]) => {
       stand();
       eachSide((side, sign) => headHand(side, sign, Math.max(0, amount * sign),
@@ -258,8 +258,8 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       [6.6, 'Repeat on the other side', 'Keep your shoulders relaxed.']]);
 
   add('Stomach_Vacuum', 'Stomach Vacuum', ['Core'], [],
-    [[0, 'Set up', [0]], [1.7, 'Finish inhaling', [-1]], [4, 'Begin hold', [1]],
-      [24, 'Inhale to release', [1]], [26, null, [0]]], ([breath]) => {
+    [[0, 'Set up', [0]], [1.1, 'Finish inhaling', [-1]], [2.2, 'Begin hold', [1]],
+      [4.2, 'Inhale to release', [1]], [5.4, null, [0]]], ([breath]) => {
       stand();
       const drawingIn = breath * (breath < 0 ? .016 : .049);
       lumbar.position.z -= drawingIn;
@@ -267,9 +267,9 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       chest.position.y -= .012 * breath;
       eachSide(hipHand);
     }, [[0, 'Stand tall with hands on hips', 'Inhale deeply.'],
-      [1.7, 'Exhale and draw your abdomen in', 'Draw your navel toward your spine.'],
-      [4, 'Hold for 20 seconds', 'Keep the abdomen drawn in while breathing gently.'],
-      [24, 'Release on an inhale', 'Let the abdomen return to its starting position.']], { breathing: true });
+      [1.1, 'Exhale and draw your abdomen in', 'Draw your navel toward your spine.'],
+      [2.2, 'Hold the vacuum', 'Keep the abdomen drawn in while breathing gently.'],
+      [4.2, 'Release on an inhale', 'Let the abdomen return to its starting position.']], { breathing: true });
 
   const step = [
     [0, 'Stand facing the bench', [.870, -.27, 0, 0, 0, 0]],

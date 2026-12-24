@@ -45,34 +45,89 @@ const metadata = {
   Thigh_Adductor: ['Thigh Adductor', ['Adductors'], posterior],
 };
 
-const box = (name, size, at, material = 'steel', angle = 0, follow) =>
-  ({ name, size, at, material, angle, follow });
-const beam = (name, from, to, width = .052) => ({ name, size: [width, width], from, to });
+const box = (name, size, at, material = 'steel', angle = 0, follow, lifted = false) =>
+  ({ name, size, at, material, angle, follow, ...(lifted && { lifted: true }) });
+const beam = (name, from, to, width = .052, material = 'steel') => ({ name, size: [width, width], from, to, material });
 const roller = (name, from, to, radius, material = 'pad') => ({ name, radius, from, to, material });
 const pad = (name, size, at, angle = 0, follow) => box(name, size, at, 'pad', angle, follow);
 const boneAt = (bone, ...offset) => ({ bone, offset });
 const handleAt = (side, x = 0) => ({ bone: 'Hand' + side, offset: [x, 0, 0], grip: true });
 const between = (from, to, fraction, shift = [0, 0, 0]) => ({ from, to, fraction, shift });
 const translated = (at, shift) => ({ at, shift });
-const leverPlates = (pivot, side, s, radius) => roller('Leverage plates',
-  between(pivot, handleAt(side), .33, [s * .04, 0, 0]),
-  between(pivot, handleAt(side), .33, [s * .16, 0, 0]), radius, 'weight');
+const lifted = (at) => ({ lifted: at });
+const cable = (from, to) => roller('Drive cable', from, to, .0055, 'cable');
+const pulley = (x, y, z, axis = 'X') => {
+  const half = axis === 'Z' ? [0, 0, .012] : [.012, 0, 0];
+  const pinHalf = axis === 'Z' ? [0, 0, .022] : [.022, 0, 0];
+  return [
+    roller('Pulley wheel', [x - half[0], y, z - half[2]], [x + half[0], y, z + half[2]], .044, 'pulley'),
+    roller('Pulley hub', [x - pinHalf[0], y, z - pinHalf[2]], [x + pinHalf[0], y, z + pinHalf[2]], .012, 'pin'),
+  ];
+};
+const leverPlates = (pivot, mount, s, radius, fraction = .35) => [
+  roller('Plate horn',
+    between(pivot, mount, fraction, [s * .02, 0, 0]),
+    between(pivot, mount, fraction, [s * .21, 0, 0]), .017, 'chrome'),
+  roller('Leverage plates',
+    between(pivot, mount, fraction, [s * .07, 0, 0]),
+    between(pivot, mount, fraction, [s * .185, 0, 0]), radius, 'weight'),
+];
 const gripPart = (side, radius = .017) => roller('Hand grip ' + side, handleAt(side, -.068), handleAt(side, .068), radius);
 const base = (width, rear, front) => [
   ...[-1, 1].map((side) => box('Base rail', [.069, .052, front - rear], [side * (width - .069) / 2, .026, (front + rear) / 2])),
   ...[rear + .048, front - .048].map((z) => box('Base crossmember', [width, .041, .085], [0, .0205, z])),
   box('Base spine', [.083, .037, front - rear], [0, .0185, (front + rear) / 2]),
 ];
-const pedestal = (x, z, y, name = 'Frame upright') => box(name, [.075, y, .082], [x, y / 2, z]);
+const pedestal = (x, z, y, name = 'Frame upright', w = .075) => box(name, [w, y, w], [x, y / 2, z]);
 const axle = (x, y, z) => roller('Pivot hub', [x - .035, y, z], [x + .035, y, z], .054, 'pin');
-const stack = (x, z, y = 1.20) => [
-  pedestal(x - .105, z, y, 'Weight guide'), pedestal(x + .105, z, y, 'Weight guide'),
-  ...Array.from({ length: 6 }, (_, i) =>
-    box('Weight plate', [.205, .038, .16], [x, .105 + i * .042, z], 'weight')),
-  box('Stack crossmember', [.31, .055, .095], [x, y, z]),
-];
-const discs = (x, y, z, radius = .139) => roller('Leverage plates',
-  [x - .07, y, z], [x + .07, y, z], radius, 'weight');
+const stack = (x, z, y = 1.20, route = null) => {
+  const parts = [
+    box('Weight guide', [.036, y, .042], [x - .118, y / 2, z]),
+    box('Weight guide', [.036, y, .042], [x + .118, y / 2, z]),
+    roller('Stack guide rod', [x - .062, .04, z], [x - .062, y, z], .009, 'chrome'),
+    roller('Stack guide rod', [x + .062, .04, z], [x + .062, y, z], .009, 'chrome'),
+    ...Array.from({ length: 6 }, (_, i) =>
+      box('Weight plate', [.205, .034, .155], [x, .095 + i * .042, z], 'weight', 0, undefined, i >= 2)),
+    box('Selector pin', [.022, .016, .075], [x, .095 + 2 * .042, z + .095], 'pin', 0, undefined, true),
+    box('Selector stem', [.024, .18, .024], [x, .32, z], 'chrome', 0, undefined, true),
+    box('Stack crossmember', [.30, .052, .095], [x, y, z]),
+    ...pulley(x, y - .045, z, 'Z'),
+    cable(lifted([x, .40, z]), [x, y - .045, z]),
+  ];
+  if (route) {
+    const { over, drop, lowPulley } = route;
+    const boomY = y;
+    const pulleyY = y - .045;
+    if (over) {
+      const [ox, oz] = over;
+      parts.push(
+        beam('Cable boom', [x, boomY, z], [ox, boomY, oz], .040),
+        ...pulley(ox, pulleyY, oz, 'X'),
+        cable([x, pulleyY, z], [ox, pulleyY, oz]),
+      );
+      if (lowPulley) {
+        const [lx, ly, lz] = lowPulley;
+        parts.push(
+          ...pulley(lx, ly, lz, 'X'),
+          cable([ox, pulleyY, oz], [lx, ly, lz]),
+          cable([lx, ly, lz], drop),
+        );
+      } else {
+        parts.push(cable([ox, pulleyY, oz], drop));
+      }
+    } else if (lowPulley) {
+      const [lx, ly, lz] = lowPulley;
+      parts.push(
+        ...pulley(lx, ly, lz, 'Z'),
+        cable([x, pulleyY, z], [lx, ly, lz]),
+        cable([lx, ly, lz], drop),
+      );
+    } else if (drop) {
+      parts.push(cable([x, pulleyY, z], drop));
+    }
+  }
+  return parts;
+};
 const seat = (y, z, depth = .40) => [
   pad('Seat pad', [.36, .073, depth], [0, y, z]),
   pedestal(0, z, y, 'Seat support'),
@@ -105,6 +160,7 @@ export function createEntries(asset, helpers) {
   const seats = new Map(sides.map(([side, sign]) => [side, helpers.dumbbellGripTransform(sign)]));
   function pointRef(ref) {
     if (Array.isArray(ref)) return ref;
+    if (ref?.lifted) return { lifted: pointRef(ref.lifted) };
     if (ref?.from) return { ...ref, from: pointRef(ref.from), to: pointRef(ref.to) };
     if (ref?.at) return { ...ref, at: pointRef(ref.at) };
     if (!ref?.grip) return ref;
@@ -113,9 +169,14 @@ export function createEntries(asset, helpers) {
   }
 
   function exercise(id, parts, setup, work, pose, phases = up) {
+    const hasLift = parts.some((part) => part.lifted);
     add(id, phases, cues(phases, setup, work, returning), (t) => { pose(rep(phases, t)); },
-      { equipment: '', machineStrengthFixture: { name: metadata[id][0] + ' station',
-        parts: parts.map((part) => part.from ? { ...part, from: pointRef(part.from), to: pointRef(part.to) } : part),
+      { equipment: '', machineStrengthFixture: {
+        name: metadata[id][0] + ' station',
+        ...(hasLift && { stackLift: { phases, travel: .16 } }),
+        parts: parts.map((part) => part.from
+          ? { ...part, from: pointRef(part.from), to: pointRef(part.to) }
+          : (part.at ? { ...part, at: pointRef(part.at) } : part)),
       } });
   }
 
@@ -176,19 +237,26 @@ export function createEntries(asset, helpers) {
     const hip = [0, bench ? .53 : .555, bench ? .20 : -.07];
     const arc = leverArc(v(0, ...from), v(0, ...to), sweep);
     const { y: pivotY, z: pivotZ } = arc.pivot;
+    const outboard = style === 'lever' ? (incline || overhead ? .165 : .125) : .10;
+    const leftX = width + outboard;
+    const leftPivot = [leftX, pivotY, pivotZ];
+    const leftMount = translated(handleAt('L'), [outboard, 0, 0]);
     const parts = [
-      ...base(.90, Math.min(pivotZ - .12, bench ? -1.10 : -.68), .64),
+      ...base(.94, Math.min(pivotZ - .12, bench ? -1.10 : -.68), .64),
       ...seat(.46, hip[2], bench ? .44 : .39), ...backrest(hip, tilt),
-      ...(style === 'stack' ? stack(.61, -.35, 1.38) : []),
+      ...(style === 'stack' ? stack(.62, -.35, Math.max(1.42, pivotY + .18), {
+        over: [leftX, pivotZ],
+        drop: between(leftPivot, leftMount, .30),
+      }) : []),
     ];
     for (const [side, s] of sides) {
-      const x = s * (width + .10);
+      const x = s * (width + outboard);
       const pivot = [x, pivotY, pivotZ];
-      const mount = verticalGrip ? -.092 : -s * .092;
+      const mount = translated(handleAt(side), [s * outboard, 0, 0]);
       parts.push(pedestal(x, pivotZ, pivotY), axle(...pivot), gripPart(side),
-        beam('Press lever', pivot, handleAt(side, mount), .047),
-        roller('Grip mount', handleAt(side, Math.sign(mount) * .068), handleAt(side, mount), .017, 'steel'));
-      if (style === 'lever') parts.push(leverPlates(pivot, side, s, .10));
+        beam('Press lever', pivot, mount, .047),
+        roller('Grip mount', handleAt(side), mount, .017, 'steel'));
+      if (style === 'lever') parts.push(...leverPlates(pivot, mount, s, .105));
     }
 
     exercise(id, parts,
@@ -214,25 +282,32 @@ export function createEntries(asset, helpers) {
     const hip = [0, .55, -.06];
     const tilt = reverse ? .12 : -.035;
     sit(hip, tilt, .18, .36);
-    const parts = [...base(.79, -.60, .56), ...seat(.45, -.06), ...stack(.53, -.42),
+    const shoulderL = point('ArmL');
+    const pivotLX = reverse ? .21 : shoulderL.x;
+    const pivotY = reverse ? 1.41 : 1.46;
+    const pivotLZ = reverse ? .08 : shoulderL.z;
+    const parts = [...base(.79, -.60, .56), ...seat(.45, -.06),
+      ...stack(.55, -.42, pivotY + .12, {
+        over: [pivotLX, pivotLZ],
+        drop: [pivotLX, pivotY, pivotLZ],
+      }),
       ...(reverse ? [
         pad('Chest pad', [.27, .32, .073], [0, .955, .138], .06),
         pedestal(0, .15, .94, 'Chest pad support'),
       ] : backrest(hip))];
     for (const [side, s] of sides) {
       const shoulder = point('Arm' + side);
-      const x = reverse ? s * .23 : shoulder.x;
-      const y = reverse ? 1.41 : 1.46;
-      const z = reverse ? .155 : shoulder.z;
+      const x = reverse ? s * .21 : shoulder.x;
+      const y = pivotY;
+      const z = reverse ? .08 : shoulder.z;
       const pivot = [x, y, z];
       parts.push(pedestal(s * .64, -.42, y + .10),
         beam('Overhead pivot mount', [s * .64, y + .10, -.42], [x, y + .10, z]),
         roller('Fly pivot', pivot, [x, y + .10, z], .047, 'pin'));
       if (reverse) {
-        const gripTop = handleAt(side, .068);
-        const overhead = translated(gripTop, [0, .30, 0]);
+        const overhead = translated(handleAt(side), [0, y - 1.0602, 0]);
         parts.push(beam('Fly lever', pivot, overhead, .043),
-          beam('Grip mount', overhead, gripTop, .037), gripPart(side));
+          beam('Grip mount', overhead, handleAt(side), .033), gripPart(side));
       } else {
         const direction = v(0, s, 0);
         const { offset } = grip(side, direction, v(0, 0, 1));
@@ -252,7 +327,7 @@ export function createEntries(asset, helpers) {
         for (const [side, s] of sides) {
           if (reverse) {
             const reach = v(s * Math.sin(angle), -.17, Math.cos(angle));
-            const center = reach.clone().multiplyScalar(.53).add(v(s * .23, 1.135, .155));
+            const center = reach.clone().multiplyScalar(.44).add(v(s * .21, 1.135, .08));
             takeAligned(side, center, v(0, 1, 0), reach, v(s * .73, -.70, -.18));
           } else {
             const upper = v(0, 0, 1).applyQuaternion(yaw(s * (angle + .35)));
@@ -268,20 +343,21 @@ export function createEntries(asset, helpers) {
   for (const [id, high] of [['Leverage_High_Row', true], ['Leverage_Iso_Row', false]]) {
     const hip = [0, .54, -.19];
     const width = high ? .291 : .236;
+    const outboard = .20;
     const arc = high
       ? leverArc(v(0, 1.37, .352), v(0, .994, .159), .82)
       : leverArc(v(0, 1.02, .467), v(0, .924, .239), -1.00);
     const { y: pivotY, z: pivotZ } = arc.pivot;
-    const parts = [...base(.91, -.64, .76), ...seat(.448, -.18),
+    const parts = [...base(.94, -.64, .76), ...seat(.448, -.18),
       pad('Chest support', [.28, .31, .071], [0, .91, .072], .18),
       pedestal(0, .145, .92, 'Chest pad mount')];
     for (const [side, s] of sides) {
-      const x = s * (width + .185);
+      const x = s * (width + outboard);
       const pivot = [x, pivotY, pivotZ];
-      const mount = handleAt(side, high ? -s * .11 : .11);
-      parts.push(pedestal(x, pivotZ, pivotY), axle(...pivot), leverPlates(pivot, side, s, .10),
+      const mount = translated(handleAt(side), [s * outboard, 0, 0]);
+      parts.push(pedestal(x, pivotZ, pivotY), axle(...pivot), ...leverPlates(pivot, mount, s, .105),
         beam('Independent row lever', pivot, mount, .049),
-        roller('Grip mount', handleAt(side, high ? -s * .068 : .068), mount, .017, 'steel'), gripPart(side));
+        roller('Grip mount', handleAt(side), mount, .017, 'steel'), gripPart(side));
     }
     exercise(id, parts,
       ['Brace against the chest support', high ? 'Reach up for both handles.' : 'Take both handles with your arms reaching forward.'],
@@ -326,11 +402,20 @@ export function createEntries(asset, helpers) {
 
   {
     const hip = [0, .565, -.10];
-    const parts = [...base(.86, -.56, .57), ...seat(.47, -.07), ...backrest(hip, .10), ...stack(.63, -.40)];
+    const outboard = .448 - .315;
+    const leftPivot = [.448, .67, -.29];
+    const leftMount = translated(handleAt('L'), [outboard, 0, 0]);
+    const parts = [...base(.86, -.56, .57), ...seat(.47, -.07), ...backrest(hip, .10),
+      ...stack(.63, -.40, 1.24, {
+        over: [.448, -.29],
+        drop: between(leftPivot, leftMount, .36),
+      })];
     for (const [side, s] of sides) {
       const pivot = [s * .448, .67, -.29];
+      const mount = translated(handleAt(side), [s * outboard, 0, 0]);
       parts.push(pedestal(pivot[0], pivot[2], pivot[1]), axle(...pivot),
-        beam('Dip lever', pivot, handleAt(side), .049), gripPart(side));
+        beam('Dip lever', pivot, mount, .049),
+        roller('Grip mount', handleAt(side), mount, .017, 'steel'), gripPart(side));
     }
     exercise('Dip_Machine', parts, ['Sit tall with the handles at your sides', 'Keep both feet planted and your shoulders down.'],
       ['Press the handles toward the floor', 'Straighten your elbows without leaning on the handles.'], (a) => {
@@ -344,15 +429,30 @@ export function createEntries(asset, helpers) {
 
   {
     const hip = [0, .555, -.075];
+    const sampleChest = (a) => {
+      torso(v(...hip), q(), pitch(.56 * a));
+      world('Lumbar', pitch(.33 * a));
+      world('Chest', pitch(.69 * a));
+      return point('Chest').add(v(0, .245, .299).applyQuaternion(pitch(.69 * a)));
+    };
+    const arc = leverArc(sampleChest(0), sampleChest(1), .69);
+    const pivotY = arc.pivot.y;
+    const pivotZ = arc.pivot.z;
+    const outboard = .45 - .259;
+    const leftPivot = [.45, pivotY, pivotZ];
+    const leftMount = translated(handleAt('L'), [outboard, 0, 0]);
     const parts = [...base(.99, -.53, .53), ...seat(.465, -.05), ...backrest(hip),
-      ...stack(.57, -.39, 1.33), box('Foot plate', [.55, .055, .22], [0, .028, .31], 'pad')];
+      ...stack(.58, -.39, 1.33, {
+        over: [.45, pivotZ],
+        drop: between(leftPivot, leftMount, .36),
+      }),
+      box('Foot plate', [.55, .055, .22], [0, .028, .31], 'pad')];
     for (const [side, s] of sides) {
-      const pivot = [s * .46, .83, -.075];
-      // Join the grip at its outer extension so the lever clears the forearm.
-      const mount = handleAt(side, -s * .145);
+      const pivot = [s * .45, pivotY, pivotZ];
+      const mount = translated(handleAt(side), [s * outboard, 0, 0]);
       parts.push(pedestal(pivot[0], pivot[2], pivot[1]), axle(...pivot),
         beam('Crunch lever', pivot, mount),
-        roller('Grip mount', handleAt(side, -s * .068), mount, .017, 'steel'), gripPart(side));
+        roller('Grip mount', handleAt(side), mount, .017, 'steel'), gripPart(side));
     }
     exercise('Ab_Crunch_Machine', parts, ['Sit back and grasp the shoulder-height handles', 'Keep your hips against the seat and brace your feet.'],
       ['Curl your ribs toward your pelvis', 'Move through your trunk and keep your arms in place relative to your chest.'], (a) => {
@@ -362,7 +462,7 @@ export function createEntries(asset, helpers) {
         world('Head', pitch(.69 * a));
         stance(.172, .31, .12, .055);
         for (const [side, s] of sides) {
-          const center = point('Chest').add(v(s * .259, .245, .299).applyQuaternion(pitch(.69 * a)));
+          const center = arc.at(a).add(v(s * .259, 0, 0));
           takeAligned(side, center, v(-1, 0, 0), v(0, .48, .88).applyQuaternion(pitch(.69 * a)),
             v(s * .35, -1, .18));
         }
@@ -370,48 +470,118 @@ export function createEntries(asset, helpers) {
   }
 
   for (const [id, mode] of [
-    ['Machine_Bicep_Curl', 'curl'], ['Machine_Preacher_Curls', 'preacher'], ['Machine_Triceps_Extension', 'extension'],
+    ['Machine_Bicep_Curl', 'curl'], ['Machine_Preacher_Curls', 'preacher'],
   ]) {
     const preacher = mode === 'preacher';
-    const extension = mode === 'extension';
     const hip = [0, preacher ? .55 : .565, -.12];
     const tilt = preacher ? .26 : .125;
     const upper = v(0, preacher ? -.59 : -.76, preacher ? .81 : .65).setLength(upperArmLength);
-    const [start, finish] = extension ? [2.53, .83] : preacher ? [1.00, 2.65] : [.80, 2.37];
-    const pivotY = hip[1] + .27;
-    const pivotZ = preacher ? .218 : .148;
-    const parts = [...base(.79, -.51, .60), ...seat(.465, -.12), ...stack(.56, -.27, 1.12),
+    const [start, finish] = preacher ? [1.00, 2.65] : [.80, 2.37];
+    sit(hip, tilt, .18, .39);
+    const elbowL = point('ArmL').add(upper.clone().add(v(.024, 0, 0)).setLength(upperArmLength));
+    const pivotY = elbowL.y;
+    const pivotZ = elbowL.z;
+    const outboard = .33 - elbowL.x;
+    const leftPivot = [.33, pivotY, pivotZ];
+    const leftMount = translated(handleAt('L'), [outboard, 0, 0]);
+    const parts = [...base(.79, -.51, .60), ...seat(.465, -.12),
+      ...stack(.56, -.27, 1.18, {
+        over: [.33, pivotZ],
+        drop: between(leftPivot, leftMount, .38),
+      }),
       pad('Upper arm pad', [preacher ? .49 : .42, .057, preacher ? .285 : .226],
         [0, preacher ? .899 : .874, preacher ? .165 : .114], preacher ? .61 : .78),
       pedestal(0, .23, .829, 'Arm pad support')];
     for (const [side, s] of sides) {
-      const pivot = [s * .32, pivotY, pivotZ];
+      const pivot = [s * .33, pivotY, pivotZ];
+      const mount = translated(handleAt(side), [s * outboard, 0, 0]);
       parts.push(pedestal(pivot[0], pivot[2], pivot[1]), axle(...pivot), gripPart(side),
-        beam('Elbow lever', pivot, handleAt(side, s * .054)));
+        beam('Elbow lever', pivot, mount),
+        roller('Grip mount', handleAt(side), mount, .016, 'steel'));
     }
     exercise(id, parts,
-      ['Rest your upper arms on the pad', extension ? 'Start with your elbows bent.' : 'Take an underhand grip and start with your elbows softly bent.'],
-      [extension ? 'Straighten your elbows' : 'Curl the handles up',
-        extension ? 'Keep the upper arms still as you push the handles away.' : 'Keep the elbows on the pad as the forearms rotate up.'],
+      ['Rest your upper arms on the pad', 'Take an underhand grip and start with your elbows softly bent.'],
+      ['Curl the handles up', 'Keep the elbows on the pad as the forearms rotate up.'],
       (a) => {
         sit(hip, tilt, .18, .39);
         for (const [side, s] of sides) {
           const upperSide = upper.clone().add(v(s * .024, 0, 0)).setLength(upperArmLength);
           const lower = polar(forearmLength, lerp(start, finish, a));
           const wrist = point('Arm' + side).add(upperSide).add(lower);
-          const { hand } = grip(side, v(extension ? -1 : 1, 0, 0), lower);
+          const { hand } = grip(side, v(1, 0, 0), lower);
           arm(side, wrist, upperSide, hand);
         }
-      }, phase(extension ? 'Extend' : 'Curl', extension ? 'Arms extended' : 'Elbows bent', 'Return'));
+      }, phase('Curl', 'Elbows bent', 'Return'));
+  }
+
+  {
+    const hip = [0, .555, -.12];
+    const tilt = -.06;
+    const upper = v(0, -.26, .965).setLength(upperArmLength);
+    const start = 3.06;
+    const finish = 1.44;
+    sit(hip, tilt, .18, .38);
+    const elbowL = point('ArmL').add(upper.clone().add(v(.022, 0, 0)).setLength(upperArmLength));
+    const pivotY = elbowL.y;
+    const pivotZ = elbowL.z;
+    const outboard = .34 - elbowL.x;
+    const leftPivot = [.34, pivotY, pivotZ];
+    const leftMount = translated(handleAt('L'), [outboard, 0, 0]);
+    const parts = [
+      ...base(.84, -.56, .66), ...seat(.465, -.12), ...backrest(hip, tilt),
+      ...stack(.58, -.34, 1.32, {
+        over: [.34, pivotZ],
+        drop: between(leftPivot, leftMount, .36),
+      }),
+      pad('Elbow support pad', [.48, .052, .145], [0, pivotY - .052, pivotZ - .015], .04),
+      pedestal(0, pivotZ - .015, pivotY - .072, 'Arm pad support', .062),
+    ];
+    for (const [side, s] of sides) {
+      const pivot = [s * .34, pivotY, pivotZ];
+      const mount = translated(handleAt(side), [s * outboard, 0, 0]);
+      parts.push(pedestal(pivot[0], pivot[2], pivot[1], 'Frame upright', .062), axle(...pivot), gripPart(side),
+        beam('Triceps lever', pivot, mount, .045),
+        roller('Grip mount', handleAt(side), mount, .016, 'steel'));
+    }
+    exercise('Machine_Triceps_Extension', parts,
+      ['Sit upright and rest your elbows on the pad', 'Take an overhand grip with your elbows sharply bent.'],
+      ['Extend your forearms forward and down', 'Keep your upper arms still on the pad and squeeze the triceps at extension.'],
+      (a) => {
+        sit(hip, tilt, .18, .38);
+        for (const [side, s] of sides) {
+          const upperSide = upper.clone().add(v(s * .022, 0, 0)).setLength(upperArmLength);
+          const lower = polar(forearmLength, lerp(start, finish, a));
+          const wrist = point('Arm' + side).add(upperSide).add(lower);
+          const { hand } = grip(side, v(-1, 0, 0), lower);
+          arm(side, wrist, upperSide, hand);
+        }
+      }, phase('Extend', 'Arms extended', 'Return'));
   }
 
   for (const [id, shrug] of [['Leverage_Deadlift', false], ['Leverage_Shrug', true]]) {
-    const parts = [...base(.92, -.59, .66)];
+    const sampleDeadliftHand = (a) => {
+      torso(v(0, lerp(.635, .88, a), lerp(-.23, -.015, a)),
+        pitch(lerp(.69, .035, a)), pitch(lerp(.42, 0, a)));
+      const shoulder = point('ArmL');
+      const direction = v(.245, -.982, lerp(.17, .075, a)).normalize();
+      const { offset } = grip('L', v(0, 0, 1), direction);
+      return shoulder.addScaledVector(direction, armLength - .006).add(offset);
+    };
+    const deadliftArc = !shrug ? leverArc(
+      v(0, sampleDeadliftHand(0).y, sampleDeadliftHand(0).z),
+      v(0, sampleDeadliftHand(1).y, sampleDeadliftHand(1).z), -.42) : null;
+    const pivotY = shrug ? .89 : deadliftArc.pivot.y;
+    const pivotZ = shrug ? -.52 : deadliftArc.pivot.z;
+    const handleX = .32;
+    const outboard = .45 - handleX;
+    const parts = [...base(.94, Math.min(-.59, pivotZ - .12), .66)];
     for (const [side, s] of sides) {
-      const pivot = [s * .45, shrug ? .31 : .17, -.48];
+      const pivot = [s * .45, pivotY, pivotZ];
+      const mount = translated(handleAt(side), [s * outboard, 0, 0]);
       parts.push(pedestal(pivot[0], pivot[2], pivot[1]), axle(...pivot),
-        beam('Loaded lever', pivot, handleAt(side, s * .045), .061),
-        leverPlates(pivot, side, s, shrug ? .13 : .115), gripPart(side));
+        beam('Loaded lever', pivot, mount, .056),
+        roller('Grip mount', handleAt(side), mount, .017, 'steel'),
+        ...leverPlates(pivot, mount, s, shrug ? .125 : .115, .42), gripPart(side));
     }
     exercise(id, parts,
       [shrug ? 'Stand tall with a neutral grip' : 'Set your hips back between the handles',
@@ -422,11 +592,17 @@ export function createEntries(asset, helpers) {
           pitch(shrug ? .035 : lerp(.69, .035, a)), pitch(shrug ? 0 : lerp(.42, 0, a)));
         stance(shrug ? .145 : .185, .026);
         for (const [side, s] of sides) {
-          if (shrug) bone('Arm' + side).position.y += .065 * a;
+          if (shrug) bone('Arm' + side).position.y += .030 * a;
           const shoulder = point('Arm' + side);
-          const direction = v(s * .245, -.982, shrug ? .095 : lerp(.17, .075, a)).normalize();
-          const { hand } = grip(side, v(0, 0, s), direction);
-          arm(side, shoulder.addScaledVector(direction, armLength - .006), v(s * .45, 0, -.80), hand);
+          if (shrug) {
+            const direction = v(s * .245, -.982, .095).normalize();
+            const { hand } = grip(side, v(0, 0, s), direction);
+            arm(side, shoulder.addScaledVector(direction, armLength - .006), v(s * .45, 0, -.80), hand);
+          } else {
+            const center = deadliftArc.at(a).add(v(s * handleX, 0, 0));
+            const direction = center.clone().sub(shoulder).normalize();
+            take(side, center, v(0, 0, s), direction, v(s * .45, 0, -.80));
+          }
         }
       }, phase(shrug ? 'Elevate' : 'Stand', shrug ? 'Shoulders high' : 'Hips extended', 'Lower'));
   }
@@ -439,27 +615,41 @@ export function createEntries(asset, helpers) {
   ]) {
     const hip = legPress ? [0, .49, -.29] : [0, .51, -.26];
     const tilt = legPress ? -.71 : -.22;
-    const width = narrow ? .088 : calfOnly ? .138 : .211;
+    const width = narrow ? .09 : calfOnly ? .138 : .21;
     const rake = calfOnly ? legPress ? -1.96 : -1.57 : -.99;
     const normal = v(0, -.040, 0).applyQuaternion(pitch(rake));
     const plateContact = boneAt('FootL', -width, calfOnly ? -.059 : -.063, calfOnly ? .151 : .074);
     const plate = translated(plateContact, [...normal]);
-    const parts = [...base(1.13, -.92, 1.12), ...seat(.39, -.29, .37), ...backrest(hip, tilt),
-      pad(calfOnly ? 'Forefoot plate' : 'Sled footplate', [legPress ? .63 : .43, .061, calfOnly ? .15 : .34],
+    const parts = [...base(1.06, -.92, 1.12), ...seat(.39, -.29, .37), ...backrest(hip, tilt),
+      pad(calfOnly ? 'Forefoot plate' : 'Sled footplate', [legPress ? .60 : .43, .056, calfOnly ? .15 : .34],
         plate, rake),
       ...restingHands(.285, .504, -.17)];
     for (const [, s] of sides) {
-      const x = s * .43;
-      const lower = [x, legPress ? calfOnly ? .64 : .29 : .39, legPress && !calfOnly ? .30 : .36];
-      const upper = [x, legPress ? calfOnly ? .94 : 1.08 : .39, 1.02];
-      const carriage = translated(plate, [s * .405, -.093, .083]);
-      parts.push(beam('Sled rail', lower, upper, .061), pedestal(x, upper[2], upper[1]),
-        beam('Sled crossmember', plate, carriage, .046));
-      if (legPress) parts.push(roller('Sled weight plates',
-        translated(carriage, [s * .03, 0, 0]), translated(carriage, [s * .16, 0, 0]),
-        .126, 'weight'));
+      const x = s * (legPress && !calfOnly ? .29 : .36);
+      const lower = legPress && !calfOnly ? [x, .16, .34] : [x, legPress ? .56 : .34, .36];
+      const upper = legPress && !calfOnly ? [x, .78, .86] : [x, legPress ? .86 : .34, 1.00];
+      const carriage = translated(plate, [x, legPress && !calfOnly ? -.15 : -.08, legPress && !calfOnly ? .14 : .08]);
+      parts.push(
+        roller('Sled rail', lower, upper, .019, 'chrome'),
+        pedestal(x, upper[2], upper[1], 'Rail upright', .048),
+        beam('Sled crossmember', plate, carriage, .038),
+      );
+      if (legPress) {
+        const hornBase = translated(carriage, [s * .04, .03, .12]);
+        parts.push(
+          roller('Plate horn', hornBase, translated(hornBase, [s * .16, 0, 0]), .017, 'chrome'),
+          roller('Sled weight plates',
+            translated(hornBase, [s * .04, 0, 0]), translated(hornBase, [s * .15, 0, 0]),
+            .118, 'weight'),
+        );
+      }
     }
-    if (!legPress) parts.push(...stack(.67, .60, 1.10));
+    if (!legPress) {
+      parts.push(...stack(.65, .60, 1.12, {
+        lowPulley: [.36, .34, .60],
+        drop: translated(plate, [.36, -.08, .08]),
+      }));
+    }
     exercise(id, parts,
       [calfOnly ? 'Set the balls of your feet on the plate' : narrow ? 'Place your feet close together' : 'Place both feet flat on the footplate',
         calfOnly ? 'Keep a soft bend in your knees and let your heels drop.' : 'Stay against the back pad as your knees bend.'],
@@ -476,7 +666,8 @@ export function createEntries(asset, helpers) {
             leg(side, ankle, rotation, v(s * .16, .94, -.24));
           } else {
             const position = v(s * width, lerp(.44, narrow ? .68 : .708, a), lerp(.255, narrow ? .47 : .478, a));
-            leg(side, position, pitch(rake), v(s * (narrow ? .12 : .26), 1, -.42));
+            const footRot = narrow ? pitch(rake) : yaw(s * .14).multiply(pitch(rake));
+            leg(side, position, footRot, v(s * (narrow ? .08 : .30), 1, -.42));
           }
         }
       }, phase(calfOnly ? 'Raise heels' : 'Press', calfOnly ? 'Ankles extended' : 'Legs extended', 'Lower'));
@@ -491,8 +682,16 @@ export function createEntries(asset, helpers) {
     const upper = polar(thighLength, curl ? 1.45 : 1.405);
     const pivotY = hip[1] + upper.y;
     const pivotZ = hip[2] + upper.z;
+    const camSide = single ? 'R' : 'L';
+    const camSign = single ? -1 : 1;
+    const camPivot = [camSign * .309, pivotY, pivotZ];
+    const camContact = boneAt('Shin' + camSide, camSign * .068, -.297, curl ? -.066 : .076);
     const parts = [...base(.87, -.56, .70), ...seat(.463, .01, .58), ...backrest(hip, -.085),
-      ...stack(.58, -.34), ...restingHands(.27, .52, .04)];
+      ...stack(.58, -.34, 1.20, {
+        over: [camSign * .309, pivotZ],
+        drop: between(camPivot, camContact, .32),
+      }),
+      ...restingHands(.27, .52, .04)];
     if (curl) {
       parts.push(roller('Thigh restraint', [-.29, .614, .19], [.29, .614, .19], .06),
         pedestal(.29, .19, .614, 'Thigh restraint mount'));
@@ -525,12 +724,17 @@ export function createEntries(asset, helpers) {
     const hip = [0, .725, .06];
     const upper = polar(thighLength, -1.43);
     const pivot = [.34, hip[1] + upper.y, hip[2] + upper.z];
+    const contact = boneAt('ShinL', .13, -.30, -.075);
     const parts = [...base(.85, -.82, .90),
       pad('Thigh pad', [.37, .068, .41], [0, .601, -.16], .14),
       pad('Chest pad', [.37, .068, .56], [0, .619, .357], -.065),
-      pedestal(0, -.14, .60), pedestal(0, .39, .61), ...stack(.55, -.32, 1.03),
+      pedestal(0, -.14, .60), pedestal(0, .39, .61),
+      ...stack(.55, -.32, 1.08, {
+        over: [pivot[0], pivot[2]],
+        drop: between(pivot, contact, .34),
+      }),
       pedestal(pivot[0], pivot[2], pivot[1]), axle(...pivot),
-      beam('Curl lever', pivot, boneAt('ShinL', .13, -.30, -.075)),
+      beam('Curl lever', pivot, contact),
       ...sides.flatMap(([side, s]) => [
         acrossBone('Ankle roller', 'Shin' + side, .057, .10, -.30, -.075),
         beam('Handle mount', [s * .22, .09, .68], handleAt(side)), gripPart(side),
@@ -550,10 +754,15 @@ export function createEntries(asset, helpers) {
     const hip = [0, .893, -.055];
     const upper = polar(thighLength, .13);
     const pivot = [-.34, hip[1] + upper.y, hip[2] + upper.z];
-    const parts = [...base(.90, -.79, .60), ...stack(.65, -.28, 1.16),
+    const contact = boneAt('ShinR', -.07, -.30, -.072);
+    const parts = [...base(.90, -.79, .60),
+      ...stack(.65, -.28, 1.20, {
+        over: [pivot[0], pivot[2]],
+        drop: between(pivot, contact, .36),
+      }),
       pad('Thigh pad', [.23, .24, .071], [-.106, .682, .077], .065),
       pedestal(-.23, .125, .72), pedestal(pivot[0], pivot[2], pivot[1]), axle(...pivot),
-      beam('Standing curl lever', pivot, boneAt('ShinR', -.07, -.30, -.072)),
+      beam('Standing curl lever', pivot, contact),
       acrossBone('Ankle roller', 'ShinR', .057, .10, -.30, -.072),
       ...sides.flatMap(([side, s]) => [
         beam('Grab rail mount', [s * .30, .09, .40], handleAt(side)), gripPart(side),
@@ -570,13 +779,17 @@ export function createEntries(asset, helpers) {
 
   {
     const hip = [0, .555, -.07];
+    const pivotY = .56;
+    const pivotZ = -.25;
+    const touchL = boneAt('ThighL', 0, -.30, .109);
     const parts = [...base(.86, -.53, .66), ...seat(.46, -.07),
       box('Toe platform', [.49, .077, .153], [0, .089, .421], 'pad'),
-      pedestal(.36, -.29, .62), axle(.36, .62, -.29), discs(.414, .59, -.19, .124)];
+      pedestal(.36, pivotZ, pivotY), axle(.36, pivotY, pivotZ),
+      ...leverPlates([.36, pivotY, pivotZ], touchL, 1, .124, .28)];
     for (const [side, s] of sides) {
       const touch = boneAt('Thigh' + side, 0, -.30, .109);
       parts.push(acrossBone('Thigh pad', 'Thigh' + side, .055, .111, -.30, .109),
-        beam('Calf lever', [s * .35, .62, -.29], touch),
+        beam('Calf lever', [s * .35, pivotY, pivotZ], touch),
         beam('Release handle mount', touch, handleAt(side)), gripPart(side));
     }
     exercise('Seated_Calf_Raise', parts, ['Set the thigh pads above your knees', 'Keep the balls of your feet on the ledge and let your heels hang.'],
@@ -593,13 +806,20 @@ export function createEntries(asset, helpers) {
 
   {
     const hip = [0, .94, -.035];
+    torso(v(...hip), pitch(1.51), pitch(1.48));
+    const hipJoint = point('ThighR');
+    const pivotY = hipJoint.y;
+    const pivotZ = hipJoint.z;
+    const contactR = boneAt('ShinR', 0, -.315, -.071);
     const parts = [...base(.81, -.88, .78),
       pad('Hip and torso pad', [.44, .085, .59], [0, .813, .255], -.06),
       pedestal(0, .55, .78), beam('Bench brace', [0, .08, .68], [0, .73, .09], .085),
-      pedestal(-.34, -.10, .56), axle(-.34, .56, -.10), discs(-.36, .42, -.28, .139)];
+      pedestal(-.34, pivotZ, pivotY), axle(-.34, pivotY, pivotZ),
+      pedestal(.34, pivotZ, pivotY), axle(.34, pivotY, pivotZ),
+      ...leverPlates([-.34, pivotY, pivotZ], contactR, -1, .132, .45)];
     for (const [side, s] of sides) {
       const contact = boneAt('Shin' + side, 0, -.315, -.071);
-      parts.push(beam('Reverse hyper lever', [s * .34, .56, -.10], contact),
+      parts.push(beam('Reverse hyper lever', [s * .34, pivotY, pivotZ], contact),
         acrossBone('Heel cuff', 'Shin' + side, .047, .089, -.315, -.071),
         beam('Grab handle mount', [s * .29, .72, .53], handleAt(side)), gripPart(side));
     }
@@ -616,29 +836,46 @@ export function createEntries(asset, helpers) {
 
   for (const [id, open] of [['Thigh_Abductor', true], ['Thigh_Adductor', false]]) {
     const hip = [0, .555, -.10];
+    const shinAngle = .38;
+    const kneeY = shinLength * Math.cos(shinAngle);
+    const kneeZ = -shinLength * Math.sin(shinAngle);
+    const leftPivot = [.102, .35, -.102];
+    const leftSwingEnd = boneAt('FootL', (open ? 1 : -1) * .096, kneeY - .14, kneeZ - .03);
     const parts = [...base(1.15, -.58, .69), ...seat(.46, -.03, .46), ...backrest(hip, -.09),
-      ...stack(.66, -.38), ...restingHands(.274, .544, -.13)];
+      ...stack(.66, -.38, 1.18, {
+        lowPulley: [.34, .35, -.102],
+        drop: between(leftPivot, leftSwingEnd, .38),
+      }),
+      ...restingHands(.274, .544, -.13)];
     for (const [side, s] of sides) {
-      const pivot = [s * .162, .33, -.11];
+      const pivot = [s * .102, .35, -.102];
       const padSide = open ? s : -s;
-      const contact = boneAt('Shin' + side, padSide * .080, .02, .026);
-      parts.push(pedestal(pivot[0], pivot[2], pivot[1]),
-        beam('Thigh lever', pivot, contact, .049),
-        pad(open ? 'Outer knee pad' : 'Inner knee pad', [.073, .178, .145], contact, 0, 'Shin' + side),
-        pad('Foot rest', [.153, .045, .21], boneAt('Foot' + side, 0, -.080, .055), 0, 'Foot' + side));
+      const swingEnd = boneAt('Foot' + side, padSide * .096, kneeY - .14, kneeZ - .03);
+      const padCenter = boneAt('Foot' + side, padSide * .096, kneeY + .015, kneeZ - .03);
+      const pegBase = boneAt('Foot' + side, padSide * .096, -.088, .055);
+      const pegOuter = boneAt('Foot' + side, -padSide * .065, -.088, .055);
+      parts.push(
+        pedestal(pivot[0], pivot[2], pivot[1], 'Pivot post', .052),
+        roller('Pivot collar', [pivot[0], .31, pivot[2]], [pivot[0], .39, pivot[2]], .042, 'pin'),
+        beam('Thigh lever', pivot, swingEnd, .044),
+        beam('Pad upright', swingEnd, padCenter, .036),
+        pad(open ? 'Outer knee pad' : 'Inner knee pad', [.052, .165, .14], padCenter, 0, 'Foot' + side),
+        beam('Footrest strut', swingEnd, pegBase, .032),
+        roller('Footrest peg', pegBase, pegOuter, .024, 'pad'),
+      );
     }
     exercise(id, parts,
       [open ? 'Set the pads outside your thighs' : 'Set the pads inside your thighs',
-        'Sit against the backrest and support both feet on the rests.'],
+        'Sit against the backrest and rest both feet on the footrest pegs.'],
       [open ? 'Press your knees apart' : 'Draw your knees together',
         'Move smoothly from your hips and keep your torso still.'], (a) => {
         torso(v(...hip), pitch(-.09));
         rails(.274, .544, -.13);
-        const angle = open ? lerp(.18, .92, a) : lerp(1.02, .065, a);
+        const angle = open ? lerp(.18, .92, a) : lerp(1.02, .18, a);
         for (const [side, s] of sides) {
           const turn = yaw(s * angle);
           const upper = polar(thighLength, 1.375).applyQuaternion(turn);
-          const lower = polar(shinLength, open ? .19 : .34).applyQuaternion(turn);
+          const lower = polar(shinLength, shinAngle).applyQuaternion(turn);
           kneeMotion(side, upper, lower, turn);
         }
       }, phase(open ? 'Open knees' : 'Close knees', open ? 'Knees apart' : 'Knees together', 'Return'));

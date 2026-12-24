@@ -106,7 +106,7 @@ export function createEntries(asset, helpers) {
       const a = flutter ? motion([0, .85, 1.62, 2.45, 3.35], [0, 1, 0, -1, 0], t) : rep(up, t);
       const tilt = prone ? 1.57 : -1.57;
       const overEdge = mode === 'quad';
-      torso(v(0, flutter || overEdge ? .561 : prone ? .175 : .142, 0), pitch(tilt).multiply(roll(mode === 'cross' ? .60 + .23 * a : 0)), pitch(tilt));
+      torso(v(0, flutter || overEdge ? .561 : prone ? .205 : .180, 0), pitch(tilt).multiply(roll(mode === 'cross' ? .60 + .23 * a : 0)), pitch(tilt));
       if (mode === 'cross') world('Lumbar', pitch(tilt));
       for (const [side, s] of sides) {
         const working = s > 0;
@@ -156,15 +156,15 @@ export function createEntries(asset, helpers) {
           continue;
         }
         const target = flutter ? v(s * .153, .446, .88)
-          : prone ? v(s * .25, .085, .36)
+          : prone ? v(s * .25, .095, .36)
             : overEdge ? (s > 0 ? point('FootL').add(v(.047, .053, -.109)) : v(-.26, .458, -.035))
-              : mode === 'cross' ? v(s * .65, .079, -.443)
-                : v(s * .248, .07, -.005);
+              : mode === 'cross' ? v(s * .65, .085, -.443)
+                : v(s * .248, .085, -.005);
         const along = target.clone().sub(point('Arm' + side));
         if (overEdge) arm(side, target, v(s, -.28, -.15), (forearm) =>
           openHand(s, s > 0 ? forearm.lerp(v(-.20, -.76, .68).normalize(), .5) : forearm, v(s, .17, 0)));
         else if (mode === 'cross' || prone) arm(side, target, v(s * .43, .55, -.1), openHand(s, along, v(0, 1, 0)));
-        else arm(side, target, v(s, -.32, -.3), openHand(s, v(s * .16, 0, 1), v(0, 1, 0)));
+        else arm(side, target, v(s, .20, -.3), openHand(s, v(s * .16, 0, 1), v(0, 1, 0)));
       }
     }, flutter || mode === 'quad' ? { ...bench, benchTransform: { position: [0, 0, flutter ? .366 : -.42] } }
       : strapped ? strap(floor, mode === 'strap-groin' ? 'L' : 'LR') : assisted(mode));
@@ -186,7 +186,7 @@ export function createEntries(asset, helpers) {
       'Keep the movement within a comfortable range.']), (t) => {
       const a = rep(down, t);
       const bend = behind ? (deltoid ? 0 : .11 * a) : glute ? .08 + .42 * a : .15 + .67 * a;
-      torso(v(0, .135, deltoid ? 0 : behind ? .13 * a : .027), pitch(bend));
+      torso(v(0, .195, deltoid ? 0 : behind ? .13 * a : .027), pitch(bend));
       if (glute) {
         leg('R', v(-.11, .074, .47), pitch(0), v(-.12, 1, .10));
         const rightKnee = point('ShinR');
@@ -260,7 +260,7 @@ export function createEntries(asset, helpers) {
       const lean = upper ? .03 : calf ? .10 + 1.23 * a : .10 + .77 * a;
       const heel = .35 + .10 * a;
       const hipHeight = .083 + Math.sqrt(.823 ** 2 - (heel + .155) ** 2 - .038 ** 2);
-      torso(v(mode === 'lat' ? -.066 * a : 0, seated ? .14 : upper ? .862 : calf ? .828 - .020 * a : hipHeight,
+      torso(v(mode === 'lat' ? -.066 * a : 0, seated ? .195 : upper ? .862 : calf ? .828 - .020 * a : hipHeight,
         upper ? 0 : -.155), pitch(lean).multiply(roll(mode === 'lat' ? .38 * a : 0)));
       if (seated) {
         for (const [side, s] of sides) leg(side, v(s * .16, .074, .72));

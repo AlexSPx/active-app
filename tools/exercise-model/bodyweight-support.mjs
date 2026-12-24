@@ -44,9 +44,11 @@ export function createEntries(asset, helpers) {
   add('Bodyweight_Mid_Row', up,
     normal('Hang from the bar with both knees tucked', 'Row your torso up toward the bar', 'Keep the tuck and lead with your elbows.'), (t) => {
       const a = rep(up, t);
-      torso(v(0, lerp(1.597, 1.98, a), lerp(.397, .230, a)), pitch(-1.33), pitch(-.83));
+      // Keep chest, head/neck, and tucked knees cleanly below and forward of the bar at (y = 2.30, z = 0).
+      torso(v(0, lerp(1.54, 1.84, a), lerp(.43, .37, a)), pitch(-1.33), pitch(-.90));
       for (const [side, s] of sides) {
-        leg(side, v(s * .125, 1.86 + .39 * a, .62 - .42 * a), pitch(-.65), v(s * .11, .91, -.30));
+        // Knees point up/forward and heels hang below knees with natural thigh roll (0° knee hyperextension).
+        leg(side, v(s * .125, lerp(1.48, 1.78, a), lerp(.82, .74, a)), pitch(-.55), v(s * .10, .95, .25), v(1, 0, 0));
         const { hand, offset } = grip(side, v(-1, 0, 0), v(0, 1, -.63));
         arm(side, v(s * .258, 2.30, 0).sub(offset), v(s * .62, -.65, -.42), hand);
       }

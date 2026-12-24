@@ -315,7 +315,7 @@ export function createEntries(asset, helpers) {
       const a = rep(up, t);
       torso(v(0, .850, -.05), pitch(.17), pitch(.06));
       stance(.153);
-      for (const [side] of sides) bone('Arm' + side).position.y += .074 * a;
+      for (const [side] of sides) bone('Arm' + side).position.y += .030 * a;
       const direction = v(0, -1, -.12);
       return bar(v(0, hangY(.164, width, direction), .164), width, direction, hangPole);
     });

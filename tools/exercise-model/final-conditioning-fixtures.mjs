@@ -91,24 +91,29 @@ function bike(root, { crank: [crankY, crankZ], radius, period }) {
   tube(root, 'Handlebar', [-.325, 1.20, .564], [.325, 1.20, .564], .019, 'dark');
   block(root, 'Saddle', [.224, .049, .31], [0, .905, -.17], 'rubber');
   const wheel = group(root, 'Bike flywheel', [0, .38, .39]);
-  drum(wheel, 'Flywheel', .26, .075, [0, 0, 0], 'dark').rotation.z = Math.PI / 2;
+  drum(wheel, 'Flywheel', .26, .068, [0, 0, 0], 'dark').rotation.z = Math.PI / 2;
   for (let i = 0; i < 5; i++) {
     const a = tau * i / 5;
-    block(wheel, 'Flywheel inset', [.079, .011, .022], [0, .17 * Math.cos(a), .17 * Math.sin(a)], 'steel');
+    block(wheel, 'Flywheel inset', [.072, .011, .022], [0, .17 * Math.cos(a), .17 * Math.sin(a)], 'steel');
   }
+  drum(root, 'Bottom bracket', .042, .135, [0, crankY, crankZ], 'dark').rotation.z = Math.PI / 2;
+  drum(root, 'Crank axle', .022, .190, [0, crankY, crankZ], 'steel').rotation.z = Math.PI / 2;
   const pedals = [1, -1].map((sign) => {
     const crank = drum(root, 'Pedal crank', .015, 1, [0, 0, 0], 'steel');
-    const plate = block(root, 'Pedal', [.15, .034, .195], [0, 0, 0], 'rubber');
-    return { sign, crank, plate };
+    const spindle = drum(root, 'Pedal spindle', .011, 1, [0, 0, 0], 'steel');
+    const plate = block(root, 'Pedal', [.108, .034, .185], [0, 0, 0], 'rubber');
+    return { sign, crank, spindle, plate };
   });
-  return (t) => {
+  return (t = 0) => {
     wheel.rotation.x = -tau * t / period * 3;
-    for (const { sign, crank, plate } of pedals) {
+    for (const { sign, crank, spindle, plate } of pedals) {
       const a = tau * t / period + (sign < 0 ? Math.PI : 0);
       const y = crankY + radius * Math.cos(a);
       const z = crankZ + radius * Math.sin(a);
       plate.position.set(sign * .145, y, z);
-      segment(crank, v(sign * .080, crankY, crankZ), v(sign * .117, y, z));
+      const tip = v(sign * .108, y, z);
+      segment(crank, v(sign * .092, crankY, crankZ), tip);
+      segment(spindle, tip, v(sign * .145, y, z));
     }
   };
 }
@@ -259,7 +264,7 @@ export function createFinalConditioningFixture(entry, scene, _bar) {
       drum(root, 'Rope anchor', .043, .18, [x, .09, z], 'steel');
       const ropes = hands.map(() => cord(root, 'Battle rope', .022, 44));
       const syncHandles = handles('Battle rope grip', .020, .133);
-      return { root, boundsSampleRate: 30, update(t) {
+      return { root, boundsSampleRate: 30, update(t = 0) {
         syncHandles();
         ropes.forEach((rope, i) => {
           const a = hands[i]();
@@ -277,7 +282,7 @@ export function createFinalConditioningFixture(entry, scene, _bar) {
     case 'jumpRope': {
       const rope = cord(root, 'Jump rope', .009, 48);
       const syncHandles = handles('Jump rope handle', .014, .127);
-      return { root, boundsSampleRate: 30, update(t) {
+      return { root, boundsSampleRate: 30, update(t = 0) {
         syncHandles();
         const a = hands[0]();
         const b = hands[1]();
