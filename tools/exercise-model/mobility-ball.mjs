@@ -106,9 +106,10 @@ export function createEntries(asset, helpers) {
   }
 
   function crossed(side, s, tilt) {
-    const close = point('Arm' + side).lerp(point('Arm' + (s > 0 ? 'R' : 'L')), .73);
-    free(side, close.add(v(0, .015 + .045 * s, .125).applyQuaternion(tilt)),
-      v(-s, .46, .11).applyQuaternion(tilt), elbowOut(s).applyQuaternion(tilt));
+    // Keep elbows forward/up across the front of the chest (local +Z), never bent backward behind the shoulders.
+    const close = point('Arm' + side).lerp(point('Arm' + (s > 0 ? 'R' : 'L')), .75);
+    free(side, close.add(v(0, .025 + .035 * s, .165).applyQuaternion(tilt)),
+      v(-s, .40, .15).applyQuaternion(tilt), v(s * .55, -.35, .95).applyQuaternion(tilt));
   }
 
   function planted(side, s, z, x = s * .15) {
@@ -132,10 +133,10 @@ export function createEntries(asset, helpers) {
     [2, 'Move between the hip and knee', 'Support yourself with your arms and pause on the muscle. Switch sides.'],
   ], (t) => {
     const a = rep(scan, t);
-    torso(v(-.10 + .085 * a, .196 - .010 * a * a + .010 * Math.sin(Math.PI * a), -.29 - .050 * a), pitch(1.46));
+    torso(v(-.10 + .085 * a, .225 - .010 * a * a + .010 * Math.sin(Math.PI * a), -.29 - .050 * a), pitch(1.46));
     leg('L', v(.60, .171, -.50 - .035 * a), pitch(.64).multiply(yaw(-.48)), v(.93, .03, .48));
     leg('R', v(-.22, .171, -1.087), pitch(.93), v(-.91, -.18, .21));
-    for (const [side, s] of sides) palm(side, s, s * .25, .408);
+    for (const [side, s] of sides) arm(side, v(s * .25, palmHeight, .408), v(s * .65, .32, -.65), openHand(s, Z, Y));
     return rollerUnder('ThighL', 'ShinL', lerp(.31, .77, a), .095 * a);
   }, roller);
 
@@ -162,7 +163,7 @@ export function createEntries(asset, helpers) {
     ], (t) => {
       const a = rep(scan, t);
       const slide = -.17 * a;
-      torso(v(.025 + .047 * a, calf ? .226 + .039 * a : .182 + .010 * a, -.34 + slide), pitch(-.34 + .24 * a));
+      torso(v(.025 + .047 * a, calf ? .235 + .039 * a : .218 + .010 * a, -.34 + slide), pitch(-.34 + .24 * a));
       leg('L', v(.16, calf ? .137 : .098, .44 + slide), pitch(calf ? -.41 : -.54), feetForward);
       planted('R', -1, .125, -.26);
       for (const [side, s] of sides) palm(side, s, s * .30, -.49, v(s * .25, 0, -.96));
@@ -180,13 +181,13 @@ export function createEntries(asset, helpers) {
       const a = rep(scan, t);
       const x = .14 + .14 * a;
       const tilt = roll(lowerLeg ? -1.32 : -1.24);
-      torso(v(x, lowerLeg ? .204 + .032 * a : .261 - .024 * a, -.01), tilt);
-      leg('L', v(x - .70, lowerLeg ? .143 : .199, -.045), roll(-1.38), v(0, .78, .62));
+      torso(v(x, lowerLeg ? .232 + .032 * a : .275 - .024 * a, -.01), tilt);
+      leg('L', v(x - .70, lowerLeg ? .148 : .205, -.045), roll(-1.38), v(0, .78, .62));
       planted('R', -1, .286, x - .41);
-      const elbow = v(.47, .049, -.045);
+      const elbow = v(.47, .072, -.045);
       const shoulder = point('ArmL');
       const bent = elbow.clone().sub(shoulder).normalize();
-      arm('L', elbow.clone().add(v(.017, .026, .233)), bent, openHand(1, Z, Y));
+      arm('L', elbow.clone().add(v(.017, .020, .233)), bent, openHand(1, Z, Y));
       palm('R', -1, .44, .29);
       return rollerUnder(lowerLeg ? 'ShinL' : 'ThighL', lowerLeg ? 'FootL' : 'ShinL',
         lerp(.24, .78, a), -.08 * a);
@@ -202,15 +203,16 @@ export function createEntries(asset, helpers) {
     ], (t) => {
       const a = rep(hold, t);
       const tilt = roll(lerp(lat ? -1.24 : -1.31, lat ? -1.35 : -1.43, a));
-      torso(v(-.23 + (lat ? .054 : 0) * a, (lat ? .192 : .194) + (lat ? .036 : .065) * a, -.01), tilt);
-      leg('L', v(-1.01, .113, -.063), roll(-1.11), v(0, .54, .82));
-      leg('R', lat ? v(-.87, .14, .06) : v(-.938, .102, .15), roll(-1.1), v(0, .73, .62));
+      // Keep ribcage and lat resting on TOP of the roller surface (y = 2 * rollerRadius = 0.124m), not buried inside it.
+      torso(v(-.23 + (lat ? .054 : 0) * a, (lat ? .272 : .245) + (lat ? .025 : .055) * a, -.01), tilt);
+      leg('L', v(-1.01, .145, -.063), roll(-1.11), v(0, .54, .82));
+      leg('R', lat ? v(-.87, .175, .06) : v(-.938, .135, .15), roll(-1.1), v(0, .73, .62));
       const shoulder = point('ArmL');
       arm('L', shoulder.clone().add(v(.45, lat ? .066 : .065, lat ? -.145 : .040)), v(.06, .40, .90),
         openHand(1, v(1, .19, -.15), v(0, .35, -1)));
       palm('R', -1, .21, .33);
       if (!lat) return rollerUnder('ArmL', 'ForearmL', .51, .022 * a);
-      return rollerUnder('Chest', 'ArmL', .52, .023 * a, v(-.055, 0, -.084));
+      return rollerUnder('Chest', 'ArmL', .72, .023 * a, v(.035, 0, -.055));
     }, roller);
   }
 
@@ -238,10 +240,11 @@ export function createEntries(asset, helpers) {
     [2, 'Lean toward the crossed leg', 'Shift pressure onto the upper glute and keep the working leg relaxed. Switch sides.'],
   ], (t) => {
     const a = rep(hold, t);
-    torso(v(.12 * a, .226, -.18 + .052 * a), roll(-.23 * a).multiply(pitch(-.16)));
+    torso(v(.12 * a, .248, -.18 + .052 * a), roll(-.23 * a).multiply(pitch(-.16)));
     planted('R', -1, .44, -.20);
     const knee = point('ShinR');
-    leg('L', knee.clone().add(v(.037, .081, .027)), yaw(-1.28).multiply(roll(1.02)), v(.96, .04, .12));
+    // Guide left thigh external rotation cleanly so the knee flexes anatomically with zero hyperextension.
+    leg('L', knee.clone().add(v(.037, .081, .027)), yaw(-1.28).multiply(roll(1.02)), v(.96, .08, .18), v(.05, -1, .20));
     const target = point('ShinL').add(v(-.014, .081, -.069));
     free('L', target, v(.10, -.58, .81), v(1, .12, -.16));
     palm('R', -1, -.28, -.40, v(-.20, 0, -.98));
@@ -257,7 +260,7 @@ export function createEntries(asset, helpers) {
   ], (t) => {
     const widen = tracks([[0, 0], [2.4, 0], [3.55, 1], [4.75, 1], [5.45, 0]], t);
     const effort = tracks([[0, 0], [.65, 1], [2.32, 1], [2.4, 0]], t);
-    torso(v(0, .109, -.03), pitch(-flat), pitch(-1.65));
+    torso(v(0, .178, -.03), pitch(-flat), pitch(-1.65));
     for (const [side, s] of sides) {
       const angle = .39 + .40 * widen;
       leg(side, v(s * (.105 + .79 * Math.sin(angle)), .117 + .79 * Math.cos(angle), .031 - .018 * effort),
@@ -311,8 +314,8 @@ export function createEntries(asset, helpers) {
         'Draw the strap gently with your hands and hold for 10–20 seconds. Switch sides.'],
     ], (t) => {
       const a = rep(hold, t);
-      torso(v(0, .122, -.295), pitch(.16 + .06 * a));
-      leg('L', v(.19, .194 + .012 * a, .50), roll(direction * .51 * a).multiply(pitch(-.25 - .19 * a)), feetForward);
+      torso(v(0, .195, -.295), pitch(.16 + .06 * a));
+      leg('L', v(.19, .210 + .012 * a, .50), roll(direction * .51 * a).multiply(pitch(-.25 - .19 * a)), feetForward);
       planted('R', -1, .289, -.27);
       for (const [side, s] of sides) {
         const wrist = v(.16 + s * .139 + direction * .135 * a, .389 + .062 * a, .096 - .058 * a);
@@ -701,7 +704,7 @@ export function createEntries(asset, helpers) {
     const release = chestThrow[2][0];
     const receive = chestThrow[4][0];
     const body = (at) => {
-      torso(v(0, .111, .172), pitch(-1.51), pitch(-1.68));
+      torso(v(0, .178, .172), pitch(-1.51), pitch(-1.68));
       for (const [side, s] of sides) planted(side, s, .663, s * .176);
       return position([[0, [0, .391, -.282]], [.43, [0, .367, -.282]], [release, [0, .700, -.282]],
         [receive, [0, .641, -.282]], [2.21, [0, .391, -.282]]], at);
@@ -737,7 +740,7 @@ export function createEntries(asset, helpers) {
       function body(at) {
         const a = tracks([[0, 0], [.38, .09], [release, .76], [1.38, 1], [2.33, single ? .57 : .75]], at);
         const tilt = pitch(lerp(-1.53, -.15, a));
-        torso(v(0, .112 + .029 * a, .172), tilt, pitch(lerp(-1.62, -.03, a)));
+        torso(v(0, .178 + .022 * a, .172), tilt, pitch(lerp(-1.62, -.03, a)));
         if (single) world('Chest', tilt.clone().multiply(yaw(.19 * a)));
         for (const [side, s] of sides) planted(side, s, .696, s * .179);
         if (single) {

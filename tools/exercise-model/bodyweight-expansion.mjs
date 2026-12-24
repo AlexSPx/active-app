@@ -169,15 +169,15 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   function groundKnee(side, thigh) {
     world('Thigh' + side, pitch(thigh));
     world('Shin' + side, pitch(flat));
-    world('Foot' + side, pitch(2.443));
+    world('Foot' + side, pitch(Math.PI - .08));
   }
 
   add('All_Fours_Quad_Stretch', 'All Fours Quad Stretch', quads, [],
     stretch('Three-point support', 'Draw heel toward hip'),
     (a) => {
-      torso(v(-.045, .527 - .028 * a, -.14 + .103 * a), pitch(1.54), pitch(1.56), pitch(1.52), pitch(1.07));
+      torso(v(-.045, .545 - .025 * a, -.14 + .103 * a), pitch(1.54), pitch(1.56), pitch(1.52), pitch(1.07));
       groundKnee('R', .08 + .28 * a);
-      palm('R', -1, v(-.187, palmHeight, .35), v(-.14, -.15, -1));
+      palm('R', -1, v(-.187, palmHeight, .35), v(-.14, .12, -1));
       world('ThighL', pitch(1.15 + .42 * a));
       world('ShinL', pitch(3.85 + .28 * a));
       world('FootL', pitch(4.05 + .22 * a));
@@ -271,22 +271,22 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       [2.45, 'Rest arms beside feet', [1, 0]], [3.45, 'Reach forward to return', [1, 1]], [4.8, '', [0, 0]]],
     (a, reach) => {
       const thigh = lerp(.05, -1.23, a);
-      torso(v(0, .080 + .446 * Math.cos(thigh), -.16 + .446 * Math.sin(thigh)), pitch(lerp(1.48, 2.03, a)),
+      torso(v(0, .145 + .446 * Math.cos(thigh), -.16 + .446 * Math.sin(thigh)), pitch(lerp(1.48, 2.03, a)),
         pitch(lerp(1.54, 1.49, a)), pitch(lerp(1.55, 1.67, a)), pitch(lerp(1.08, 2.03, a)));
       for (const [side, s] of sides) {
         groundKnee(side, thigh);
-        const wrist = v(s * lerp(.20, .28, a * (1 - reach)), palmHeight + .055 * a * Math.sin(Math.PI * reach),
+        const wrist = v(s * lerp(.20, .28, a * (1 - reach)), palmHeight + .01 + .055 * a * Math.sin(Math.PI * reach),
           .38 + .013 * reach - .82 * a * (1 - reach));
-        palm(side, s, wrist, v(s, .33, -.32), forward.clone().applyQuaternion(yaw(-s * 2.50 * a * (1 - reach))));
+        palm(side, s, wrist, v(s, .48, -.32), forward.clone().applyQuaternion(yaw(-s * 2.50 * a * (1 - reach))));
       }
     },
     [[0, 'Start on hands and knees', 'Walk your hands forward.'],
       [1.6, 'Sink your hips toward your heels', 'Let your spine round as your forehead lowers. Bring your hands alongside your feet and breathe.']]);
 
-  add('Chin_To_Chest_Stretch', 'Chin To Chest Stretch', back, [],
+  add('Chin_To_Chest_Stretch', 'Chin To Chest Stretch', ['Other anatomy'], back,
     stretch('Sit tall with hands behind head', 'Chin toward chest'),
     (a) => {
-      torso(v(0, .137, 0), pitch(-.13), pitch(.07 * a), pitch(.05 + .17 * a), pitch(.04 + .70 * a));
+      torso(v(0, .195, 0), pitch(-.13), pitch(.07 * a), pitch(.05 + .17 * a), pitch(.04 + .70 * a));
       for (const [side, s] of sides) {
         leg(side, s * .083, .79, pitch(-.35), 0, v(s * .08, 1, 0));
         const head = bone('Head');
@@ -296,12 +296,12 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       }
     },
     [[0, 'Sit on the floor and cradle your head', 'Bring your fingertips together behind your head with elbows pointing forward.'],
-      [1.15, 'Gently draw your chin down', 'Keep your shoulders relaxed and hold for 20–30 seconds.']]);
+      [1.15, 'Gently draw your chin down', 'Keep your shoulders relaxed and hold gently.']]);
 
   add('Dancers_Stretch', "Dancer's Stretch", back, ['Glutes'],
     stretch('Cross right leg over left', 'Rotate to the right'),
     (a) => {
-      torso(v(0, .138, 0), yaw(-.12), roll(.23).multiply(yaw(-.26 - .40 * a)),
+      torso(v(0, .192, 0), yaw(-.12), roll(.23).multiply(yaw(-.26 - .40 * a)),
         roll(.42).multiply(yaw(-.34 - .70 * a)), yaw(-.40 - .88 * a));
       leg('L', .13, .798, pitch(-.32), 0, up);
       leg('R', .255, .30, yaw(-.22), 0, v(-.18, 1, 0));
@@ -348,7 +348,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   add('Hug_Knees_To_Chest', 'Hug Knees To Chest', back, ['Glutes'],
     stretch('Lie back with knees raised', 'Pull knees toward shoulders'),
     (a) => {
-      torso(v(0, .136, 0), pitch(-flat - .07 * a), pitch(-flat), pitch(-flat), pitch(-flat + .09));
+      torso(v(0, .178, 0), pitch(-flat - .07 * a), pitch(-flat), pitch(-flat), pitch(-flat + .09));
       for (const [side, s] of sides) {
         world('Thigh' + side, pitch(-2.91 - .69 * a));
         world('Shin' + side, pitch(-.98 - .16 * a));
@@ -448,26 +448,27 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   add('On_Your_Side_Quad_Stretch', 'On Your Side Quad Stretch', quads, [],
     stretch('Lie on right side', 'Press left hip forward'),
     (a) => {
-      const hip = pitch(-.13 * a).multiply(rightSide);
-      torso(v(0, .227, 0), hip, rightSide,
-        pitch(-.06).multiply(rightSide), pitch(-.11).multiply(rightSide));
+      const hip = pitch(-.10 * a).multiply(rightSide);
+      torso(v(0, .275, 0), hip, rightSide,
+        pitch(-.05).multiply(rightSide), pitch(-.10).multiply(rightSide));
       const baseFoot = roll(flat);
-      leg('R', .445, -.36, baseFoot, 0, v(1, -.10, -.05));
-      palm('R', -1, v(.237, palmHeight, .53), v(.7, .25, -.7), v(.31, 0, .95));
-      const topFrame = pitch(.10).multiply(rightSide);
-      world('ThighL', turn(up, -.50 * a).multiply(topFrame));
-      world('ShinL', turn(up, -2.26 - .39 * a).multiply(topFrame));
-      world('FootL', turn(up, -2.05 - .42 * a).multiply(topFrame));
-      holdFoot('L', 1, v(-1, .57, -.62), true);
+      leg('R', .43, -.36, baseFoot, .035, v(1, .08, -.05));
+      palm('R', -1, v(.237, palmHeight + .02, .53), v(.7, .55, -.7), v(.31, 0, .95));
+      const topFrame = pitch(.08).multiply(rightSide);
+      // Positive rotation around world +Y bends the top knee backward (anatomical flexion) toward the glutes.
+      world('ThighL', turn(up, .08 + .32 * a).multiply(topFrame));
+      world('ShinL', turn(up, 2.05 + .42 * a).multiply(topFrame));
+      world('FootL', turn(up, 2.15 + .42 * a).multiply(topFrame));
+      holdFoot('L', 1, v(-1, .45, -.45), false);
     },
     [[0, 'Lie on your right side and bend your bottom knee', 'Bring that knee forward to stabilize you. Take your top foot in your left hand.'],
-      [1.15, 'Press your top hip forward', 'Gently push the foot back into your hand, then repeat on the other side.']]);
+      [1.15, 'Press your top hip forward', 'Gently draw the heel toward your glutes, then repeat on the other side.']]);
 
   add('One_Half_Locust', 'One Half Locust', quads, ['Core', 'Biceps', 'Chest'],
     stretch('Lie face down and take right foot', 'Lift foot and shoulders'),
     (a) => {
-      torso(v(0, .158, 0), pitch(1.62), pitch(1.56 - .34 * a), pitch(1.52 - .70 * a), pitch(1.44 - .86 * a));
-      leg('L', .11, -.823, pitch(2.44), 0, v(0, -.35, .86));
+      torso(v(0, .198, 0), pitch(1.62), pitch(1.56 - .34 * a), pitch(1.52 - .70 * a), pitch(1.44 - .86 * a));
+      leg('L', .11, -.823, pitch(2.95), .02, v(0, -.35, .86));
       palm('L', 1, v(.248, palmHeight, .09), v(.7, -.11, .15), v(-.98, 0, -.24));
       world('ThighR', pitch(1.57 + .47 * a));
       world('ShinR', pitch(4.04 + .17 * a));
@@ -494,26 +495,26 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   add('Seated_Floor_Hamstring_Stretch', 'Seated Floor Hamstring Stretch', ['Hamstrings'], ['Calves'],
     stretch('Sit with right leg straight', 'Hinge toward right ankle'),
     (a) => {
-      torso(v(0, .142, 0), pitch(.11 + .84 * a), pitch(.12 + .89 * a), pitch(.13 + .97 * a), pitch(.11 + .89 * a));
+      torso(v(0, .195, 0), pitch(.11 + .84 * a), pitch(.12 + .89 * a), pitch(.13 + .97 * a), pitch(.11 + .89 * a));
       leg('R', -.102, .824, pitch(-.51), 0, up);
       leg('L', .047, .335, yaw(-1.22).multiply(roll(.76)), .038, v(.90, -.17, .14));
       for (const [side, s] of sides) {
-        const wrist = v(lerp(s * .16, -.106 + s * .073, a), .230 - .103 * a, .292 + .442 * a);
+        const wrist = v(lerp(s * .16, -.106 + s * .073, a), .250 - .103 * a, .292 + .442 * a);
         arm(side, s, wrist, v(s * .80, -.50, -.16), v(-s * .20, -.10, .98), v(s * .36, .90, -.20));
       }
     },
     [[0, 'Extend the right leg and fold the left in', 'Rest your left foot against the inside of your right thigh.'],
-      [1.15, 'Hinge from the hips and reach', 'Reach for the right ankle. Hold for 15 seconds, then repeat on the other side.']]);
+      [1.15, 'Hinge from the hips and reach', 'Reach for the right ankle. Hold, then repeat on the other side.']]);
 
   const shoulderSockets = sides.map(([side]) => bone('Arm' + side).position.clone());
   add('Seated_Leg_Tucks', 'Seated Leg Tucks', core, [],
     stretch('Lean back with legs extended', 'Bring knees and chest together', 'Extend again'),
     (a) => {
-      torso(v(0, .556 - .036 * a, .150 - .170 * a), pitch(-.39 + .48 * a), pitch(-.63 + .95 * a),
+      torso(v(0, .540 - .032 * a - .030 * a * (1 - a), .140 - .160 * a), pitch(-.39 + .48 * a), pitch(-.63 + .95 * a),
         pitch(-.76 + 1.26 * a), pitch(-.48 + .41 * a));
       const chestInverse = bone('Chest').getWorldQuaternion(new THREE.Quaternion()).invert();
-      // The rig has no clavicles, so lower the shoulder sockets slightly to keep the palms loaded.
-      const shoulderDrop = v(0, -.007 - .200 * a * (1 - a), 0).applyQuaternion(chestInverse);
+      // Keep shoulder socket drop capped <= 0.025m while palms stay loaded on the bench.
+      const shoulderDrop = v(0, -.005 - .080 * a * (1 - a), 0).applyQuaternion(chestInverse);
       for (const [side, s] of sides) {
         bone('Arm' + side).position.copy(shoulderSockets[s > 0 ? 0 : 1]).add(shoulderDrop);
         palm(side, s, v(s * .227, .430 + palmHeight, .019), v(s * .24, -.32, -.83), v(s * .08, 0, 1));
@@ -551,24 +552,37 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     { framing: 'standing' }, gripFingers.filter(({ name }) => name.endsWith('R.quaternion')));
 
   add('Worlds_Greatest_Stretch', "World's Greatest Stretch", ['Hamstrings'], ['Calves', 'Glutes', 'Quadriceps'],
-    [[0, 'Upright low lunge', [0, 0]], [.65, 'Hold the lunge', [0, 0]], [1.62, 'Left elbow inside left foot', [1, 0]],
-      [2.65, 'Hold the low reach', [1, 0]], [3.62, 'Straighten front leg and lift toes', [1, 1]],
-      [4.8, 'Return to lunge', [1, 1]], [5.85, '', [0, 0]]],
-    (lower, hinge) => {
-      torso(v(-.018, .486 - .112 * lower + .205 * hinge, .085 - .083 * lower - .092 * hinge),
-        pitch(.10 + 1.25 * lower + .29 * hinge), pitch(.07 + 1.45 * lower + .38 * hinge),
-        pitch(.07 + 1.58 * lower + .30 * hinge), pitch(.03 + 1.31 * lower + .42 * hinge));
-      leg('L', .224, .578, pitch(-.51 * hinge), 0, v(.10, 0, 1), true);
-      leg('R', -.175, -.648, pitch(1.15), 0, v(-.14, -.88, .34));
-      for (const [side, s] of sides) {
-        const hand = v(s > 0 ? lerp(.050, .424, hinge) : -.093, palmHeight, s > 0 ? lerp(.602, .43, hinge) : lerp(.515, .40, hinge));
-        const loose = point('Arm' + side).add(v(s * .10, -.341, .15));
-        palm(side, s, loose.lerp(hand, lower), v(s * (.22 + .4 * hinge), -.4, s > 0 ? -.97 : -.55));
-      }
+    [[0, 'Deep lunge setup', [0, 0]], [1.1, 'Drop left elbow inside foot', [1, 0]], [1.65, 'Hold low lunge', [1, 0]],
+      [2.85, 'Rotate chest and reach up', [0, 1]], [3.85, 'Hold thoracic rotation', [0, 1]],
+      [4.95, 'Return hand to floor', [0, 0]], [5.4, '', [0, 0]]],
+    (dip, rotate) => {
+      // Split-leg deep lunge with front foot planted beside the hands, rear leg long, plus thoracic rotation.
+      const hipPitch = lerp(1.06, 1.24, dip) - .10 * rotate;
+      const twist = 1.05 * rotate;
+      const hipRot = pitch(hipPitch);
+      const waistRot = pitch(hipPitch + .06 * dip).multiply(yaw(.42 * twist));
+      const chestRot = pitch(hipPitch + .10 * dip - .10 * rotate).multiply(yaw(twist));
+      const headRot = pitch(hipPitch - .22 - .08 * rotate).multiply(yaw(.92 * twist));
+      torso(v(.02 - .02 * dip + .03 * rotate, .435 - .055 * dip + .035 * rotate, -.04 + .03 * dip),
+        hipRot, waistRot, chestRot, headRot);
+      leg('L', .22, .50, pitch(0), 0, v(.18, .25, 1));
+      leg('R', -.15, -.70, pitch(1.16), 0, v(-.08, -.45, .88));
+      // Right palm stays anchored on the floor inside the front foot throughout.
+      palm('R', -1, v(-.10, palmHeight, .44), v(-.28, .12, -.92));
+      // Left arm dips elbow beside left ankle, then rotates smoothly skyward with the open chest (no hand-frame jump).
+      const shoulderL = point('ArmL');
+      const plantedL = v(.40, palmHeight, .44);
+      const lowL = v(.08, palmHeight + .06, .34);
+      const skyL = shoulderL.clone().add(v(.09, .48, .05));
+      const targetL = plantedL.clone().lerp(lowL, dip).lerp(skyL, rotate);
+      const alongL = forward.clone().lerp(v(.12, 1, .08), rotate).normalize();
+      const dorsalL = up.clone().lerp(v(-.15, .15, -.98), rotate).normalize();
+      const poleL = v(.45, lerp(.14, -.20, dip), -.85).lerp(v(.35, .25, -.85), rotate);
+      limb(arms, 'L', targetL, poleL, supportHand(1, alongL, dorsalL, 1 - rotate));
     },
-    [[0, 'Set up in a low lunge', 'Plant your left foot and keep the ball of your back foot on the floor.'],
-      [1.62, 'Lower the left elbow inside the left foot', 'Support yourself with the other palm.'],
-      [3.62, 'Straighten the front leg', 'Put both hands beside the foot and lift the toes while keeping the heel grounded. Switch sides after the sequence.']]);
+    [[0, 'Step into a deep lunge with hands beside your front foot', 'Plant your left foot forward and extend your right leg long behind you.'],
+      [1.1, 'Drop your inside elbow toward your instep', 'Keep your back leg long and your hips low.'],
+      [2.85, 'Rotate your chest open and reach toward the ceiling', 'Follow your raised hand with your gaze, then return and switch sides.']]);
 
   return entries;
 }

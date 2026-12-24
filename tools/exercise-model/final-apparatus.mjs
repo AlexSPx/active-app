@@ -153,7 +153,7 @@ export function createEntries(asset, helpers) {
     ['Roll down the muscle', 'Travel from below the knee to above the ankle, pausing at a point of tension for 10–30 seconds.'],
     ['Return and switch legs', 'Keep the pressure on muscle.'], (t) => {
       const a = rep(scan, t);
-      torso(v(0, .138, -.315), pitch(.30 + .23 * a), pitch(.52 + .25 * a));
+      torso(v(0, .195, -.315), pitch(.30 + .23 * a), pitch(.52 + .25 * a));
       leg('L', v(.139, ankleHeight, .316), q(), Y);
       leg('R', v(-.20, ankleHeight, .414), yaw(-.18), v(-.48, 1, 0));
       const start = point('ShinL');
@@ -227,9 +227,9 @@ export function createEntries(asset, helpers) {
     ['Press gently against your partner’s hands', 'Hold for at least 10 seconds without moving your elbows.'],
     ['Relax into the stretch', 'Let your partner guide your elbows back and say when the stretch is enough.'], (t) => {
       const a = motion([0, 1.55, 2.95, 4.25, 4.75, 5.8], [0, 0, 0, 1, 1, 0], t);
-      torso(v(0, .136, 0), pitch(-.08 * a), pitch(.045));
+      torso(v(0, .195, 0), pitch(-.08 * a), pitch(.045));
       for (const [side, s] of sides) {
-        leg(side, v(s * .22, .088, .53), yaw(-s * .40), v(s * .89, .81, .08));
+        leg(side, v(s * .22, .088, .53), yaw(-s * .40), v(s * .89, .81, .08), v(s * .2, 1, 0));
         const wrist = point('Head').add(v(s * .126, .075, -.080));
         arm(side, wrist, v(s, -.28, .50 - 1.55 * a), openHand(s, v(-s, .28, -.05), v(0, .12, -1)));
       }
@@ -240,29 +240,29 @@ export function createEntries(asset, helpers) {
     const upper = id === 'Chair_Upper_Body_Stretch';
     const phase = extend ? [[0, 'Sit upright'], [.25, 'Extend knee'], [1.25, 'Leg straight'], [2.2, 'Sweep out'],
       [2.68, 'Pause'], [3.52, 'Return to center'], [4.33, 'Lower heel']]
-      : upper ? [[0, 'Set up'], [.35, 'Ease in'], [1.55, 'Hold'], [21.55, 'Ease out'], [22.6, 'Reset']] : scan;
+      : upper ? [[0, 'Set up'], [.35, 'Ease in'], [1.45, 'Hold'], [3.35, 'Ease out'], [4.5, 'Reset']] : scan;
     exercise(id, phase,
       extend ? ['Sit upright and hold the seat', 'Start with both feet planted.']
         : upper ? ['Sit on the edge and grip the chair back', 'Keep both feet planted.']
           : ['Sit with one arch on the roller', 'Place the roller across your bare foot.'],
       extend ? ['Straighten the knee and flex the ankle', 'Sweep the straight leg outward without leaning back.']
-        : upper ? ['Move your chest forward', 'Keep your back straight and hold the stretch for 20–30 seconds.']
+        : upper ? ['Open your chest forward', 'Keep your back straight and arms comfortably extended behind you.']
           : ['Roll across the arch', 'Press down and pause on an area of tension for 10–30 seconds.'],
       extend ? ['Bring the leg back to center and lower', 'Repeat on the other side.']
         : upper ? ['Ease back upright', 'Release the stretch gradually.']
           : ['Return and switch feet', 'Keep the other foot planted.'], (t) => {
         const a = extend ? motion([0, .25, 1.25, 3.52, 4.33], [0, 0, 1, 1, 0], t) : rep(phase, t);
         const sweep = extend ? motion([0, 1.25, 2.2, 2.68, 3.52, 4.33], [0, 0, 1, 1, 0, 0], t) : 0;
-        torso(v(0, .565, upper ? -.092 : .026), pitch(upper ? .08 + 1.25 * a : extend ? -.031 : .13),
-          pitch(upper ? 1.88 * a : 0));
-        leg('R', v(-.145, ankleHeight, upper ? .423 : .493), yaw(-.08), Z);
+        torso(v(0, .565, upper ? .015 + .035 * a : .026), pitch(upper ? .05 + .30 * a : extend ? -.031 : .13),
+          pitch(upper ? .04 + .18 * a : 0));
+        leg('R', v(-.145, ankleHeight, upper ? .44 : .493), yaw(-.08), Z);
         if (extend) {
           const hip = point('ThighL');
           const angle = .45 * sweep;
           const raised = hip.add(v(.79 * Math.sin(angle), -.075, .79 * Math.cos(angle)));
           leg('L', v(.145, ankleHeight, .493).lerp(raised, a), yaw(angle).multiply(pitch(-.32 * a)), Y);
         } else if (upper) {
-          leg('L', v(.145, ankleHeight, .423), yaw(.08), Z);
+          leg('L', v(.145, ankleHeight, .44), yaw(.08), Z);
         } else {
           const roller = v(.147, .033, .627 + .065 * a);
           const frame = pitch(.055 - .10 * a);
@@ -271,8 +271,9 @@ export function createEntries(asset, helpers) {
         }
         for (const [side, s] of sides) {
           if (upper) {
-            const axis = v(0, -.874, -.041).normalize().multiplyScalar(s);
-            grasp(side, v(s * .184, .672, -.2294), axis, v(s * .16, 0, -1), v(s * .80, -.50, .1));
+            // Grip outside edges of rear chair uprights so arms reach comfortably back without clipping the backrest.
+            const axis = v(0, s, 0);
+            grasp(side, v(s * .222, .70, -.228), axis, v(-s * .18, -.08, -1), v(s * .72, -.38, -.78), true);
           }
           else if (extend) grasp(side, v(s * .214, .453, .087), Z, v(0, -1, .09), elbowOut(s));
           else free(side, v(s * .187, .585, .235), v(0, -.20, 1));
@@ -341,35 +342,37 @@ export function createEntries(asset, helpers) {
       const a = rep(hold, t);
       const tilt = it ? pitch(-rightAngle) : prone ? pitch(rightAngle) : roll(rightAngle);
       if (it) {
-        torso(v(0, .137, 0), tilt, pitch(-1.42));
+        torso(v(0, .182, 0), tilt, pitch(-1.42));
         leg('R', v(-.13, ankleHeight, .81), pitch(-.26), Y);
         const hip = point('ThighL');
         leg('L', hip.add(v(-.49 - .125 * a, .544 + .035 * a, .374 - .21 * a).setLength(.813)),
           yaw(-.77 - .45 * a).multiply(pitch(-.51 - .20 * a)), v(0, -.1, 1));
       } else if (prone) {
-        torso(v(0, .189 + .048 * a, 0), pitch(rightAngle + .13 * a), pitch(1.54));
+        torso(v(0, .195 + .048 * a, 0), pitch(rightAngle + .13 * a), pitch(1.54));
         proneLeg('R', 1.52, 1.57);
         world('FootR', pitch(2.98));
         world('ThighL', pitch(1.73 + .26 * a));
         world('ShinL', pitch(2.96 + .32 * a));
         world('FootL', pitch(2.66 + .32 * a));
       } else {
-        torso(v(0, .256, 0), tilt, tilt);
-        leg('R', v(.79, .105, .153), yaw(rightAngle), v(0, .05, 1));
+        torso(v(0, .295, 0), tilt, tilt);
+        leg('R', v(.79, .125, .153), yaw(rightAngle), v(0, .05, 1), v(0, 1, 0));
         const hip = point('ThighL');
-        leg('L', hip.add(v(.19 - .04 * a, .018, -.13 - .129 * a)),
-          yaw(-rightAngle - .42 * a), v(1, .32, .11));
+        // Bend top knee cleanly backward toward glutes and pull the belt cleanly over the top shoulder.
+        leg('L', hip.add(v(.22 - .06 * a, .06, -.22 - .10 * a)),
+          yaw(-rightAngle - .35 * a), v(.85, .25, .45), v(0, 1, 0));
       }
       const foot = point('FootL');
       for (const [side, s] of sides) {
         const shoulder = point('Arm' + side);
         const target = it ? shoulder.add(v(-.13 - .12 * a, .25, .12 + s * .06))
           : prone ? shoulder.add(v(s * .045, .168, .257 - .07 * a))
-            : v(-.67, .30 + .11 * s, -.07 - .035 * a);
+            : v(-.30 - .08 * a, .50 + .045 * s, -.05 + .05 * s);
         const dir = foot.clone().sub(target);
-        const axis = it || prone ? v(s * .23, 1, .16).cross(dir).normalize() : v(.12, .37, -.92).normalize();
-        grasp(side, target, axis, it ? dir : prone ? dir.negate() : v(-.58, -.84, -.15),
-          it ? elbowOut(s) : v(s * .4, 1, .24));
+        const axis = it || prone ? v(s * .23, 1, .16).cross(dir).normalize()
+          : v(0, 1, 0).cross(dir).normalize().multiplyScalar(s);
+        grasp(side, target, axis, it ? dir : prone ? dir.negate() : dir.clone().negate(),
+          it ? elbowOut(s) : prone ? v(s * .4, 1, .24) : v(-.25, .55 * s, .80), !it && !prone);
       }
     }, { kind: 'belt-stretch' }, { fingers: 'LR', framing: 'floor' });
   }
@@ -378,8 +381,8 @@ export function createEntries(asset, helpers) {
     ['Roll from the base of the skull down the neck', 'Pause on muscle for 10–30 seconds.'],
     ['Ease the pressure and switch sides', 'Guide the roller with both hands.'], (t) => {
       const a = rep(scan, t);
-      torso(v(0, .139, -.20), pitch(.045), roll(-.045 - .13 * a).multiply(pitch(.11 + .13 * a)));
-      for (const [side, s] of sides) leg(side, v(s * .22, .080, .43), yaw(-s * .37), v(s, .66, .25));
+      torso(v(0, .195, -.20), pitch(.045), roll(-.045 - .13 * a).multiply(pitch(.11 + .13 * a)));
+      for (const [side, s] of sides) leg(side, v(s * .22, .080, .43), yaw(-s * .37), v(s, .66, .25), v(s * .2, 1, 0));
       const center = point('Head').add(v(.035, .120 - .192 * a, -.105));
       const [fitted, frame] = bar(center, .146, v(0, .2, -1), (s) => v(s, .09, .87), { frame: roll(.39) });
       return [fitted, frame.multiply(pitch(-5 * a))];
@@ -471,8 +474,10 @@ export function createEntries(asset, helpers) {
     const dip = id === 'Ring_Dips';
     const kipping = id === 'Kipping_Muscle_Up';
     const phase = dip ? down : kipping ? kip : muscle;
-    const length = dip ? .884 : .555;
-    const anchors = sides.map(([, s]) => [s * (kipping ? .36 : .298), 2.52, 0]);
+    // Raise the suspension rack crossbar by ~0.53m for muscle-ups so the head/chest never intersect the crossbar at lockout.
+    const anchorY = dip ? 2.52 : 3.05;
+    const length = dip ? .884 : 1.12;
+    const anchors = sides.map(([, s]) => [s * (kipping ? .35 : .298), anchorY, 0]);
     const ringGripAxes = kipping ? sides.map(([, s]) =>
       X.clone().applyQuaternion(helpers.dumbbellGripTransform(s).quaternion).toArray()) : undefined;
     exercise(id, phase,
@@ -484,17 +489,17 @@ export function createEntries(asset, helpers) {
       dip ? ['Press back to support', 'Extend both elbows without swinging.']
         : ['Press to straight arms', 'Stabilize at the top, then lower with control.'], (t) => {
         const a = dip ? rep(down, t) : motion(phase.map(([at]) => at), [0, kipping ? .03 : 0, kipping ? .45 : .65, .81, 1, 1, 0], t);
-        const turnover = dip ? a : motion([0, 1.10, 1.72, 2.74, 3.62, 4.45], [0, 0, 1, 1, .12, 0], t);
+        const turnover = dip ? a : motion([0, 1.00, 1.80, 2.74, 3.68, 4.45], [0, 0, 1, 1, .10, 0], t);
         const kick = kipping ? motion([0, .55, 1.1, 1.72, 2.33, 4.45], [0, -.34, .59, .27, 0, 0], t) : 0;
-        // Open both rings for the pull and descent, then bring them alongside the forearms in support.
-        const swivel = kipping ? motion([0, .33, .74, 1.49, 2.27, 2.80, 3.22, 3.85, 4.45],
-          [0, 0, 1.68, 1.68, 0, 0, 1.83, 1.83, 0], t) : 0;
+        // Open both rings smoothly for the pull and descent, then align alongside the forearms in support.
+        const swivel = kipping ? motion([0, .30, .95, 1.55, 2.30, 2.80, 3.35, 3.95, 4.45],
+          [0, 0, 1.35, 1.35, 0, 0, 1.45, 1.45, 0], t) : 0;
         const handTurn = Math.PI * (kipping
-          ? motion([0, .55, 1.07, 1.78, 2.74, 3.55, 4.45], [0, 0, .55, .94, .94, .50, 0], t) : turnover);
+          ? motion([0, .50, 1.15, 1.85, 2.74, 3.60, 4.45], [0, 0, .50, .92, .92, .48, 0], t) : turnover);
         const support = kipping ? motion([0, 1.15, 2.30, 2.74, 3.50, 4.45], [0, 0, 1, 1, 0, 0], t) : 0;
         const hang = kipping ? 1 - a : 0;
-        const tilt = dip ? .07 + .38 * a : -.09 + .48 * turnover - .25 * support;
-        torso(v(0, dip ? 1.66 - .31 * a : .91 + 1.095 * a + .053 * support + .030 * hang,
+        const tilt = dip ? .07 + .38 * a : -.09 + .46 * turnover - .24 * support;
+        torso(v(0, dip ? 1.66 - .31 * a : .88 + 1.06 * a + .045 * support + .025 * hang,
           dip ? .058 - .12 * a : -.079 - .13 * Math.sin(Math.PI * a) + .16 * turnover),
         pitch(tilt), pitch(tilt * .5));
         for (const [index, [side, s]] of sides.entries()) {
@@ -504,19 +509,19 @@ export function createEntries(asset, helpers) {
           const handle = swingAt(anchors[index], length, dip ? -.078 * a : -.13 * Math.sin(Math.PI * a),
             kipping ? s * .015 * turnover : 0);
           const roll = -s * Math.sin(Math.PI * turnover);
-          const pole = kipping ? v(s * lerp(.15, -.21, turnover), .37 - .55 * kick - .07 * turnover, -.90)
-            : dip ? v(s * .15, .74, -1) : v(s, .10, -.90);
+          const pole = kipping ? v(s * lerp(.18, -.16, turnover), .34 - .48 * kick - .06 * turnover, -.90)
+            : dip ? v(s * .15, .74, -1) : v(s * .85, .12, -.90);
           const ring = kipping ? q().setFromUnitVectors(Y, v(...anchors[index]).sub(handle).normalize())
             : pitch(Math.atan2(anchors[index][2] - handle.z, anchors[index][1] - handle.y));
           const gripYaw = kipping ? (s === 1 ? Math.PI - swivel : swivel) : 0;
           const direction = kipping ? v(0, Math.cos(handTurn), Math.sin(handTurn))
-            : dip ? v(0, -1, .40) : v(roll, Math.cos(handTurn), .40);
+            : dip ? v(0, -1, .40) : v(roll * .45, Math.cos(handTurn), Math.sin(handTurn) * .70 + .30);
           const axis = Z.clone().applyQuaternion(yaw(gripYaw)).applyQuaternion(ring);
           direction.applyQuaternion(ring);
           if (dip) {
             graspAligned(side, handle, axis.multiplyScalar(s), direction, pole);
           } else {
-            grasp(side, handle, axis, direction, pole, kipping);
+            grasp(side, handle, axis, direction, pole, true);
           }
         }
       }, { kind: 'suspension', anchors, endpoint: 'hands', axis: 'Z', rings: true, length,
@@ -713,10 +718,11 @@ export function createEntries(asset, helpers) {
       const tilt = pitch(rightAngle - Math.PI / 6 + .047).multiply(reversed);
       torso(v(0, .561, -.071), tilt, pitch(rightAngle - Math.PI / 6 + .13).multiply(reversed));
       for (const [side, s] of sides) {
-        leg(side, v(-s * .218, ankleHeight, -.447), reversed, v(-s * .20, .85, -1));
-        bone('Arm' + side).position.addScaledVector(v(0, .46, .89), .051 * a);
+        // Guide thigh roll to match reversed yaw(Math.PI) so knees flex anatomically (0° hyperextension), and cap socket shift <= 0.030m.
+        leg(side, v(-s * .218, ankleHeight, -.447), reversed, v(-s * .20, .85, -1), v(-1, 0, 0));
+        bone('Arm' + side).position.addScaledVector(v(0, .46, .89), .026 * a);
       }
-      const y = 1.295 + .087 * a;
+      const y = 1.285 + .055 * a;
       for (const [side, s] of sides) grasp(side, v(-s * .236, y, .354), X, v(0, 1, .1), v(-s, -.44, -.28));
       return [v(0, y, .354)];
     }, { kind: 'smith', animated: 'smith-bar', z: .354 }, { fingers: 'LR', framing: 'bench' });

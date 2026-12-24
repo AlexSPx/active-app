@@ -4,6 +4,8 @@ import { makeAssistant } from './final-apparatus-fixtures.mjs';
 const up = new THREE.Vector3(0, 1, 0);
 const x = new THREE.Vector3(1, 0, 0);
 const steel = new THREE.MeshStandardMaterial({ color: 0x666d75, metalness: .36, roughness: .56 });
+const chrome = new THREE.MeshStandardMaterial({ color: 0x9fa8b0, metalness: .62, roughness: .32 });
+const pinMaterial = new THREE.MeshStandardMaterial({ color: 0xb8823a, metalness: .40, roughness: .42 });
 const rubber = new THREE.MeshStandardMaterial({ color: 0x303942, roughness: .8 });
 const bandMaterial = new THREE.MeshStandardMaterial({ color: 0xd47724, roughness: .85 });
 const towelMaterial = new THREE.MeshStandardMaterial({ color: 0xb4b9bf, roughness: .94 });
@@ -40,14 +42,34 @@ function span(mesh, from, to) {
 
 function tower(root, anchor) {
   const [x, y, z] = anchor;
-  const height = Math.max(y + .15, 1.02);
-  box(root, 'Pulley mast', [.096, height, .104], [x, height / 2, z]);
-  box(root, 'Tower base', [.38, .06, .46], [x, .03, z], rubber);
-  box(root, 'Weight stack', [.21, .33, .22], [x, .205, z], rubber);
-  const wheel = cylinder(root, 'Pulley', .058, rubber);
+  const height = Math.max(y + .16, 1.12);
+  box(root, 'Tower base', [.36, .042, .42], [x, .021, z], rubber);
+  for (const dx of [-.115, .115]) {
+    box(root, 'Pulley mast', [.034, height, .042], [x + dx, height / 2, z]);
+  }
+  for (const dx of [-.058, .058]) {
+    const rod = cylinder(root, 'Pulley mast', .009, chrome);
+    span(rod, new THREE.Vector3(x + dx, .04, z), new THREE.Vector3(x + dx, height, z));
+  }
+  box(root, 'Pulley mast', [.026, height - .06, .026], [x, height / 2, z], steel);
+  box(root, 'Pulley mast', [.28, .046, .11], [x, height + .023, z]);
+  for (let i = 0; i < 9; i++) {
+    box(root, 'Weight stack', [.195, .026, .145], [x, .068 + i * .034, z], rubber);
+  }
+  box(root, 'Weight stack', [.022, .014, .065], [x, .068 + 4 * .034, z + .082], pinMaterial);
+  const topWheel = cylinder(root, 'Pulley', .042, rubber);
+  topWheel.position.set(x, height - .025, z);
+  topWheel.rotation.z = Math.PI / 2;
+  topWheel.scale.y = .028;
+  box(root, 'Pulley mast', [.064, .082, .072], [x, y, z], steel);
+  const wheel = cylinder(root, 'Pulley', .048, rubber);
   wheel.position.fromArray(anchor);
   wheel.rotation.z = Math.PI / 2;
-  wheel.scale.y = .12;
+  wheel.scale.y = .032;
+  const hub = cylinder(root, 'Pulley', .014, chrome);
+  hub.position.fromArray(anchor);
+  hub.rotation.z = Math.PI / 2;
+  hub.scale.y = .052;
 }
 
 function bandAnchor(root, [x, y, z], support) {

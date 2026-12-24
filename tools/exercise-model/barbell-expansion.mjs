@@ -6,11 +6,19 @@ import { forearmRoll, openHand } from './hand-frame.mjs';
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const xAxis = v(1, 0, 0);
 const yAxis = v(0, 1, 0);
+const zAxis = v(0, 0, 1);
 const turn = (axis, angle) => new THREE.Quaternion().setFromAxisAngle(axis, angle);
 const pitch = (angle) => turn(xAxis, angle);
 const yaw = (angle) => turn(yAxis, angle);
 const relative = (parent, world) => parent.clone().invert().multiply(world);
 const swing = (from, to) => new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
+function orient(from, to, ref, facing) {
+  const axis = to.clone().normalize();
+  const base = swing(from, axis);
+  const actual = ref.clone().applyQuaternion(base);
+  const target = facing.clone().addScaledVector(axis, -facing.dot(axis)).normalize();
+  return base.premultiply(turn(axis, Math.atan2(axis.dot(actual.clone().cross(target)), actual.dot(target))));
+}
 const { lerp, smoothstep } = THREE.MathUtils;
 const halfPi = Math.PI / 2;
 const sides = [['L', 1], ['R', -1]];
@@ -98,8 +106,10 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     const end = bone('Foot' + side);
     const target = ankle.clone().sub(point('Thigh' + side));
     const upper = bend(target, pole, shin.position.length(), end.position.length());
-    world('Thigh' + side, swing(shin.position, upper));
-    world('Shin' + side, swing(end.position, target.sub(upper)));
+    const axis = target.clone().normalize();
+    const kneeBend = pole.clone().addScaledVector(axis, -axis.dot(pole)).normalize();
+    world('Thigh' + side, orient(shin.position, upper, zAxis, kneeBend));
+    world('Shin' + side, orient(end.position, target.sub(upper), zAxis, kneeBend));
     world('Foot' + side, foot);
   }
 
@@ -271,13 +281,13 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       [2.25, 'Press to lockout', 'Extend your elbows and bring the bar back over your shoulders.']], (amount) => {
       if (incline) {
         const facing = yaw(Math.PI);
-        torso(v(0, .56457, -.06901));
+        torso(v(0, .572, -.06901));
         pelvis.quaternion.copy(pitch(halfPi - Math.PI / 6 + .06).multiply(facing));
         for (const joint of ['Lumbar', 'Chest', 'Head']) {
           world(joint, pitch(halfPi - Math.PI / 6 + (joint === 'Head' ? .15 : .07)).multiply(facing));
         }
         for (const [side, sign] of sides) {
-          leg(side, v(-sign * .255, ankleHeight, -.44), v(-sign * .20, .85, -1), facing);
+          leg(side, v(-sign * .280, ankleHeight, -.52), v(-sign * .22, 1, -.70), facing);
         }
       } else {
         torso(v(0, onFloor ? .133 : .56, onFloor ? .34 : .38), -halfPi, -halfPi - .245);
@@ -310,11 +320,11 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       const shoulder = v(0, lerp(.598, .525, amount), .535);
       const offset = v(0, .493, -.005).applyQuaternion(angle);
       torso(shoulder.sub(offset), lean, -1.07);
-      seatedFeet(1.40);
-      const center = v(0, lerp(.099, .025, amount), lerp(.158, .137, amount)).applyQuaternion(angle).add(pelvis.position);
+      seatedFeet(1.45);
+      const center = v(0, lerp(.110, .035, amount), lerp(.170, .160, amount)).applyQuaternion(angle).add(pelvis.position);
       hold(center, .236, v(0, lerp(-1, -.60, amount), lerp(.65, .92, amount)), (sign) => v(sign * .55, 0, -1));
       return [center];
-    }, { ...flatBench, benchTransform: { position: [0, 0, -.074] } });
+    }, { ...flatBench, benchTransform: { position: [0, 0, .50], yaw: halfPi } });
 
   add('Barbell_Hack_Squat', 'Barbell Hack Squat', quads, ['Calves', 'Forearms', 'Hamstrings'], down,
     [[0, 'Hold the bar behind your thighs', 'Start tall with your feet shoulder width and your arms extended.'],
@@ -374,7 +384,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       const direction = v(0, -1, -.12 + .32 * drive * (1 - decel));
       const back = -.237 + (.031 * first + .073 * sweep + .148 * drive - .036 * decel) * amount;
       torso(v(0, .7, back), lean);
-      for (const [side] of sides) bone('Arm' + side).position.y += .037 * drive * (1 - decel) * amount;
+      for (const [side] of sides) bone('Arm' + side).position.y += .028 * drive * (1 - decel) * amount;
       pelvis.position.y += y - hangHeight(z, width, direction);
       stance(.145, -.004, .12, .49 * drive * (1 - decel) * amount);
       const center = v(0, y, z);
@@ -526,12 +536,16 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       [2.44, 'Turn the other way', 'Use the same comfortable range on the other side.']], (_, time) => {
       const angle = .59 * (smoothstep(time, .25, 1) * (1 - smoothstep(time, 1.38, 1.83)) -
         smoothstep(time, 1.83, 2.44) * (1 - smoothstep(time, 2.75, 3.40)));
-      torso(v(0, .550, .467), .06, 0);
+      torso(v(0, .550, .467), 0, 0);
       seatedFeet(.885);
       bone('Lumbar').quaternion.copy(yaw(angle * .52));
       bone('Chest').quaternion.copy(yaw(angle * .48));
       world('Head', yaw(0));
-      return backRack();
+      const frame = yaw(angle);
+      const center = v(0, .231, -.074).applyQuaternion(frame).add(point('Chest'));
+      hold(center, .310, v(0, 1, -.36).applyQuaternion(frame),
+        (sign) => v(sign * .65, -1, -.25).applyQuaternion(frame), { frame });
+      return [center, frame];
     }, flatBench);
 
   add('Seated_Palms-Down_Barbell_Wrist_Curl', 'Seated Palms-Down Barbell Wrist Curl', ['Forearms'], [], pull,

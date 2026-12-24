@@ -83,9 +83,11 @@ export function createEntries({ scene, onlyExercises }, { createPowerGripTracks 
     segments(...names, upper, lower, pole.clone().negate(), hand, forearm);
   }
 
-  function leg(side, ankle, pole, angle, facing = pole) {
+  function leg(side, ankle, pole, angle, facing) {
     const names = ['Thigh' + side, 'Shin' + side, 'Foot' + side];
-    segments(...names, ...reach(...names, ankle, pole), facing, pitch(angle));
+    const axis = ankle.clone().sub(point(names[0])).normalize();
+    const bend = pole.clone().addScaledVector(axis, -pole.dot(axis)).normalize();
+    segments(...names, ...reach(...names, ankle, pole), facing ?? bend, pitch(angle));
   }
 
   function add(id, name, primary, supporting, equipment, pose, phases, cues) {
@@ -211,13 +213,13 @@ export function createEntries({ scene, onlyExercises }, { createPowerGripTracks 
 
   add('One-Arm_Dumbbell_Row', 'One-Arm Dumbbell Row', ['Upper back'], ['Biceps', 'Shoulders'],
     'bench-dumbbell-left', (amount) => {
-      torso(v(.195, .826, -.363), flat);
-      leg('L', v(.47, .074, -.655), v(.45, .2, 1), 0);
+      torso(v(.165, .820, -.340), flat);
+      leg('L', v(.44, .074, -.380), v(.35, .15, 1), 0);
       segments('ThighR', 'ShinR', 'FootR', v(0, -.787, .617), v(0, .065, -1),
         v(0, -.8, 1), pitch(-1.17));
-      arm('R', -1, v(-.012, .473, .35), v(-.15, -.1, -.8), null, v(0, -.11, 1));
-      arm('L', 1, v(lerp(.455, .442, amount), lerp(.308, .590, amount), lerp(.118, -.137, amount)),
-        v(.02, .28, -1), v(-1, 0, 0));
+      arm('R', -1, v(0, .473, .355), v(-.12, -.1, -.8), null, v(0, -.11, 1));
+      arm('L', 1, v(lerp(.430, .405, amount), lerp(.315, .645, amount), lerp(.135, -.135, amount)),
+        v(.04, .32, -1), v(-1, 0, 0));
     }, liftPhases, [[0, 'Brace on the bench', 'Rest your right hand and knee on the pad. Plant your left foot.'],
       [.35, 'Row toward your ribs', 'Drive your left elbow back close to your side and keep your torso still.'],
       [2.2, 'Lower the weight', 'Extend your arm under control. Switch sides after the set.']]);

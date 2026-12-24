@@ -85,16 +85,16 @@ export function createEntries(asset, helpers) {
     ['Smith_Machine_Close-Grip_Bench_Press', 'flat', .144, .061, .187],
     ['Decline_Smith_Press', 'decline', .337, -.110, .284],
     ['Smith_Machine_Decline_Press', 'decline', .274, -.144, .260],
-    ['Smith_Machine_Incline_Bench_Press', 'incline', .295, .354, .223],
+    ['Smith_Machine_Incline_Bench_Press', 'incline', .295, -.354, .223],
     ['Smith_Machine_Overhead_Shoulder_Press', 'overhead', .275, .132, .046],
   ]) {
     const decline = model === 'decline';
     const incline = model === 'incline';
     const overhead = model === 'overhead';
     const angle = Math.PI / 6;
-    const frame = incline ? yaw(Math.PI) : q();
+    const frame = q();
     const equipment = decline ? 'decline-bench-barbell' : incline ? 'incline-bench-barbell' : 'bench-barbell';
-    const benchTransform = incline ? { angle } : overhead ? { position: [0, 0, -.075] } : undefined;
+    const benchTransform = incline ? { angle, yaw: Math.PI } : overhead ? { position: [0, 0, -.075] } : undefined;
     exercise(id, down,
       [decline ? 'Secure your legs under the rollers' : overhead ? 'Sit tall behind the bar' : 'Set your shoulders on the bench',
         width < .2 ? 'Use a close grip and keep your feet planted.' : 'Set your hands evenly on the shaft.'],
@@ -106,9 +106,8 @@ export function createEntries(asset, helpers) {
           torso(v(0, .611, .105), pitch(-halfPi - Math.PI / 9));
           for (const [side, s] of sides) leg(side, v(s * .137, .528, .687), pitch(.34), v(s * .09, 1, .09));
         } else if (incline) {
-          torso(v(0, .561, -.071), pitch(halfPi - angle + .047).multiply(frame),
-            pitch(halfPi - angle + .13).multiply(frame));
-          for (const [side, s] of sides) leg(side, v(-s * .218, ankleHeight, -.447), frame, v(-s * .20, .85, -1));
+          torso(v(0, .561, .071), pitch(-(halfPi - angle + .047)), pitch(-(halfPi - angle + .13)));
+          for (const [side, s] of sides) leg(side, v(s * .218, ankleHeight, .447), yaw(s * .10), v(s * .20, .85, 1));
         } else if (overhead) {
           torso(v(0, .550, -.075), pitch(-.035), q());
           flatFeet(.422);
@@ -119,11 +118,11 @@ export function createEntries(asset, helpers) {
         const shoulder = point('ArmL');
         const direction = v(0, 1, overhead ? -.23 : .08);
         const { offset } = grip('L', X.clone().applyQuaternion(frame).negate(), direction);
-        const x = width * (incline ? -1 : 1);
+        const x = width;
         const top = shoulder.y + offset.y + Math.sqrt((armLength - .008) ** 2 -
           (x - offset.x - shoulder.x) ** 2 - (z - offset.z - shoulder.z) ** 2);
         return guidedBar(v(0, lerp(top, shoulder.y + depth, a), z), width, direction,
-          (s) => elbows(incline ? -s : width < .2 ? s * .32 : s), { frame, alignWrists: true });
+          (s) => elbows(width < .2 ? s * .32 : s), { frame, alignWrists: true });
       }, smith(z, equipment, { framing: 'bench', benchTransform }));
   }
 
@@ -156,7 +155,7 @@ export function createEntries(asset, helpers) {
         torso(v(one ? -.070 : 0, row ? .775 : .864, row ? -.241 : .012),
           pitch(row ? 1.15 : .028), pitch(row ? .49 : .03));
         stance(row ? .194 : .166, row ? -.121 : 0);
-        if (shrug) for (const [side] of sides) bone('Arm' + side).position.y += .067 * a;
+        if (shrug) for (const [side] of sides) bone('Arm' + side).position.y += .030 * a;
         if (one) free('L', point('ArmL').add(v(.054, -.43, .112)), v(0, -1, .25));
         const y = hangY(z, width, direction) + (row ? .331 : shrug ? 0 : one ? .469 : .425) * a;
         return guidedBar(v(0, y, z), width, direction, row || shrug ? pull : uprightElbows,
@@ -256,7 +255,7 @@ export function createEntries(asset, helpers) {
         let load;
         if (pads) torso(v(0, h, .004), pitch(.015), q());
         else load = shoulderRack(h, .022, z);
-        if (shrug) for (const [side] of sides) bone('Arm' + side).position.y += .062 * a;
+        if (shrug) for (const [side] of sides) bone('Arm' + side).position.y += .030 * a;
         for (const [side, s] of sides) leg(side, v(s * .137, ankle.y, ankle.z), pitch(theta), v(s * .08, 0, 1));
         if (pads) hangArms();
         return load;
@@ -266,7 +265,7 @@ export function createEntries(asset, helpers) {
 
   for (const [id, curl] of [['Smith_Machine_Leg_Press', false], ['Smith_Machine_Hip_Raise', true]]) {
     const z = curl ? .268 : .244;
-    const y = curl ? .551 : .143;
+    const y = curl ? .551 : .195;
     exercise(id, up,
       [curl ? 'Lie on the bench under the shaft' : 'Lie face up under the safeties',
         curl ? 'Set the shaft against the middle of both feet and hold the support grips.' : 'Place the middle of both feet on the shaft with your knees bent.'],
@@ -274,7 +273,7 @@ export function createEntries(asset, helpers) {
         curl ? 'Keep your legs long and lift from your abdominals.' : 'Extend hips and knees together without locking either knee.'],
       ['Lower the bar slowly', 'Keep the soles centered on the shaft.'], (t) => {
         const a = rep(up, t);
-        const tilt = curl ? lerp(-halfPi, -2.20, a) : -halfPi - .065;
+        const tilt = curl ? lerp(-halfPi, -2.20, a) : -halfPi - .015;
         if (curl) {
           torso(v(0, y, .263), pitch(tilt), pitch(-halfPi - .145));
           world('Lumbar', pitch(lerp(-halfPi, -2.06, a)));
@@ -282,15 +281,15 @@ export function createEntries(asset, helpers) {
           const shoulder = point('ArmL');
           bone('Pelvis').position.add(v(0, y - .0054 - shoulder.y, -.230 - shoulder.z));
         } else {
-          torso(v(0, y, .242), pitch(tilt), pitch(-halfPi - .16));
+          torso(v(0, y, .242), pitch(tilt), pitch(-halfPi - .08));
         }
-        const center = v(0, curl ? lerp(1.376, 1.586, a) : lerp(.452, .930, a), z);
+        const center = v(0, curl ? lerp(1.376, 1.586, a) : lerp(.500, .972, a), z);
         const foot = pitch(Math.PI - .07);
         for (const [side, s] of sides) {
           const ankle = center.clone().add(v(s * .158, 0, 0)).sub(v(0, -.080, .063).applyQuaternion(foot));
           leg(side, ankle, foot, v(s * .11, .02, -.98), X);
           if (curl) toGrip(side, v(s * .378, .581, .088), v(0, 1, .2), v(s, -1, 0));
-          else free(side, v(s * .416, .064, .016), v(s, 0, .1), v(s * .22, 0, -.97));
+          else free(side, v(s * .416, .105, .016), v(s, 0, .1), v(s * .22, 0, -.97));
         }
         return [center, q()];
       }, smith(z, curl ? 'bench-barbell' : 'barbell', {
@@ -405,7 +404,7 @@ export function createEntries(asset, helpers) {
         for (const [side, s] of sides) {
           const a = phase + (s > 0 ? Math.PI : 0);
           const frame = pitch((recumbent ? -.29 : .07) + .14 * Math.sin(a));
-          const spindle = v(s * .141, crank[0] + radius * Math.cos(a), crank[1] + radius * Math.sin(a));
+          const spindle = v(s * .145, crank[0] + radius * Math.cos(a), crank[1] + radius * Math.sin(a));
           leg(side, spindle.sub(v(0, -.090, .092).applyQuaternion(frame)), frame, v(s * .10, 1, .39));
           const handle = recumbent ? v(s * .325, .574, .099) : v(s * .239, 1.098, .468);
           toGrip(side, handle, v(0, -.65, .73), v(s * .36, -.64, -.45));
@@ -413,24 +412,33 @@ export function createEntries(asset, helpers) {
       }, 'bike', { crank, radius, seat, recumbent, gripOffsets: gripOffsets(helpers) });
   }
 
-  const elliptical = { pivot: [.953, .606], gripOffsets: gripOffsets(helpers) };
-  cardio('Elliptical_Trainer', 1.49, ['Plant both feet on the pedals', 'Take the moving handles and stand tall.'],
+  const ellipticalDuration = 1.49;
+  const elliptical = {
+    pivot: [1.10, .48], flywheel: [.40, .50], crankRadius: .17, railLength: .96,
+    trackY: .22, pedalFrac: .50, duration: ellipticalDuration, gripOffsets: gripOffsets(helpers),
+  };
+  cardio('Elliptical_Trainer', ellipticalDuration, ['Plant both feet on the pedals', 'Take the moving handles and stand tall.'],
     ['Push and pull opposite the legs', 'Keep each foot supported throughout the stride.'], (phase) => {
-      torso(v(0, 1.107 + .031 * Math.cos(2 * phase), -.011),
-        yaw(-.055 * Math.sin(phase)).multiply(pitch(.091)), pitch(.04));
+      torso(v(0, 1.085 + .026 * Math.cos(2 * phase), -.02),
+        yaw(-.05 * Math.sin(phase)).multiply(pitch(.085)), pitch(.04));
+      const [pivotY, pivotZ] = elliptical.pivot;
+      const [flyY, flyZ] = elliptical.flywheel;
+      const { crankRadius, railLength, trackY, pedalFrac } = elliptical;
       for (const [side, s] of sides) {
         const a = phase + (s > 0 ? Math.PI : 0);
-        const pedal = v(s * .161, .390 + .107 * Math.sin(a), .017 + .346 * Math.cos(a));
+        const pinY = flyY + crankRadius * Math.sin(a);
+        const pinZ = flyZ + crankRadius * Math.cos(a);
+        const rollerZ = pinZ - Math.sqrt(Math.max(.01, railLength ** 2 - (trackY - pinY) ** 2));
+        const pedal = v(s * .165, lerp(pinY, trackY, pedalFrac), lerp(pinZ, rollerZ, pedalFrac));
         leg(side, pedal.clone().add(v(0, ankleHeight + .016, -.048)), pitch(.02 * Math.sin(a)));
-        const [pivotY, pivotZ] = elliptical.pivot;
-        const swing = -.58 - .56 * Math.cos(a);
-        toGrip(side, v(s * .260, pivotY + .39 * Math.cos(swing), pivotZ + .39 * Math.sin(swing)),
+        const swing = -.45 - .36 * Math.cos(a);
+        toGrip(side, v(s * .260, pivotY + .28 * Math.cos(swing), pivotZ + .28 * Math.sin(swing)),
           v(0, -.16, 1), v(s * .28, -.80, -.42));
       }
     }, 'elliptical', elliptical);
 
   for (const [id, mill, duration] of [['Stairmaster', false, 1.63], ['Step_Mill', true, 1.75]]) {
-    const handles = { gripOffsets: gripOffsets(helpers) };
+    const handles = { gripOffsets: gripOffsets(helpers), ...(!mill && { rearPivot: [.323, -.32], armLength: .44 }) };
     cardio(id, duration,
       [mill ? 'Step onto the moving staircase' : 'Set both feet on the pedals', 'Hold the handrails lightly and stay upright.'],
       [mill ? 'Alternate full-foot steps' : 'Press one pedal down at a time', 'Keep your hips over your feet.'], (phase) => {
@@ -441,9 +449,10 @@ export function createEntries(asset, helpers) {
           const a = (cycle + (s > 0 ? .5 : 0)) % 1;
           const swing = Math.max(0, (a - .5) * 2);
           const track = a < .5 ? 1 - a * 2 : motion([0, 1], [0, 1], swing);
-          const z = mill ? lerp(-.110, .170, track) : .114;
+          const theta = .34 * Math.cos(TAU * a);
+          const z = mill ? lerp(-.110, .170, track) : -.32 + .44 * Math.cos(theta);
           const y = mill ? lerp(.375, .565, track) + .158 * Math.sin(Math.PI * swing)
-            : .323 + .146 * Math.cos(TAU * a);
+            : .323 + .44 * Math.sin(theta);
           leg(side, v(s * .141, y + ankleHeight, z - .044), pitch(0));
           toGrip(side, v(s * .322, mill ? 1.427 : 1.295, .326), v(0, -.45, .8), v(s * .31, -.86, -.17));
         }

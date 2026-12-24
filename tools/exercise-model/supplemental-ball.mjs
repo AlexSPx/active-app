@@ -110,11 +110,12 @@ export function createEntries(asset, helpers) {
       chest ? 'Keep your hips above your knees.' : 'Brace your trunk and balance over the ball.'], (t) => {
       const a = rep(up, t);
       if (chest) {
-        torso(v(0, .484 + .014 * a, -.354), pitch(.50 + .35 * a));
+        // Keep elbows and forearms resting cleanly ON TOP of the stability ball (y >= 0.62) instead of inside it.
+        torso(v(0, .515 + .012 * a, -.33), pitch(.48 + .32 * a));
         for (const [side, s] of sides) {
-          leg(side, v(s * .152, .096, -.751), pitch(2.95), v(0, -.93, .34));
-          const target = v(s * .142, .635 + .024 * a, .120 + .11 * a);
-          free(side, target, v(s * .16, .56, .82), v(s * .27, -.88, .45));
+          leg(side, v(s * .152, .112, -.73), pitch(2.98), v(0, -.93, .34));
+          const target = v(s * .155, .645 + .018 * a, .25 + .09 * a);
+          free(side, target, v(s * .14, .22, .96), v(s * .85, .36, -.20));
         }
         return;
       }
@@ -133,7 +134,7 @@ export function createEntries(asset, helpers) {
           balance ? lerp(-.69, -.725, a) : lerp(-.65, -.71, a)), pitch(balance ? lerp(1.50, 1.14, a) : 1.54),
           v(s * (balance ? .48 : .86), -.91, .10));
       }
-    }, { fixtures: [ball(chest ? .14 : balance ? -.083 : -.06, chest ? .32 : balance ? .282 : .30)] });
+    }, { fixtures: [ball(chest ? .26 : balance ? -.083 : -.06, chest ? .30 : balance ? .282 : .30)] });
     if (!chest) plantHands(id);
   }
 
@@ -148,7 +149,7 @@ export function createEntries(asset, helpers) {
       hug ? 'Let the upper back broaden as you reach.' : 'Let your eyes follow the ball while your pelvis stays steady.'], (t) => {
       const a = hug ? rep(up, t) : motion(phases.map(([at]) => at), [0, 0, 1, 0, -1, 0], t);
       const twist = yaw(.72 * a);
-      torso(v(0, hug ? .133 : .861, hug ? -.266 - .035 * a : 0), pitch(hug ? .18 + .25 * a : .025));
+      torso(v(0, hug ? .195 : .861, hug ? -.266 - .035 * a : 0), pitch(hug ? .18 + .25 * a : .025));
       if (hug) for (const [side, s] of sides) leg(side, v(s * .425, .071, .438), yaw(s * .35), v(s * .78, .87, .22));
       else { stance(.167); world('Chest', twist); world('Head', twist); }
       const center = hug ? v(0, radius, hugBallZ) : point('Chest').add(v(0, .18, .56).applyQuaternion(twist));
@@ -170,19 +171,20 @@ export function createEntries(asset, helpers) {
     [sideBend ? 'Shorten the upper side of your waist' : 'Raise your torso into line with your legs',
       sideBend ? 'Keep the movement in the side of the trunk.' : 'Finish in a straight line from hips to head.'], (t) => {
       const a = rep(up, t);
-      const tip = sideBend ? roll(lerp(1.66, .84, a)) : pitch(lerp(1.77, 1.24, a));
-      torso(v(sideBend ? .045 : 0, sideBend ? .752 : .774, sideBend ? -.04 : -.17), tip);
-      const center = sideBend ? point('Head').add(v(.123, .073, .018).applyQuaternion(tip)) :
-        point('ArmL').lerp(point('ArmR'), .5).add(v(0, -.145, .178).applyQuaternion(tip));
+      const tip = sideBend ? roll(lerp(1.58, .82, a)) : pitch(lerp(1.56, 1.16, a));
+      torso(v(sideBend ? .045 : 0, sideBend ? .755 : .748 + .028 * a, sideBend ? -.04 : -.21), tip);
+      // Offset the plate cleanly clear of the skull in side bend and clear of the stability ball in hyperextension.
+      const center = sideBend ? point('Head').add(v(.175, .085, .042).applyQuaternion(tip)) :
+        point('ArmL').lerp(point('ArmR'), .5).add(v(0, -.120, .148).applyQuaternion(tip));
       for (const [side, s] of sides) {
         leg(side, sideBend ? v(.524 - .084 * s, .075 + (s > 0 ? .017 : 0), .108 + .094 * s)
-          : v(s * .267, .207, -.665), sideBend ? yaw(.46) : pitch(1.48),
+          : v(s * .267, .207, -.70), sideBend ? yaw(.46) : pitch(1.48),
         sideBend ? v(.66, -.94, .51) : v(s * .62, -.9, .12));
         if (!sideBend) {
           free(side, center.clone().add(v(s * .145, 0, -.01).applyQuaternion(tip)), v(-s, .19, .32), elbows(s));
         } else if (s > 0) {
-          const wrist = center.clone().add(v(.039, -.074, .092).applyQuaternion(tip));
-          arm(side, wrist, v(0, -.78, .62).applyQuaternion(tip),
+          const wrist = center.clone().add(v(.032, -.074, .092).applyQuaternion(tip));
+          arm(side, wrist, v(.15, -.75, .64).applyQuaternion(tip),
             openHand(s, v(0, .82, -.57).applyQuaternion(tip), v(1, 0, 0).applyQuaternion(tip)));
         } else {
           const wrist = v(-.300, .601, .047);
@@ -190,8 +192,8 @@ export function createEntries(asset, helpers) {
         }
       }
       return [center, sideBend ? tip.clone().multiply(roll(-Math.PI / 2)) : pitch(Math.PI / 2).multiply(tip)];
-    }, { fixtures: [sideBend ? { ...ball(.008), position: [-.154, radius, .008] } : ball(-.065)],
-      animatedFixture: { kind: 'plate', size: sideBend ? .128 : .165 } });
+    }, { fixtures: [sideBend ? { ...ball(.008), position: [-.154, radius, .008] } : ball(-.21, .28)],
+      animatedFixture: { kind: 'plate', size: sideBend ? .122 : .155 } });
   }
   return entries;
 }

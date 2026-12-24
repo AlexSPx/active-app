@@ -116,7 +116,9 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
   function leg(side, ankle, pole, foot = new THREE.Quaternion(), rollReference = z) {
     const [first, second, third] = ['Thigh' + side, 'Shin' + side, 'Foot' + side];
     const [upper, lowerLeg] = reach(first, second, third, ankle, pole);
-    const facing = rollReference.clone().applyQuaternion(foot);
+    const axis = ankle.clone().sub(point(first)).normalize();
+    const bend = pole.clone().addScaledVector(axis, -pole.dot(axis)).normalize();
+    const facing = rollReference === z ? bend : rollReference.clone().applyQuaternion(foot);
     world(first, orient(bone(second).position, upper, rollReference, facing));
     world(second, orient(bone(third).position, lowerLeg, rollReference, facing));
     world(third, foot);
@@ -159,8 +161,8 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
       pitch(angle ? .16 : .30).multiply(turn));
     for (const [side, sign] of sides) {
       const ankle = angle ? point('Thigh' + side).addScaledVector(lengthwise, -.56)
-        .add(v(.41, .08 + sign * .065, 0)) : v(.090, .495 + (sign === 1 ? .15 : 0), -.460);
-      leg(side, ankle, v(1, .27, -.65), turn);
+        .add(v(.41, .08 + sign * .065, 0)) : v(.060, .495 + (sign === 1 ? .14 : 0), -.980);
+      leg(side, ankle, angle ? v(1, .27, -.65) : v(1, .15, -.20), turn);
     }
     if (angle) {
       armTo('R', -1, v(.13, .900, .40), v(1, .80, 0), v(-1, .3, 0), { along: v(-.30, .12, -.86) });

@@ -181,13 +181,13 @@ function bike(root, { crank, seat, recumbent }, joint, foot) {
   const [cy, cz] = crank;
   const [sy, sz] = seat;
   const housingZ = recumbent ? .564 : .236;
-  box(root, 'Bike chassis', [.156, .124, recumbent ? 1.28 : .94], [0, .147, recumbent ? .181 : .118]);
+  box(root, 'Bike chassis', [.120, .118, recumbent ? 1.28 : .94], [0, .147, recumbent ? .181 : .118]);
   for (const z of recumbent ? [-.419, .824] : [-.310, .570]) {
     box(root, 'Bike cross foot', [.639, .071, .110], [0, .047, z]);
   }
-  cylinder(root, 'Drive housing', .221, .180, [0, cy, housingZ], pad);
-  cylinder(root, 'Flywheel inset', .158, .186, [0, cy, housingZ], frame);
-  cylinder(root, 'Crank axle', .051, .316, [0, cy, cz], chrome);
+  cylinder(root, 'Drive housing', .215, .112, [0, cy, housingZ], pad);
+  cylinder(root, 'Flywheel inset', .154, .120, [0, cy, housingZ], frame);
+  cylinder(root, 'Crank axle', .038, .196, [0, cy, cz], chrome);
   rod(root, 'Seat post', .046, [0, .209, sz - .12], [0, sy - .022, sz], chrome);
   box(root, 'Bike seat', recumbent ? [.435, .082, .412] : [.255, .072, .297],
     [0, sy - .040, sz], pad);
@@ -201,6 +201,7 @@ function bike(root, { crank, seat, recumbent }, joint, foot) {
     console(root, 1.144, .582, .282);
   }
   const cranks = [];
+  const spindles = [];
   const pedals = [];
   const straps = [];
   for (const [, s] of sides) {
@@ -214,29 +215,42 @@ function bike(root, { crank, seat, recumbent }, joint, foot) {
       rod(root, 'Handlebar', .023, [0, 1.103, .541], mount);
     }
     cylinder(root, 'Bike handgrip', .024, .120, grip, rubber);
-    cranks.push(cylinder(root, 'Crank arm', .018, 1, [0, 0, 0], chrome));
-    pedals.push(box(root, 'Bike pedal', [.118, .035, .147], [0, 0, 0], rubber));
-    straps.push(box(root, 'Pedal foot strap', [.118, .024, .047], [0, 0, 0], pad));
+    cranks.push(cylinder(root, 'Crank arm', .016, 1, [0, 0, 0], chrome));
+    spindles.push(cylinder(root, 'Pedal spindle', .011, 1, [0, 0, 0], chrome));
+    pedals.push(box(root, 'Bike pedal', [.104, .034, .147], [0, 0, 0], rubber));
+    straps.push(box(root, 'Pedal foot strap', [.106, .024, .047], [0, 0, 0], pad));
   }
   return () => {
     sides.forEach(([side, s], i) => {
       const spindle = foot(side, [0, -.090, .092]);
-      align(cranks[i], v(s * .141, cy, cz), spindle);
-      pedals[i].position.copy(spindle);
+      const crankTip = v(s * .112, spindle.y, spindle.z);
+      align(cranks[i], v(s * .096, cy, cz), crankTip);
+      align(spindles[i], crankTip, v(s * .145, spindle.y, spindle.z));
+      pedals[i].position.set(s * .145, spindle.y, spindle.z);
       pedals[i].quaternion.copy(joint('Foot' + side, true));
       straps[i].position.copy(foot(side, [0, .002, .104]));
+      straps[i].position.x = s * .145;
       straps[i].quaternion.copy(pedals[i].quaternion);
     });
   };
 }
 
-function elliptical(root, [pivotY, pivotZ], hand, foot) {
-  box(root, 'Elliptical chassis', [.271, .113, 1.364], [0, .112, .135]);
-  for (const z of [-.503, .772]) box(root, 'Elliptical cross foot', [.704, .065, .130], [0, .039, z]);
-  cylinder(root, 'Elliptical flywheel', .273, .257, [0, .333, .612], pad);
-  cylinder(root, 'Flywheel hub', .087, .280, [0, .333, .612]);
-  rod(root, 'Console mast', .040, [0, .360, .602], [0, 1.377, .664]);
-  console(root, 1.403, .684);
+function elliptical(root, options, hand, foot) {
+  const [pivotY, pivotZ] = options.pivot;
+  const [flyY, flyZ] = options.flywheel ?? [.40, .50];
+  const crankRadius = options.crankRadius ?? .17;
+  const railLength = options.railLength ?? .96;
+  const trackY = options.trackY ?? .22;
+  const duration = options.duration ?? 1.49;
+  const TAU = 2 * Math.PI;
+  box(root, 'Elliptical chassis', [.24, .105, 1.38], [0, .10, .06]);
+  for (const z of [-.56, .70]) box(root, 'Elliptical cross foot', [.68, .062, .125], [0, .036, z]);
+  cylinder(root, 'Elliptical flywheel', .235, .145, [0, flyY, flyZ], pad);
+  cylinder(root, 'Flywheel hub', .072, .295, [0, flyY, flyZ], chrome);
+  rod(root, 'Console mast', .038, [0, .42, .50], [0, 1.40, .55]);
+  console(root, 1.43, .57);
+  const cranks = [];
+  const rollers = [];
   const pedals = [];
   const links = [];
   const swings = [];
@@ -244,33 +258,46 @@ function elliptical(root, [pivotY, pivotZ], hand, foot) {
   const levers = [];
   const grips = [];
   for (const [, s] of sides) {
-    cylinder(root, 'Handle pivot', .052, .400, [s * .126, pivotY, pivotZ], chrome);
-    pedals.push(box(root, 'Elliptical pedal', [.156, .042, .314], [0, 0, 0], rubber));
-    links.push(cylinder(root, 'Pedal rail', .025, 1, [0, 0, 0], frame));
-    swings.push(cylinder(root, 'Lower swing link', .021, 1, [0, 0, 0], frame));
-    couplers.push(cylinder(root, 'Pedal linkage', .016, 1, [0, 0, 0], frame));
-    levers.push(cylinder(root, 'Moving handle arm', .022, 1, [0, 0, 0], frame));
-    grips.push(cylinder(root, 'Moving handgrip', .026, .119, [0, 0, 0], rubber));
+    box(root, 'Roller track', [.052, .036, .58], [s * .165, trackY - .052, -.34], chrome);
+    rod(root, 'Track support', .022, [s * .165, .07, -.54], [s * .165, trackY - .055, -.54]);
+    cylinder(root, 'Handle pivot', .042, .56, [0, pivotY, pivotZ], chrome);
+    cranks.push(cylinder(root, 'Flywheel crank', .016, 1, [0, 0, 0], chrome));
+    rollers.push(cylinder(root, 'Rear roller', .034, .042, [0, 0, 0], rubber));
+    pedals.push(box(root, 'Elliptical pedal', [.146, .040, .300], [0, 0, 0], rubber));
+    links.push(cylinder(root, 'Pedal rail', .022, 1, [0, 0, 0], frame));
+    swings.push(cylinder(root, 'Lower swing link', .019, 1, [0, 0, 0], frame));
+    couplers.push(cylinder(root, 'Pedal linkage', .015, 1, [0, 0, 0], chrome));
+    levers.push(cylinder(root, 'Moving handle arm', .020, 1, [0, 0, 0], frame));
+    grips.push(cylinder(root, 'Moving handgrip', .024, .115, [0, 0, 0], rubber));
   }
-  return () => {
+  return (time = 0) => {
+    const phase = TAU * time / duration;
     sides.forEach(([side, s], i) => {
+      const a = phase + (s > 0 ? Math.PI : 0);
+      const pin = v(s * .165, flyY + crankRadius * Math.sin(a), flyZ + crankRadius * Math.cos(a));
+      const rollerZ = pin.z - Math.sqrt(Math.max(.01, railLength ** 2 - (trackY - pin.y) ** 2));
+      const rear = v(s * .165, trackY, rollerZ);
       const pedal = foot(side, [0, -.090, .048]);
       const target = hand(side, i);
-      const mount = target.clone().add(v(s * .060, 0, 0));
-      const pivot = v(s * .320, pivotY, pivotZ);
-      const lower = pivot.clone().add(pivot.clone().sub(mount).setLength(.570));
+      const mount = target.clone().add(v(s * .055, 0, 0));
+      const pivot = v(s * .315, pivotY, pivotZ);
+      const handleDir = mount.clone().sub(pivot).normalize();
+      const lower = pivot.clone().addScaledVector(handleDir, -.46);
+      const railBracket = pin.clone().lerp(rear, .18);
+      align(cranks[i], v(s * .145, flyY, flyZ), pin);
+      rollers[i].position.set(s * .165, trackY - .014, rollerZ);
       pedals[i].position.copy(pedal);
       pedals[i].position.y -= .020;
-      align(links[i], pedal, v(s * .188, .333, .612));
+      align(links[i], pin, rear);
       align(swings[i], pivot, lower);
-      align(couplers[i], lower, pedal);
+      align(couplers[i], lower, railBracket);
       align(levers[i], pivot, mount);
       grips[i].position.copy(target);
     });
   };
 }
 
-function stairs(root, mill, foot) {
+function stairs(root, mill, foot, options = {}) {
   box(root, 'Stair trainer base', [.741, .081, 1.29], [0, .043, .080]);
   box(root, 'Stair trainer housing', [.506, mill ? .614 : .385, .285], [0, mill ? .334 : .222, .508], pad);
   for (const [, s] of sides) {
@@ -304,19 +331,33 @@ function stairs(root, mill, foot) {
       });
     };
   }
+  const [pivotY, pivotZ] = options.rearPivot ?? [.323, -.32];
+  box(root, 'Rear pivot crossmember', [.48, .062, .09], [0, .08, pivotZ]);
+  cylinder(root, 'Pedal pivot axle', .034, .40, [0, pivotY, pivotZ], chrome);
   const pedals = [];
-  const levers = [];
+  const brackets = [];
+  const upperArms = [];
+  const lowerArms = [];
+  const links = [];
   for (const [, s] of sides) {
+    box(root, 'Rear pivot upright', [.056, pivotY, .076], [s * .141, pivotY / 2, pivotZ]);
+    rod(root, 'Stair guide rail', .012, [s * .275, .08, .36], [s * .275, .62, .36], chrome);
     pedals.push(box(root, 'Independent step pedal', [.212, .043, .311], [s * .141, .3, .114], rubber));
-    levers.push(cylinder(root, 'Pedal lever', .026, 1, [0, 0, 0]));
-    cylinder(root, 'Pedal pivot', .053, .110, [s * .142, .245, .427], chrome);
+    brackets.push(box(root, 'Pedal clevis', [.078, .085, .10], [0, 0, 0], frame));
+    upperArms.push(cylinder(root, 'Pedal lever', .022, 1, [0, 0, 0], frame));
+    lowerArms.push(cylinder(root, 'Pedal stabilizer link', .015, 1, [0, 0, 0], chrome));
+    links.push(cylinder(root, 'Resistance link', .008, 1, [0, 0, 0], chrome));
   }
   return () => {
     sides.forEach(([side, s], i) => {
       const top = foot(side, [0, -.074, .044]);
       pedals[i].position.copy(top);
       pedals[i].position.y -= .0215;
-      align(levers[i], v(s * .142, .245, .427), top);
+      const under = v(s * .141, top.y - .045, top.z);
+      brackets[i].position.set(s * .141, top.y - .065, top.z);
+      align(upperArms[i], v(s * .141, pivotY - .045, pivotZ), under);
+      align(lowerArms[i], v(s * .141, pivotY - .105, pivotZ), v(s * .141, top.y - .105, top.z));
+      align(links[i], v(s * .141, top.y - .045, top.z + .135), v(s * .141, .28, .42));
     });
   };
 }
@@ -376,9 +417,9 @@ export function createMachineGuidedFixture(entry, scene, bar) {
     ghr: () => ghr(root),
     treadmill: () => treadmill(root),
     bike: () => bike(root, options, joint, foot),
-    elliptical: () => elliptical(root, options.pivot, hand, foot),
-    stepper: () => stairs(root, false, foot),
-    stepmill: () => stairs(root, true, foot),
+    elliptical: () => elliptical(root, options, hand, foot),
+    stepper: () => stairs(root, false, foot, options),
+    stepmill: () => stairs(root, true, foot, options),
     rower: () => rower(root, joint, hand),
   }[kind]();
   return { root, update: update ?? (() => {}) };

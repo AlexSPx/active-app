@@ -158,11 +158,11 @@ export function createEntries(asset, helpers) {
   }
 
   for (const [id, mode, from] of [
-    ['Band_Hip_Adductions', 'out', [1.03, .14, .062]], ['Hip_Extension_with_Bands', 'back', [0, .123, .56]],
+    ['Band_Hip_Adductions', 'adduct', [-1.03, .14, .12]], ['Hip_Extension_with_Bands', 'back', [0, .123, .56]],
     ['Hip_Flexion_with_Band', 'front', [0, .124, -.83]], ['Internal_Rotation_with_Band', 'internal', [-.86, 1.07, .10]],
   ]) {
     const labels = {
-      out: ['Anchor the band to your left and cuff the far ankle', 'Sweep the cuffed leg away from the anchor', 'Keep the knees long and the pelvis level.'],
+      adduct: ['Anchor the band to your right and cuff the near ankle', 'Sweep the cuffed leg inward across your midline', 'Keep the knees long and clear in front of your standing leg.'],
       back: ['Face the low anchor and cuff one ankle', 'Extend the working hip', 'Move the leg backward while keeping the torso steady.'],
       front: ['Face away from the low anchor', 'Lift the cuffed knee', 'Bring the thigh toward hip height without leaning backward.'],
       internal: ['Stand with your working side toward the anchor', 'Turn your forearm toward your abdomen', 'Keep your elbow next to your ribs at a right angle.'],
@@ -171,11 +171,11 @@ export function createEntries(asset, helpers) {
     exercise(id, up, {}, [[from, rotate ? 'R' : ankle('R')]], [from], rotate ? 'R' : '', labels[mode], (t) => {
       const a = rep(up, t);
       torso(v(rotate ? 0 : .093, .851, -.03), pitch(mode === 'back' ? .13 : .005));
-      leg('L', v(.169, .074, .02));
+      leg('L', v(.169, .074, mode === 'adduct' ? -.02 : .02));
       leg('R', mode === 'back' ? v(-.118, .09 + .186 * a, -.45 * a)
         : mode === 'front' ? v(-.124, .094 + .375 * a, .322 * a)
-          : mode === 'out' ? v(-.137 - .395 * a, .103 + .149 * a, .031) : v(-.167, .074, 0),
-      pitch(mode === 'back' ? .45 * a : -.17 * a), v(-.11, mode === 'front' ? .47 : .05, 1));
+          : mode === 'adduct' ? v(lerp(-.26, .26, a), lerp(.095, .130, a), lerp(.06, .20, a)) : v(-.167, .074, 0),
+      pitch(mode === 'back' ? .45 * a : mode === 'adduct' ? 0 : -.17 * a), v(-.11, mode === 'front' ? .47 : .05, 1));
       for (const [side, s] of sides) {
         const shoulder = point('Arm' + side);
         if (rotate && side === 'R') {
