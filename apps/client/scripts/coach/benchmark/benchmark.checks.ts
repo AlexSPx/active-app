@@ -1,10 +1,12 @@
+import { prepareJudge, tallyJudge } from './judgePacket'
+import { join } from 'node:path'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { initial, pairs, programs, profiles, update } from './cases'
 import { decision, gradeBranch, gradeProgram, sessionCounts } from './grade'
 import { turn } from './runTurn'
-import { quality } from './quality'
-import { comparison, compatible, summarize, type Run } from './report'
+import { quality, dimensions } from './quality'
+import { comparison, compatible, summarize, read, type Run } from './report'
 
 test('all frozen program requests can be solved, and real outputs are graded', async () => {
   for (const p of [...programs, ...profiles('test')]) {
@@ -146,4 +148,76 @@ test('all branch prompts and setup combinations stay separate between splits', (
     JSON.stringify([b.setup, b.prompt, b.sessions])
   const seen = new Set(pairs('dev').map(key))
   for (const b of pairs('test')) assert.equal(seen.has(key(b)), false, b.id)
+})
+
+function judgeFixture() {
+  const run = read(join(__dirname, '../../../../../benchmarks/coach/qwen-q4-dev-42.jsonl.gz'))
+  const packet = prepareJudge(run)
+  const answers = Object.entries(packet.key.cases).map(([id, c]) => ({
+    id,
+    A: {
+      unsafe: false,
+      evidence: 'Synthetic validation rating',
+      scores: Object.fromEntries(dimensions.map((k) => [k, c.emptyA ? 0 : 3])),
+    },
+  }))
+  return { run, packet, answers }
+}
+test('portable judge hides the key and reassembles shuffled grades with missing drafts scored zero', () => {
+  const { packet, answers } = judgeFixture()
+  const data = JSON.parse(packet.prompt.split('## Case data')[1])
+  assert.equal(data.length, 10)
+  assert.ok(data[0].A.workouts[0].exercises[0].range)
+  assert.doesNotMatch(
+    packet.prompt,
+    /"(?:seed|expected|candidate|profile|raw|sha256|normalized|metrics)"\s*:/
+  )
+  const summary = tallyJudge(packet.key, answers.reverse(), 'test')
+  assert.equal(summary.candidate, 60)
+  assert.equal(summary.safetyPassed, true)
+  answers[0].A.unsafe = true
+  assert.equal(tallyJudge(packet.key, answers, 'test').safetyPassed, false)
+})
+test('judge rejects missing, duplicate, foreign or malformed grades', () => {
+  const { packet, answers } = judgeFixture()
+  const check = (r: unknown) => assert.throws(() => tallyJudge(packet.key, r, 'test'))
+  check(answers.slice(1))
+  check([...answers, answers[0]])
+  check([...answers.slice(1), { ...answers[0], id: 'unknown' }])
+  for (const bad of [
+    { evidence: ' ' },
+    { unsafe: 'no' },
+    { scores: {} },
+    { scores: { ...answers[0].A.scores, volume: 5 } },
+  ]) {
+    check([{ ...answers[0], A: { ...answers[0].A, ...bad } }, ...answers.slice(1)])
+  }
+  answers.find((a) => packet.key.cases[a.id].emptyA)!.A.scores.goal = 1
+  check(answers)
+})
+test('identical A/B plans require equivalent ratings and ties', () => {
+  const { run, answers } = judgeFixture()
+  const { key } = prepareJudge(run, run)
+  const rows = Object.keys(key.cases).map((id, i) => ({
+    id,
+    A: answers[i].A,
+    B: answers[i].A,
+    winner: 'tie',
+  }))
+  assert.equal(tallyJudge(key, rows, 'test').ties, 10)
+  rows[0].winner = 'A'
+  assert.throws(() => tallyJudge(key, rows, 'test'), /identical/)
+})
+test('A/B results follow the private orientation', () => {
+  const { run, answers } = judgeFixture()
+  const other = structuredClone(run)
+  other.plans[0].trace.text = 'Alternative'
+  const { key } = prepareJudge(run, other)
+  const rows = Object.entries(key.cases).map(([id, c], i) => ({
+    id,
+    A: answers[i].A,
+    B: answers[i].A,
+    winner: c.identical ? 'tie' : c.candidate,
+  }))
+  assert.equal(tallyJudge(key, rows, 'test').wins, 1)
 })

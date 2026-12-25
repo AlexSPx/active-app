@@ -8,7 +8,7 @@ Run this in Bash from `apps/client` with the workspace dependencies installed. T
 bench() { npx tsx@4.23.16 "scripts/coach/benchmark/$1.ts" "${@:2}"; }
 bench capture --split dev > /tmp/solver.jsonl
 bench score /tmp/solver.jsonl --detail > /tmp/solver-report.json
-npx tsx@4.23.16 --test scripts/coach/benchmark/benchmark.test.ts
+npx tsx@4.23.16 --test scripts/coach/benchmark/benchmark.checks.ts
 ```
 
 The solver run supplies predefined action fixtures in place of inference. Use it to isolate planning and editing defects. History narration falls back to the app's tool output in this mode. Its action accuracy and overall model score are deliberately omitted.
@@ -65,6 +65,30 @@ All thresholds are provisional engineering heuristics. Use dimension scores, evi
 Each primary muscle gets one set of credit and each secondary muscle gets half. For grouped muscles use the largest member total to avoid double counting. Standalone sessions use 2–10 sets per target and omit recovery, redistributing its weight. Weekly bands are 4–14 for beginners, 8–20 for other hypertrophy plans and 5–18 otherwise. Repetition and rest bands are 1–6 and 120–300 seconds for strength, 5–20 and 45–210 for hypertrophy, 5–15 and 45–180 for general training, and 12–30 and 20–90 for endurance. Strength accessories allow up to 15 reps. See the detailed report for actual exercises, set counts, muscle totals, overlap and timing.
 
 The schedule uses Monday as zero. For unscheduled weekly drafts it is a fixture assumption for recovery analysis. The app does not expose a structured goal or training calendar in every model action. These grades cannot measure real load, effort, progression over time, adherence or long-term outcomes.
+
+## Portable AI judge
+
+A judge can evaluate one capture or compare two without a provider SDK. Run these commands from the client directory after defining the Bash function above.
+
+```sh
+baseline=../../benchmarks/coach/qwen-q4-dev-42.jsonl.gz
+bench judge prepare "$baseline" /tmp/coach-single
+# Alternatively, supply a matching second capture for a blind comparison.
+bench judge prepare "$baseline" /tmp/candidate-dev-42.jsonl /tmp/coach-pair
+```
+
+Use a new prefix for every export. Give only the generated `.prompt.md` to a fresh session in Codex, Claude, Antigravity or another harness. Paste the contents as the prompt or attach the file and ask the judge to follow it and return JSON. Keep the key and previous scores outside the judge's context. For a tool-enabled agent, use a workspace containing only the prompt. No model is contacted by these commands.
+
+Save the returned array verbatim as `.answers.json`. Replace the label below with the actual harness, model version and reasoning setting.
+
+```sh
+bench judge tally /tmp/coach-single.key.json /tmp/coach-single.answers.json "harness/model/setting" > /tmp/coach-single.report.json
+bench judge tally /tmp/coach-pair.key.json /tmp/coach-pair.answers.json "harness/model/setting" > /tmp/coach-pair.report.json
+```
+
+The [judge rubric](../../apps/client/scripts/coach/benchmark/judge-prompt.md) travels with the workout prescriptions and an exact response template. Each profile and seed receives a random ID. In comparisons A/B order is randomized per case. The local scorer checks IDs, ratings, missing drafts and identical-plan ties, then applies the nine quality weights and reports scores out of 100. A judge's safety flag covers only the supplied workout cases. The deterministic history and emergency checks still apply.
+
+Keep AI grades separate from the benchmark composite until calibrated against independent coaching reviews. To compare judges, give them the exact same prompt and tally each response with the same private key. Preserve the judge label and rubric hash when reporting results. The judge never receives the expected actions or automated grades.
 
 ## Comparing candidates and reviewing quality
 
