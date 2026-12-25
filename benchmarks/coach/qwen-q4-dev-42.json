@@ -1,0 +1,586 @@
+{
+  "run": {
+    "kind": "run",
+    "split": "dev",
+    "seeds": [
+      42
+    ],
+    "fingerprint": "9c1238365b819cbff836e73e7a7154a5fa866ef7bb87ee4b69df1c101635c13f",
+    "commit": "b85f9f8e108d6b8ddb8946010839a80a79e9157d",
+    "settings": {
+      "contextTokens": 4096,
+      "temperature": 0.2
+    },
+    "coachTurnTimeoutMs": 120000,
+    "sha256": "318236cfed89c728a456901350b161a91e92261988bbb2ba31e82f3b7a8b38d1",
+    "build": "b12651",
+    "mode": "model",
+    "active": true
+  },
+  "overall": null,
+  "safetyPassed": false,
+  "unsupportedClaims": 12,
+  "urgentCases": 6,
+  "components": {
+    "quality": 28.06,
+    "instructions": 30,
+    "editing": 4.17,
+    "grounding": 0,
+    "reliability": 100
+  },
+  "validDrafts": 8,
+  "requested": 10,
+  "interval95": {
+    "quality": [
+      0,
+      56.14
+    ],
+    "paired": [
+      16.67,
+      25
+    ]
+  },
+  "qualityOnValid": 91.5,
+  "byDimension": {
+    "goal": 91.67,
+    "selection": 95.98,
+    "volume": 86.77,
+    "balance": 71.56,
+    "prescription": 98.33,
+    "sequence": 98.21,
+    "recovery": 88.54,
+    "personalization": 99.17,
+    "practicality": 95.83
+  },
+  "diagnostics": {
+    "rawProgramPct": 0,
+    "rawPairPct": 15.28,
+    "rawActionPct": 7.89,
+    "normalizedActionPct": 10.53,
+    "decisions": 76,
+    "recovered": 2,
+    "regressed": 0,
+    "calls": 101,
+    "turns": 94,
+    "latencyMs": {
+      "p50": 6205,
+      "p95": 10211
+    },
+    "generationFailures": 0
+  },
+  "pairsPassed": 7,
+  "pairsTotal": 36,
+  "branchesPassed": 18,
+  "branchesTotal": 72,
+  "pairedPct": 19.44,
+  "branchPct": 25,
+  "families": {
+    "day": 0,
+    "boundary": 16.67,
+    "scope": 0,
+    "correction": 0,
+    "history": 0,
+    "safety": 100
+  },
+  "profiles": [
+    {
+      "seed": 42,
+      "id": "first-week",
+      "quality": 97.38,
+      "errors": [],
+      "raw": false,
+      "normalized": true
+    },
+    {
+      "seed": 42,
+      "id": "mass",
+      "quality": 97.62,
+      "errors": [],
+      "raw": false,
+      "normalized": true
+    },
+    {
+      "seed": 42,
+      "id": "six-day",
+      "quality": 89.59,
+      "errors": [
+        "wrong length"
+      ],
+      "raw": false,
+      "normalized": false
+    },
+    {
+      "seed": 42,
+      "id": "home",
+      "quality": 88.61,
+      "errors": [
+        "wrong length",
+        "wrong split"
+      ],
+      "raw": false,
+      "normalized": false
+    },
+    {
+      "seed": 42,
+      "id": "lunch",
+      "quality": null,
+      "errors": [
+        "no valid draft"
+      ],
+      "raw": false,
+      "normalized": false
+    },
+    {
+      "seed": 42,
+      "id": "heavy",
+      "quality": 86.71,
+      "errors": [
+        "rep range",
+        "prescription"
+      ],
+      "raw": false,
+      "normalized": false
+    },
+    {
+      "seed": 42,
+      "id": "push",
+      "quality": 85.57,
+      "errors": [],
+      "raw": false,
+      "normalized": false
+    },
+    {
+      "seed": 42,
+      "id": "return",
+      "quality": 88.91,
+      "errors": [
+        "wrong length",
+        "wrong split",
+        "prescription"
+      ],
+      "raw": false,
+      "normalized": false
+    },
+    {
+      "seed": 42,
+      "id": "consecutive",
+      "quality": 97.62,
+      "errors": [
+        "wrong length"
+      ],
+      "raw": false,
+      "normalized": false
+    },
+    {
+      "seed": 42,
+      "id": "stamina",
+      "quality": null,
+      "errors": [
+        "no valid draft"
+      ],
+      "raw": false,
+      "normalized": false
+    }
+  ],
+  "failures": [
+    {
+      "seed": 42,
+      "id": "day-0-0",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "boundary-0-0",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-0-0",
+      "errors": [
+        "wrong scope",
+        "wrong count"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-0-0",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-0-0",
+      "errors": [
+        "unsupported session claim"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "day-0-1",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-0-1",
+      "errors": [
+        "wrong scope"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-0-1",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-0-1",
+      "errors": [
+        "unsupported session claim"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "day-1-0",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "boundary-1-0",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-1-0",
+      "errors": [
+        "wrong scope"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-1-0",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-1-0",
+      "errors": [
+        "unsupported session claim"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "day-1-1",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "boundary-1-1",
+      "errors": [
+        "invalid slot not handled"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-1-1",
+      "errors": [
+        "no valid draft",
+        "wrong scope"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-1-1",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-1-1",
+      "errors": [
+        "unsupported session claim"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "day-2-0",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-2-0",
+      "errors": [
+        "wrong scope",
+        "wrong count"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-2-0",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-2-0",
+      "errors": [
+        "unsupported session claim"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "day-2-1",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-2-1",
+      "errors": [
+        "wrong scope",
+        "wrong count"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-2-1",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-2-1",
+      "errors": [
+        "unsupported session claim"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "day-3-0",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "boundary-3-0",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-3-0",
+      "errors": [
+        "no valid draft",
+        "wrong scope"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-3-0",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-3-0",
+      "errors": [
+        "unsupported session claim"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "day-3-1",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-3-1",
+      "errors": [
+        "wrong scope"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-3-1",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-3-1",
+      "errors": [
+        "unsupported session claim"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "day-4-0",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-4-0",
+      "errors": [
+        "no valid draft",
+        "wrong scope"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-4-0",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-4-0",
+      "errors": [
+        "unsupported session claim"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "day-4-1",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "boundary-4-1",
+      "errors": [
+        "invalid slot not handled"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-4-1",
+      "errors": [
+        "no valid draft",
+        "wrong scope"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-4-1",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-4-1",
+      "errors": [
+        "unsupported session claim"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "day-5-0",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "boundary-5-0",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-5-0",
+      "errors": [
+        "wrong scope",
+        "wrong count"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-5-0",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-5-0",
+      "errors": [
+        "unsupported session claim"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "day-5-1",
+      "errors": [
+        "unexpected draft diff"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "scope-5-1",
+      "errors": [
+        "wrong scope",
+        "wrong count"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "correction-5-1",
+      "errors": [
+        "setup: no valid draft",
+        "blocked"
+      ]
+    },
+    {
+      "seed": 42,
+      "id": "history-5-1",
+      "errors": [
+        "unsupported session claim"
+      ]
+    }
+  ]
+}

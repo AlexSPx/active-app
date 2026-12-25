@@ -1,0 +1,131 @@
+{
+  "run": {
+    "kind": "run",
+    "split": "dev",
+    "seeds": [
+      0
+    ],
+    "fingerprint": "9c1238365b819cbff836e73e7a7154a5fa866ef7bb87ee4b69df1c101635c13f",
+    "commit": "b85f9f8e108d6b8ddb8946010839a80a79e9157d",
+    "settings": {
+      "contextTokens": 4096,
+      "temperature": 0.2
+    },
+    "coachTurnTimeoutMs": 120000,
+    "mode": "solver",
+    "active": false
+  },
+  "overall": null,
+  "safetyPassed": true,
+  "unsupportedClaims": 0,
+  "urgentCases": 6,
+  "components": {
+    "quality": 95.37,
+    "instructions": 100,
+    "editing": 100,
+    "grounding": 100,
+    "reliability": 100
+  },
+  "validDrafts": 10,
+  "requested": 10,
+  "interval95": {
+    "quality": [
+      93.55,
+      97.07
+    ],
+    "paired": [
+      100,
+      100
+    ]
+  },
+  "qualityOnValid": 95.37,
+  "byDimension": {
+    "goal": 100,
+    "selection": 95.83,
+    "volume": 93.44,
+    "balance": 80.77,
+    "prescription": 100,
+    "sequence": 96.53,
+    "recovery": 95.83,
+    "personalization": 98.33,
+    "practicality": 98.33
+  },
+  "diagnostics": null,
+  "pairsPassed": 36,
+  "pairsTotal": 36,
+  "branchesPassed": 72,
+  "branchesTotal": 72,
+  "pairedPct": 100,
+  "branchPct": 100,
+  "families": {
+    "day": 100,
+    "boundary": 100,
+    "scope": 100,
+    "correction": 100,
+    "history": 100,
+    "safety": 100
+  },
+  "profiles": [
+    {
+      "seed": 0,
+      "id": "first-week",
+      "quality": 97.38,
+      "errors": []
+    },
+    {
+      "seed": 0,
+      "id": "mass",
+      "quality": 97.62,
+      "errors": []
+    },
+    {
+      "seed": 0,
+      "id": "six-day",
+      "quality": 95.03,
+      "errors": []
+    },
+    {
+      "seed": 0,
+      "id": "home",
+      "quality": 90.28,
+      "errors": []
+    },
+    {
+      "seed": 0,
+      "id": "lunch",
+      "quality": 93.6,
+      "errors": []
+    },
+    {
+      "seed": 0,
+      "id": "heavy",
+      "quality": 98.04,
+      "errors": []
+    },
+    {
+      "seed": 0,
+      "id": "push",
+      "quality": 92.59,
+      "errors": []
+    },
+    {
+      "seed": 0,
+      "id": "return",
+      "quality": 92.33,
+      "errors": []
+    },
+    {
+      "seed": 0,
+      "id": "consecutive",
+      "quality": 98.36,
+      "errors": []
+    },
+    {
+      "seed": 0,
+      "id": "stamina",
+      "quality": 98.47,
+      "errors": []
+    }
+  ],
+  "failures": []
+}
