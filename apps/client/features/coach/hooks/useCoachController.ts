@@ -1,3 +1,4 @@
+import { isExpansionRequest } from '../v2/routineExpansion'
 import { coachDownloadGB, generalFiles, manifests, overallBytes, progressionFiles } from '../runtime/coachDownloads'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState } from 'react-native'
@@ -439,6 +440,7 @@ export function useCoachController() {
       persist(conversation, withUser)
       setStatus('generating')
       setNotice('')
+      setSaveNotice('')
       const timeout = setTimeout(() => {
         if (id !== epoch.current) return
         clear()
@@ -590,7 +592,14 @@ export function useCoachController() {
           )
           if (startingLoad) result = { kind: 'response', response: startingLoad }
         }
-        if (!result) {
+        const hasPendingAppend =
+          priorCoachState?.draft?.kind === 'routine_draft' && !!priorCoachState.draft.appendTo
+        const isReadOnlyLibraryQuery = /^(?:show|list|what is|which is)\b/i.test(message.trim())
+        if (
+          !result &&
+          !isExpansionRequest(message, priorCoachState) &&
+          (!hasPendingAppend || isReadOnlyLibraryQuery)
+        ) {
           const lib = await track(
             runLibraryTurn({
               message,
@@ -606,6 +615,7 @@ export function useCoachController() {
             runCoachV2Turn({
               message,
               state: priorCoachState,
+              readLibrary: () => new CoachLibraryRepository(db).read(),
               history: items.slice(-6).map((item) =>
                 item.kind === 'user'
                   ? { role: 'user' as const, text: item.text }
@@ -814,15 +824,16 @@ export function useCoachController() {
       if (!coachResponseSchema.safeParse(response).success) return
       const id = conversationId.current
       if (!id) return
-      const next = items.map((item) =>
-        item.kind === 'response' && item.reviewId === reviewId
-          ? {
-              ...item,
-              response,
-              saved: JSON.stringify(item.response) === JSON.stringify(response) && item.saved,
-            }
-          : item
-      )
+      const next = items.map((item) => {
+        if (item.kind !== 'response' || item.reviewId !== reviewId) return item
+        if (item.saved && item.response.kind === 'routine_draft' && item.response.appendTo)
+          return item
+        return {
+          ...item,
+          response,
+          saved: JSON.stringify(item.response) === JSON.stringify(response) && item.saved,
+        }
+      })
       itemsRef.current = next
       setItems(next)
       persist(id, next)
@@ -861,6 +872,7 @@ export function useCoachController() {
           useAuthStore.getState().isProfileTransitioning ||
             useAuthStore.getState().isDeviceDataErasing
         )
+      const targetConversation = conversationId.current
       if (!save || savingEpoch.current !== null || !isCurrentOwner()) return
       savingEpoch.current = saveEpoch
       setSaving(true)
@@ -884,20 +896,45 @@ export function useCoachController() {
           queryClient.invalidateQueries({ queryKey: keys.routines.all }),
         ])
         if (saveEpoch !== epoch.current || !isCurrentOwner()) return
-        const conversation = conversationId.current
-        if (conversation) {
+        const markSaved = (list: Item[]) => {
           let changed = false
-          const next = itemsRef.current.map((item) => {
+          const next = list.map((item) => {
             if (item.kind === 'response' && item.reviewId === reviewId) {
               changed = true
+              if (item.coachState?.expansion || (item.response.kind === 'routine_draft' && item.response.appendTo)) {
+                return {
+                  ...item,
+                  saved: true,
+                  coachState: item.coachState
+                    ? {
+                        ...item.coachState,
+                        expansion: undefined,
+                        draft: undefined,
+                        brief: { constraints: [], repeatAcrossDays: true },
+                      }
+                    : undefined,
+                }
+              }
               return { ...item, saved: true }
             }
             return item
           })
-          if (changed) {
-            itemsRef.current = next
-            setItems(next)
-            persist(conversation, next)
+          return { changed, next }
+        }
+        if (targetConversation) {
+          if (conversationId.current === targetConversation) {
+            const { changed, next } = markSaved(itemsRef.current)
+            if (changed) {
+              itemsRef.current = next
+              setItems(next)
+              persist(targetConversation, next)
+            }
+          } else {
+            const loaded = await track(conversationRepository.load(targetConversation))
+            if (loaded && isCurrentOwner()) {
+              const { changed, next } = markSaved(loaded)
+              if (changed) persist(targetConversation, next)
+            }
           }
         }
       } catch (error) {
@@ -908,7 +945,7 @@ export function useCoachController() {
         setSaving(false)
       }
     },
-    [db, queryClient, track, persist]
+    [conversationRepository, db, queryClient, track, persist]
   )
   return {
     status,

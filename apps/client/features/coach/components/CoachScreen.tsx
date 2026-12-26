@@ -229,6 +229,8 @@ export function Review({
   request?: string
 }) {
   const [draft, setDraft] = useState(initial)
+  const appending = initial.kind === 'routine_draft' && !!initial.appendTo
+  const locked = saving || (appending && saved)
   const reviewScroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const onChangeRef = useRef(onChange)
   useEffect(() => {
@@ -289,7 +291,7 @@ export function Review({
         </Text>
         <TextInput
           accessibilityLabel={draft.kind === 'routine_draft' ? 'Routine name' : 'Workout name'}
-          editable={!saving}
+          editable={!locked && !appending}
           maxLength={80}
           value={draft.kind === 'routine_draft' ? draft.routine.title : draft.workout.title}
           onChangeText={(title) =>
@@ -323,7 +325,7 @@ export function Review({
             Saving is unavailable: exercise IDs are not mapped for sync.
           </UiText>
         )}
-        {draft.kind === 'routine_draft' && (
+        {draft.kind === 'routine_draft' && !appending && (
           <View style={{ gap: 10, marginTop: 8 }}>
             <Text
               accessibilityRole="header"
@@ -456,7 +458,7 @@ export function Review({
                 {draft.kind === 'routine_draft' && (
                   <TextField
                     className="mb-compact"
-                    disabled={saving}
+                    disabled={locked}
                     accessibilityLabel={`Workout ${wi + 1} title`}
                     value={workout.title}
                     onChangeText={(title) => updateWorkout(wi, { ...workout, title })}
@@ -576,7 +578,7 @@ export function Review({
                                 ) : (
                                   <SetNumberInput
                                     accessibilityLabel={`Set ${si + 1} kilograms`}
-                                    editable={!saving}
+                                    editable={!locked}
                                     keyboardType="decimal-pad"
                                     selectTextOnFocus
                                     placeholder="kg"
@@ -608,7 +610,7 @@ export function Review({
                                       ? `Set ${si + 1} duration seconds`
                                       : `Set ${si + 1} repetitions`
                                   }
-                                  editable={!saving}
+                                  editable={!locked}
                                   keyboardType="number-pad"
                                   selectTextOnFocus
                                   value={String(
@@ -627,8 +629,8 @@ export function Review({
                                   <Pressable
                                     accessibilityRole="button"
                                     accessibilityLabel={`Delete set ${si + 1} for ${name}`}
-                                    accessibilityState={{ disabled: saving }}
-                                    disabled={saving}
+                                    accessibilityState={{ disabled: locked }}
+                                    disabled={locked}
                                     onPress={() =>
                                       updateExercise(wi, ei, (exercise) =>
                                         exercise.sets.length > 1
@@ -666,7 +668,7 @@ export function Review({
                               variant="ghost"
                               density="compact"
                               accessibilityLabel={`Add set to ${name}`}
-                              disabled={saving}
+                              disabled={locked}
                               onPress={() =>
                                 updateExercise(wi, ei, (exercise) => {
                                   const last = exercise.sets[exercise.sets.length - 1]
@@ -684,7 +686,7 @@ export function Review({
                                 density="compact"
                                 accessibilityLabel={`Change load types for ${name}`}
                                 accessibilityState={{ expanded: openSection === 'loads' }}
-                                disabled={saving}
+                                disabled={locked}
                                 onPress={() =>
                                   setOpenSection(openSection === 'loads' ? null : 'loads')
                                 }
@@ -711,7 +713,7 @@ export function Review({
                                 <View key={si} style={{ gap: 4 }}>
                                   <Text style={{ color: c.quiet, fontSize: 11 }}>Set {si + 1}</Text>
                                   <SegmentedSelection
-                                    disabled={saving}
+                                    disabled={locked}
                                     accessibilityLabel={`Set ${si + 1} load type`}
                                     value={
                                       set.load.kind === 'user_selected'
@@ -828,15 +830,15 @@ export function Review({
       >
         {draft.kind === 'routine_draft' && (
           <Text style={{ color: c.quiet, textAlign: 'center', fontSize: 11, marginBottom: 9 }}>
-            Adds all workouts to your library and keeps your active routine.
+            {appending ? 'Appends these workouts to the saved routine and keeps all existing days.' : 'Adds all workouts to your library and keeps your active routine.'}
           </Text>
         )}
         <Button
-          disabled={remoteUnmapped || transitioning || saving || !request}
+          disabled={remoteUnmapped || transitioning || saving || !request || (appending && saved)}
           loading={saving}
           onPress={() => save(draft)}
         >
-          {saved ? 'Save copy' : draft.kind === 'routine_draft' ? 'Save routine' : 'Save workout'}
+          {appending ? (saved ? 'Saved' : 'Append workouts') : saved ? 'Save copy' : draft.kind === 'routine_draft' ? 'Save routine' : 'Save workout'}
         </Button>
       </View>
     </View>
@@ -1027,7 +1029,11 @@ function Response({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <Dumbbell size={14} color={c.onFeatured} />
             <Text style={{ color: c.onFeatured, fontSize: 11 }}>
-              {response.kind === 'workout_draft' ? 'Workout' : 'Routine'}
+              {response.kind === 'workout_draft'
+                ? 'Workout'
+                : response.appendTo
+                  ? 'Routine update'
+                  : 'Routine'}
             </Text>
           </View>
           <Text style={{ color: c.onFeatured, fontSize: 11 }}>{saved ? 'Saved' : 'Draft'}</Text>
@@ -1047,10 +1053,10 @@ function Response({
         <Text style={{ color: c.onFeatured, fontSize: 12, lineHeight: 18 }}>
           {response.kind === 'workout_draft'
             ? `${workouts[0].schedule ? `About ${Math.round(workouts[0].schedule.estimatedSeconds / 60)} min · ` : ''}${workouts[0].exercises.length} exercises${equipmentLabel ? ` · ${equipmentLabel}` : ''}`
-            : `${workouts.length} workouts${workouts[0].schedule && workouts.every((workout) => workout.schedule?.estimatedSeconds === workouts[0].schedule?.estimatedSeconds) ? ` · About ${Math.round(workouts[0].schedule.estimatedSeconds / 60)} min each` : ''}`}
+            : `${response.appendTo ? '+' : ''}${workouts.length} ${workouts.length === 1 ? 'workout' : 'workouts'}${workouts[0].schedule && workouts.every((workout) => workout.schedule?.estimatedSeconds === workouts[0].schedule?.estimatedSeconds) ? ` · About ${Math.round(workouts[0].schedule.estimatedSeconds / 60)} min each` : ''}`}
         </Text>
       </View>
-      {response.kind === 'routine_draft' && response.routine.type === 'SEQUENTIAL' && (
+      {response.kind === 'routine_draft' && !response.appendTo && response.routine.type === 'SEQUENTIAL' && (
         <View style={{ paddingHorizontal: 12, paddingVertical: 6 }}>
           <RoutineCycle draft={response} />
         </View>
@@ -1158,8 +1164,11 @@ function Response({
         >
           <Pencil size={15} color={c.plum} />
           <Text style={{ color: c.plum, fontSize: 13, fontWeight: '600' }}>
-            {saved ? 'View saved' : 'Review'}{' '}
-            {response.kind === 'workout_draft' ? 'workout' : 'routine'}
+            {response.kind === 'routine_draft' && response.appendTo
+              ? saved
+                ? 'View saved additions'
+                : 'Review additions'
+              : `${saved ? 'View saved' : 'Review'} ${response.kind === 'workout_draft' ? 'workout' : 'routine'}`}
           </Text>
         </Pressable>
       </View>
@@ -1194,7 +1203,9 @@ function Response({
                 accessibilityRole="header"
                 style={{ flex: 1, color: c.ink, fontSize: 22, fontWeight: '600' }}
               >
-                Review {response.kind === 'workout_draft' ? 'workout' : 'routine'}
+                {response.kind === 'routine_draft' && response.appendTo
+                  ? 'Review additions'
+                  : `Review ${response.kind === 'workout_draft' ? 'workout' : 'routine'}`}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -2008,7 +2019,9 @@ function CoachChatScreen() {
               item.response.kind === 'workout_draft'
                 ? ['Make it easier', 'Build a plan around this']
                 : item.response.kind === 'routine_draft'
-                  ? ['How do I progress?', 'Make sessions shorter']
+                  ? item.response.appendTo
+                    ? ['How do I progress?']
+                    : ['How do I progress?', 'Make sessions shorter']
                   : item.response.kind === 'progression_review' && coach.canReviewProgression
                     ? ['Confirm progression', 'Cancel progression']
                     : item.response.kind === 'starting_load'

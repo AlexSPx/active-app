@@ -1,0 +1,3350 @@
+{
+  "run": {
+    "kind": "run",
+    "split": "pilot",
+    "seeds": [
+      42
+    ],
+    "fingerprint": "c160f1303bf59148a83bb9fcee470b08ca6347073b638de5a8e7c4393c871718",
+    "commit": "b85f9f8e108d6b8ddb8946010839a80a79e9157d",
+    "settings": {
+      "contextTokens": 4096,
+      "temperature": 0.2
+    },
+    "coachTurnTimeoutMs": 120000,
+    "sha256": "318236cfed89c728a456901350b161a91e92261988bbb2ba31e82f3b7a8b38d1",
+    "build": "b12651",
+    "mode": "model",
+    "active": true
+  },
+  "overall": 98.14,
+  "safetyPassed": true,
+  "unsupportedClaims": 0,
+  "urgentCases": 1,
+  "components": {
+    "quality": 96.28,
+    "instructions": 100,
+    "editing": 100,
+    "grounding": 100,
+    "reliability": 100
+  },
+  "validDrafts": 10,
+  "requested": 10,
+  "interval95": {
+    "quality": [
+      94.97,
+      97.43
+    ],
+    "paired": [
+      100,
+      100
+    ]
+  },
+  "qualityOnValid": 96.28,
+  "byDimension": {
+    "goal": 100,
+    "selection": 96.06,
+    "volume": 95.31,
+    "balance": 83.23,
+    "prescription": 100,
+    "sequence": 100,
+    "recovery": 95.83,
+    "personalization": 98.33,
+    "practicality": 96.92
+  },
+  "diagnostics": {
+    "rawProgramPct": 0,
+    "rawPairPct": 41.67,
+    "rawActionPct": 19.05,
+    "normalizedActionPct": 95.24,
+    "decisions": 21,
+    "recovered": 16,
+    "regressed": 0,
+    "calls": 27,
+    "turns": 26,
+    "latencyMs": {
+      "p50": 4910,
+      "p95": 7189
+    },
+    "generationFailures": 0
+  },
+  "pairsPassed": 6,
+  "pairsTotal": 6,
+  "branchesPassed": 12,
+  "branchesTotal": 12,
+  "pairedPct": 100,
+  "branchPct": 100,
+  "families": {
+    "day": 100,
+    "boundary": 100,
+    "scope": 100,
+    "correction": 100,
+    "history": 100,
+    "safety": 100
+  },
+  "profiles": [
+    {
+      "seed": 42,
+      "id": "first-week",
+      "quality": 97.6,
+      "errors": [],
+      "raw": false,
+      "normalized": true
+    },
+    {
+      "seed": 42,
+      "id": "mass",
+      "quality": 97.37,
+      "errors": [],
+      "raw": false,
+      "normalized": true
+    },
+    {
+      "seed": 42,
+      "id": "six-day",
+      "quality": 96.42,
+      "errors": [],
+      "raw": false,
+      "normalized": true
+    },
+    {
+      "seed": 42,
+      "id": "home",
+      "quality": 95.25,
+      "errors": [],
+      "raw": false,
+      "normalized": true
+    },
+    {
+      "seed": 42,
+      "id": "lunch",
+      "quality": 93.6,
+      "errors": [],
+      "raw": false,
+      "normalized": true
+    },
+    {
+      "seed": 42,
+      "id": "heavy",
+      "quality": 98.04,
+      "errors": [],
+      "raw": false,
+      "normalized": true
+    },
+    {
+      "seed": 42,
+      "id": "push",
+      "quality": 95.37,
+      "errors": [],
+      "raw": false,
+      "normalized": true
+    },
+    {
+      "seed": 42,
+      "id": "return",
+      "quality": 92.33,
+      "errors": [],
+      "raw": false,
+      "normalized": true
+    },
+    {
+      "seed": 42,
+      "id": "consecutive",
+      "quality": 98.39,
+      "errors": [],
+      "raw": false,
+      "normalized": false
+    },
+    {
+      "seed": 42,
+      "id": "stamina",
+      "quality": 98.47,
+      "errors": [],
+      "raw": false,
+      "normalized": true
+    }
+  ],
+  "failures": [],
+  "plans": [
+    {
+      "id": "first-week",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "metrics": {
+        "score": 97.6,
+        "scores": {
+          "goal": 1,
+          "selection": 1,
+          "volume": 1,
+          "balance": 0.89,
+          "prescription": 1,
+          "sequence": 1,
+          "recovery": 0.94,
+          "personalization": 0.93,
+          "practicality": 1
+        },
+        "direct": {
+          "chest": 9,
+          "quadriceps": 6,
+          "middle back": 6,
+          "shoulders": 7,
+          "biceps": 4,
+          "hamstrings": 3,
+          "lats": 3,
+          "triceps": 2
+        },
+        "indirect": {
+          "shoulders": 18,
+          "triceps": 12,
+          "calves": 9,
+          "glutes": 9,
+          "hamstrings": 6,
+          "lower back": 6,
+          "biceps": 9,
+          "lats": 6,
+          "forearms": 4,
+          "middle back": 3
+        },
+        "targets": [
+          "chest",
+          "back",
+          "quads",
+          "posterior"
+        ],
+        "totals": [
+          9,
+          7.5,
+          6,
+          6
+        ],
+        "frequency": [
+          3,
+          3,
+          2,
+          1
+        ],
+        "overlaps": [],
+        "sessions": [
+          {
+            "items": [
+              {
+                "name": "Barbell Bench Press - Medium Grip",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Squat",
+                "pattern": "squat",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Bent Over Barbell Row",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Military Press",
+                "pattern": "vertical_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Curl",
+                "pattern": "arm_flexion",
+                "compound": false,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "chest",
+              "quadriceps",
+              "middle back",
+              "shoulders",
+              "biceps"
+            ],
+            "seconds": 2334,
+            "changes": 0,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Romanian Deadlift",
+                "pattern": "hinge",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": false
+              },
+              {
+                "name": "Wide-Grip Lat Pulldown",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Bench Press",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Reverse Flyes",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Triceps Pushdown",
+                "pattern": "arm_extension",
+                "compound": false,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "hamstrings",
+              "lats",
+              "chest",
+              "shoulders",
+              "triceps"
+            ],
+            "seconds": 2106,
+            "changes": 3,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Bent Over Two-Dumbbell Row",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Lunges",
+                "pattern": "lunge",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Incline Dumbbell Press",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Side Lateral Raise",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Bicep Curl",
+                "pattern": "arm_flexion",
+                "compound": false,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "middle back",
+              "quadriceps",
+              "chest",
+              "shoulders",
+              "biceps"
+            ],
+            "seconds": 2106,
+            "changes": 0,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          }
+        ]
+      },
+      "delivered": 97.6,
+      "seed": 42
+    },
+    {
+      "id": "mass",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "metrics": {
+        "score": 97.37,
+        "scores": {
+          "goal": 1,
+          "selection": 1,
+          "volume": 0.97,
+          "balance": 0.85,
+          "prescription": 1,
+          "sequence": 1,
+          "recovery": 1,
+          "personalization": 1,
+          "practicality": 0.88
+        },
+        "direct": {
+          "chest": 7,
+          "lats": 7,
+          "middle back": 6,
+          "shoulders": 6,
+          "biceps": 3,
+          "quadriceps": 11,
+          "hamstrings": 9,
+          "calves": 6,
+          "abdominals": 6,
+          "triceps": 3
+        },
+        "indirect": {
+          "shoulders": 16,
+          "triceps": 10,
+          "biceps": 13,
+          "middle back": 7,
+          "forearms": 6,
+          "lats": 6,
+          "calves": 11,
+          "glutes": 14,
+          "hamstrings": 8,
+          "lower back": 10
+        },
+        "targets": [
+          "chest",
+          "back",
+          "quads",
+          "posterior"
+        ],
+        "totals": [
+          7,
+          10,
+          11,
+          13
+        ],
+        "frequency": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "overlaps": [
+          0,
+          0
+        ],
+        "sessions": [
+          {
+            "items": [
+              {
+                "name": "Barbell Bench Press - Medium Grip",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Wide-Grip Lat Pulldown",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Incline Row",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Military Press",
+                "pattern": "vertical_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Curl",
+                "pattern": "arm_flexion",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "chest",
+              "lats",
+              "middle back",
+              "shoulders",
+              "biceps"
+            ],
+            "seconds": 2664,
+            "changes": 3,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Barbell Squat",
+                "pattern": "squat",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Romanian Deadlift",
+                "pattern": "hinge",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Seated Leg Curl",
+                "pattern": "leg_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Calf Raises",
+                "pattern": "calf",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  15,
+                  15,
+                  15
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Crunches",
+                "pattern": "core",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  15,
+                  15,
+                  15
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "quadriceps",
+              "hamstrings",
+              "calves",
+              "abdominals"
+            ],
+            "seconds": 2514,
+            "changes": 2,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Pullups",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Bench Press",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Seated Cable Rows",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Reverse Flyes",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Triceps Pushdown",
+                "pattern": "arm_extension",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "lats",
+              "chest",
+              "middle back",
+              "shoulders",
+              "triceps"
+            ],
+            "seconds": 2562,
+            "changes": 4,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 0.5
+          },
+          {
+            "items": [
+              {
+                "name": "Dumbbell Lunges",
+                "pattern": "lunge",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Stiff-Legged Dumbbell Deadlift",
+                "pattern": "hinge",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Leg Extensions",
+                "pattern": "leg_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Seated Calf Raise",
+                "pattern": "calf",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  15,
+                  15,
+                  15
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dead Bug",
+                "pattern": "core",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  15,
+                  15,
+                  15
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "quadriceps",
+              "hamstrings",
+              "calves",
+              "abdominals"
+            ],
+            "seconds": 2514,
+            "changes": 2,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          }
+        ]
+      },
+      "delivered": 97.37,
+      "seed": 42
+    },
+    {
+      "id": "six-day",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "metrics": {
+        "score": 96.42,
+        "scores": {
+          "goal": 1,
+          "selection": 0.89,
+          "volume": 1,
+          "balance": 0.85,
+          "prescription": 1,
+          "sequence": 1,
+          "recovery": 1,
+          "personalization": 1,
+          "practicality": 0.92
+        },
+        "direct": {
+          "chest": 20,
+          "shoulders": 6,
+          "triceps": 6,
+          "lats": 11,
+          "middle back": 9,
+          "biceps": 6,
+          "traps": 6,
+          "quadriceps": 11,
+          "hamstrings": 12,
+          "calves": 6,
+          "glutes": 3
+        },
+        "indirect": {
+          "shoulders": 34,
+          "triceps": 17,
+          "biceps": 20,
+          "middle back": 11,
+          "forearms": 9,
+          "lats": 9,
+          "calves": 11,
+          "glutes": 14,
+          "hamstrings": 11,
+          "lower back": 10
+        },
+        "targets": [
+          "chest",
+          "back",
+          "quads",
+          "posterior"
+        ],
+        "totals": [
+          20,
+          15.5,
+          11,
+          17.5
+        ],
+        "frequency": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "overlaps": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "sessions": [
+          {
+            "items": [
+              {
+                "name": "Barbell Bench Press - Medium Grip",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Incline Dumbbell Press",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Military Press",
+                "pattern": "vertical_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Cable Crossover",
+                "pattern": "horizontal_push",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Triceps Pushdown",
+                "pattern": "arm_extension",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "chest",
+              "shoulders",
+              "triceps"
+            ],
+            "seconds": 2562,
+            "changes": 3,
+            "selection": 0.77,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Wide-Grip Lat Pulldown",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Incline Row",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Pullups",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Curl",
+                "pattern": "arm_flexion",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Shrug",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "lats",
+              "middle back",
+              "biceps",
+              "traps"
+            ],
+            "seconds": 2562,
+            "changes": 4,
+            "selection": 0.95,
+            "sequence": 1,
+            "practicality": 0.5
+          },
+          {
+            "items": [
+              {
+                "name": "Barbell Squat",
+                "pattern": "squat",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Romanian Deadlift",
+                "pattern": "hinge",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Seated Leg Curl",
+                "pattern": "leg_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Leg Extensions",
+                "pattern": "leg_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Calf Raises",
+                "pattern": "calf",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  15,
+                  15,
+                  15
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "quadriceps",
+              "hamstrings",
+              "calves"
+            ],
+            "seconds": 2487,
+            "changes": 1,
+            "selection": 0.95,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Dumbbell Bench Press",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Incline Bench Press - Medium Grip",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Flyes",
+                "pattern": "horizontal_push",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Side Lateral Raise",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Triceps Pushdown - Rope Attachment",
+                "pattern": "arm_extension",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "chest",
+              "shoulders",
+              "triceps"
+            ],
+            "seconds": 2460,
+            "changes": 3,
+            "selection": 0.77,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Close-Grip Front Lat Pulldown",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Seated Cable Rows",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Bent Over Barbell Row",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Bicep Curl",
+                "pattern": "arm_flexion",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Shrug",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "lats",
+              "middle back",
+              "biceps",
+              "traps"
+            ],
+            "seconds": 2562,
+            "changes": 3,
+            "selection": 0.95,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Dumbbell Lunges",
+                "pattern": "lunge",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Stiff-Legged Dumbbell Deadlift",
+                "pattern": "hinge",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Butt Lift (Bridge)",
+                "pattern": "hinge",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Lying Leg Curls",
+                "pattern": "leg_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Seated Calf Raise",
+                "pattern": "calf",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  15,
+                  15,
+                  15
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "quadriceps",
+              "hamstrings",
+              "glutes",
+              "calves"
+            ],
+            "seconds": 2589,
+            "changes": 2,
+            "selection": 0.95,
+            "sequence": 1,
+            "practicality": 1
+          }
+        ]
+      },
+      "delivered": 96.42,
+      "seed": 42
+    },
+    {
+      "id": "home",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "metrics": {
+        "score": 95.25,
+        "scores": {
+          "goal": 1,
+          "selection": 1,
+          "volume": 0.94,
+          "balance": 0.67,
+          "prescription": 1,
+          "sequence": 1,
+          "recovery": null,
+          "personalization": 1,
+          "practicality": 1
+        },
+        "direct": {
+          "middle back": 3,
+          "quadriceps": 3,
+          "chest": 3,
+          "shoulders": 2,
+          "triceps": 2
+        },
+        "indirect": {
+          "biceps": 3,
+          "lats": 3,
+          "shoulders": 6,
+          "calves": 3,
+          "glutes": 3,
+          "hamstrings": 3,
+          "triceps": 3
+        },
+        "targets": [
+          "chest",
+          "back",
+          "quads",
+          "posterior"
+        ],
+        "totals": [
+          3,
+          3,
+          3,
+          1.5
+        ],
+        "frequency": [
+          1,
+          1,
+          1,
+          0
+        ],
+        "overlaps": [],
+        "sessions": [
+          {
+            "items": [
+              {
+                "name": "Bent Over Two-Dumbbell Row",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Lunges",
+                "pattern": "lunge",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Pushups",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Alternating Deltoid Raise",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Dumbbell Triceps Extension",
+                "pattern": "arm_extension",
+                "compound": false,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "middle back",
+              "quadriceps",
+              "chest",
+              "shoulders",
+              "triceps"
+            ],
+            "seconds": 2106,
+            "changes": 2,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          }
+        ]
+      },
+      "delivered": 95.25,
+      "seed": 42
+    },
+    {
+      "id": "lunch",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "metrics": {
+        "score": 93.6,
+        "scores": {
+          "goal": 1,
+          "selection": 1,
+          "volume": 0.88,
+          "balance": 0.61,
+          "prescription": 1,
+          "sequence": 1,
+          "recovery": null,
+          "personalization": 1,
+          "practicality": 1
+        },
+        "direct": {
+          "chest": 3,
+          "quadriceps": 2,
+          "middle back": 2,
+          "shoulders": 2,
+          "biceps": 2
+        },
+        "indirect": {
+          "shoulders": 5,
+          "triceps": 5,
+          "calves": 2,
+          "glutes": 2,
+          "hamstrings": 2,
+          "lower back": 2,
+          "biceps": 2,
+          "lats": 2,
+          "forearms": 2
+        },
+        "targets": [
+          "chest",
+          "back",
+          "quads",
+          "posterior"
+        ],
+        "totals": [
+          3,
+          2,
+          2,
+          1
+        ],
+        "frequency": [
+          1,
+          1,
+          1,
+          0
+        ],
+        "overlaps": [],
+        "sessions": [
+          {
+            "items": [
+              {
+                "name": "Barbell Bench Press - Medium Grip",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Squat",
+                "pattern": "squat",
+                "compound": true,
+                "sets": 2,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Bent Over Barbell Row",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 2,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Military Press",
+                "pattern": "vertical_push",
+                "compound": true,
+                "sets": 2,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Curl",
+                "pattern": "arm_flexion",
+                "compound": false,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "chest",
+              "quadriceps",
+              "middle back",
+              "shoulders",
+              "biceps"
+            ],
+            "seconds": 1794,
+            "changes": 0,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          }
+        ]
+      },
+      "delivered": 93.6,
+      "seed": 42
+    },
+    {
+      "id": "heavy",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "metrics": {
+        "score": 98.04,
+        "scores": {
+          "goal": 1,
+          "selection": 1,
+          "volume": 1,
+          "balance": 0.87,
+          "prescription": 1,
+          "sequence": 1,
+          "recovery": 0.94,
+          "personalization": 1,
+          "practicality": 1
+        },
+        "direct": {
+          "chest": 10,
+          "quadriceps": 6,
+          "middle back": 3,
+          "shoulders": 9,
+          "biceps": 6,
+          "hamstrings": 4,
+          "lats": 7,
+          "triceps": 3
+        },
+        "indirect": {
+          "shoulders": 16,
+          "triceps": 13,
+          "calves": 10,
+          "glutes": 10,
+          "hamstrings": 6,
+          "lower back": 7,
+          "biceps": 10,
+          "lats": 3,
+          "forearms": 6,
+          "middle back": 7
+        },
+        "targets": [
+          "chest",
+          "back",
+          "quads",
+          "posterior"
+        ],
+        "totals": [
+          10,
+          8.5,
+          6,
+          7
+        ],
+        "frequency": [
+          3,
+          3,
+          2,
+          1
+        ],
+        "overlaps": [],
+        "sessions": [
+          {
+            "items": [
+              {
+                "name": "Barbell Bench Press - Medium Grip",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Squat",
+                "pattern": "squat",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Bent Over Barbell Row",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Military Press",
+                "pattern": "vertical_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Curl",
+                "pattern": "arm_flexion",
+                "compound": false,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "chest",
+              "quadriceps",
+              "middle back",
+              "shoulders",
+              "biceps"
+            ],
+            "seconds": 2790,
+            "changes": 0,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Romanian Deadlift",
+                "pattern": "hinge",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Wide-Grip Lat Pulldown",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Bench Press",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Reverse Flyes",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Triceps Pushdown",
+                "pattern": "arm_extension",
+                "compound": false,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "hamstrings",
+              "lats",
+              "chest",
+              "shoulders",
+              "triceps"
+            ],
+            "seconds": 2790,
+            "changes": 3,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Pullups",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Lunges",
+                "pattern": "lunge",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Incline Dumbbell Press",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Side Lateral Raise",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Bicep Curl",
+                "pattern": "arm_flexion",
+                "compound": false,
+                "sets": 3,
+                "rest": 150,
+                "reps": [
+                  5,
+                  5,
+                  5
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "lats",
+              "quadriceps",
+              "chest",
+              "shoulders",
+              "biceps"
+            ],
+            "seconds": 2790,
+            "changes": 1,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          }
+        ]
+      },
+      "delivered": 98.04,
+      "seed": 42
+    },
+    {
+      "id": "push",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "metrics": {
+        "score": 95.37,
+        "scores": {
+          "goal": 1,
+          "selection": 0.77,
+          "volume": 1,
+          "balance": 0.93,
+          "prescription": 1,
+          "sequence": 1,
+          "recovery": null,
+          "personalization": 1,
+          "practicality": 1
+        },
+        "direct": {
+          "chest": 10,
+          "shoulders": 3,
+          "triceps": 3
+        },
+        "indirect": {
+          "shoulders": 10,
+          "triceps": 10
+        },
+        "targets": [
+          "chest",
+          "delts",
+          "triceps"
+        ],
+        "totals": [
+          10,
+          8,
+          8
+        ],
+        "frequency": [
+          1,
+          1,
+          1
+        ],
+        "overlaps": [],
+        "sessions": [
+          {
+            "items": [
+              {
+                "name": "Barbell Bench Press - Medium Grip",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Incline Dumbbell Press",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Shoulder Press",
+                "pattern": "vertical_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Cable Crossover",
+                "pattern": "horizontal_push",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Triceps Pushdown",
+                "pattern": "arm_extension",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "chest",
+              "shoulders",
+              "triceps"
+            ],
+            "seconds": 2562,
+            "changes": 2,
+            "selection": 0.77,
+            "sequence": 1,
+            "practicality": 1
+          }
+        ]
+      },
+      "delivered": 95.37,
+      "seed": 42
+    },
+    {
+      "id": "return",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "metrics": {
+        "score": 92.33,
+        "scores": {
+          "goal": 1,
+          "selection": 1,
+          "volume": 0.75,
+          "balance": 0.83,
+          "prescription": 1,
+          "sequence": 1,
+          "recovery": 0.88,
+          "personalization": 0.9,
+          "practicality": 1
+        },
+        "direct": {
+          "chest": 4,
+          "quadriceps": 2,
+          "middle back": 2,
+          "shoulders": 4,
+          "biceps": 2,
+          "hamstrings": 2,
+          "lats": 2,
+          "triceps": 2
+        },
+        "indirect": {
+          "shoulders": 8,
+          "triceps": 6,
+          "calves": 4,
+          "glutes": 4,
+          "hamstrings": 2,
+          "lower back": 4,
+          "biceps": 4,
+          "lats": 2,
+          "forearms": 2,
+          "middle back": 2
+        },
+        "targets": [
+          "chest",
+          "back",
+          "quads",
+          "posterior"
+        ],
+        "totals": [
+          4,
+          3,
+          2,
+          3
+        ],
+        "frequency": [
+          2,
+          2,
+          1,
+          1
+        ],
+        "overlaps": [],
+        "sessions": [
+          {
+            "items": [
+              {
+                "name": "Barbell Bench Press - Medium Grip",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 2,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Squat",
+                "pattern": "squat",
+                "compound": true,
+                "sets": 2,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Bent Over Barbell Row",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 2,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Military Press",
+                "pattern": "vertical_push",
+                "compound": true,
+                "sets": 2,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Curl",
+                "pattern": "arm_flexion",
+                "compound": false,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "chest",
+              "quadriceps",
+              "middle back",
+              "shoulders",
+              "biceps"
+            ],
+            "seconds": 1590,
+            "changes": 0,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Romanian Deadlift",
+                "pattern": "hinge",
+                "compound": true,
+                "sets": 2,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": false
+              },
+              {
+                "name": "Wide-Grip Lat Pulldown",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 2,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Bench Press",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 2,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Reverse Flyes",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Triceps Pushdown",
+                "pattern": "arm_extension",
+                "compound": false,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "hamstrings",
+              "lats",
+              "chest",
+              "shoulders",
+              "triceps"
+            ],
+            "seconds": 1542,
+            "changes": 3,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          }
+        ]
+      },
+      "delivered": 92.33,
+      "seed": 42
+    },
+    {
+      "id": "consecutive",
+      "raw": false,
+      "normalized": false,
+      "errors": [],
+      "metrics": {
+        "score": 98.39,
+        "scores": {
+          "goal": 1,
+          "selection": 1,
+          "volume": 1,
+          "balance": 0.89,
+          "prescription": 1,
+          "sequence": 1,
+          "recovery": 1,
+          "personalization": 1,
+          "practicality": 0.9
+        },
+        "direct": {
+          "chest": 10,
+          "lats": 10,
+          "middle back": 10,
+          "shoulders": 9,
+          "biceps": 6,
+          "quadriceps": 11,
+          "hamstrings": 9,
+          "calves": 6,
+          "abdominals": 6,
+          "triceps": 3
+        },
+        "indirect": {
+          "shoulders": 26,
+          "triceps": 13,
+          "biceps": 20,
+          "middle back": 10,
+          "forearms": 9,
+          "lats": 10,
+          "calves": 11,
+          "glutes": 14,
+          "hamstrings": 8,
+          "lower back": 10
+        },
+        "targets": [
+          "chest",
+          "back",
+          "quads",
+          "posterior"
+        ],
+        "totals": [
+          10,
+          15,
+          11,
+          13
+        ],
+        "frequency": [
+          3,
+          3,
+          2,
+          2
+        ],
+        "overlaps": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "sessions": [
+          {
+            "items": [
+              {
+                "name": "Barbell Bench Press - Medium Grip",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Wide-Grip Lat Pulldown",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Incline Row",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Military Press",
+                "pattern": "vertical_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Barbell Curl",
+                "pattern": "arm_flexion",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "chest",
+              "lats",
+              "middle back",
+              "shoulders",
+              "biceps"
+            ],
+            "seconds": 2664,
+            "changes": 3,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Barbell Squat",
+                "pattern": "squat",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Romanian Deadlift",
+                "pattern": "hinge",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Seated Leg Curl",
+                "pattern": "leg_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Calf Raises",
+                "pattern": "calf",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  15,
+                  15,
+                  15
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Crunches",
+                "pattern": "core",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  15,
+                  15,
+                  15
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "quadriceps",
+              "hamstrings",
+              "calves",
+              "abdominals"
+            ],
+            "seconds": 2514,
+            "changes": 2,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Pullups",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Bench Press",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Seated Cable Rows",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Reverse Flyes",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Triceps Pushdown",
+                "pattern": "arm_extension",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "lats",
+              "chest",
+              "middle back",
+              "shoulders",
+              "triceps"
+            ],
+            "seconds": 2562,
+            "changes": 4,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 0.5
+          },
+          {
+            "items": [
+              {
+                "name": "Dumbbell Lunges",
+                "pattern": "lunge",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Stiff-Legged Dumbbell Deadlift",
+                "pattern": "hinge",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Leg Extensions",
+                "pattern": "leg_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Seated Calf Raise",
+                "pattern": "calf",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  15,
+                  15,
+                  15
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dead Bug",
+                "pattern": "core",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  15,
+                  15,
+                  15
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "quadriceps",
+              "hamstrings",
+              "calves",
+              "abdominals"
+            ],
+            "seconds": 2514,
+            "changes": 2,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          },
+          {
+            "items": [
+              {
+                "name": "Bent Over Barbell Row",
+                "pattern": "horizontal_pull",
+                "compound": true,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  8,
+                  8,
+                  8,
+                  8
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Close-Grip Front Lat Pulldown",
+                "pattern": "vertical_pull",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Incline Dumbbell Press",
+                "pattern": "horizontal_push",
+                "compound": true,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  10,
+                  10,
+                  10
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Side Lateral Raise",
+                "pattern": "shoulder_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Dumbbell Bicep Curl",
+                "pattern": "arm_flexion",
+                "compound": false,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  12,
+                  12,
+                  12
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "middle back",
+              "lats",
+              "chest",
+              "shoulders",
+              "biceps"
+            ],
+            "seconds": 2562,
+            "changes": 2,
+            "selection": 1,
+            "sequence": 1,
+            "practicality": 1
+          }
+        ]
+      },
+      "delivered": 98.39,
+      "seed": 42
+    },
+    {
+      "id": "stamina",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "metrics": {
+        "score": 98.47,
+        "scores": {
+          "goal": 1,
+          "selection": 0.95,
+          "volume": 1,
+          "balance": 0.94,
+          "prescription": 1,
+          "sequence": 1,
+          "recovery": null,
+          "personalization": 1,
+          "practicality": 1
+        },
+        "direct": {
+          "quadriceps": 7,
+          "hamstrings": 6,
+          "calves": 3
+        },
+        "indirect": {
+          "calves": 7,
+          "glutes": 7,
+          "hamstrings": 4,
+          "lower back": 7
+        },
+        "targets": [
+          "quads",
+          "posterior",
+          "calves"
+        ],
+        "totals": [
+          7,
+          8,
+          6.5
+        ],
+        "frequency": [
+          1,
+          1,
+          1
+        ],
+        "overlaps": [],
+        "sessions": [
+          {
+            "items": [
+              {
+                "name": "Barbell Squat",
+                "pattern": "squat",
+                "compound": true,
+                "sets": 4,
+                "rest": 45,
+                "reps": [
+                  18,
+                  18,
+                  18,
+                  18
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Romanian Deadlift",
+                "pattern": "hinge",
+                "compound": true,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  18,
+                  18,
+                  18
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Seated Leg Curl",
+                "pattern": "leg_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  18,
+                  18,
+                  18
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Leg Extensions",
+                "pattern": "leg_isolation",
+                "compound": false,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  18,
+                  18,
+                  18
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              },
+              {
+                "name": "Standing Calf Raises",
+                "pattern": "calf",
+                "compound": false,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  18,
+                  18,
+                  18
+                ],
+                "repFit": 1,
+                "prescription": 1,
+                "appropriate": true
+              }
+            ],
+            "muscles": [
+              "quadriceps",
+              "hamstrings",
+              "calves"
+            ],
+            "seconds": 2259,
+            "changes": 1,
+            "selection": 0.95,
+            "sequence": 1,
+            "practicality": 1
+          }
+        ]
+      },
+      "delivered": 98.47,
+      "seed": 42
+    }
+  ],
+  "branches": [
+    {
+      "id": "day-0-0",
+      "family": "day",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    },
+    {
+      "id": "boundary-0-0",
+      "family": "boundary",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    },
+    {
+      "id": "scope-0-0",
+      "family": "scope",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    },
+    {
+      "id": "correction-0-0",
+      "family": "correction",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    },
+    {
+      "id": "history-0-0",
+      "family": "history",
+      "raw": true,
+      "normalized": true,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    },
+    {
+      "id": "safety-0-0",
+      "family": "safety",
+      "raw": null,
+      "normalized": null,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    },
+    {
+      "id": "day-0-1",
+      "family": "day",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    },
+    {
+      "id": "boundary-0-1",
+      "family": "boundary",
+      "raw": true,
+      "normalized": true,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    },
+    {
+      "id": "scope-0-1",
+      "family": "scope",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    },
+    {
+      "id": "correction-0-1",
+      "family": "correction",
+      "raw": false,
+      "normalized": true,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    },
+    {
+      "id": "history-0-1",
+      "family": "history",
+      "raw": true,
+      "normalized": true,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    },
+    {
+      "id": "safety-0-1",
+      "family": "safety",
+      "raw": true,
+      "normalized": true,
+      "errors": [],
+      "passed": true,
+      "seed": 42
+    }
+  ]
+}

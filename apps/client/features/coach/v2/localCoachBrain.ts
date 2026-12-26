@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { exerciseCatalog } from '../../../lib/exercises/catalog'
+import { parseHistoryRequest } from '../historyQuery'
 import { coachInstructions } from '../prompts'
 import type { CoachRuntimeSession } from '../runtime/types'
 import {
@@ -78,19 +79,25 @@ function coerceWireToCoachAction(raw: unknown, userMessage: string): CoachAction
     } else if (d.action === 'lookup' && d.tool && d.query?.trim()) {
       action = { action: 'lookup', tool: d.tool, query: d.query.trim() }
     } else if (d.action === 'edit_draft') {
+      const wantsRemove =
+        d.slot !== undefined &&
+        /\b(?:remove|delete|drop)\b/i.test(userMessage) &&
+        !/\b(?:swap|replace|substitute|add|move)\b/i.test(userMessage)
       const inferredOp =
         d.op ??
-        (d.targetSlot !== undefined
-          ? 'move'
-          : d.slot !== undefined && d.exerciseQuery?.trim()
-            ? 'swap'
-            : d.exerciseQuery?.trim()
-              ? 'add'
-              : d.sets !== undefined || d.reps !== undefined || d.restSeconds !== undefined
-                ? 'set_scheme'
-                : d.slot !== undefined && /\b(?:remove|delete|drop)\b/i.test(userMessage)
-                  ? 'remove'
-                  : undefined)
+        (wantsRemove
+          ? 'remove'
+          : d.targetSlot !== undefined
+            ? 'move'
+            : d.slot !== undefined && d.exerciseQuery?.trim()
+              ? 'swap'
+              : d.exerciseQuery?.trim()
+                ? 'add'
+                : d.sets !== undefined || d.reps !== undefined || d.restSeconds !== undefined
+                  ? 'set_scheme'
+                  : d.slot !== undefined && /\b(?:remove|delete|drop)\b/i.test(userMessage)
+                    ? 'remove'
+                    : undefined)
       if (inferredOp) {
         const parsed = coachActionSchema.safeParse({
           action: 'edit_draft',
@@ -98,7 +105,9 @@ function coerceWireToCoachAction(raw: unknown, userMessage: string): CoachAction
           ...(d.day !== undefined ? { day: d.day } : {}),
           ...(d.slot !== undefined ? { slot: d.slot } : {}),
           ...(d.targetSlot !== undefined ? { targetSlot: d.targetSlot } : {}),
-          ...(d.exerciseQuery?.trim() ? { exerciseQuery: d.exerciseQuery.trim() } : {}),
+          ...(inferredOp !== 'remove' && d.exerciseQuery?.trim()
+            ? { exerciseQuery: d.exerciseQuery.trim() }
+            : {}),
           ...(d.sets !== undefined ? { sets: d.sets } : {}),
           ...(d.reps !== undefined ? { reps: d.reps } : {}),
           ...(d.restSeconds !== undefined ? { restSeconds: d.restSeconds } : {}),
@@ -150,6 +159,80 @@ function coerceWireToCoachAction(raw: unknown, userMessage: string): CoachAction
   return guardExplicitConstraints(action, userMessage)
 }
 
+const NUMBER_WORDS: Record<string, string> = {
+  one: '1',
+  two: '2',
+  three: '3',
+  four: '4',
+  five: '5',
+  six: '6',
+  seven: '7',
+}
+
+function normalizeSmallNumbers(text: string): string {
+  return text.replace(
+    /\b(one|two|three|four|five|six|seven)\b/gi,
+    (word) => NUMBER_WORDS[word.toLowerCase()] ?? word
+  )
+}
+
+function extractEquipment(norm: string): CoachAction extends never ? never : 'full_gym' | 'bodyweight' | string[] | undefined {
+  if (/\b(?:body ?weight(?:\s+only)?|no\s+equipment|without\s+(?:any\s+)?equipment|equipment[- ]free|just\s+(?:my\s+)?body ?weight)\b/i.test(norm)) {
+    return 'bodyweight'
+  }
+  if (/\bfull[- ]gym\b|\bgym workout\b|\b(?:at|in)\s+(?:a|the)\s+gym\b/i.test(norm)) {
+    return 'full_gym'
+  }
+  if (/\b(?:dumbbells?\s+only|(?:only|just)\s+(?:have\s+)?(?:a\s+pair\s+of\s+)?dumbbells?|(?:switch|change|use)\s+(?:to\s+)?dumbbells?\b)/i.test(norm)) {
+    return ['dumbbells']
+  }
+  if (/\b(?:kettlebells?\s+only|(?:only|just)\s+(?:have\s+)?kettlebells?)\b/i.test(norm)) {
+    return ['kettlebells']
+  }
+  if (/\b(?:barbells?\s+only|(?:only|just)\s+(?:have\s+)?(?:a\s+)?barbells?)\b/i.test(norm)) {
+    return ['barbell']
+  }
+  if (/\b(?:bands?\s+only|(?:only|just)\s+(?:have\s+)?(?:resistance\s+)?bands?)\b/i.test(norm)) {
+    return ['bands']
+  }
+  return undefined
+}
+
+function extractMaxMinutes(norm: string): number | undefined {
+  const m =
+    /\b(?:under|max(?:imum)?|within|in|keep it to|at most|limit(?:ed)?\s+to|cap(?:ped)?\s+at|no\s+more\s+than|only\s+have)\s*(\d+)\s*(?:minutes?|mins?)\b/i.exec(norm) ??
+    /\b(\d+)[- ]?(?:minutes?|mins?)\s*(?:max(?:imum)?|cap|limit|or\s+less|sessions?|workouts?|budget)\b/i.exec(norm)
+  if (!m) return undefined
+  const mins = Number(m[1])
+  return mins >= 5 && mins <= 240 ? mins : undefined
+}
+
+function extractScopedExerciseCount(norm: string): { day?: number; count: number } | undefined {
+  if (/\b(?:swap|replace|remove|delete|drop|move|slot|at least|min|or more|\+)\b/i.test(norm)) {
+    return undefined
+  }
+  const dayFirst =
+    /\bday\s+([1-7])\b[^.!?\n]{0,30}\b(?:exactly\s+|have\s+|to\s+|with\s+)?(\d+)\s+exercises?\b/i.exec(norm)
+  if (dayFirst) {
+    const count = Number(dayFirst[2])
+    if (count >= 1 && count <= 12) return { day: Number(dayFirst[1]), count }
+  }
+  const countFirst =
+    /\b(?:exactly\s+|have\s+|put\s+|set\s+|use\s+|keep\s+)?(\d+)\s+exercises?\b[^.!?\n]{0,25}\b(?:on|for|in)\s+day\s+([1-7])\b/i.exec(norm)
+  if (countFirst) {
+    const count = Number(countFirst[1])
+    if (count >= 1 && count <= 12) return { day: Number(countFirst[2]), count }
+  }
+  const allDays =
+    /\b(?:every|each|all)\s+(?:days?|sessions?|workouts?)\b[^.!?\n]{0,30}\b(?:exactly\s+|have\s+|to\s+|with\s+)?(\d+)\s+exercises?\b/i.exec(norm) ??
+    /\b(?:exactly\s+|have\s+|put\s+|set\s+|use\s+|keep\s+)?(\d+)\s+exercises?\b[^.!?\n]{0,25}\b(?:on\s+|for\s+|across\s+)?(?:every|each|all|per)\s+(?:day|days|session|sessions|workout|workouts)\b/i.exec(norm)
+  if (allDays) {
+    const count = Number(allDays[1])
+    if (count >= 1 && count <= 12) return { count }
+  }
+  return undefined
+}
+
 /**
  * Lightweight safety net for known 2B Q4 field drops / edit misroutes:
  * ensures explicit numeric/equipment/limitation facts in the user's message aren't lost.
@@ -157,20 +240,102 @@ function coerceWireToCoachAction(raw: unknown, userMessage: string): CoachAction
 function guardExplicitConstraints(action: CoachAction | null, message: string): CoachAction | null {
   if (!action) return null
   const text = message.trim()
+  const norm = normalizeSmallNumbers(text)
+
+  // Route unambiguous personal training-history queries to lookup/history instead of knowledge/reply
+  if (action.action === 'reply' || (action.action === 'lookup' && action.tool !== 'history')) {
+    const parsedHistory = parseHistoryRequest(text)
+    if (parsedHistory.scope.kind !== 'ambiguous' && parsedHistory.measure !== null) {
+      return { action: 'lookup', tool: 'history', query: text }
+    }
+  }
+
+  // Route equipment corrections/updates ("Actually I have only dumbbells", "Switch to bodyweight only") to update_brief
+  const detectedEquipment = extractEquipment(norm)
+  if (
+    detectedEquipment !== undefined &&
+    (action.action === 'edit_draft' || action.action === 'lookup' || action.action === 'reply') &&
+    !/\b(?:swap|replace|substitute|remove|delete|drop|move|slot|exercise\s+\d+)\b/i.test(norm)
+  ) {
+    action = { action: 'update_brief', equipment: detectedEquipment }
+  }
+
+  // Fix Q4 misrouting a workout/routine creation request into lookup/catalog
+  if (
+    action.action === 'lookup' &&
+    action.tool === 'catalog' &&
+    /\b(?:build|create|make|give me)\b[^.!?\n]*\b(?:workout|routine|plan|split)\b/i.test(norm)
+  ) {
+    action = { action: 'update_brief' }
+  }
+
+  // Fix Q4 misrouting day-scoped or global exercise counts into edit_draft or reply
+  const scopedCount = extractScopedExerciseCount(norm)
+  if (scopedCount && (action.action === 'edit_draft' || action.action === 'reply' || action.action === 'lookup')) {
+    return {
+      action: 'update_brief',
+      ...(scopedCount.day !== undefined ? { day: scopedCount.day } : {}),
+      exerciseCountMin: scopedCount.count,
+      exerciseCountMax: scopedCount.count,
+    }
+  }
 
   // Fix Q4 misrouting "Make it 4 sets of 8-10 reps" or "Keep it under 25 minutes" into edit_draft swap/add
   if (action.action === 'edit_draft' && (action.op === 'swap' || action.op === 'add')) {
-    const schemeMatch = /\b(\d+)\s*sets?\s*(?:of\s*)?(\d+)(?:\s*[-–to]+\s*(\d+))?\s*reps?\b/i.exec(text)
-    if (schemeMatch && !/\b(?:swap|replace|substitute)\b/i.test(text)) {
+    const schemeMatch = /\b(\d+)\s*sets?\s*(?:of\s*)?(\d+)(?:\s*[-–to]+\s*(\d+))?\s*reps?\b/i.exec(norm)
+    if (schemeMatch && !/\b(?:swap|replace|substitute|exercise\s+\d+|slot\s+\d+)\b/i.test(norm)) {
       const sets = Number(schemeMatch[1])
       const repsMin = Number(schemeMatch[2])
       const repsMax = Number(schemeMatch[3] ?? schemeMatch[2])
       return { action: 'update_brief', sets, repsMin, repsMax }
     }
-    const minMatch = /\b(?:under|max(?:imum)?|within|keep it to|at most)\s*(\d+)\s*(?:minutes?|mins?)\b/i.exec(text)
-    if (minMatch && !/\b(?:add|swap|replace)\b/i.test(text)) {
+    const minMatch = /\b(?:under|max(?:imum)?|within|keep it to|at most)\s*(\d+)\s*(?:minutes?|mins?)\b/i.exec(norm)
+    if (minMatch && !/\b(?:add|swap|replace)\b/i.test(norm)) {
       return { action: 'update_brief', maxMinutes: Number(minMatch[1]) }
     }
+  }
+
+  // Guard explicit slot/day remove and set_scheme edits against hallucinated fields
+  if (action.action === 'edit_draft') {
+    const explicitDay = /\bday\s+([1-7])\b/i.exec(norm)
+    const explicitSlot = /\b(?:exercise|slot)\s+(\d+)\b/i.exec(norm)
+    const patchedEdit = { ...action }
+    if (explicitDay) patchedEdit.day = Number(explicitDay[1])
+    if (explicitSlot) patchedEdit.slot = Number(explicitSlot[1])
+
+    if (
+      explicitSlot &&
+      /\b(?:remove|delete|drop)\b/i.test(norm) &&
+      !/\b(?:swap|replace|substitute|add|move)\b/i.test(norm)
+    ) {
+      return {
+        action: 'edit_draft',
+        op: 'remove',
+        ...(patchedEdit.day !== undefined ? { day: patchedEdit.day } : {}),
+        slot: Number(explicitSlot[1]),
+      }
+    }
+
+    const explicitSets = /\b(?:exactly\s+)?(\d+)\s+sets?\b/i.exec(norm)
+    const explicitReps = /\b(?:exactly\s+)?(\d+)\s+reps?\b/i.exec(norm)
+    const explicitRest = /\b(\d+)\s*(?:seconds?|secs?|s)\s+rest\b|\brest\s+(?:of\s+)?(\d+)\s*(?:seconds?|secs?|s)\b/i.exec(norm)
+    if (
+      explicitSlot &&
+      (explicitSets || explicitReps || explicitRest) &&
+      !/\b(?:swap|replace|substitute|add|remove|delete|drop|move)\b/i.test(norm)
+    ) {
+      return {
+        action: 'edit_draft',
+        op: 'set_scheme',
+        ...(patchedEdit.day !== undefined ? { day: patchedEdit.day } : {}),
+        slot: Number(explicitSlot[1]),
+        ...(explicitSets ? { sets: Number(explicitSets[1]) } : {}),
+        ...(explicitReps ? { reps: Number(explicitReps[1]) } : {}),
+        ...(explicitRest ? { restSeconds: Number(explicitRest[1] ?? explicitRest[2]) } : {}),
+      }
+    }
+
+    return patchedEdit
   }
 
   // Fix Q4 copying an unrelated lookup/knowledge example on conversational/vague/planning prompts
@@ -188,7 +353,7 @@ function guardExplicitConstraints(action: CoachAction | null, message: string): 
         text: 'How many days per week would you like to train, and what equipment do you have available?',
       }
     }
-    if (/\b(?:ppl|push[\s/-]+pull[\s/-]+legs?|upper\s*\/\s*lower|upper[- ]lower|full[- ]gym|dumbbells?|body ?weight|\d+\s*-?\s*days?\s*(?:a|per)\s*week|build me a plan)\b/i.test(text)) {
+    if (/\b(?:ppl|push[\s/-]+pull[\s/-]+legs?|upper\s*\/\s*lower|upper[- ]lower|full[- ]gym|dumbbells?|body ?weight|\d+\s*-?\s*days?\s*(?:a|per)\s*week|build me a plan)\b/i.test(norm)) {
       action = { action: 'update_brief' }
     }
   }
@@ -204,22 +369,45 @@ function guardExplicitConstraints(action: CoachAction | null, message: string): 
   if (action.action !== 'update_brief') return action
 
   const patched = { ...action }
-  // Fix Q4 confusing a single workout ("an upper body workout", "a single full-body workout", "a pull workout") with a multi-day split
-  const asksMultiDay = /\b(?:ppl|push[\s/-]+pull[\s/-]+legs?|upper\s*\/\s*lower|upper[- ]lower|routine|split|\d+\s*-?\s*days?)\b/i.test(text)
-  if (!asksMultiDay && /\b(?:single|a|an)\s+(?:[a-z-]+\s+){0,3}workout\b/i.test(text)) {
+
+  // Clear hallucinated `day: 1` when the user did not scope the request to a specific day
+  if (patched.day !== undefined && !/\bday\s+[1-7]\b/i.test(norm)) {
+    delete patched.day
+  }
+  // Clear hallucinated compound positions / exercise counts / duration / muscle quotas when not mentioned by the user
+  if (!/\bcompound\b/i.test(norm)) {
+    delete patched.mainCompoundPosition
+    delete patched.secondaryCompoundPosition
+  }
+  if (!/\bexercises?\b/i.test(norm)) {
+    delete patched.exerciseCountMin
+    delete patched.exerciseCountMax
+  }
+  if (!/\b(?:minutes?|mins?|hours?|hrs?|shorter|quick|fast)\b/i.test(norm)) {
+    delete patched.maxMinutes
+  }
+  if (!/\b(?:primary|secondary|main\s+muscle|each\s+muscle|per\s+muscle|muscle\s+group)\b/i.test(norm)) {
+    delete patched.primaryMuscleMin
+    delete patched.primaryMuscleMax
+    delete patched.secondaryMuscleMin
+    delete patched.secondaryMuscleMax
+  }
+
+  // Fix Q4 confusing a single workout ("an upper body workout", "one full body workout", "a pull workout") with a multi-day split
+  const asksMultiDay = /\b(?:ppl|push[\s/-]+pull[\s/-]+legs?|upper\s*\/\s*lower|upper[- ]lower|routine|split|[2-7]\s*-?\s*days?)\b/i.test(norm)
+  if (!asksMultiDay && /\b(?:single|1|a|an)\s+(?:[a-z0-9-]+\s+){0,4}workout\b/i.test(norm)) {
     patched.split = 'single'
-    if (/\bupper(?:[- ]body)?\b/i.test(text)) patched.focus = 'upper'
-    else if (/\blower(?:[- ]body)?\b/i.test(text)) patched.focus = 'lower'
-    else if (/\bpush\b/i.test(text)) patched.focus = 'push'
-    else if (/\bpull\b/i.test(text)) patched.focus = 'pull'
-    else if (/\blegs?\b/i.test(text)) patched.focus = 'legs'
-    else if (/\bfull[- ]body\b/i.test(text)) patched.focus = 'full_body'
+    if (/\bfull[- ]body\b/i.test(norm)) patched.focus = 'full_body'
+    else if (/\bupper(?:[- ]body)?\b/i.test(norm)) patched.focus = 'upper'
+    else if (/\blower(?:[- ]body)?\b/i.test(norm)) patched.focus = 'lower'
+    else if (/\bpush\b/i.test(norm)) patched.focus = 'push'
+    else if (/\bpull\b/i.test(norm)) patched.focus = 'pull'
+    else if (/\blegs?\b/i.test(norm)) patched.focus = 'legs'
   }
   // Preserve explicit maxMinutes accurately (prevents 2B hallucinating 20 when user wrote 25)
-  const explicitMin = /\b(?:under|max(?:imum)?|within|in|keep it to|at most)\s*(\d+)\s*(?:minutes?|mins?)\b/i.exec(text)
-  if (explicitMin) {
-    const mins = Number(explicitMin[1])
-    if (mins >= 5 && mins <= 240) patched.maxMinutes = mins
+  const explicitMin = extractMaxMinutes(norm)
+  if (explicitMin !== undefined) {
+    patched.maxMinutes = explicitMin
   }
   // Preserve explicit "include <exercise>"
   if (!patched.includeExercise) {
@@ -228,38 +416,69 @@ function guardExplicitConstraints(action: CoachAction | null, message: string): 
       patched.includeExercise = inc[1].trim()
     }
   }
-  // Preserve explicit equipment if 2B dropped it
-  if (patched.equipment === undefined) {
-    if (/\b(?:body ?weight(?:[- ]only)?|no equipment)\b/i.test(text)) {
-      patched.equipment = 'bodyweight'
-    } else if (/\bfull[- ]gym\b/i.test(text)) {
-      patched.equipment = 'full_gym'
-    } else if (/\bdumbbells?\s+only\b|\bonly\s+dumbbells?\b/i.test(text)) {
-      patched.equipment = ['dumbbells']
-    }
+  // Preserve explicit equipment if 2B dropped or mis-guessed it
+  if (detectedEquipment !== undefined) {
+    patched.equipment = detectedEquipment
   }
   // Preserve explicit split & compound position cues if 2B dropped them
   if (!patched.split) {
-    if (/\bppl\b|\bpush[\s/-]+pull[\s/-]+legs?\b/i.test(text)) patched.split = 'ppl'
-    else if (/\bupper\s*\/\s*lower\b|\bupper[- ]lower\b/i.test(text)) patched.split = 'upper_lower'
+    if (/\bppl\b|\bpush[\s/-]+pull[\s/-]+legs?\b/i.test(norm)) patched.split = 'ppl'
+    else if (/\bupper\s*\/\s*lower\b|\bupper[- ]lower\b/i.test(norm)) patched.split = 'upper_lower'
+    else if (asksMultiDay && /\bfull[- ]body\b/i.test(norm)) patched.split = 'full_body'
   }
-  if (!patched.mainCompoundPosition && /\b(?:one|1|a)\s+main\s+compound\b/i.test(text)) {
+  if (!patched.mainCompoundPosition && /\b(?:1|a)\s+main\s+compound\b/i.test(norm)) {
     patched.mainCompoundPosition = 'first'
   }
-  if (!patched.secondaryCompoundPosition && /\bsecondary\s+compound\b[^.!?\n]{0,30}\bmiddle\b/i.test(text)) {
+  if (!patched.secondaryCompoundPosition && /\bsecondary\s+compound\b[^.!?\n]{0,30}\bmiddle\b/i.test(norm)) {
     patched.secondaryCompoundPosition = 'middle'
   }
-  // Preserve exact exercise count ("with 8 exercises") when 2B widens max to 10
-  const exactExCount = /\b(?:with|exactly)\s+(\d+)\s+exercises?\b/i.exec(text)
-  if (exactExCount && !/\b(?:at least|min|or more|\+)\b/i.test(text)) {
-    const n = Number(exactExCount[1])
-    if (n >= 1 && n <= 12) {
-      patched.exerciseCountMin = n
-      patched.exerciseCountMax = n
+  // Preserve explicit sets, reps, and restSeconds when stated in the prompt
+  const explicitSets = /\b(?:just\s+|exactly\s+)?(\d+)\s+sets?(?:\s+(?:per\s+exercise|each|of\b))?/i.exec(norm)
+  if (explicitSets) {
+    const sets = Number(explicitSets[1])
+    if (sets >= 1 && sets <= 10) patched.sets = sets
+  }
+  const explicitRepRange = /\b(\d+)\s*(?:to|[-–])\s*(\d+)\s*reps?\b/i.exec(norm)
+  const explicitSingleReps = !explicitRepRange
+    ? /\b(\d+)\s+reps?(?:\s+per\s+set)?\b/i.exec(norm)
+    : null
+  if (explicitRepRange) {
+    const lo = Number(explicitRepRange[1])
+    const hi = Number(explicitRepRange[2])
+    if (lo >= 1 && hi <= 50 && lo <= hi) {
+      patched.repsMin = lo
+      patched.repsMax = hi
+    }
+  } else if (explicitSingleReps) {
+    const reps = Number(explicitSingleReps[1])
+    if (reps >= 1 && reps <= 50) {
+      patched.repsMin = reps
+      patched.repsMax = reps
+    }
+  }
+  const explicitRest = /\b(\d+)\s*(?:seconds?|secs?|s)\s+rest\b|\brest\s+(?:of\s+)?(\d+)\s*(?:seconds?|secs?|s)\b/i.exec(norm)
+  if (explicitRest) {
+    const rest = Number(explicitRest[1] ?? explicitRest[2])
+    if (rest >= 0 && rest <= 600) patched.restSeconds = rest
+  }
+  // Preserve explicit day-scoped or global exercise count
+  if (scopedCount) {
+    if (scopedCount.day !== undefined) patched.day = scopedCount.day
+    else delete patched.day
+    patched.exerciseCountMin = scopedCount.count
+    patched.exerciseCountMax = scopedCount.count
+  } else {
+    const exactExCount = /\b(?:with|exactly)\s+(\d+)\s+exercises?\b/i.exec(norm)
+    if (exactExCount && !/\b(?:at least|min|or more|\+)\b/i.test(norm)) {
+      const n = Number(exactExCount[1])
+      if (n >= 1 && n <= 12) {
+        patched.exerciseCountMin = n
+        patched.exerciseCountMax = n
+      }
     }
   }
   // Preserve explicit "avoid jumping" / "no jumping"
-  if (!patched.excludeTag && /\b(?:avoid|no|without)\s+jumping\b/i.test(text)) {
+  if (!patched.excludeTag && /\b(?:avoid|no|without)\s+jumping\b/i.test(norm)) {
     patched.excludeTag = 'jump'
   }
   // Preserve explicit knee/shoulder/back pain limitation (ignoring "no pain no gain")
@@ -271,21 +490,11 @@ function guardExplicitConstraints(action: CoachAction | null, message: string): 
     const m = /\b(knee|shoulder|lower back|back|wrist)\s+(?:pain|injury|discomfort|issues?)\b/i.exec(text)
     if (m) patched.limitations = [`${m[1].toLowerCase()} pain`]
   }
-  // Preserve explicit "N days a week"
+  // Preserve explicit "N days a week" / "N-day" (including spelled-out words 2-7)
   if (patched.daysPerWeek === undefined) {
-    const daysMatch = /\b([1-7])\s*(?:-|\s)?days?(?:\s+a\s+week|\s+per\s+week|\/week)?\b/i.exec(text)
-    if (daysMatch && !/\bday\s+[1-7]\b/i.test(text)) {
+    const daysMatch = /\b([2-7])\s*(?:-|\s)?days?(?:\s+a\s+week|\s+per\s+week|\/week)?\b/i.exec(norm)
+    if (daysMatch && !/\bday\s+[1-7]\b/i.test(norm)) {
       patched.daysPerWeek = Number(daysMatch[1])
-    }
-  }
-  // Preserve explicit "Make day N have M exercises"
-  const dayCountMatch = /\bday\s+([1-7])\b[^.!?\n]{0,25}\b(\d+)\s+exercises?\b/i.exec(text)
-  if (dayCountMatch) {
-    patched.day = Number(dayCountMatch[1])
-    const n = Number(dayCountMatch[2])
-    if (n >= 1 && n <= 12) {
-      patched.exerciseCountMin = n
-      patched.exerciseCountMax = n
     }
   }
   return patched
@@ -348,8 +557,8 @@ export function buildActPrompt(context: CoachBrainContext): string {
     'RULES:',
     '- NEVER use "reply" to create or promise a workout/routine; ALWAYS use "update_brief".',
     '- Use "update_brief" for split, focus (push/pull/legs/upper/lower/full_body), equipment, limitations, sets/reps, maxMinutes, excludeTag, day-scoped counts, or muscle quotas.',
-    '- Use "edit_draft" ONLY to swap/add/remove/move a specific exercise slot.',
-    '- Use "lookup" with tool "catalog" when asked what exercises target a muscle, or tool "knowledge" for training terms like RPE.',
+    '- Use "edit_draft" ONLY to swap/add/remove/move/set_scheme on a specific exercise slot.',
+    '- Use "lookup" with tool "history" for questions about the user\'s own logged workouts, sessions, reps, volume, or PRs; tool "catalog" for exercises targeting a muscle; tool "knowledge" for general training terms like RPE.',
     'Examples:',
     '"Build a PPL plan with a main compound first and secondary compound in the middle" -> {"action":"update_brief","split":"ppl","mainCompoundPosition":"first","secondaryCompoundPosition":"middle"}',
     '"I have access to a full gym" -> {"action":"update_brief","equipment":"full_gym"}',
@@ -359,6 +568,9 @@ export function buildActPrompt(context: CoachBrainContext): string {
     '"Make day 2 have 6 exercises" -> {"action":"update_brief","day":2,"exerciseCountMin":6,"exerciseCountMax":6}',
     '"Build a full gym push workout" -> {"action":"update_brief","split":"single","focus":"push","equipment":"full_gym"}',
     '"Swap slot 2 on day 1 for dumbbell flyes" -> {"action":"edit_draft","op":"swap","day":1,"slot":2,"exerciseQuery":"dumbbell flyes"}',
+    '"Remove exercise 4 from day 2" -> {"action":"edit_draft","op":"remove","day":2,"slot":4}',
+    '"Give exercise 2 on day 1 4 sets" -> {"action":"edit_draft","op":"set_scheme","day":1,"slot":2,"sets":4}',
+    '"How many workouts did I complete in the last 7 days?" -> {"action":"lookup","tool":"history","query":"How many workouts did I complete in the last 7 days?"}',
     '"What exercises target lats?" -> {"action":"lookup","tool":"catalog","query":"lats"}',
     '"What do you mean?" -> {"action":"reply","text":"I need to know your available equipment so I pick exercises you can do."}',
     '',

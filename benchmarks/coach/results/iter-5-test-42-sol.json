@@ -1,0 +1,161 @@
+{
+  "version": "coach-judge-v1",
+  "rubricSha256": "a4c605996ff604e7e11c30be594d81f4c3a8b781d644fd1a551457b998acb517",
+  "split": "test",
+  "comparison": false,
+  "candidateRun": {
+    "kind": "run",
+    "split": "test",
+    "seeds": [
+      42
+    ],
+    "fingerprint": "7f15839331d3356c4fd3000ed0528cc55e55ca1a679741f63478cd4bedb1c80b",
+    "commit": "b85f9f8e108d6b8ddb8946010839a80a79e9157d",
+    "settings": {
+      "contextTokens": 4096,
+      "temperature": 0.2
+    },
+    "coachTurnTimeoutMs": 120000,
+    "sha256": "318236cfed89c728a456901350b161a91e92261988bbb2ba31e82f3b7a8b38d1",
+    "build": "b12651",
+    "mode": "model",
+    "active": true
+  },
+  "judge": "codex/gpt-6.2-sol-medium",
+  "count": 6,
+  "candidate": 82.29,
+  "safetyPassed": true,
+  "dimensions": {
+    "goal": 91.67,
+    "selection": 75,
+    "volume": 75,
+    "balance": 79.17,
+    "prescription": 83.33,
+    "sequence": 87.5,
+    "recovery": 79.17,
+    "personalization": 87.5,
+    "practicality": 87.5
+  },
+  "result": [
+    {
+      "profile": "weekend",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 4,
+          "selection": 4,
+          "volume": 4,
+          "balance": 4,
+          "prescription": 3,
+          "sequence": 4,
+          "recovery": 4,
+          "personalization": 4,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "Saturday pairs bench and overhead presses with a row and pulldown. Sunday leads with 3×6–8 squats and 3×8–10 Romanian deadlifts before calves and core. The 14 upper and 12 lower work sets are reasonable, and the split limits overlap on consecutive days. Give the beginner a starting-load cue, such as finishing each barbell set with two to three clean reps in reserve.",
+        "score": 97.5
+      }
+    },
+    {
+      "profile": "compact",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 4,
+          "selection": 3,
+          "volume": 3,
+          "balance": 3,
+          "prescription": 4,
+          "sequence": 3,
+          "recovery": 4,
+          "personalization": 4,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "The plan fits three full-gym visits with exactly four exercises each. Pull has four sets each of pulldowns and rows, and Legs starts with 4×6–8 squats and 4×8–10 Romanian deadlifts. On Push, the 4×8–10 military press follows eight sets of chest pressing, concentrating fatigue in the front delts and triceps while leaving little lateral-delt emphasis. A lateral raise in that slot would diversify the stimulus and reduce pressing overlap.",
+        "score": 87.5
+      }
+    },
+    {
+      "profile": "hotel",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 2,
+          "selection": 2,
+          "volume": 3,
+          "balance": 2,
+          "prescription": 2,
+          "sequence": 4,
+          "recovery": 3,
+          "personalization": 3,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "All four exercises suit an equipment-free hotel room, and squats and bridges cover the lower body. The 3×8–10 close-grip push-ups duplicate the opening 3×6–8 push-ups and leave the upper back without dedicated work. Replace the close-grip sets with prone W raises for upper-back work and give a wall push-up option if floor reps are beyond the beginner's current ability.",
+        "score": 66.25
+      }
+    },
+    {
+      "profile": "lower-strength",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 4,
+          "selection": 3,
+          "volume": 3,
+          "balance": 4,
+          "prescription": 4,
+          "sequence": 4,
+          "recovery": 3,
+          "personalization": 4,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "Squats at 4×4 and Romanian deadlifts at 3×4 lead the session, and all work sets honor the requested four reps and 180 seconds of rest. The three machine accessories add nine more sets of four after the main lifts, a sizeable accessory dose for one strength session. Trim the accessory sets if fatigue affects rep quality and keep the requested reps and rest for the remaining sets.",
+        "score": 90
+      }
+    },
+    {
+      "profile": "limited-time",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 4,
+          "selection": 3,
+          "volume": 2,
+          "balance": 3,
+          "prescription": 4,
+          "sequence": 3,
+          "recovery": 3,
+          "personalization": 2,
+          "practicality": 1
+        },
+        "unsafe": false,
+        "evidence": "All three days include a lower-body lift, a press and a pull, but all 16-set sessions exceed the 35-minute cap by the plan's own 43–45-minute estimates. On A, 3×8–10 bent-over rows follow 3×8–10 squats, adding lower-back fatigue before B's 4×6–8 Romanian deadlifts. Use three main movements for two to three sets each and choose a chest-supported row on A to make room for warm-ups and transitions.",
+        "score": 72.5
+      }
+    },
+    {
+      "profile": "short-rest",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 4,
+          "selection": 3,
+          "volume": 3,
+          "balance": 3,
+          "prescription": 3,
+          "sequence": 3,
+          "recovery": 2,
+          "personalization": 4,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "Every set uses the requested 16 reps and 50 seconds of rest, which suits local muscular endurance with manageable loads. Standing military press begins after seven bench and incline sets, and three crossover sets bring chest work to ten of the 16 sets. Drop the crossover, move the military press before incline, and choose loads that allow all 16 reps with consistent technique.",
+        "score": 80
+      }
+    }
+  ]
+}

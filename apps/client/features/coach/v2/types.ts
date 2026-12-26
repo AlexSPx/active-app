@@ -38,7 +38,7 @@ export type Constraint =
   /** `slotIndex` is 0-based. */
   | { kind: 'scheme'; scope: Scope; slotIndex?: number; sets?: Range; reps?: Range; restSeconds?: number }
   | { kind: 'duration'; scope: Scope; maxMinutes: number }
-  | { kind: 'include'; scope: Scope; query: string; catalogId?: string }
+  | { kind: 'include'; scope: Scope; query: string; catalogId?: string; position?: 'first' | 'middle' }
   | { kind: 'exclude'; tag?: string; query?: string; catalogId?: string }
 
 export type ConstraintKind = Constraint['kind']
@@ -93,6 +93,16 @@ export type CoachState = {
   version: 2
   profile: CoachProfile
   brief: TrainingBrief
+  expansion?: {
+    targetId?: string
+    name?: string
+    active?: boolean
+    total?: number
+    additions?: number
+    focuses?: DayFocus[]
+    military?: boolean
+    bench?: boolean
+  }
   draft?: Draft
   report?: SolverReport
   pending?: { field: string; question: string }

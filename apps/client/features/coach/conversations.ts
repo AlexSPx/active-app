@@ -124,7 +124,10 @@ export class CoachConversationRepository {
                 ? 'plan'
                 : 'workout'
               : null,
-          isEdit: artifact?.kind === 'response' && artifact.response.kind === 'library_edit',
+          isEdit: artifact?.kind === 'response' && (
+            artifact.response.kind === 'library_edit' ||
+            (artifact.response.kind === 'routine_draft' && !!artifact.response.appendTo)
+          ),
           saved: artifact?.kind === 'response' && !!artifact.saved,
         },
       ]

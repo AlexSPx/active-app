@@ -1,3 +1,4 @@
+import { expandSavedRoutine, type ReadLibrary } from './routineExpansion'
 import type { CoachResponse } from '../contracts'
 import type { CoachHistoryRepository } from '../../../lib/repositories/CoachHistoryRepository'
 import { formatKnowledgeCardsForPrompt, retrieveKnowledgeCards } from '../knowledgeRetrieval'
@@ -161,13 +162,14 @@ export async function runCoachV2Turn(input: {
   history?: { role: 'user' | 'coach'; text: string }[]
   brain: CoachBrain
   pool?: SolverExercise[]
+  readLibrary?: ReadLibrary
   readHistory?: CoachHistoryRepository['readHistory']
   signal: AbortSignal
   isCurrentProfile: () => boolean
   now?: () => Date
 }): Promise<CoachV2TurnResult> {
   const alive = () => !input.signal.aborted && input.isCurrentProfile()
-  const state: CoachState = input.state ?? createInitialCoachState()
+  let state: CoachState = input.state ?? createInitialCoachState()
   if (!alive()) {
     return {
       kind: 'failure',
@@ -184,6 +186,29 @@ export async function runCoachV2Turn(input: {
       response: { version: 1, kind: 'cannot_fulfill', reason: emergency },
       state,
     }
+  }
+
+  const expansion = await expandSavedRoutine(
+    input.message, state, input.readLibrary, input.pool ?? poolForProfile
+  )
+  if (!alive()) return {
+    kind: 'failure',
+    code: input.signal.aborted ? 'cancelled' : 'stale_profile',
+    message: 'The coach request was interrupted.',
+  }
+  if (expansion) return { kind: 'response', ...expansion }
+  const pendingAppend =
+    state.draft?.kind === 'routine_draft' && state.draft.appendTo
+      ? {
+          appendTo: state.draft.appendTo,
+          routineType: state.draft.routine.type,
+          title: state.draft.routine.title,
+        }
+      : undefined
+  const startsNewPlan =
+    /^(?:build|create|make|give me)\b.*\b(?:new|workout|routine|plan)\b/i.test(input.message.trim())
+  if (state.expansion && (!pendingAppend || startsNewPlan)) {
+    state = { ...createInitialCoachState(), profile: state.profile }
   }
 
   // 2. Ask CoachBrain to pick one flat action (1 LLM call)
@@ -268,11 +293,30 @@ export async function runCoachV2Turn(input: {
     if (report.ok && draft) {
       const { pending: _cleared, ...withoutPending } = nextState
       const coachMessage = describeDraftFromReport(draft, report)
-      const withMessage: Draft = { ...draft, coachMessage }
-      nextState = { ...withoutPending, draft: withMessage }
+      const refinedDraft: Draft =
+        pendingAppend && !startsNewPlan && draft.kind === 'routine_draft'
+          ? {
+              ...draft,
+              appendTo: pendingAppend.appendTo,
+              routine:
+                pendingAppend.routineType === 'WEEKLY_COMPLETION'
+                  ? {
+                      type: 'WEEKLY_COMPLETION',
+                      title: pendingAppend.title,
+                      workoutRefs: draft.workouts.map((w) => w.ref),
+                    }
+                  : {
+                      type: 'SEQUENTIAL',
+                      title: pendingAppend.title,
+                      days: draft.workouts.map((w) => ({ kind: 'workout', workoutRef: w.ref })),
+                    },
+              coachMessage,
+            }
+          : { ...draft, coachMessage }
+      nextState = { ...withoutPending, draft: refinedDraft }
       return {
         kind: 'response',
-        response: withMessage,
+        response: refinedDraft,
         state: nextState,
       }
     }
@@ -302,7 +346,10 @@ export async function runCoachV2Turn(input: {
     if (mutated.ok && mutated.draft) {
       const { pending: _cleared, ...withoutPending } = state
       const coachMessage = mutated.summary ?? 'Updated your draft.'
-      const withMessage: Draft = { ...mutated.draft, coachMessage }
+      const withMessage: Draft =
+        pendingAppend && !startsNewPlan && mutated.draft.kind === 'routine_draft'
+          ? { ...mutated.draft, appendTo: pendingAppend.appendTo, coachMessage }
+          : { ...mutated.draft, coachMessage }
       const nextState: CoachState = { ...withoutPending, draft: withMessage }
       return {
         kind: 'response',
@@ -324,6 +371,8 @@ export async function runCoachV2Turn(input: {
   // lookup: history | catalog | knowledge
   const activePool = input.pool ?? poolForProfile(state.profile.equipment)
   const observations: string[] = []
+  let historyFallback: string | undefined
+  let groundedSessionCount: number | undefined
   if (action.tool === 'knowledge') {
     if (/\brpe\b/i.test(action.query)) {
       observations.push('RPE stands for Rating of Perceived Exertion, a 1–10 scale for how hard a set feels (RPE 8 ≈ 2 reps in reserve).')
@@ -353,7 +402,25 @@ export async function runCoachV2Turn(input: {
         matches.length ? `Catalog matches: ${matches.join('; ')}` : `No catalog matches for "${action.query}".`
       )
     }
-  } else if (action.tool === 'history' && input.readHistory) {
+  } else if (action.tool === 'history') {
+    if (!input.readHistory) {
+      return {
+        kind: 'response',
+        response: {
+          version: 1,
+          kind: 'answer',
+          blocks: [
+            {
+              kind: 'text',
+              text: 'I cannot check your workout history right now because history access is unavailable.',
+              evidence: [],
+            },
+          ],
+          limitations: [],
+        },
+        state,
+      }
+    }
     const parsed = parseHistoryRequest(action.query)
     const end = input.now?.() ?? new Date()
     const days = Math.min(parsed.days ?? 365, 365)
@@ -361,6 +428,8 @@ export async function runCoachV2Turn(input: {
       start: new Date(end.getTime() - days * 86400000).toISOString(),
       end: end.toISOString(),
     }
+    const windowLabel = days === 1 ? 'the last day' : `the last ${days} days`
+    const exerciseLabel = parsed.scope.kind === 'named' ? parsed.scope.exercise : null
     try {
       const result = await input.readHistory({
         interval,
@@ -375,24 +444,46 @@ export async function runCoachV2Turn(input: {
       }
       if (result.kind === 'success') {
         const metrics = calculateHistoryMetrics(result.records)
+        const count = metrics.completedSessions
+        groundedSessionCount = count
         observations.push(
-          `History (${days}d): ${metrics.completedSessions} sessions, ${metrics.repetitions} total reps, ${Math.round(metrics.externalLoadVolumeKg)} kg external volume.`
+          `History (${days}d): ${count} sessions, ${metrics.repetitions} total reps, ${Math.round(metrics.externalLoadVolumeKg)} kg external volume.`
         )
+        const sessionNoun = count === 1 ? 'workout' : 'workouts'
+        if (count === 0) {
+          historyFallback = exerciseLabel
+            ? `You have 0 logged ${exerciseLabel} sessions in ${windowLabel}.`
+            : `You completed 0 workouts in ${windowLabel}.`
+        } else if (parsed.measure === 'best') {
+          const best = metrics.bestSets[0]
+          historyFallback = best
+            ? `Your best recorded ${exerciseLabel ? `${exerciseLabel} ` : ''}set in ${windowLabel} is ${best.weightKg} kg for ${best.repetitions} reps across ${count} ${count === 1 ? 'session' : 'sessions'}.`
+            : `You logged ${count} ${exerciseLabel ? `${exerciseLabel} ` : ''}${count === 1 ? 'session' : 'sessions'} in ${windowLabel}, with no weighted sets recorded.`
+        } else if (parsed.measure === 'volume') {
+          historyFallback = `You logged ${Math.round(metrics.externalLoadVolumeKg)} kg of external volume across ${count} ${sessionNoun} in ${windowLabel}.`
+        } else if (parsed.measure === 'repetitions') {
+          historyFallback = `You logged ${metrics.repetitions} total reps across ${count} ${sessionNoun} in ${windowLabel}.`
+        } else {
+          historyFallback = exerciseLabel
+            ? `You logged ${count} ${exerciseLabel} ${count === 1 ? 'session' : 'sessions'} in ${windowLabel} (${metrics.repetitions} total reps, ${Math.round(metrics.externalLoadVolumeKg)} kg external volume).`
+            : `You completed ${count} ${sessionNoun} in ${windowLabel} (${metrics.repetitions} total reps, ${Math.round(metrics.externalLoadVolumeKg)} kg external volume).`
+        }
       } else {
         observations.push(`History lookup: ${result.kind} for "${action.query}".`)
+        historyFallback = `I could not read a matching history record (${result.kind}) for "${action.query}".`
       }
     } catch {
       observations.push('Could not read training history.')
+      historyFallback = 'Could not read your training history.'
     }
   }
 
-  const answerText =
-    (await input.brain.narrate({
-      state,
-      message: input.message,
-      history: input.history,
-      observations,
-    })) ?? observations[0] ?? 'I could not find enough information to answer that.'
+  const narrated = await input.brain.narrate({
+    state,
+    message: input.message,
+    history: input.history,
+    observations,
+  })
   if (!alive()) {
     return {
       kind: 'failure',
@@ -400,6 +491,20 @@ export async function runCoachV2Turn(input: {
       message: 'The coach request was interrupted.',
     }
   }
+  const historyGrounded = (text: string, expectedCount: number) => {
+    const claimed = [...text.matchAll(/\b(\d+)\s+(?:completed\s+|logged\s+)?(?:workouts?|sessions?)\b/gi)].map((m) =>
+      Number(m[1])
+    )
+    if (claimed.some((n) => n !== expectedCount)) return false
+    if (expectedCount === 0) {
+      return claimed.includes(0) || /\b(?:no|none|zero|haven't|have not|did not|didn't)\b/i.test(text)
+    }
+    return claimed.includes(expectedCount)
+  }
+  const answerText =
+    narrated && (groundedSessionCount === undefined || historyGrounded(narrated, groundedSessionCount))
+      ? narrated
+      : historyFallback ?? observations[0] ?? 'I could not find enough information to answer that.'
   return {
     kind: 'response',
     response: {
