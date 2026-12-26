@@ -417,3 +417,20 @@ test('Coach V2 answers catalog lookup questions using grounded catalog facts', a
     sql.close()
   }
 })
+
+test('onboarding prefills Coach without starting generation or committing the draft', async () => {
+  mockDb = { getAllAsync: async () => [], runAsync: jest.fn() }
+  const setupPrompt = 'Build a 3-day routine with dumbbells.'
+  let tree
+  try {
+    await act(async () => {
+      tree = create(React.createElement(CoachScreen, { setupPrompt }))
+      await flush()
+    })
+    expect(tree.root.findByProps({ accessibilityLabel: 'Message Coach' }).props.value).toBe(setupPrompt)
+    expect(tree.root.findByProps({ accessibilityLabel: 'Send message' }).props.accessibilityState.disabled).toBe(false)
+    expect(mockDb.runAsync).not.toHaveBeenCalled()
+  } finally {
+    if (tree) await act(async () => tree.unmount())
+  }
+})

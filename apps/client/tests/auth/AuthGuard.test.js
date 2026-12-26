@@ -149,6 +149,29 @@ describe('AuthGuard recovery actions', () => {
     await act(async () => root.unmount())
   })
 
+  it('opens the builder only when the current local profile finishes registration', async () => {
+    mockNativeOfflineLaunch = true
+    mockAuthState.logoutRetryRequired = false
+    mockAuthState.isProfileTransitioning = false
+    mockAuthValue = {
+      isAuthenticated: true,
+      user: { id: 'local:device', registrationCompleted: false },
+      isLoading: false,
+    }
+    let root
+    await act(async () => {
+      root = create(React.createElement(AuthGuard))
+    })
+    expect(mockReplace).not.toHaveBeenCalled()
+    mockAuthValue = {
+      ...mockAuthValue,
+      user: { ...mockAuthValue.user, registrationCompleted: true },
+    }
+    await act(async () => root.update(React.createElement(AuthGuard)))
+    expect(mockReplace).toHaveBeenCalledWith('/onboarding')
+    await act(async () => root.unmount())
+  })
+
   it('routes a completed native local profile directly to training', async () => {
     mockNativeOfflineLaunch = true
     mockSegments = ['welcome']

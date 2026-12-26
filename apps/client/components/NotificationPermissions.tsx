@@ -6,7 +6,7 @@ import * as Application from 'expo-application'
 import { useFocusEffect } from 'expo-router'
 import { Button, UiText } from './ui/Controls'
 import { useCadenceColors } from './ui/useCadenceColors'
-import { Bell, Clock3, Check, ChevronRight } from './ui/icons'
+import { Bell, Clock3, Check } from './ui/icons'
 
 interface NotificationPermissionsProps {
   onStatusChange?: (status: { notifications: boolean; alarms: boolean }) => void
@@ -140,7 +140,7 @@ export default function NotificationPermissions({
               key={permission.title}
               variant="surface"
               shape="card"
-              density="card"
+              className="py-3"
               disabled={checking}
               accessibilityLabel={`${permission.title}, ${action}`}
               accessibilityHint={permission.description}
@@ -153,27 +153,19 @@ export default function NotificationPermissions({
                   : permission.onPress
               }
             >
-              <View className="w-full flex-row items-start gap-field">
-                <View
-                  className={`h-touch w-touch items-center justify-center rounded-full ${permission.allowed ? 'bg-featured' : 'bg-secondary-container'}`}
-                >
-                  <Icon
-                    size={22}
-                    color={permission.allowed ? colors.featuredMuted : colors.onSecondaryContainer}
-                    aria-hidden
-                  />
-                </View>
-                <View className="flex-1 gap-compact">
+              <View className="w-full flex-row items-center gap-2">
+                <Icon size={20} color={colors.accent} aria-hidden />
+                <View className="flex-1 gap-1">
                   <UiText textRole="bodyEmphasis">{permission.title}</UiText>
                   <UiText textRole="caption">{permission.description}</UiText>
-                  <View className="mt-2 flex-row items-center gap-1">
-                    {permission.allowed && <Check size={18} color={colors.accent} aria-hidden />}
-                    <UiText textRole="captionEmphasis" className="text-accent">
-                      {action}
-                    </UiText>
-                    {!checking && <ChevronRight size={16} color={colors.accent} aria-hidden />}
-                  </View>
                 </View>
+                {permission.allowed ? (
+                  <Check size={18} color={colors.accent} aria-hidden />
+                ) : (
+                  <UiText textRole="captionEmphasis" className="max-w-[32%] text-right">
+                    {action}
+                  </UiText>
+                )}
               </View>
             </Button>
           )

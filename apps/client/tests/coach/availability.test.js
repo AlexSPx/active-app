@@ -20,6 +20,7 @@ jest.mock('expo-router', () => {
     Tabs,
     Link: (props) => React.createElement('Link', props),
     usePathname: () => '/',
+    useLocalSearchParams: () => ({}),
     useFocusEffect: jest.fn(),
     useRouter: () => ({ push: jest.fn() }),
   }

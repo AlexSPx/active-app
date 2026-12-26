@@ -12,14 +12,16 @@ export function ChoiceChips<T extends string>({
   options,
   selected,
   pick,
+  compact = false,
 }: {
+  compact?: boolean
   options: readonly T[]
   selected: T[] | T | null
   pick: (value: T) => void
 }) {
   const colors = useCadenceColors()
   return (
-    <View className="flex-row flex-wrap gap-2">
+    <View className={compact ? 'flex-row flex-wrap gap-1' : 'flex-row flex-wrap gap-2'}>
       {options.map((value) => {
         const active = Array.isArray(selected) ? selected.includes(value) : selected === value
         return (
@@ -29,10 +31,15 @@ export function ChoiceChips<T extends string>({
             accessibilityRole={Array.isArray(selected) ? 'checkbox' : 'radio'}
             accessibilityState={{ checked: active }}
             onPress={() => pick(value)}
-            className={`min-h-touch flex-row items-center gap-compact rounded-control border px-field active:opacity-70 ${active ? 'border-accent bg-featured' : 'border-divider bg-background'}`}
+            className={`min-h-touch flex-row items-center rounded-control border ${compact ? 'min-w-[44px] justify-center gap-1 px-2' : 'gap-compact px-field'} active:opacity-70 ${active ? 'border-accent bg-featured' : 'border-divider bg-background'}`}
           >
-            {active && <Check size={18} color={colors.featuredMuted} aria-hidden />}
-            <UiText textRole={active ? 'featuredBody' : 'bodyEmphasis'}>{value}</UiText>
+            {active && <Check size={compact ? 14 : 18} color={colors.featuredMuted} aria-hidden />}
+            <UiText
+              className={compact ? 'text-[12px]' : undefined}
+              textRole={active ? 'featuredBody' : 'bodyEmphasis'}
+            >
+              {value}
+            </UiText>
           </Pressable>
         )
       })}

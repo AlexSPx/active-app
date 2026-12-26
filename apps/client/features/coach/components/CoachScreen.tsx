@@ -1397,7 +1397,7 @@ function PromptChips({
   )
 }
 
-export function CoachScreen() {
+export function CoachScreen({ setupPrompt }: { setupPrompt?: string } = {}) {
   const router = useRouter()
   const c = useCoachColors()
   const [acceptance, setAcceptance] = useState<'loading' | 'pending' | 'accepted'>('loading')
@@ -1443,11 +1443,11 @@ export function CoachScreen() {
     )
   }
 
-  return <CoachChatScreen />
+  return <CoachChatScreen setupPrompt={setupPrompt} />
 }
 
-function CoachChatScreen() {
-  const coach = useCoachController()
+function CoachChatScreen({ setupPrompt }: { setupPrompt?: string }) {
+  const coach = useCoachController(setupPrompt)
   const reports = useCoachReports()
   const trainingPreferences = useSettingsStore((state) => state.trainingPreferences)
   const router = useRouter()
@@ -2029,7 +2029,12 @@ function CoachChatScreen() {
                     saveNotice={coach.saveNotice}
                     saved={item.saved}
                     details={item.details}
-                    save={(review) => void coach.saveReview(review, item.reviewId, item.request)}
+                    save={async (review) => {
+                      const saved = await coach.saveReview(review, item.reviewId, item.request)
+                      if (saved && setupPrompt && review.kind !== 'library_edit') {
+                        router.replace('/onboarding/notifications')
+                      }
+                    }}
                     saving={coach.saving}
                     remoteUnmapped={coach.remoteUnmapped}
                     transitioning={coach.transitioning}

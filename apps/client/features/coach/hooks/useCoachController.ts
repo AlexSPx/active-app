@@ -66,7 +66,7 @@ function loadGeneralModel({ base, adapter }: GeneralArtifacts, signal?: AbortSig
   )
 }
 
-export function useCoachController() {
+export function useCoachController(initialDraft = '') {
   const db = useProfileDatabase()
   const queryClient = useQueryClient()
   const [saving, setSaving] = useState(false)
@@ -80,8 +80,8 @@ export function useCoachController() {
   const [progress, setProgress] = useState(0)
   const [progressPhase, setProgressPhase] = useState<'download' | 'verify'>('verify')
   const [items, setItems] = useState<Item[]>([])
-  const [draft, setDraft] = useState('')
-  const draftRef = useRef('')
+  const [draft, setDraft] = useState(initialDraft)
+  const draftRef = useRef(initialDraft)
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const offsets = useRef(new Map<string, number>())
@@ -937,6 +937,7 @@ export function useCoachController() {
             }
           }
         }
+        return true
       } catch (error) {
         if (saveEpoch === epoch.current && isCurrentOwner())
           setSaveNotice(error instanceof Error ? error.message : 'Could not save the draft.')

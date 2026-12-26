@@ -1,26 +1,19 @@
 appId: com.alexspx.activenext
 ---
-- assertVisible: 'Get started'
-- tapOn: 'Get started'
+- assertVisible: 'Welcome to Active'
 - tapOn: 'I agree to the Terms of Service and Privacy Policy.'
 - tapOn: 'Continue'
-- assertVisible: 'Where do you train\?'
-- tapOn: 'Continue'
-- assertVisible: 'About you'
-- tapOn: 'Continue'
-- assertVisible: 'Between sets'
-- tapOn: 'Continue'
-- assertVisible: 'Rest alerts and reminders'
+- assertVisible: 'What will you build\?'
+- tapOn: 'Skip'
+- assertVisible: 'Stay on track'
 - runFlow:
     when:
-      visible: 'Continue'
+      visible: 'Not now'
     commands:
-      - tapOn: 'Continue'
-      - assertVisible: 'Meet your AI Coach'
       - tapOn: 'Not now'
 - runFlow:
     when:
       visible: 'Finish setup'
     commands:
       - tapOn: 'Finish setup'
-- assertVisible: 'Home'
+- assertVisible: 'Today'

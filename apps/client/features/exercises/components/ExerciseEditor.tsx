@@ -1,3 +1,5 @@
+import { summarizeDraftSupersetTarget } from '../../workouts/supersets'
+import { formatSeconds } from '../../../utils/workoutUtils'
 import { canonicalLoad, displayLoad, unitName } from '../../../utils/load'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useRef, useState } from 'react'
@@ -26,6 +28,7 @@ const equipmentByName = new Map(exerciseCatalog.map((item) => [item.name, item.e
 
 interface ExerciseEditorProps {
   exercise: WorkoutExercise
+  initiallyExpanded?: boolean
   onUpdateSets: (exerciseId: string, sets: WorkoutSet[]) => void
   onAddSet: (exerciseId: string, setType?: WorkoutDraftSetType) => void
   onRemoveSet: (exerciseId: string, setIndex: number) => void
@@ -44,6 +47,7 @@ function formatEquipment(raw: string | null | undefined): string | null {
 
 export default function ExerciseEditor({
   exercise,
+  initiallyExpanded = true,
   onUpdateSets,
   onAddSet,
   onRemoveSet,
@@ -55,7 +59,7 @@ export default function ExerciseEditor({
   onPairAsSuperset,
 }: ExerciseEditorProps) {
   const unit = useSettingsStore((s) => s.bodyWeightUnit)
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, setExpanded] = useState(initiallyExpanded)
   const [actionsOpen, setActionsOpen] = useState(false)
   const [setOptionsIndex, setSetOptionsIndex] = useState<number | null>(null)
   const [dropKeysBySet, setDropKeysBySet] = useState<Record<number, string[]>>({})
@@ -78,6 +82,14 @@ export default function ExerciseEditor({
     : [equipmentName ?? exercise.primaryMuscles[0] ?? 'Strength', needsTargets && 'Targets needed']
         .filter(Boolean)
         .join(' · ')
+
+  const compactTarget =
+    !initiallyExpanded && !expanded && !needsTargets
+      ? cardio
+        ? formatSeconds(exercise.sets.reduce((sum, set) => sum + (set.durationSeconds ?? 0), 0)) +
+          ' total'
+        : summarizeDraftSupersetTarget(exercise.sets)
+      : ''
 
   const updateSet = <Field extends 'reps' | 'weight' | 'durationSeconds'>(
     setIndex: number,
@@ -161,7 +173,7 @@ export default function ExerciseEditor({
       >
         <View className="min-w-0 flex-1">
           <UiText textRole="bodyEmphasis">{exercise.name}</UiText>
-          <UiText textRole="caption">{summary}</UiText>
+          <UiText textRole="caption">{compactTarget || summary}</UiText>
         </View>
         {!expanded && (
           <View className="min-h-6 shrink-0 justify-center rounded-[9px] bg-raised px-2">

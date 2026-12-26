@@ -91,7 +91,8 @@ export default function NewWorkoutScreen() {
       if (returnTo === 'routine') {
         if (result.id) recordWorkoutPickerReturn(pickerTicket, result.id)
         router.back()
-      } else router.replace('/(tabs)/(workouts)')
+      } else if (returnTo === 'onboarding') router.replace('/onboarding/notifications')
+      else router.replace('/(tabs)/(workouts)')
     } catch (err) {
       setError(`Failed to create workout: ${err instanceof Error ? err.message : String(err)}`)
       setSaving(false)
@@ -120,7 +121,9 @@ export default function NewWorkoutScreen() {
   return (
     <WorkoutDraftEditor
       {...store}
-      backLabel={returnTo === 'routine' ? 'Routines' : 'Workouts'}
+      backLabel={
+        returnTo === 'onboarding' ? 'Setup' : returnTo === 'routine' ? 'Routines' : 'Workouts'
+      }
       backFallback={returnTo === 'routine' ? '/(tabs)/(workouts)/routines' : '/(tabs)/(workouts)'}
       initialName={initial.name}
       initialNotes={initial.notes}
