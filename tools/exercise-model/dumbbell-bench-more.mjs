@@ -226,7 +226,7 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
       supine();
       for (const [side, sign] of sides) {
         const shoulder = point('Arm' + side);
-        const wrist = v(sign * lerp(.095, .105, a), shoulder.y + lerp(.495, .210, a), shoulder.z + lerp(.075, .135, a));
+        const wrist = v(sign * lerp(.095, .105, a), shoulder.y + lerp(.506, .210, a), shoulder.z + lerp(.075, .135, a));
         armTo(side, sign, wrist, v(sign * .48, -.55, .85), v(-sign, 0, 0), { elbow: v(sign * .35, -.55, .85) });
       }
     },
@@ -248,7 +248,7 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
   add('Dumbbell_Shoulder_Press', 'Dumbbell Shoulder Press', 'Shoulders', ['Triceps'], 'incline-bench-dumbbells', (a) => {
     supportedShoulderPress();
     for (const [side, sign] of sides) {
-      const wrist = point('Arm' + side).add(v(-sign * lerp(.270, .032, a), lerp(.106, .503, a), -.036));
+      const wrist = point('Arm' + side).add(v(-sign * lerp(.270, .032, a), lerp(.106, .517, a), -.036));
       armTo(side, sign, wrist, v(-sign, -.50, .10), v(0, 0, -1));
     }
   }, ['Start with the weights at shoulder height', 'Brace against the backrest and face your palms forward.'],

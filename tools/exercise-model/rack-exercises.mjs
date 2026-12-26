@@ -15,8 +15,8 @@ const times = Array.from({ length: 217 }, (_, i) => i / 60);
 const squatSupport = ['Glutes', 'Hamstrings', 'Upper back'];
 
 const specs = [
-  { id: 'Barbell_Squat', name: 'Barbell Squat', bottom: [.614, .45],
-    cue: ['Squat to depth', 'Bend your hips and knees together until the angle behind your knees is just under 90 degrees. Drive up through your whole foot.'] },
+  { id: 'Barbell_Squat', name: 'Barbell Squat', bottom: [.456, .60],
+    cue: ['Squat to depth', 'Bend your hips and knees together until your thighs approach parallel. Drive up through your whole foot.'] },
   { id: 'Barbell_Full_Squat', name: 'Barbell Full Squat', bottom: [.252, .72],
     cue: ['Sit into the full squat', 'Keep your heels down as you descend until the backs of your thighs approach your calves.'] },
   { id: 'Wide_Stance_Barbell_Squat', name: 'Wide Stance Barbell Squat', bottom: [.302, .52],
@@ -29,10 +29,10 @@ const specs = [
     cue: ['Hinge at your hips', 'Keep a small bend in your knees, send your hips back, then extend at the hips to stand tall.'] },
 ];
 
-function solveJoint(target, pole, first, second) {
+export function solveJoint(target, pole, first, second) {
   const distance = target.length();
   if (distance > first + second || distance < Math.abs(first - second)) {
-    throw new RangeError('Rack pose outside limb reach: ' + distance.toFixed(4));
+    throw new RangeError('Pose outside limb reach: ' + distance.toFixed(4));
   }
   const axis = target.clone().normalize();
   const along = (distance ** 2 + first ** 2 - second ** 2) / (2 * distance);
@@ -61,6 +61,11 @@ function build(scene, spec, grip, gripTransform) {
     const ankle = vector(sign * width, .897 + restAnkle.y, restAnkle.z);
     return { sign, thigh, shin, foot, arm, forearm, hand, ankle, gripFrame: backGrip(sign, gripTransform, spec.hinge) };
   });
+  const { thigh, shin, foot, ankle } = sides[0];
+  const standingHip = thigh.position.clone().applyQuaternion(turn(xAxis, .13));
+  standingHip.z += -.018 - barSeat.clone().applyQuaternion(turn(xAxis, .13)).z;
+  const standingY = ankle.y - standingHip.y + Math.sqrt((shin.position.length() + foot.position.length() - .001) ** 2
+    - (standingHip.x - ankle.x) ** 2 - (standingHip.z - ankle.z) ** 2);
   const channels = new Map();
   const bar = [];
   const sample = (name, value) => {
@@ -83,7 +88,7 @@ function build(scene, spec, grip, gripTransform) {
     // With planted ankles and symmetric hips, constant sagittal hip-to-ankle
     // distance keeps the knee bend fixed during the good morning.
     const height = spec.hinge ? .074 + Math.sqrt(.799 ** 2 - back ** 2)
-      : THREE.MathUtils.lerp(spec.stance ? .867 : .883, spec.bottom[0], depth);
+      : THREE.MathUtils.lerp(standingY, spec.bottom[0], depth);
     const pelvis = vector(0, height, back);
     const barCenter = pelvis.clone().add(barOffset);
     bar.push(...barCenter.clone().applyQuaternion(facingRack).add(walkout).toArray());

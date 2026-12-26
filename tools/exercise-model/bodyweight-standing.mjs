@@ -168,7 +168,12 @@ export function createEntries({ scene, onlyExercises }) {
             const reach = THREE.MathUtils.smoothstep(lean, .82, 1.87);
             armDirection.lerp(target.sub(shoulder).normalize(), reach);
           }
-          upperArm = relative(upperBody, aim(forearm.position, armDirection));
+          // Carry the shoulder frame through the overhead arc. The shortest
+          // rotation from the bind pose twists sharply near the top of a jump.
+          const shoulderRotation = handStyle === 'overhead'
+            ? pitch(-swing).multiply(aim(forearm.position, vec(sign * .16, -1, 0)))
+            : aim(forearm.position, armDirection);
+          upperArm = relative(upperBody, shoulderRotation);
           const flex = handStyle === 'toes' ? .035 : handStyle === 'overhead' ? .075 : handStyle === 'athletic' ? .36 : .19;
           const distal = armDirection.clone().applyQuaternion(pitch(-flex));
           const dorsal = spread ? vec(sign * Math.cos(swing), 0, -Math.sin(swing)) :
@@ -303,12 +308,12 @@ export function createEntries({ scene, onlyExercises }) {
     [1, 'Spread in the air', 'Extend your arms and legs away from your body.'],
     [1.49, 'Absorb landing', 'Bring the limbs back in before your feet meet the floor.']], { flights: [flight], spread: true });
 
-  const heelTuck = pose(.885, .03, both(-.315, .621, 1.45, .108), .17, 0, 1.08);
+  const heelTuck = pose(.885, .03, both(-.403, .57, 1.45, .108), .17, 0, 1.08);
   add('Double_Leg_Butt_Kick', 'Double Leg Butt Kick', ['Quadriceps'],
     ['Adductors', ...quadChain], [
       [0, 'Setup', stand], [.32, 'Dip', pose(.791, -.087, both(), .20, 0, -.4)],
       [.60, 'Take off', toeOff],
-      [.85, 'Tuck both heels', heelTuck], [1, null, heelTuck],
+      [.88, 'Tuck both heels', heelTuck], [.92, null, heelTuck],
       [1.20, 'Land', touchDown], ...jumpEnd(1.42, softLand),
     ], [[.32, 'Dip quickly', 'Use a short squat to load both legs.'],
       [.90, 'Bring both heels back', 'Bend your knees in flight, bringing your heels toward your buttocks.'],

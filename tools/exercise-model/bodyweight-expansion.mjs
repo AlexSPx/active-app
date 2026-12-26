@@ -1,3 +1,4 @@
+import { plankPose } from './plank.mjs';
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createSupportHands, handAlong, openHand, palmHeight, supportFingerNames } from './hand-frame.mjs';
@@ -226,12 +227,13 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     { framing: 'standing', equipment: 'pull-up-bar' });
 
   add('Bench_Dips', 'Bench Dips', ['Triceps'], ['Chest', 'Shoulders'],
-    stretch('Arms extended', 'Elbows bent', 'Press up'),
+    [[0, 'Arms extended', [0]], [.25, 'Lower', [0]], [1.45, 'Elbows bent', [1]],
+      [1.7, 'Press up', [1]], [2.85, 'Reset', [0]], [3.1, '', [0]]],
     (a) => {
       // Keep both heels planted on the second bench as the pelvis arcs down.
-      const y = .421 - .227 * a;
+      const y = .462 - .279 * a;
       const foot = pitch(-.68);
-      const heel = ankle('L', .132, .845, foot, .430);
+      const heel = ankle('L', .132, .798, foot, .430);
       const z = heel.z - Math.sqrt(.823 ** 2 - (heel.y - y) ** 2 - .030 ** 2);
       torso(v(0, y, z), pitch(.13 + .13 * a), pitch(.075), pitch(.055), pitch(0));
       for (const [side, s] of sides) {
@@ -240,7 +242,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       }
     },
     [[0, 'Set your palms on the bench edge', 'Face away from the bench and rest your heels on the second bench.'],
-      [1.15, 'Bend your elbows back', 'Keep your hips close to the bench, then press through both palms to extend your elbows.']],
+      [1.45, 'Bend your elbows back', 'Keep your hips close to the bench, then press through both palms to extend your elbows.']],
     { framing: 'bench', finalApparatusFixture: { kind: 'bench-dip' } });
 
   add('Carioca_Quick_Step', 'Carioca Quick Step', ['Adductors'], ['Core', 'Calves', 'Glutes', 'Hamstrings', 'Quadriceps'],
@@ -407,19 +409,24 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
 
   const transverseBench = (z) => ({ framing: 'bench', equipment: 'bench', benchTransform: { position: [0, 0, z], yaw: flat } });
   const pushFeet = pitch(1.12);
+  const pushUp = (setup, bottom) => [[0, setup, [0]], [.2, 'Lower', [0]], [1.4, bottom, [1]],
+    [1.65, 'Press away', [1]], [2.8, 'Reset', [0]], [3, '', [0]]];
 
   add('Incline_Push-Up', 'Incline Push-Up', ['Chest'], press,
-    stretch('Straight-arm incline plank', 'Chest toward bench', 'Press away'),
+    pushUp('Straight-arm incline plank', 'Chest toward bench'),
     (a) => {
-      const tilt = 1.14 + .24 * a;
-      torso(v(0, .705 - .202 * a, -.600 + .090 * a), pitch(tilt), pitch(tilt), pitch(tilt), pitch(1.02));
+      const feet = ankle('L', .105, -1.238, pushFeet, 0);
+      const wrist = v(.247, .430 + palmHeight, .015);
+      const { hip, tilt } = plankPose(bone, feet, wrist, .625, a);
+      const body = pitch(tilt);
+      torso(hip, body, body, body, pitch(tilt - .22 - .28 * a));
       for (const [side, s] of sides) {
-        leg(side, s * .105, -1.238, pushFeet, 0, v(0, -1, .27));
-        palm(side, s, v(s * .247, .430 + palmHeight, .015), v(s * .66, -.08, -.90));
+        leg(side, s * feet.x, feet.z, pushFeet, 0, v(0, -1, .27));
+        palm(side, s, v(s * wrist.x, wrist.y, wrist.z), v(s * .66, -.08, -.90));
       }
     },
     [[0, 'Set your hands on the edge of the bench', 'Step your feet back and brace in a straight line.'],
-      [1.15, 'Lower your chest toward the edge', 'Bend your elbows while keeping your hips in line, then press up.']],
+      [1.4, 'Lower your chest toward the edge', 'Bend your elbows while keeping your hips in line, then press up.']],
     transverseBench(.098));
 
   add('Kneeling_Arm_Drill', 'Kneeling Arm Drill', ['Shoulders'], core,
@@ -479,17 +486,20 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       [1.15, 'Lift the right foot and both shoulders', 'Keep the left leg grounded and switch sides after the hold.']]);
 
   add('Push-Ups_With_Feet_Elevated', 'Push-Ups With Feet Elevated', ['Chest'], press,
-    stretch('High plank with feet elevated', 'Chest near floor', 'Press up'),
+    pushUp('High plank with feet elevated', 'Chest near floor'),
     (a) => {
-      const tilt = 1.74 + .24 * a;
-      torso(v(0, .465 - .100 * a, -.019 - .030 * a), pitch(tilt), pitch(tilt), pitch(tilt), pitch(1.24));
+      const feet = ankle('L', .104, -.819, pushFeet, .430);
+      const wrist = v(.345, palmHeight, .43);
+      const { hip, tilt } = plankPose(bone, feet, wrist, .205, a);
+      const body = pitch(tilt);
+      torso(hip, body, body, body, pitch(tilt - .22 - .28 * a));
       for (const [side, s] of sides) {
-        leg(side, s * .104, -.819, pushFeet, .430, v(0, -1, .19));
-        palm(side, s, v(s * .345, palmHeight, .43), v(s * .80, .05, -.65));
+        leg(side, s * feet.x, feet.z, pushFeet, .430, v(0, -1, .19));
+        palm(side, s, v(s * wrist.x, wrist.y, wrist.z), v(s * .80, .05, -.65));
       }
     },
     [[0, 'Place both toes on the bench', 'Set your palms wider than your shoulders and brace your trunk.'],
-      [1.15, 'Lower your chest close to the floor', 'Keep your hips in line as you press back up.']],
+      [1.4, 'Lower your chest close to the floor', 'Keep your hips in line as you press back up.']],
     transverseBench(-.905));
 
   add('Seated_Floor_Hamstring_Stretch', 'Seated Floor Hamstring Stretch', ['Hamstrings'], ['Calves'],

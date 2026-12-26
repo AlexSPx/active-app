@@ -13,7 +13,7 @@ const platform = (height) => block([.74, height, .46], [0, height / 2, -.075]);
 const rack = { equipment: 'rack-barbell', rackTransform: { position: [0, 0, -.12] } };
 
 export function createEntries(asset, helpers) {
-  const { add, entries, torso, stance, leg, free, arm, grip, point, bar, backRack, hangY, bone } =
+  const { add, entries, torso, stance, leg, free, arm, grip, point, bar, pressTop, backRack, hangY, bone } =
     createAuthor(asset, helpers, metadata);
 
   function exercise(id, setup, action, pose, options, phases = up) {
@@ -205,12 +205,15 @@ export function createEntries(asset, helpers) {
         .223, overhead, elbows);
       const depth = mode === 'board' ? .816 : floor ? .359 : pins ? .785 : mode === 'assisted' ? .737 : .727;
       const lower = pins ? 1 - a : a;
-      const center = v(0, lerp(shoulder.y + .57, depth, lower), shoulder.z + .055 + .142 * lower);
       const width = floor ? .270 : .29;
+      const center = pressTop(width, shoulder.z + .055, overhead)
+        .lerp(v(0, depth, shoulder.z + .197), lower);
       let result = bar(center, width, v(0, 1, -.17 * lower), elbows);
       for (let pass = 0; pass < 3; pass++) {
-        const forearm = point('HandL').sub(point('ForearmL'));
-        result = bar(center, width, forearm, elbows);
+        const forearm = point('HandL').sub(point('ForearmL')).normalize();
+        // Keep the calibrated lockout grip as the elbow straightens.
+        const along = overhead.clone().lerp(forearm, Math.min(1, lower * 4));
+        result = bar(center, width, along, elbows);
       }
       return result;
     }, options, phases);
@@ -320,9 +323,13 @@ export function createEntries(asset, helpers) {
     }, { ...(feet ? {} : { equipment: 'bench-barbell', benchTransform: { position: [0, 0, -.71] } }), framing: 'floor' });
   }
 
-  for (const [id, mode] of [
-    ['Bent_Over_One-Arm_Long_Bar_Row', 'side-row'], ['Bent_Over_Two-Arm_Long_Bar_Row', 'straddle-row'],
-    ['One-Arm_Long_Bar_Row', 'elbow-row'], ['T-Bar_Row_with_Handle', 'handle-row'],
+  // Calibrate each row's pivot and shaft angles together so the loaded end
+  // reaches both extended wrists and the plate passes clear of the knees.
+  for (const [id, mode, row] of [
+    ['Bent_Over_One-Arm_Long_Bar_Row', 'side-row', { x: -.675, z: -1.34, low: .192, high: .396 }],
+    ['Bent_Over_Two-Arm_Long_Bar_Row', 'straddle-row', { x: -.011, z: -1.215, low: .1905, high: .396 }],
+    ['One-Arm_Long_Bar_Row', 'elbow-row', { x: -.755, z: -1.34, low: .192, high: .396 }],
+    ['T-Bar_Row_with_Handle', 'handle-row', { x: 0, z: -1.34, low: .164, high: .348 }],
     ['Landmine_180s', 'rotate'], ['Landmine_Linear_Jammer', 'jammer'], ['Single-Arm_Linear_Jammer', 'single-jammer'],
   ]) {
     const rotates = mode === 'rotate';
@@ -331,8 +338,8 @@ export function createEntries(asset, helpers) {
     const handle = ['handle-row', 'jammer'].includes(mode);
     const phases = rotates ? [[0, 'Center'], [.25, 'Sweep left'], [1.06, 'Left hip'], [1.53, 'Cross'],
       [2.38, 'Right hip'], [3.35, 'Center']] : up;
-    const pivot = v(mode === 'side-row' ? -.37 : mode === 'elbow-row' ? -.44 : 0, .048,
-      rotates ? 1.41 : presses ? 1.24 : -1.34);
+    const pivot = row ? v(row.x, .048, row.z) : v(0, .048, rotates ? 1.41 : 1.24);
+    const stanceWidth = row ? (one ? .142 : .395) : .275;
     exercise(id, [rotates ? 'Raise the bar between both hands' : presses ? 'Set the bar at shoulder height' : 'Hinge near the loaded end',
       one ? 'Use the working hand and brace through both feet.' : 'Keep the unloaded end in its anchor.'],
     [rotates ? 'Sweep the sleeve across the body' : presses ? 'Extend the hips and drive the handle up' : 'Draw the elbow back',
@@ -343,10 +350,10 @@ export function createEntries(asset, helpers) {
       torso(v(side + .16 * (rotates ? a : 0), presses ? .86 - dip : rotates ? .825 - .105 * Math.abs(a) : .663,
         presses ? lerp(-.32, .078, a) : rotates ? .14 - .043 * Math.abs(a) : -.17), yaw(rotates ? .64 * a : mode === 'elbow-row' ? -.22 : 0)
         .multiply(pitch(presses ? .19 + dip : rotates ? .12 + .09 * Math.abs(a) : 1.02)));
-      for (const [foot, s] of sides) leg(foot, v(side + s * (presses || rotates ? .275 : .205),
+      for (const [foot, s] of sides) leg(foot, v(side + s * stanceWidth,
         .074, presses ? -.075 : rotates ? .12 : -.08), yaw(s * .18 + (rotates ? .27 * a : 0)));
       const elevation = rotates ? lerp(1.10, .71, Math.abs(a)) : presses ? lerp(.89 - dip, 1.23, a)
-        : lerp(.260, mode === 'handle-row' ? .45 : .415, a);
+        : lerp(row.low, row.high, a);
       const azimuth = rotates ? .57 * a : presses ? (one ? -.12 : 0) : mode === 'elbow-row' ? -.045 : 0;
       const axis = v(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation),
         (presses || rotates ? -1 : 1) * Math.cos(azimuth) * Math.cos(elevation));
@@ -362,13 +369,17 @@ export function createEntries(asset, helpers) {
         }
         const seat = handle ? center.clone().addScaledVector(across, s * .105)
           : center.clone().addScaledVector(axis, one ? -.046 : s > 0 ? -.017 : -.119);
-        const { hand: orientation, offset } = grip(hand, handle ? across.clone().negate() : axis.clone(),
+        // The staggered hands face one another on the bare shaft.
+        const gripAxis = handle ? across.clone().negate() : axis.clone();
+        if (mode === 'straddle-row' && s < 0) gripAxis.negate();
+        const { hand: orientation, offset } = grip(hand, gripAxis,
           rotates ? seat.clone().sub(shoulder) : presses ? overhead : hanging);
         const pole = presses ? v(s, -1, 0) : rotates ? v(s * .24, -1, .10) : pull(s);
         arm(hand, seat.sub(offset), pole, orientation, presses);
       }
       return [center, frame];
-    }, { equipment: '', animatedFixture: { kind: 'landmine', handle }, fixtures: [{ kind: 'pivot', position: [pivot.x, .03, pivot.z] }],
+    }, { equipment: '', ...(row && { viewAngle: -68 }),
+      animatedFixture: { kind: 'landmine', handle }, fixtures: [{ kind: 'pivot', position: [pivot.x, .03, pivot.z] }],
       fingers: one ? 'R' : 'LR' }, phases);
   }
   return entries;

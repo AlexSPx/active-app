@@ -110,11 +110,11 @@ function makeClip(scene, name, pose, mode, gripTracks) {
   };
   const pelvis = scene.getObjectByName('Pelvis');
   const amounts = times.map(effort);
-  const hinge = amounts.map((amount) => rotation(xAxis, mode === 'hinge' ? amount * .98 : 0));
+  const hinge = amounts.map((amount) => rotation(xAxis, mode === 'hinge' ? amount * 1.27 : 0));
   if (mode === 'hinge') {
     const [thigh, shin, foot] = ['ThighL', 'ShinL', 'FootL'].map((part) => scene.getObjectByName(part));
-    const thighAngles = amounts.map((amount) => -.10 - .26 * amount);
-    const shinAngles = amounts.map((amount) => .04 - .10 * amount);
+    const thighAngles = amounts.map((amount) => -.10 - .36 * amount);
+    const shinAngles = amounts.map((amount) => .04 - .33 * amount);
     // Counter the pelvis and leg rotations so both ankle anchors stay fixed.
     samples(pelvis, 'position', hinge.map((tilt, index) => pelvis.position.clone()
       .add(thigh.position).sub(thigh.position.clone().applyQuaternion(tilt))

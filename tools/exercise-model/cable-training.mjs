@@ -29,7 +29,7 @@ function resistance(kind, anchors, hands = 'LR', feeds = anchors.length === 1 &&
 
 export function createEntries(asset, helpers) {
   const rig = createAuthor(asset, helpers, metadata);
-  const { add, entries, bone, torso, stance, leg, point, arm, free, grip, world, bar } = rig;
+  const { add, entries, bone, torso, stance, leg, point, arm, free, grip, world, bar, pressTop, hangY, armLength } = rig;
   const setup = (kind = 'stand', lean = 0, twist = 0, side = 0) => {
     if (kind === 'kneel') {
       torso(v(0, .509, -.10), yaw(twist).multiply(pitch(lean)).multiply(roll(side)), pitch(lean * .55));
@@ -136,13 +136,13 @@ export function createEntries(asset, helpers) {
           const reach = .493 * Math.sin(theta);
           const offset = mode === 'down' ? v(s * out, -reach, .048)
             : bench ? v(s * (out - .082 * a), .04 + reach * (kind === 'incline' ? .74 : 1), reach * (kind === 'incline' ? .63 : .08))
-              : v(s * (out - (reverse ? .24 : .093) * Math.sin(theta)), reverse ? .018 : mode === 'low' ? lerp(-.28, .11, a) : lerp(.014, -.24, a),
-                reverse ? reach - .13 * a : .047 + reach * (mode === 'low' ? .91 : .81));
+              : v(s * (out - (reverse ? .24 : .093) * Math.sin(theta)), reverse ? .018 + s * .09 * (1 - a) : mode === 'low' ? lerp(-.28, .11, a) : lerp(.014, -.24, a),
+                reverse ? reach - .024 * a : .047 + reach * (mode === 'low' ? .91 : .81));
           const direction = offset.clone().normalize();
-          const axis = v(s * direction.z + .022, .76, -s * direction.x);
-          const wrist = shoulder.add(offset);
+          const axis = v(direction.z + .022, s * .76, -direction.x);
+          const wrist = shoulder.addScaledVector(direction, armLength - .008);
           const pole = bench ? v(s * .45, -.6, .55) : v(s * .15, -.87, -.34);
-          if (bench || mode === 'down') forearmGrip(side, wrist, v(0, 0, 1), pole);
+          if (bench || mode === 'down') forearmGrip(side, wrist, v(0, 0, s), pole);
           else gripHand(side, wrist, axis, direction, pole);
         });
       }, alternate ? alternating : up);
@@ -183,7 +183,7 @@ export function createEntries(asset, helpers) {
           const lower = highCurl ? v(s * Math.cos(theta), .85 * Math.sin(theta), .27 * Math.sin(theta))
             : v(0, -Math.cos(theta), Math.sin(theta));
           hinge(side, shoulder, upper, lower, highCurl ? v(0, 0, s) :
-            style === 'neutral' ? v(0, Math.sin(theta), Math.cos(theta)) : v(1, 0, 0));
+            style === 'neutral' ? v(0, s * Math.sin(theta), s * Math.cos(theta)) : v(1, 0, 0));
         });
       });
   }
@@ -216,10 +216,10 @@ export function createEntries(asset, helpers) {
           bar(center, width, lower, (s) => upper.clone().add(v(s * .07, 0, 0)), { underhand: mode === 'reverse' });
         } else pair(hands, (side, s, shoulder) => {
           const localUpper = upper.clone().add(v(s * (over ? -.16 : -.06), 0, 0));
-          const localLower = lower.clone().add(v(s * (mode === 'split' ? lerp(-.43, .30, a) :
+          const localLower = lower.clone().add(v(s * (mode === 'split' ? lerp(-.16, .09, a) :
             over ? -.09 : 0), 0, 0));
           const axis = mode === 'reverse' ? v(1, 0, 0) :
-            attachment === 'rope' ? v(.12, localLower.z, -localLower.y) : v(-1, 0, 0);
+            attachment === 'rope' ? v(.12, s * localLower.z, -s * localLower.y) : v(-1, 0, 0);
           hinge(side, shoulder, localUpper, localLower, axis);
         });
       });
@@ -251,20 +251,27 @@ export function createEntries(asset, helpers) {
       setup(kind, lean);
       if (behindHead) world('Head', pitch(lean + .14));
       if (straightArm) {
-        const theta = lerp(1.42, -.22, a);
+        const theta = lerp(1.54, -.125, a);
         const dir = v(0, -Math.cos(theta), Math.sin(theta));
-        const mid = point('ArmL');
-        if (attachment === 'straight') bar(v(0, mid.y, mid.z).addScaledVector(dir, .49),
-          width, dir, (s) => v(s * .15, -.11, -.9));
-        else pair(hands, (side, s, shoulder) =>
-          gripHand(side, shoulder.addScaledVector(dir, .484).add(v(s * lerp(-.087, .087, a), 0, 0)),
-            v(.3, Math.sin(theta), Math.cos(theta)), dir, v(s * .46, -.28, -.75)));
+        // The arm reaches to the wrist. The bar sits farther out in the palms.
+        const reach = armLength - .004;
+        if (attachment === 'straight') {
+          const shoulder = point('ArmL');
+          const { offset } = grip('L', v(-1, 0, 0), dir);
+          const span = width - shoulder.x - offset.x;
+          const center = shoulder.addScaledVector(dir, Math.sqrt(reach ** 2 - span ** 2)).add(offset).setX(0);
+          bar(center, width, dir, (s) => v(s * .15, -.11, -.9));
+        } else pair(hands, (side, s, shoulder) => {
+          const span = s * lerp(-.087, .087, a);
+          const wrist = shoulder.addScaledVector(dir, Math.sqrt(reach ** 2 - span ** 2));
+          wrist.x += span;
+          gripHand(side, wrist, v(.3, s * Math.sin(theta), s * Math.cos(theta)), dir, v(s * .46, -.28, -.75));
+        });
       } else if (attachment === 'straight') {
         const shoulder = point('ArmL');
-        const wide = width > .3;
-        const reach = wide ? .461 : .52;
-        const target = v(0, shoulder.y + lerp(reach, behindHead ? .09 : -.065, behindHead ? Math.max(0, (a - .20) / .80) : a),
-          shoulder.z + (behindHead ? -.22 : lerp(.20, .255, a)));
+        const top = pressTop(width, shoulder.z + (behindHead ? -.22 : .20), v(0, 1, 0), undefined, underhand);
+        const bottom = shoulder.add(v(0, behindHead ? .09 : -.065, behindHead ? -.22 : .255)).setX(0);
+        const target = top.lerp(bottom, a);
         bar(target, width, v(0, .72 + .27 * (1 - a), .5 * a), (s) => v(s * .67, -.89, behindHead ? -.56 : -.13), { underhand });
       } else pair(hands, (side, s, shoulder) => {
         const target = arc
@@ -401,8 +408,8 @@ export function createEntries(asset, helpers) {
         let pole = (s) => v(s * .25, -1, -.06);
         if (mode === 'shrug') {
           for (const [hand, s] of sides) bone('Arm' + hand).position.add(v(-s * .006 * a, .030 * a, 0));
-          center = v(0, shoulder.y - .535 + .030 * a, .126);
           direction = v(0, -1, .07);
+          center = v(0, hangY(.126, width, direction), .126);
         } else if (mode === 'row') {
           center = v(0, lerp(.783, 1.356, a), lerp(.166, .19, a));
           width = .145;
@@ -482,9 +489,9 @@ export function createEntries(asset, helpers) {
         }
         for (const [hand, s] of sides) leg(hand, v(s * (press ? .182 : .261), .074, s * .09),
           yaw((press ? 0 : turn) * .58 + s * .18));
-        const z = .23 + .29 * extension;
+        const z = lerp(.245, .635, extension);
         const bend = flip ? Math.sin(Math.PI * a) : 0;
-        const target = press ? v(0, -.015, z) : mode === 'lift' ? v(lerp(.10, -.16, a), lerp(-.32, .41, a), .40 + .03 * a)
+        const target = press ? v(0, .075, z) : mode === 'lift' ? v(lerp(.10, -.16, a), lerp(-.32, .41, a), .40 + .03 * a)
           : mode === 'chop' ? v(lerp(.12, -.12, a), lerp(.43, -.36, a), .43)
             : v(lerp(.10, -.10, a), lerp(.06, -.16, a) + .14 * bend, lerp(.24, .28, a));
         const center = point('Chest').add(target.applyQuaternion(yaw(turn)));
@@ -497,7 +504,7 @@ export function createEntries(asset, helpers) {
           });
         }
         else if (press) bar(center, .072, v(0, .07, 1).applyQuaternion(yaw(turn)),
-          (s) => v(s * .8, -.65, -.15), { frame: yaw(turn).multiply(roll(.64)) });
+          (s) => v(s * .8, -.65, -.15), { frame: yaw(turn) });
         else {
           const frame = yaw(turn).multiply(roll(.22));
           const pole = (s) => v(s * .35, -1, -.35).applyQuaternion(yaw(turn));

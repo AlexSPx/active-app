@@ -49,7 +49,7 @@ export function createDeclineBench() {
 }
 
 export function createEntries(asset, helpers) {
-  const { add, entries, arm, leg, bone, torso, world, point, rotation, grip, bar, pelvis } = createAuthor(asset, helpers, metadata);
+  const { add, entries, arm, leg, bone, torso, world, point, rotation, grip, bar, pressTop, pelvis } = createAuthor(asset, helpers, metadata);
   const support = (hip = .611, z = .105, tilt = basePitch) => {
     torso(v(0, hip, z), pitch(tilt));
     for (const [side, s] of sides) leg(side, v(s * .137, rollerHeight - .052, rollerZ + .037), pitch(.34), v(s * .09, 1, .09));
@@ -81,8 +81,8 @@ export function createEntries(asset, helpers) {
     exercise(id, 'decline-bench-' + gear, phases, ...labels[mode], (t) => {
       support();
       const a = rep(down, t);
-      const press = combo ? motion([0, .24, .87, 1.36, 3.6], [0, 0, 1, 0, 0], t) : mode === 'press' ? a : 0;
-      const extension = combo ? motion([0, 1.57, 2.20, 2.98, 3.6], [0, 0, 1, 0, 0], t) : mode === 'extension' ? a : 0;
+      const press = combo ? motion([0, .25, .94, 1.57, 3.6], [0, 0, 1, 0, 0], t) : mode === 'press' ? a : 0;
+      const extension = combo ? motion([0, 1.57, 2.35, 3.44, 3.6], [0, 0, 1, 0, 0], t) : mode === 'extension' ? a : 0;
       const theta = lerp(.12, 1.96, extension);
       const extensionDir = v(0, Math.cos(theta), -Math.sin(theta));
       if (gear === 'dumbbells') {
@@ -114,7 +114,12 @@ export function createEntries(asset, helpers) {
             return { side, s, delta: seat.sub(fit.offset), hand: fit.hand };
           });
           const upper = v(-.03, .26, -.07);
-          if (combo) upper.lerp(v(-.14, -.27, .95).setLength(upper.length()), press);
+          // Swing the upper arm in the press plane. Interpolating opposing
+          // directions through a short vector makes the elbow snap at lockout.
+          if (combo) {
+            const sweep = lerp(.02, 1.85, press);
+            upper.set(-.03, .26 * Math.cos(sweep), .26 * Math.sin(sweep));
+          }
           upper.setLength(bone('ForearmL').position.length());
           // Solve the forearm reach with both wrists seated on the same shaft.
           const elbow = shoulder.add(upper);
@@ -123,14 +128,13 @@ export function createEntries(asset, helpers) {
           const wrist = v(hands[0].delta.x, elbow.y, elbow.z).addScaledVector(combo ? direction.normalize() : direction, reach);
           const barCenter = wrist.sub(hands[0].delta);
           for (const { side, s, delta, hand } of hands) {
-            const pole = combo ? v(s * .15, .10, 1) : v(s * upper.x, upper.y, upper.z);
-            arm(side, barCenter.clone().add(delta), pole, hand, true);
+            const pole = v(s * upper.x, upper.y, upper.z);
+            arm(side, barCenter.clone().add(delta), pole, hand, true, combo ? X : undefined);
           }
           return [barCenter, frame];
         }
         const center = pullover ? v(0, shoulder.y, shoulder.z).addScaledVector(direction, .497)
-          : v(0, shoulder.y + lerp(.539, .19, press) - .253 * (1 - Math.cos(theta)),
-            shoulder.z + lerp(.094, .273, press) - .263 * Math.sin(theta));
+          : pressTop(width, shoulder.z + .094, direction).lerp(v(0, shoulder.y + .19, shoulder.z + .273), press);
         return bar(center, width, direction, (s) => v(s * .91, -.23, .73));
       }
     });

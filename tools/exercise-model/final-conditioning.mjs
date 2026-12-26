@@ -147,7 +147,8 @@ export function createEntries(asset, helpers) {
     const a = keys[i - 1];
     const b = keys[i];
     const u = unit(t, a[0], b[0]);
-    return [a, b, a.at(-1) ? u : step(t, a[0], b[0]), arc(u) * a.at(-1)];
+    const flight = a.at(-1);
+    return [a, b, flight ? u : step(t, a[0], b[0]), arc(u) * flight];
   }
 
   function bound(id, keys, instructions, obstacles, { single = false, oneShot = true, armsAt = swingArm } = {}) {
@@ -243,7 +244,7 @@ export function createEntries(asset, helpers) {
       const t = returning ? turnAt + (i - 3) * .76 : i * .76;
       const heading = returning ? Math.PI : 0;
       put(t, i === 0 ? 'Load at the first obstacle' : '', from, .69, -.52, 0, heading);
-      put(t + .16, 'Take off', from, .85, 1.24, rise, heading);
+      put(t + .18, 'Take off', from, .85, 1.18, rise, heading);
       put(t + .63, 'Land and absorb', to, .74, .82, 0, heading);
       if (!returning) props.push(marker(kind, ...place((i + .5) * spacing), obstacleHeight));
       if (single && i === 2) put(t + 1.15, 'Turn and switch legs', to, .71, .22, 0, Math.PI);
@@ -285,10 +286,10 @@ export function createEntries(asset, helpers) {
         'Bend the supporting knee to absorb the landing.']], (t) => {
       const second = t > half;
       const time = (t - (second ? half : 0)) / half;
-      const u = unit(time, .23, .81);
+      const u = step(time, .21, .83);
       const lift = arc(u);
-      const load = Math.sin(Math.PI * unit(time, 0, .24)) * .065;
-      const catchLoad = Math.sin(Math.PI * unit(time, .81, 1)) * .055;
+      const load = Math.sin(Math.PI * unit(time, 0, .24)) ** 2 * .065;
+      const catchLoad = Math.sin(Math.PI * unit(time, .81, 1)) ** 2 * .055;
       const fromX = sideBox ? (second ? .33 : -.33) : 0;
       const toX = across ? -fromX : fromX;
       body(lerp(fromX, toX, u), .83 - load - catchLoad + air * lift * .77,
@@ -320,7 +321,8 @@ export function createEntries(asset, helpers) {
       body(...root, hold ? .12 : .13 - .10 * lift);
       for (const [i, [side, sign]] of sides.entries()) {
         const target = a[3][i].map((n, axis) => lerp(n, b[3][i][axis], u));
-        target[1] += lift;
+        // Ease the foot off the ground while the pelvis follows its flight arc.
+        target[1] += lift * smoothstep(lift, 0, .13);
         plant(side, target);
         if (hold) {
           const center = v(sign * .26, 1.75 + .69 * (root[1] - .80), .23);
@@ -407,20 +409,21 @@ export function createEntries(asset, helpers) {
 
   const stride = (phase, reach, rise, duty = .57) => {
     const p = cycle(phase);
-    const stance = p < duty;
-    const swing = (p - duty) / (1 - duty);
-    return [stance ? lerp(reach, -reach, p / duty) : lerp(-reach, reach, smoothstep(swing, 0, 1)),
-      stance ? 0 : rise * Math.sin(Math.PI * swing)];
+    // Advance one full stride between contacts. In the support phase the
+    // foot travels backwards relative to the hips at exactly their speed.
+    const swing = unit(p, duty, 1);
+    const forward = reach * (1 - 2 * p / duty + 2 * smoothstep(swing, 0, 1) / duty);
+    return [forward, rise * Math.sin(Math.PI * swing) ** 1.5];
   };
 
-  function runPose(x, z, phase, { heading = 0, lean = .19, speed = .28, rise = .18, duty = .48,
+  function runPose(x, z, phase, { heading = 0, lean = .19, reach = .192, rise = .18, duty = .48,
     level = () => 0, stanceWidth = .117, pelvisY = .82, armStart, blend = 1 } = {}) {
     const turn = yaw(heading);
     body(x, level(z) + pelvisY + .026 * Math.cos(tau * (2 * phase - .25)), z,
       lean, heading, .04 * Math.cos(tau * phase) * blend, .09 * Math.sin(tau * phase) * blend);
     for (const [i, [side, sign]] of sides.entries()) {
       const p = phase + i / 2;
-      const [forward, lift] = stride(p, speed, rise, duty);
+      const [forward, lift] = stride(p, reach, rise, duty);
       const offset = v(sign * stanceWidth, 0, forward).applyQuaternion(turn);
       plant(side, foot(x + offset.x, z + offset.z, level(z + offset.z) + lift), heading);
       swingArm(side, sign, -.88 * Math.cos(tau * (p - duty / 2)), heading, true, armStart?.[i], blend);
@@ -442,7 +445,7 @@ export function createEntries(asset, helpers) {
       const last = Math.max(0, t - 1.65);
       const downhill = step(t, 1.42, 2.16);
       runPose(0, -.35 + first * .95 + last * .66, first * 1.72 + last * 1.12, {
-        level: terrain, lean: lerp(.27, -.035, downhill), speed: lerp(.22, .18, downhill),
+        level: terrain, lean: lerp(.27, -.035, downhill), reach: lerp(.95 * .49 / (2 * 1.72), .66 * .66 / (2 * 1.12), downhill),
         rise: lerp(.15, .083, downhill), duty: lerp(.49, .66, downhill), pelvisY: lerp(.81, .78, downhill),
       });
     }, { fixture: { kind: 'trail', trail }, oneShot: true });
@@ -451,7 +454,7 @@ export function createEntries(asset, helpers) {
     [[0, 'Start next to the cone', 'Block with the arms and use quick, short steps.'],
       [1, 'Circle the marker', 'Keep your knees up and stay close to the cone for three laps.']], (t) => {
       const speed = tau / 1.8;
-      const period = .36;
+      const period = .45;
       const duty = .50;
       const a = speed * t;
       const heading = Math.PI / 2 + a;
@@ -466,7 +469,7 @@ export function createEntries(asset, helpers) {
         const radius = .64 - sign * .115;
         plant(side, foot(radius * Math.sin(landing), radius * Math.cos(landing), .19 * Math.sin(Math.PI * swing)),
           Math.PI / 2 + landing);
-        swingArm(side, sign, -.88 * Math.cos(tau * (stridePhase - duty / 2)), heading, true);
+        swingArm(side, sign, -.74 * Math.cos(tau * (stridePhase - duty / 2)), heading, true);
       }
     }, { fixture: { parts: [marker('cone', 0, 0, .30)] }, oneShot: true });
 
@@ -477,7 +480,7 @@ export function createEntries(asset, helpers) {
         const s = t - 1.19;
         const blend = step(s, 0, .23);
         runPose(-.57, 1.60 * s - .15 * (1 - Math.exp(-8 * s)), s * 2.45, {
-          speed: .26 * blend, rise: .18 * blend, lean: lerp(.23, .27, blend),
+          reach: 1.60 * .48 / (2 * 2.45) * blend, rise: .18 * blend, lean: lerp(.23, .27, blend),
           stanceWidth: lerp(.13, .117, blend), pelvisY: lerp(.74, .78, blend), armStart: [-.32, -.32], blend,
         });
       } else {
@@ -494,7 +497,7 @@ export function createEntries(asset, helpers) {
     }, { fixture: { parts: [marker('cone', 0, 0, .21)] }, oneShot: true });
 
   supported('Linear_3-Part_Start_Technique', 2.20, [[0, 'Set the feet and right hand'], [.53, 'Load the lead leg'],
-    [1.05, 'Release the hand'], [1.37, 'Sprint out']], [[0, 'Set the three-point stance',
+    [.98, 'Release the hand'], [1.37, 'Sprint out']], [[0, 'Set the three-point stance',
     'Put your right hand on the line with your left foot forward and your weight low.'],
   [1, 'Bring your nose toward the lead knee', 'Reach your left arm back while keeping your hips high.'],
   [2, 'Drive out of the start', 'Push through the lead foot and accelerate with short steps.']], (t) => {
@@ -508,14 +511,14 @@ export function createEntries(asset, helpers) {
       return;
     }
     const load = step(t, 0, .53);
-    const drive = step(t, 1.03, 1.37);
+    const drive = step(t, .98, 1.37);
     body(.015, .61 + .13 * drive, -.44 + .73 * drive, 1.69 + .13 * load - 1.12 * drive);
     for (const [side, sign] of sides) {
       const left = sign === 1;
-      const [forward, rise] = stride(.22 + (left ? 0 : .5), .28, .18, .48);
+      const [forward, rise] = stride(.22 + (left ? 0 : .5), .192, .18, .48);
       plant(side, foot(sign * lerp(.115, .117, drive), lerp(left ? -.37 : -.62, .29 + forward, drive),
         (left ? .06 : .15) * arc(drive) + drive * rise));
-      if (left) swingArm(side, sign, lerp(-1.49 * load, 1.06, drive));
+      if (left) swingArm(side, sign, lerp(-1.22 * load, 1.06, drive));
       else if (drive === 0) palm(side, sign, v(-.215, palmHeight + .019, -.015));
       else {
         const from = v(-.215, palmHeight + .019, -.015);
@@ -535,13 +538,16 @@ export function createEntries(asset, helpers) {
     [1, 'Drive the knee up, then down', 'Pause briefly at the top and drive straight down before switching legs.'],
     [4, 'Switch quickly', 'Keep your hips braced as you alternate knee drives.']], (t) => {
     const switches = [[.14, .34, .65, .87, -1], [.88, 1.06, 1.38, 1.59, 1], [1.61, 1.80, 2.04, 2.27, -1],
-      [2.27, 2.38, 2.44, 2.56, 1], [2.56, 2.66, 2.72, 2.84, -1],
-      [2.84, 2.95, 3.01, 3.12, 1], [3.12, 3.22, 3.27, 3.39, -1]];
+      [2.21, 2.38, 2.41, 2.58, 1], [2.50, 2.67, 2.70, 2.87, -1],
+      [2.79, 2.96, 2.99, 3.16, 1], [3.08, 3.25, 3.28, 3.45, -1]];
     body(0, .74, -.34, .74);
     for (const [side, sign] of sides) {
       const lift = switches.filter((beat) => beat[4] === sign).reduce((n, [a, b, c, d]) =>
         n + step(t, a, b) * (1 - step(t, c, d)), 0);
-      plant(side, foot(sign * .11, -.60 + .85 * lift, .39 * lift), 0, .10, v(sign * .42, 0, 1));
+      // The planted leg stays long. Bring the recovering ankle under
+      // the hip before driving the knee forward.
+      plant(side, foot(sign * .11, -.814 + .585 * lift, .40 * lift), 0, .10,
+        v(sign * .07, 0, 1), -.18 * lift);
       palm(side, sign, v(sign * .25, 1.17, wallZ - palmHeight - .005), v(0, 1, 0), v(0, 0, -1));
     }
   }, { fixture: { kind: 'wall', z: wallZ } });
@@ -723,12 +729,12 @@ export function createEntries(asset, helpers) {
         }
       } else {
         const progress = resistedRep
-          ? (mode === 'press' ? .50 * step(t, 0, .70) : 0) + step(t, 1.95, duration)
+          ? Math.abs(travel) / (mode === 'press' ? .94 : .52)
           : t * stepRate;
         const heading = backward ? Math.PI : 0;
         const lean = pusher ? (mode === 'prowler' ? .83 : 1.30)
           : mode === 'harness' ? .46 : mode === 'press' ? .29 : mode === 'backward' ? -.15 : -.04;
-        const reach = resistedRep ? .21 : pace * .57 / (2 * stepRate);
+        const reach = resistedRep ? (mode === 'press' ? .47 : .26) * .57 : pace * .57 / (2 * stepRate);
         body(0, mode === 'push' ? .634 : (pusher ? .77 : .81) + .02 * Math.sin(tau * 2 * progress), travel, lean);
         for (const [i, [side, sign]] of sides.entries()) {
           const p = progress + .5 * i;

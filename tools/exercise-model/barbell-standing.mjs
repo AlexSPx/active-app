@@ -140,9 +140,9 @@ function build(scene, spec, grip, gripTransform) {
     let direction;
     let pole = (sign) => v(sign * .25, 0, -1);
     if (spec.mode === 'curl') {
-      const upper = v(spec.underhand ? .030 : .042, -upperLength, spec.underhand ? -.006 : .035).setLength(upperLength);
+      const upper = v(spec.underhand ? -.004 : .05, -upperLength, spec.underhand ? .034 : .069).setLength(upperLength);
       const elbow = left.clone().add(upper);
-      const angle = lerp(spec.underhand ? .39 : .46, spec.underhand ? 2.48 : 2.18, amount);
+      const angle = lerp(spec.underhand ? .27 : .39, spec.underhand ? 2.55 : 2.49, amount);
       direction = v(0, -Math.cos(angle), Math.sin(angle));
       const offset = seat[0](direction).offset;
       const lateral = width - elbow.x - offset.x;
@@ -160,7 +160,7 @@ function build(scene, spec, grip, gripTransform) {
       const dx = width - offset.x - left.x;
       const hang = offset.y - Math.sqrt(reach ** 2 - dx ** 2 - offset.z ** 2);
       // Keep the pull endpoint and leave enough arm reach at the hang.
-      const start = Math.max(hang, spec.flare ? (calibrated ? -.550 : -.570) : -.622);
+      const start = Math.max(hang, spec.flare ? -.570 : -.622);
       barCenter = v(0, left.y + lerp(start, spec.flare ? -.234 : -.297, amount), left.z + z);
       pole = (sign) => v(sign * (spec.flare ? 1 : -.14), .65, -1);
     } else {

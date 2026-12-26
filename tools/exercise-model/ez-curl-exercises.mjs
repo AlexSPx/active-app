@@ -78,7 +78,7 @@ export function createEntries({ scene, onlyExercises }, { createPowerGripTracks,
       const shoulder = arm.getWorldPosition(v());
       const upper = forearm.position.length();
       const lower = hand.position.length();
-      const fixed = (standing ? v(sign * (narrow ? -.055 : .045), -1, narrow ? .015 : -.015) : v(0, 1, 0)).setLength(upper);
+      const fixed = (standing ? v(sign * (narrow ? -.16 : .016), -1, .14) : v(0, 1, 0)).setLength(upper);
       return { arm, forearm, hand, shoulder, upper, lower, fixed, sign,
         frame: gripFrame(sign, narrow, standing, dumbbellGripTransform), samples: [[], [], []] };
     });
@@ -88,7 +88,7 @@ export function createEntries({ scene, onlyExercises }, { createPowerGripTracks,
     const rotations = [];
     for (const time of times) {
       const amount = smoothstep(time, .2, 1.3) * (1 - smoothstep(time, 1.85, 3.4));
-      const angle = standing ? lerp(.40, 2.60, amount)
+      const angle = standing ? lerp(.30, 2.60, amount)
         : press ? lerp(.18, .32, amount) + .24 * Math.sin(Math.PI * amount) : lerp(.18, 2.16, amount);
       const direction = standing ? v(0, -Math.cos(angle), Math.sin(angle))
         : v(0, Math.cos(angle), -Math.sin(angle));

@@ -136,7 +136,7 @@ export function createEntries({ scene, onlyExercises }, { createPowerGripTracks 
       for (const [side, sign] of sides) {
         const shoulder = point('Arm' + side);
         const wrist = shoulder.add(v(-sign * lerp(.055, neutral ? .197 : .245, amount),
-          lerp(.521, neutral ? .252 : .250, amount), lerp(-.025, neutral ? -.19 : -.13, amount)));
+          lerp(.521, neutral ? .212 : .205, amount), lerp(-.025, neutral ? -.19 : -.13, amount)));
         const elbow = neutral ? v(-sign * .65, -.35, -.70) : v(-sign, -.35, -.54);
         arm(side, wrist, elbow, neutral ? v(sign, 0, 0) : v(0, 0, -1));
       }

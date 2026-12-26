@@ -1,4 +1,5 @@
 import { X, Y, Z, ankleHeight, createAuthor, cues, down, lerp, motion, pitch, q, rep, roll, sides, smoothstep, up, v, yaw } from './barbell-standing-more.mjs';
+import { plankPose } from './plank.mjs';
 import { openHand, palmHeight } from './hand-frame.mjs';
 
 export { createFinalApparatusFixture } from './final-apparatus-fixtures.mjs';
@@ -135,13 +136,13 @@ export function createEntries(asset, helpers) {
       const a = rep(down, t);
       const hipAngle = lerp(.39, 1.18, a);
       torso(v(0, .077 + .444 * Math.cos(hipAngle), -.473 + .444 * Math.sin(hipAngle)),
-        pitch(1.245 + .075 * a), pitch(1.15 + .16 * a));
+        pitch(1.14 + .18 * a), pitch(1.15 + .16 * a));
       const axis = v(-1, 0, 0);
       const direction = v(0, -.94 + .60 * a, .32 + .62 * a);
       // Limit wheel travel to the horizontal reach at a fixed axle height.
       const origin = point('ArmL').add(grip('L', axis, direction).offset);
       const reach = Math.sqrt(Math.max(0, (armLength - .002) ** 2 - (.145 - origin.x) ** 2 - (.088 - origin.y) ** 2));
-      const wheelZ = Math.min(.18 + .95 * a, origin.z + reach);
+      const wheelZ = origin.z + reach;
       for (const [side, s] of sides) {
         leg(side, v(s * .120, .082, -.848), pitch(2.92), v(0, -1, .67));
         grasp(side, v(s * .145, .088, wheelZ), axis, direction, elbowOut(s));
@@ -393,7 +394,7 @@ export function createEntries(asset, helpers) {
     const row = inverted || id === 'Suspended_Row';
     const fallout = id === 'Suspended_Fallout';
     const phase = row ? up : down;
-    const length = inverted ? 1.827 : row ? 1.268 : fallout ? 2.13 : 2.30;
+    const length = inverted ? 1.665 : row ? 1.268 : fallout ? 2.13 : 2.30;
     const anchorZ = inverted ? -.30 : row ? .33 : fallout ? .78 : .46;
     const anchors = sides.map(([, s]) => [s * (row || fallout ? .238 : .332), 2.48, anchorZ]);
     const axis = fallout || (row && !inverted) ? v(-1, 0, 0) : Z;
@@ -406,32 +407,24 @@ export function createEntries(asset, helpers) {
       row ? ['Lower to long arms', 'Keep your heels planted and your hips in line.']
         : ['Reverse the motion', fallout ? 'Use your shoulders and core to return to the incline.' : 'Press evenly through both handles.'], (t) => {
         const a = rep(phase, t);
-        const ankleZ = inverted ? .73 : row ? .94 : fallout ? -.70 : -.92;
+        const ankleZ = inverted ? .87 : row ? .94 : fallout ? -.70 : -.92;
         const ankleY = row ? .074 : .202;
         const dz = inverted ? .081 - .131 * a : row ? -.122 - .046 * a : fallout ? -.39 + .795 * a : -.05 * a;
         const direction = fallout ? v(0, -Math.cos(1.68 * a), Math.sin(1.68 * a))
           : inverted ? v(0, .84, .45) : row ? v(0, .48 - .54 * a, 1) : v(0, -.88, .44);
-        let theta = inverted ? -1.45 + .27 * a : row ? -.98 + .33 * a : 1.17 + .176 * a;
-        if (fallout) {
-          // Intersect the shoulder's arc around the ankles with the wrist's reach limit.
-          const wrist = swingAt(anchors[0], length, dz).sub(grip('L', axis, direction).offset);
-          const y = wrist.y - ankleY;
-          const z = wrist.z - ankleZ;
-          const radius = Math.hypot(y, z);
-          const shoulderRadius = .812 + .493;
-          const reachSq = (armLength - .006) ** 2 - (wrist.x - .19071) ** 2;
-          const cosine = (shoulderRadius ** 2 + radius ** 2 - reachSq) / (2 * shoulderRadius * radius);
-          theta = Math.atan2(z, y) - Math.acos(Math.min(1, cosine)) + .004;
-        }
-        const tilt = pitch(theta);
-        const hip = v(0, .812, 0).applyQuaternion(tilt).add(v(0, ankleY, ankleZ));
-        torso(hip, tilt, pitch(row && !inverted ? theta * .64 : theta * .9));
+        const ankle = v(.113, ankleY, ankleZ);
+        const wrist = swingAt(anchors[0], length, dz).sub(grip('L', axis, direction).offset);
+        const bentHeight = inverted ? .63 : row ? 1.11 : .50;
+        const { hip, tilt } = plankPose(bone, ankle, wrist, bentHeight, fallout ? 0 : a);
+        torso(hip, pitch(tilt), pitch(row && !inverted ? tilt * .64 : tilt * .9));
         for (const [index, [side, s]] of sides.entries()) {
           leg(side, v(s * .113, ankleY, ankleZ), pitch(row ? -.25 : 1.05), Z);
           const handle = swingAt(anchors[index], length, dz);
-          grasp(side, handle, axis, direction, row ? elbowBack(s) : v(s, -.07, -.94));
+          const gripAxis = axis === Z ? Z.clone().multiplyScalar(s) : axis;
+          grasp(side, handle, gripAxis, direction, row ? elbowBack(s) : v(s, -.07, -.94));
         }
-      }, { kind: 'suspension', anchors, endpoint: 'hands', axis: axis.x ? 'X' : 'Z', length }, { fingers: 'LR', framing: 'bench' });
+      }, { kind: 'suspension', anchors, endpoint: 'hands', axis: axis.x ? 'X' : 'Z', length },
+      { fingers: 'LR', framing: 'bench', viewAngle: row ? 66 : fallout ? -67 : -48 });
   }
 
   for (const id of ['Suspended_Reverse_Crunch', 'Suspended_Split_Squat']) {
@@ -499,7 +492,7 @@ export function createEntries(asset, helpers) {
         const support = kipping ? motion([0, 1.15, 2.30, 2.74, 3.50, 4.45], [0, 0, 1, 1, 0, 0], t) : 0;
         const hang = kipping ? 1 - a : 0;
         const tilt = dip ? .07 + .38 * a : -.09 + .46 * turnover - .24 * support;
-        torso(v(0, dip ? 1.66 - .31 * a : .88 + 1.06 * a + .045 * support + .025 * hang,
+        torso(v(0, dip ? 1.729 - .379 * a : .88 + 1.06 * a + .045 * support + .025 * hang,
           dip ? .058 - .12 * a : -.079 - .13 * Math.sin(Math.PI * a) + .16 * turnover),
         pitch(tilt), pitch(tilt * .5));
         for (const [index, [side, s]] of sides.entries()) {
@@ -647,9 +640,12 @@ export function createEntries(asset, helpers) {
     ['Lower by bending your elbows', 'Keep the elbows close and the forearms near vertical.'],
     ['Press back up', 'Straighten both arms and keep the heels on the bench.'], (t) => {
       const a = rep(down, t);
-      torso(v(0, .449 - .137 * a, .037 + .023 * a), pitch(-.055 + .090 * a), q());
+      const height = .449 - .235 * a;
+      // Pivot the straight legs around the heels on the far pad.
+      const back = .819 - Math.sqrt(.821 ** 2 - (.508 - height) ** 2);
+      torso(v(0, height, back), pitch(.08 - .10 * a), q());
       for (const [side, s] of sides) {
-        leg(side, v(s * .128, .508 - .004 * a, .819), pitch(-.22 + .10 * a), Y);
+        leg(side, v(s * .128, .508, .819), pitch(-.22), Y);
         arm(side, v(s * .203, .430 + palmHeight, -.195), v(s * .12, .54, -1), openHand(s, Z, Y));
       }
       const lap = point('ThighL').lerp(point('ShinL'), .38);
@@ -675,20 +671,24 @@ export function createEntries(asset, helpers) {
     ['Roll the bars apart', 'Lower the chest between your hands with a soft bend at the elbows.'],
     ['Draw both bars back in', 'Keep your hips and shoulders moving together.'], (t) => {
       const a = rep(down, t);
-      const theta = 1.22 + .28 * a;
-      const hip = v(0, .813, 0).applyQuaternion(pitch(theta)).add(v(0, .202, -.92));
-      torso(hip, pitch(theta), pitch(1.34 + .12 * a));
+      // As the bars roll out, keep the elbows soft and let shoulder height
+      // follow the changing horizontal distance to the handles.
+      const x = .226 + .50 * a;
+      const rotation = (x - .226) / .145;
+      const frameL = yaw(rightAngle).multiply(pitch(rotation));
+      const wrist = v(x, .145, .33).add(v(.105, 0, .030).applyQuaternion(frameL))
+        .sub(grip('L', v(2, 0, 1).normalize().applyQuaternion(frameL), v(.29 * a, -.8, .16)).offset);
+      const { hip, tilt } = plankPose(bone, v(.122, .202, -.92), wrist, .30, .015);
+      torso(hip, pitch(tilt), pitch(1.34 + .12 * a));
       const poses = sides.map(([side, s]) => {
         leg(side, v(s * .122, .202, -.92), pitch(1.05), Z);
-        const x = .226 + .51 * a;
-        const rotation = (x - .226) / .145;
         const frame = yaw(rightAngle).multiply(pitch(s > 0 ? rotation : Math.PI - rotation));
-        const center = v(s * x, .145, .292 + .071 * a);
+        const center = v(s * x, .145, .33);
         const lane = v(.105, 0, .030).applyQuaternion(frame);
         const handleAxis = v(2 * s, 0, s).normalize().applyQuaternion(frame);
         const handle = center.clone().add(lane);
         const elbow = v(s * .55, -.10, -.21);
-        graspAligned(side, handle, handleAxis, v(s * .29 * a, -.8, .16), elbow);
+        grasp(side, handle, handleAxis, v(s * .29 * a, -.8, .16), elbow);
         return [center, frame];
       });
       return [...poses[0], undefined, poses[1]];
@@ -722,7 +722,11 @@ export function createEntries(asset, helpers) {
         leg(side, v(-s * .218, ankleHeight, -.447), reversed, v(-s * .20, .85, -1), v(-1, 0, 0));
         bone('Arm' + side).position.addScaledVector(v(0, .46, .89), .026 * a);
       }
-      const y = 1.285 + .055 * a;
+      const shoulder = point('ArmL');
+      const { offset } = grip('L', X, v(0, 1, .1));
+      const reach = armLength - .006 + .004 * a;
+      const y = shoulder.y + offset.y + Math.sqrt(reach ** 2 -
+        (-.236 - shoulder.x - offset.x) ** 2 - (.354 - shoulder.z - offset.z) ** 2);
       for (const [side, s] of sides) grasp(side, v(-s * .236, y, .354), X, v(0, 1, .1), v(-s, -.44, -.28));
       return [v(0, y, .354)];
     }, { kind: 'smith', animated: 'smith-bar', z: .354 }, { fingers: 'LR', framing: 'bench' });

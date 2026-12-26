@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { plankPose } from './plank.mjs';
 import { createAuthor, cues, lerp, motion, pitch, rep, roll, sides, up, v, yaw } from './barbell-standing-more.mjs';
 import { metadata } from './resistance-catalog.mjs';
 import { createSupportHands, openHand, palmHeight, supportFingerNames } from './hand-frame.mjs';
@@ -37,18 +38,25 @@ export function createBodyweightSupport(kind) {
 }
 
 export function createEntries(asset, helpers) {
-  const { add, entries, torso, leg, arm, grip, point, world, bone } = createAuthor(asset, helpers, metadata);
+  const { add, entries, torso, leg, arm, grip, point, world, bone, armLength } = createAuthor(asset, helpers, metadata);
   const normal = (setup, peak, detail) => cues(up, [setup, 'Take a stable position before moving.'],
     [peak, detail], ['Return under control', 'Reverse the motion smoothly.']);
   const hang = { equipment: 'pull-up-bar' };
   add('Bodyweight_Mid_Row', up,
     normal('Hang from the bar with both knees tucked', 'Row your torso up toward the bar', 'Keep the tuck and lead with your elbows.'), (t) => {
       const a = rep(up, t);
-      // Keep chest, head/neck, and tucked knees cleanly below and forward of the bar at (y = 2.30, z = 0).
-      torso(v(0, lerp(1.54, 1.84, a), lerp(.43, .37, a)), pitch(-1.33), pitch(-.90));
+      // Solve the hanging height from the grip rather than letting an
+      // unreachable wrist lift off the shaft at the start of the pull.
+      const body = pitch(-1.33);
+      const { offset } = grip('L', v(-1, 0, 0), v(0, 1, -.63));
+      const shoulder = bone('Lumbar').position.clone().add(bone('Chest').position).add(bone('ArmL').position);
+      const span = v(.258, 2.30, 0).sub(offset).sub(shoulder.applyQuaternion(body));
+      const start = span.y - Math.sqrt((armLength - .001) ** 2 - span.x ** 2 - (span.z - .43) ** 2);
+      const height = lerp(start, 1.91, a);
+      torso(v(0, height, lerp(.43, .37, a)), body, pitch(-.90));
       for (const [side, s] of sides) {
-        // Knees point up/forward and heels hang below knees with natural thigh roll (0° knee hyperextension).
-        leg(side, v(s * .125, lerp(1.48, 1.78, a), lerp(.82, .74, a)), pitch(-.55), v(s * .10, .95, .25), v(1, 0, 0));
+        // Tuck the thighs toward the shaft while keeping the heels below the knees.
+        leg(side, v(s * .125, height + .016, lerp(.055, -.005, a)), pitch(-.55), v(s * .06, 1, -.32), v(1, 0, 0));
         const { hand, offset } = grip(side, v(-1, 0, 0), v(0, 1, -.63));
         arm(side, v(s * .258, 2.30, 0).sub(offset), v(s * .62, -.65, -.42), hand);
       }
@@ -59,22 +67,26 @@ export function createEntries(asset, helpers) {
     normal('Take an underhand grip with one hand and hold the towel with the other',
       'Pull your chest up toward the bar', 'Keep the bar-side elbow close and use the towel for assistance.'), (t) => {
       const a = rep(up, t);
-      torso(v(lerp(-.095, -.18, a), 1.243 + .37 * a, lerp(.042, .245, a)), pitch(-.19 - .30 * a));
+      const height = lerp(1.21, 1.845, a);
+      torso(v(lerp(-.095, -.18, a), height, lerp(.042, .063, a)), pitch(-.19 - .30 * a));
       for (const [side, s] of sides) {
-        leg(side, v(s * .113 - .11, .437 + .38 * a, -.102 + .081 * a), pitch(.27), v(s * .09, -.15, .85));
+        leg(side, v(s * .113 - .11, height - .800, -.102 + .081 * a), pitch(.27), v(s * .09, -.15, .85));
         const towel = side === 'L';
         const { hand, offset } = grip(side, towel ? v(0, 1, 0) : v(1, 0, 0),
           towel ? v(-.18, 0, 1) : v(0, 1 - .65 * a, .38 + .63 * a));
-        arm(side, (towel ? v(.248, 2.048, .031) : v(-.232, 2.30, 0)).sub(offset), v(s * .65, -.62, -.54), hand);
+        arm(side, (towel ? v(.248, 2.048, .031) : v(-.232, 2.30, 0)).sub(offset), towel ? v(s * .65, -.62, -.54) : v(-.40, -1, .67), hand);
       }
     }, { ...hang, resistance: { mode: 'towel', anchors: [], links: [[towelStart, 'L']] } });
 
   add('Inverted_Row', up, normal('Hang beneath a waist-high bar with your heels planted', 'Pull your chest toward the stationary bar',
     'Keep your hips in line and bring the elbows back.'), (t) => {
     const a = rep(up, t);
-    torso(v(0, lerp(.396, .552, a), lerp(.510, .449, a)), pitch(lerp(-1.24, -1.00, a)), pitch(-.92));
+    const { offset } = grip('L', v(-1, 0, 0), v(0, 1, -.36));
+    const wrist = v(.277, 1.043, .10).sub(offset);
+    const { hip, tilt } = plankPose(bone, v(.132, .080, 1.035), wrist, .895, a);
+    torso(hip, pitch(tilt), pitch(tilt + .14));
     for (const [side, s] of sides) {
-      leg(side, v(s * .132, .092, 1.205), pitch(-.75), v(s * .06, 1, .05));
+      leg(side, v(s * .132, .080, 1.035), pitch(-.75), v(s * .06, 1, .05));
       const { hand, offset } = grip(side, v(-1, 0, 0), v(0, 1, -.36));
       arm(side, v(s * .277, 1.043, .10).sub(offset), v(s * .83, -.57, .17), hand);
     }

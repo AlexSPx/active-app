@@ -14,8 +14,8 @@ const armSupport = ['Biceps', 'Forearms'];
 
 const specs = [
   { id: 'Pullups', name: 'Pullups', width: .191, primary: back, supporting: armSupport,
-    top: [1.869, .012, -31.5], hang: [-.068, -21.8], bodyArc: -.157,
-    overhand: { pole: [.035, -.421, -.151], roll: [.104, .20, -.193] },
+    top: [1.826, -.036, -22], hang: [.015, -3], bodyArc: -.075,
+    overhand: { pole: [.38, -.85, -.38], roll: [.104, .20, -.193] },
     grip: 'Grip the bar directly above the centers of your shoulders with your palms facing away.',
     action: 'Draw your elbows down and back and pull your upper chest toward the bar.' },
   { id: 'Chin-Up', name: 'Chin-Up', width: .131, under: ['L', 'R'], primary: back, supporting: armSupport,

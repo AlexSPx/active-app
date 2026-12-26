@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { plankPose } from './plank.mjs';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createSupportHands, forearmRoll, openHand, palmHeight, supportFingerNames } from './hand-frame.mjs';
 
@@ -182,7 +183,7 @@ export function createEntries({ scene, onlyExercises }) {
     [[0, 'High plank', [0]], [.9, 'Lower left', [1]], [1.2, 'Press to center', [1]], [2, 'High plank', [0]],
       [2.9, 'Lower right', [-1]], [3.2, 'Press to center', [-1]], [4, '', [0]]],
     (a) => {
-      plank(.378 - .132 * Math.abs(a), .37 * a, -.13 * a);
+      plank(.394 - .148 * Math.abs(a), .37 * a, -.13 * a);
       plankFeet();
       for (const [side, s] of sides) palm(side, s, v(s * .382, palmHeight, .51), v(s * .65, .22, -.8));
     },
@@ -208,7 +209,11 @@ export function createEntries({ scene, onlyExercises }) {
       [2.12, 'Left hand in', [0, 1, 0]], [2.59, 'Close stance', [0, 1, 1]], [3.44, 'Close bottom', [1, 1, 1]],
       [4.24, 'Press up', [0, 1, 1]], [4.71, 'Right hand out', [0, 1, 0]], [5.18, '', [0, 0, 0]]],
     (lower, left, right) => {
-      plank(.375 - .184 * lower, (right - left) * .068);
+      // Extend over the planted hand while the other one steps. The wider
+      // stance reaches lockout a little lower than the narrow stance.
+      const supportWidth = lerp(.40, .130, Math.min(left, right));
+      const { hip, tilt } = plankPose(bone, ankle('L', .094, -.824, toes), v(supportWidth, palmHeight, .48), .205, lower);
+      torso(hip, pitch(tilt));
       plankFeet();
       for (const [side, s] of sides) {
         const close = s === 1 ? left : right;
@@ -226,8 +231,13 @@ export function createEntries({ scene, onlyExercises }) {
       const hipPitch = flat - .26 - .16 * a;
       const waistPitch = flat - .28 - .20 * a;
       const chestPitch = flat - .30 - .22 * a;
-      torso(v(0, .435 - .045 * a + .045 * flight, -.035 - .025 * a), pitch(hipPitch),
+      torso(v(0, 0, -.035 - .025 * a), pitch(hipPitch),
         pitch(waistPitch), pitch(chestPitch), pitch(chestPitch - .24));
+      // Keep the hands planted while the legs jump forward and back.
+      const shoulder = point('ArmL');
+      const reach = bone('ForearmL').position.length() + bone('HandL').position.length() - .001;
+      pelvis.position.y = palmHeight - shoulder.y + Math.sqrt(reach ** 2
+        - (shoulder.x - .195) ** 2 - (shoulder.z - .47) ** 2);
       for (const [side, s] of sides) {
         palm(side, s, v(s * .195, palmHeight, .47), v(s * .18, .08, -1));
         const foot = pitch(lerp(1.18, 0, a));

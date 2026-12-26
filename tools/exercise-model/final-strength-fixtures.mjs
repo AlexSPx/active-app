@@ -271,7 +271,9 @@ export function createFinalStrengthFixture(entry, _scene, _bar) {
       break;
     }
     case 'cambered':
+      // Raise the pad enough to clear the dropped bar at full arm extension.
       for (const s of signs) {
+        box(root, 'Bench riser', [.56, .31, .23], [0, .155, -.04 + s * .45], dark);
         cylinder(prop, 'Pronated grip', .014, .42, [s * .35, 0, 0], x);
         plates(prop, [s * .515, 0, 0], .17, x);
         beam(prop, 'Camber bend', [s * .222, 0, 0], [s * .171, -.229, 0], .027);

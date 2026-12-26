@@ -15,7 +15,7 @@ const halfPi = Math.PI / 2;
 
 export function createEntries(asset, helpers) {
   const {
-    add, entries, torso, world, point, bone, leg, arm, free, grip, bar, stance, backRack, armLength,
+    add, entries, torso, world, point, bone, leg, arm, free, grip, bar, stance, backRack, pressTop, armLength,
   } = createAuthor(asset, helpers, metadata);
 
   const flatFeet = (z, width = .234) => {
@@ -42,14 +42,6 @@ export function createEntries(asset, helpers) {
         .multiply(frameFromDown(bone('Foot' + side).position.clone().normalize(), X).invert()));
       world('Foot' + side, facing);
     }
-  }
-
-  function pressTop(width, z, direction, frame = q()) {
-    const { offset } = grip('L', X.clone().applyQuaternion(frame).negate(), direction);
-    const shoulder = point('ArmL');
-    const x = v(width, 0, 0).applyQuaternion(frame).x;
-    return v(0, shoulder.y + offset.y + Math.sqrt((armLength - .002) ** 2 -
-      (x - offset.x - shoulder.x) ** 2 - (z - offset.z - shoulder.z) ** 2), z);
   }
 
   // Build from fixed elbows or wrists where the exercise calls for an isolated joint.
@@ -195,8 +187,10 @@ export function createEntries(asset, helpers) {
       if (jm) return bar(center, width, direction, pole);
       let result = bar(center, width, direction, pole);
       for (let pass = 0; pass < 3; pass++) {
-        const forearm = point('HandL').sub(point('ForearmL'));
-        result = bar(center, width, forearm, pole);
+        const forearm = point('HandL').sub(point('ForearmL')).normalize();
+        // Keep the calibrated lockout grip as the elbow straightens.
+        const along = Y.clone().lerp(forearm, Math.min(1, a * 4));
+        result = bar(center, width, along, pole);
       }
       return result;
     }, flat);
@@ -242,8 +236,11 @@ export function createEntries(asset, helpers) {
     const a = rep(down, t);
     free('L', v(.61, .057, -.17), v(1, 0, .1), v(0, .5, -.2));
     const shoulder = point('ArmR');
-    return bar(shoulder.add(v(-.09 - .19 * a, .58 - .313 * a, -.008 + .22 * a)), 0, v(0, 1, .18 * a),
-      () => v(-.95, -.67, .47), { frame: yaw(-halfPi), hands: 'R' });
+    const frame = yaw(-halfPi);
+    const { offset } = grip('R', X.clone().applyQuaternion(frame).negate(), Y);
+    const top = shoulder.clone().add(offset).addScaledVector(Y, armLength - .002);
+    const center = top.lerp(shoulder.add(v(-.28, .267, .212)), a);
+    return bar(center, 0, v(0, 1, .18 * a), () => v(-.95, -.67, .47), { frame, hands: 'R' });
   }, { ...floor, fingers: 'R' });
 
   for (const [id, underhand, seated] of [
@@ -287,10 +284,10 @@ export function createEntries(asset, helpers) {
     torso(v(0, .549, .043), pitch(.75), pitch(.21));
     flatFeet(.56, .347);
     const a = rep(up, t);
-    const angle = lerp(.14, 2.03, a);
+    const angle = lerp(.47, 2.57, a);
     const direction = v(0, -Math.cos(angle), Math.sin(angle));
     return anchoredBar(q(), .113, direction, (side, sign, offset) => {
-      const pole = v(sign * .10, -.90, .43).normalize();
+      const pole = v(-sign * .14, -.90, .32).normalize();
       const elbow = point('Arm' + side).addScaledVector(pole, bone('Forearm' + side).position.length());
       const x = sign * .113 - offset.x - elbow.x;
       const length = bone('Hand' + side).position.length();

@@ -234,11 +234,11 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
 
   add('Concentration_Curls', 'Concentration Curls', ['Biceps'], ['Forearms'], 'bench-dumbbell-left', (a) => {
     seated({ spread: .31, hinge: .94, front: .73, seat: .547 });
-    const elbow = v(.213, .613, .702);
+    const elbow = v(.177, .57, .788);
     const upper = elbow.sub(point('ArmL')).normalize();
-    const axis = v(-.96, .18, -.08).normalize();
-    const bend = lerp(.04, 2.10, a);
-    arm('L', 1, upper, v(-.42, -1, .12).applyAxisAngle(axis, bend),
+    const axis = v(-1, .06, 0).normalize();
+    const bend = lerp(.04, 2.25, a);
+    arm('L', 1, upper, v(-.21, -1, .06).applyAxisAngle(axis, bend),
       z.clone().applyAxisAngle(axis, bend));
     armTo('R', -1, v(-.285, .604, .786), v(-.5, -.70, -.52), v(0, -1, 0), { along: v(-.18, -.12, 1) });
   }, ['Brace on the inner thigh', 'Sit with your feet wide and the back of your working upper arm against your thigh.'],
@@ -420,7 +420,7 @@ export function createEntries(asset, { createDumbbellGripTracks, dumbbellGripTra
     uprightBench();
     for (const [side, sign] of sides) {
       const shoulder = point('Arm' + side);
-      const end = shoulder.add(v(-sign * lerp(.266, .044, a), lerp(.104, .503, a), -.036));
+      const end = shoulder.add(v(-sign * lerp(.266, .044, a), lerp(.104, .517, a), -.036));
       armTo(side, sign, end, v(-sign, -.50, .10), v(0, 0, -1));
     }
   }, ['Sit against the back pad', 'Start at shoulder height with the palms facing forward.'],

@@ -16,7 +16,7 @@ const machine = (kind, options = {}) => ({
 });
 
 export function createEntries(asset, helpers) {
-  const { add, entries, torso, bone, point, arm, leg, free, grip, hangY, stance, armLength, world } =
+  const { add, entries, torso, bone, point, arm, leg, free, grip, hangY, pressTop, stance, armLength, world } =
     createAuthor(asset, helpers, metadata);
 
   function exercise(id, phases, setup, peak, finish, pose, options) {
@@ -37,12 +37,16 @@ export function createEntries(asset, helpers) {
     }
   }
 
-  function guidedBar(center, width, direction, pole, { frame = q(), hands = 'LR', alignWrists = false } = {}) {
+  function guidedBar(center, width, direction, pole, { frame = q(), hands = 'LR', alignment } = {}) {
     const handDirections = { L: direction, R: direction };
+    const alignWrists = alignment !== undefined;
     for (let pass = 0; pass < (alignWrists ? 4 : 1); pass++) {
       fitGuidedBar(center, width, handDirections, pole, frame, hands, alignWrists);
       if (alignWrists) {
-        for (const [side] of sides) handDirections[side] = point('Hand' + side).sub(point('Forearm' + side));
+        for (const [side] of sides) {
+          const forearm = point('Hand' + side).sub(point('Forearm' + side)).normalize();
+          handDirections[side] = direction.clone().lerp(forearm, alignment);
+        }
       }
     }
     return [center, frame];
@@ -117,12 +121,9 @@ export function createEntries(asset, helpers) {
         }
         const shoulder = point('ArmL');
         const direction = v(0, 1, overhead ? -.23 : .08);
-        const { offset } = grip('L', X.clone().applyQuaternion(frame).negate(), direction);
-        const x = width;
-        const top = shoulder.y + offset.y + Math.sqrt((armLength - .008) ** 2 -
-          (x - offset.x - shoulder.x) ** 2 - (z - offset.z - shoulder.z) ** 2);
-        return guidedBar(v(0, lerp(top, shoulder.y + depth, a), z), width, direction,
-          (s) => elbows(width < .2 ? s * .32 : s), { frame, alignWrists: true });
+        const top = pressTop(width, z, direction, frame);
+        return guidedBar(v(0, lerp(top.y, shoulder.y + depth, a), z), width, direction,
+          (s) => elbows(width < .2 ? s * .32 : s), { frame, alignment: Math.min(1, a * 4) });
       }, smith(z, equipment, { framing: 'bench', benchTransform }));
   }
 
@@ -148,7 +149,8 @@ export function createEntries(asset, helpers) {
         const a = rep(phases, t);
         const direction = v(0, shrug || hinge ? -1 : -1 + .43 * a, shrug ? -.31 : .31 + (hinge ? 0 : .64 * a));
         if (hinge) {
-          torso(v(0, lerp(.865, .795, a), lerp(.005, -.282, a)), pitch(lerp(.035, 1.17, a)), pitch(.35 * a));
+          const zHip = lerp(.005, -.282, a);
+          torso(v(0, ankleHeight + Math.sqrt(.814 ** 2 - zHip ** 2), zHip), pitch(lerp(.035, 1.17, a)), pitch(.35 * a));
           stance(.157, 0);
           return guidedBar(v(0, hangY(z, width, direction), z), width, direction, pull);
         }
@@ -157,7 +159,16 @@ export function createEntries(asset, helpers) {
         stance(row ? .194 : .166, row ? -.121 : 0);
         if (shrug) for (const [side] of sides) bone('Arm' + side).position.y += .030 * a;
         if (one) free('L', point('ArmL').add(v(.054, -.43, .112)), v(0, -1, .25));
-        const y = hangY(z, width, direction) + (row ? .331 : shrug ? 0 : one ? .469 : .425) * a;
+        // The shifted stance puts the right shoulder directly over its grip.
+        // Fit to that side instead of using the left shoulder's hang height.
+        let y;
+        if (one) {
+          const shoulder = point('ArmR');
+          const { offset } = grip('R', v(-1, 0, 0), direction);
+          const reach = Math.sqrt((armLength - .004) ** 2
+            - (-width - offset.x - shoulder.x) ** 2 - (z - offset.z - shoulder.z) ** 2);
+          y = lerp(shoulder.y + offset.y - reach, 1.303, a);
+        } else y = hangY(z, width, direction) + (row ? .331 : shrug ? 0 : .425) * a;
         return guidedBar(v(0, y, z), width, direction, row || shrug ? pull : uprightElbows,
           one ? { hands: 'R' } : {});
       }, smith(z, 'barbell', { fingers: one ? 'R' : 'LR' }));
@@ -183,7 +194,7 @@ export function createEntries(asset, helpers) {
 
   for (const [id, style, bottom, theta, footZ] of [
     ['Smith_Machine_Squat', 'squat', .440, .290, .195],
-    ['Chair_Squat', 'chair', .397, .106, .444],
+    ['Chair_Squat', 'chair', .398, .106, .336],
     ['Smith_Machine_Pistol_Squat', 'pistol', .335, .286, .245],
     ['Smith_Single-Leg_Split_Squat', 'split', .435, .128, .261],
   ]) {
@@ -198,7 +209,7 @@ export function createEntries(asset, helpers) {
         pistol ? 'Reach the free leg forward as the supporting knee bends.' : 'Keep your torso steady and your front heel down.'],
       ['Drive through the planted foot', 'Rise with the bar on the rails.'], (t) => {
         const a = rep(down, t);
-        const weight = shoulderRack(lerp(chair ? .810 : split ? .765 : .858, bottom, a),
+        const weight = shoulderRack(lerp(chair ? .808 : split ? .823 : pistol ? .834 : .848, bottom, a),
           lerp(chair ? -.095 : .023, theta, a), z);
         if (pistol || split) {
           leg('R', v(-.123, ankleHeight, footZ), yaw(-.07));
@@ -221,7 +232,7 @@ export function createEntries(asset, helpers) {
       const sign = t < 1.53 || t >= 3.06 ? 1 : -1;
       const forward = sign * motion([0, .60, .97, 1.53], [1, 1, -1, -1], step);
       const hip = motion([0, .02, .47, .61, .79, .98, 1.21, 1.53],
-        [.685, .685, .414, .686, .889, .696, .644, .685], step);
+        [.685, .685, .495, .615, .889, .615, .644, .685], step);
       const flight = motion([0, .60, .79, .98, 1.53], [0, 0, .218, 0, 0], step);
       const lower = motion([0, .48, .62, 1.53], [.076, .102, .076, .076], step);
       const weight = shoulderRack(hip, .085 + lower, -.131);
@@ -283,7 +294,7 @@ export function createEntries(asset, helpers) {
         } else {
           torso(v(0, y, .242), pitch(tilt), pitch(-halfPi - .08));
         }
-        const center = v(0, curl ? lerp(1.376, 1.586, a) : lerp(.500, .972, a), z);
+        const center = v(0, curl ? lerp(1.376, 1.586, a) : lerp(.745, 1.084, a), z);
         const foot = pitch(Math.PI - .07);
         for (const [side, s] of sides) {
           const ankle = center.clone().add(v(s * .158, 0, 0)).sub(v(0, -.080, .063).applyQuaternion(foot));
@@ -312,9 +323,13 @@ export function createEntries(asset, helpers) {
       [laidBack ? 'Bend back to about 90 degrees' : 'Drive up from the bottom', 'Keep your shoulders beneath the pads.'], (t) => {
         const a = rep(phases, t);
         const direction = laidBack ? 1 - a : a;
-        torso(v(0, lerp(laidBack ? .407 : .793, laidBack ? .328 : .643, direction),
-          lerp(laidBack ? .034 : -.092, laidBack ? .423 : -.008, direction)),
-          pitch(theta), pitch(laidBack ? -1.39 : -.29));
+        // Match the guide rail slope throughout travel. A narrower stance
+        // needs a slightly longer stroke before the knees straighten.
+        const top = laidBack ? .412 : width < .15 ? .822 : .815;
+        const height = lerp(top, laidBack ? .365 : .580, direction);
+        const z = laidBack ? .034 + (.407 - height) * (1.114 / .225)
+          : -.092 + (.793 - height) * (.754 / 1.35);
+        torso(v(0, height, z), pitch(theta), pitch(laidBack ? -1.39 : -.29));
         for (const [side, s] of sides) {
           const foot = laidBack ? pitch(-1.12) : yaw(s * (width < .15 ? .065 : .14)).multiply(pitch(-.24));
           leg(side, v(s * width, platform + ankleHeight, footZ), foot, v(s * .10, 1, .61));
@@ -353,8 +368,8 @@ export function createEntries(asset, helpers) {
 
   for (const [id, duration, stride, duty, lift, lean] of [
     ['Walking_Treadmill', 1.19, .323, .62, .13, .045],
-    ['Jogging_Treadmill', .92, .407, .45, .265, .132],
-    ['Running_Treadmill', .71, .445, .373, .367, .225],
+    ['Jogging_Treadmill', .92, .374, .45, .220, .132],
+    ['Running_Treadmill', .71, .371, .373, .293, .225],
   ]) {
     const walking = duty > .5;
     cardio(id, duration,
@@ -371,15 +386,19 @@ export function createEntries(asset, helpers) {
           const contact = cycle < duty;
           const swing = (cycle - duty) / (1 - duty);
           const stance = cycle / duty;
+          // Match belt speed at takeoff and touchdown, so the recovering
+          // foot arcs through the stride without snapping the knee straight.
+          const beltSpeed = 2 * stride * (1 - duty) / duty;
           const z = contact ? lerp(stride, -stride, stance)
-            : lerp(-stride, stride, motion([0, .32, 1], [0, .18, 1], swing));
+            : lerp(-stride, stride, swing * swing * (3 - 2 * swing))
+              - beltSpeed * swing * (1 - swing) * (1 - 2 * swing);
           const footPitch = contact ? motion([0, .25, .64, 1], [-.23, 0, 0, .56], stance)
             : motion([0, .28, .66, 1], [.56, .82, -.21, -.23], swing);
           const height = contact ? 0 : lift * Math.sin(Math.PI * swing) ** 1.42;
           const frame = yaw(s * .055).multiply(pitch(footPitch));
           const toe = footPitch > 0 ? .190 : -.045;
           const sole = v(0, -.073, toe).applyQuaternion(frame);
-          const flatOffset = v(0, 0, toe);
+          const flatOffset = v(0, 0, toe).applyQuaternion(yaw(s * .055));
           const ankle = v(s * (walking ? .091 : .082), base + height, z).sub(sole).add(flatOffset);
           leg(side, ankle, frame, v(s * .12, .07, 1));
           const swingArm = Math.cos(TAU * cycle);

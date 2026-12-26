@@ -150,7 +150,7 @@ export function createEntries({ scene, onlyExercises }, { createPowerGripTracks 
           continue;
         }
         const wrist = v(sign * lerp(.224, neutral ? .300 : .438, amount),
-          lerp(1.073, .793, amount), lerp(-.113, neutral ? .167 : .026, amount));
+          lerp(1.073, .736, amount), lerp(-.113, neutral ? .167 : .026, amount));
         arm(side, sign, wrist, v(sign * (neutral ? .37 : .92), -.25, neutral ? 1 : .48),
           neutral ? v(-sign, 0, 0) : v(0, 0, 1));
       }

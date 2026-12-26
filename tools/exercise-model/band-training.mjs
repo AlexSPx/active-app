@@ -13,7 +13,7 @@ const handLinks = (from) => [[from[0], 'L'], [from[1], 'R']];
 const flat = { equipment: 'bench', framing: 'floor', benchTransform: { position: [0, 0, -.22] } };
 
 export function createEntries(asset, helpers) {
-  const { add, entries, torso, stance, leg, point, arm, free, grip, bone, world, pelvis } = createAuthor(asset, helpers, metadata);
+  const { add, entries, torso, stance, leg, point, arm, free, grip, bone, world, pelvis, armLength } = createAuthor(asset, helpers, metadata);
   const hold = (side, target, axis, dir, pole) => arm(side, target, pole, grip(side, axis.normalize(), dir).hand);
   const feet = (rotation = 0, height = .074) => {
     for (const [side, s] of sides) leg(side, v(s * .167, height, 0), pitch(rotation));
@@ -40,7 +40,8 @@ export function createEntries(asset, helpers) {
     exercise(id, up, {}, mode === 'apart' ? [['L', 'R']] : handLinks(start), mode === 'back' ? [front] : mode === 'cross' ? back : [],
       'LR', labels[mode], (t) => {
         const a = rep(up, t);
-        const angle = mode === 'cross' ? Math.PI / 2 * (1 - a) : Math.PI / 2 * a;
+        const opening = mode === 'cross' ? 1 - a : a;
+        const angle = fly ? lerp(-.17, mode === 'apart' ? 1.33 : Math.PI / 2, opening) : Math.PI / 2 * a;
         torso(v(0, mode === 'cross' ? .822 : .858, -.022), pitch(mode === 'cross' ? .17 : .025));
         if (mode === 'cross') for (const [side, s] of sides) leg(side, v(s * .16, .074, s * .24), yaw(s * .12));
         else feet();
@@ -49,10 +50,10 @@ export function createEntries(asset, helpers) {
           const dir = fly ? v(s * Math.sin(angle), -.05, Math.cos(angle))
             : v(s * Math.sin(angle), -Math.cos(angle), .07);
           const target = mode === 'row' ? v(s * .240, lerp(.837, 1.305, a), lerp(.181, .25, a))
-            : shoulder.addScaledVector(dir, mode === 'apart' ? .449 : .50)
-              .add(v(fly ? -s * .11 * Math.cos(angle) : s * .044 * (1 - a), 0, mode === 'apart' ? .22 * a : 0));
-          const axis = mode === 'row' ? v(-1, 0, 0) : mode === 'apart' ? v(0, 1, 0) :
-            fly ? v(s * dir.z + .016, .78, -s * dir.x) : v(-.22, .31, -s);
+            : fly ? shoulder.addScaledVector(dir.normalize(), armLength - .004)
+              : shoulder.addScaledVector(dir, .50).add(v(s * .044 * (1 - a), 0, 0));
+          const axis = mode === 'row' ? v(-1, 0, 0) : mode === 'apart' ? v(0, s, 0) :
+            fly ? v(dir.z, s * .78, -dir.x) : v(-.22, .31, -s);
           const pole = mode === 'row' ? v(s * .76, lerp(-.2, .64, a), -.16) : v(s * .29, -.80, -.34);
           if (mode === 'lateral') hold(side, target, axis, dir, pole);
           else arm(side, target, pole, (forearm) => grip(side, axis.normalize(), forearm).hand);
@@ -82,8 +83,8 @@ export function createEntries(asset, helpers) {
       const squat = mode === 'squat';
       const press = mode === 'press' ? a : 0;
       const theta = .73 * a;
-      torso(v(0, .859 - (squat ? .298 * a : 0) + (calf ? .095 * a : 0), squat ? -.19 * a : calf ? .072 * a : 0),
-        pitch(squat ? .39 * a : .01));
+      torso(v(0, squat ? lerp(.892, .44, a) : .859 + (calf ? .095 * a : 0), squat ? -.225 * a : calf ? .072 * a : 0),
+        pitch(squat ? .54 * a : .01));
       if (calf) for (const [i, [side]] of sides.entries()) {
         const frame = pitch(theta);
         leg(side, v(...forefeet[i]).sub(v(0, -.064, .19).applyQuaternion(frame)), frame);
@@ -145,10 +146,13 @@ export function createEntries(asset, helpers) {
       } else {
         const hinge = (post ? 1.42 : 1.02) * a;
         const frame = pitch(hinge);
-        torso(v(0, .859 - (post ? .192 : .126) * a, -(post ? .265 : .19) * a), frame, pitch(.68 * hinge));
+        // Pivot at the hips without turning the hinge into a squat.
+        const back = (post ? .265 : .19) * a;
+        const height = .074 + Math.sqrt(.811 ** 2 - back ** 2);
+        torso(v(0, height, -back), frame, pitch(.68 * hinge));
         feet();
         for (const [side, s] of sides) {
-          const wrist = point('Chest').add(v(s * .166, .22, .024).applyQuaternion(frame));
+          const wrist = point('Chest').add(v(s * .096, .25, .059).applyQuaternion(frame));
           const acrossShoulder = v(-s * .73, .15, -.66).normalize().applyQuaternion(frame);
           arm(side, wrist, v(s * .7, -.55, .42).applyQuaternion(frame), (forearm) =>
             openHand(s, forearm.lerp(acrossShoulder, .35), v(0, 1, .32).applyQuaternion(frame)));

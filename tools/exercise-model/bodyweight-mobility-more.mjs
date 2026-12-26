@@ -1,3 +1,4 @@
+import { plankPose } from './plank.mjs';
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createSupportHands, openHand, palmHeight, supportFingerNames } from './hand-frame.mjs';
@@ -484,12 +485,14 @@ export function createEntries({ scene, onlyExercises }) {
     [[0, 'Wide high plank', 0], [.25, 'Lower with control', 0], [1.45, 'Chest near floor', 1],
       [1.72, 'Press away', 1], [2.74, 'Lock out', 0], [3, '', 0]],
     (a) => {
-      const tilt = 1.68 + .221 * a;
+      const feet = ankle('L', .101, -.776, pitch(1.18), .430);
+      const wrist = v(.449, palmHeight, .432);
+      const { hip, tilt } = plankPose(bone, feet, wrist, .205, a);
       const body = pitch(tilt);
-      torso(v(0, .592, -.776).add(v(0, .812, 0).applyQuaternion(body)), body, body, body, pitch(1.17 - .10 * a));
+      torso(hip, body, body, body, pitch(tilt - .22 - .28 * a));
       for (const [side, s] of sides) {
-        leg(side, s * .101, -.776, pitch(1.18), .430, v(0, -.93, .16));
-        palm(side, s, v(s * .449, palmHeight, .432), v(s * .83, .14, -.59), v(-s * .07, 0, 1));
+        leg(side, s * feet.x, feet.z, pitch(1.18), .430, v(0, -.93, .16));
+        palm(side, s, v(s * wrist.x, wrist.y, wrist.z), v(s * .83, .14, -.59), v(-s * .07, 0, 1));
       }
     },
     [[0, 'Set your toes on the bench and plant your hands wide', 'Brace your trunk and keep a straight line from shoulders to heels.'],
