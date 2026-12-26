@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { WorkoutDraftSetType, WorkoutExercise, WorkoutSet } from '../../../types/workout'
 import { appendDraftSet } from '../workoutDraftUtils'
+import { normalizeSupersetGroups } from '../supersets'
 
 type EditWorkoutState = {
   selectedExercises: WorkoutExercise[]
@@ -16,14 +17,16 @@ type EditWorkoutState = {
 
 export const useEditWorkoutStore = create<EditWorkoutState>((set) => ({
   selectedExercises: [],
-  setExercises: (exercises) => set({ selectedExercises: exercises }),
+  setExercises: (exercises) => set({ selectedExercises: normalizeSupersetGroups(exercises) }),
   addExercise: (e) =>
     set((state) => ({
-      selectedExercises: [...state.selectedExercises, e],
+      selectedExercises: normalizeSupersetGroups([...state.selectedExercises, e]),
     })),
   removeExercise: (id) =>
     set((state) => ({
-      selectedExercises: state.selectedExercises.filter((e) => e.id !== id),
+      selectedExercises: normalizeSupersetGroups(
+        state.selectedExercises.filter((e) => e.id !== id)
+      ),
     })),
   clearExercises: () => set({ selectedExercises: [] }),
   updateExerciseSets: (exerciseId, sets) =>

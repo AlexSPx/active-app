@@ -223,17 +223,16 @@ export function createEntries({ scene, onlyExercises }) {
     [[0, 'High plank', [0]], [.58, 'Land outside the hands', [1]], [1.04, 'Jump back', [1]], [1.62, '', [0]]],
     (a) => {
       const flight = Math.sin(Math.PI * a);
-      const spine = pitch(flat - .27 + .57 * a);
-      torso(v(0, .408 + .059 * a + .038 * flight, -.035 - .051 * a), spine,
-        pitch(flat - .27 + .13 * a), pitch(flat - .27 + .06 * a), pitch(flat - .30 - .17 * a));
+      const hipPitch = flat - .26 - .16 * a;
+      const waistPitch = flat - .28 - .20 * a;
+      const chestPitch = flat - .30 - .22 * a;
+      torso(v(0, .435 - .045 * a + .045 * flight, -.035 - .025 * a), pitch(hipPitch),
+        pitch(waistPitch), pitch(chestPitch), pitch(chestPitch - .24));
       for (const [side, s] of sides) {
-        palm(side, s, v(s * .202, palmHeight, .46), v(s * .15, 0, -1));
-        const foot = pitch(lerp(1.18, .0, a));
-        const target = ankle(side, s * lerp(.094, .395, a), lerp(-.824, .29, a), foot, .17 * flight);
-        const travel = target.clone().sub(point('Thigh' + side)).normalize();
-        const sagittal = travel.clone().cross(v(1, 0, 0)).normalize();
-        const outward = sagittal.clone().cross(travel).multiplyScalar(s);
-        const knee = sagittal.addScaledVector(outward, .18 + .54 * a);
+        palm(side, s, v(s * .195, palmHeight, .47), v(s * .18, .08, -1));
+        const foot = pitch(lerp(1.18, 0, a));
+        const target = ankle(side, s * lerp(.094, .345, a), lerp(-.824, .24, a), foot, .12 * flight);
+        const knee = v(s * (.12 + .52 * a), lerp(-.30, .42, a), lerp(.30, 1, a));
         limb(legs, side, target, knee, null, foot);
       }
     },
@@ -262,9 +261,9 @@ export function createEntries({ scene, onlyExercises }) {
   add('Leg_Pull-In', 'Leg Pull-In', core, [],
     [[0, 'Legs long', [0]], [1.08, 'Knees toward chest', [1]], [2.08, 'Extend legs', [1]], [3.2, '', [0]]],
     (a) => {
-      torso(v(0, .129, 0), pitch(-flat), pitch(-flat), pitch(-flat), pitch(-flat - .31));
+      torso(v(0, .178, 0), pitch(-flat), pitch(-flat), pitch(-flat), pitch(-flat - .31));
       for (const [side, s] of sides) {
-        palm(side, s, v(s * .31, palmHeight, -.005), v(s, .1, 0), v(s * .18, 0, 1));
+        palm(side, s, v(s * .31, palmHeight, -.005), v(s, .25, 0), v(s * .18, 0, 1));
         world('Thigh' + side, pitch(-flat - lerp(-.013, 1.97, a)));
         world('Shin' + side, pitch(-flat - .016));
         world('Foot' + side, pitch(-flat + .16 * a));
@@ -279,14 +278,22 @@ export function createEntries({ scene, onlyExercises }) {
   add('Side_Bridge', 'Side Bridge', core, ['Shoulders'],
     [[0, 'Set up on right forearm', [0]], [1.12, 'Lift hips', [1]], [2.62, 'Lower hips', [1]], [3.74, '', [0]]],
     (a) => {
-      torso(v(0, lerp(.130, .255, a), -.04), sideFrame(lerp(.04, .16, a)),
-        sideFrame(lerp(.32, .16, a)), sideFrame(lerp(.36, .16, a)), sideFrame(lerp(.20, .14, a)));
+      // Keep right shoulder >= 0.37m so the right elbow rests cleanly ON the floor (Y >= 0.08m) without clipping underground.
+      const hipY = lerp(.305, .465, a);
+      const slope = lerp(.56, .22, a);
+      torso(v(0, hipY, -.04), sideFrame(slope),
+        sideFrame(lerp(.58, slope, a)), sideFrame(lerp(.56, slope, a)), sideFrame(lerp(.46, slope, a)));
       for (const [side, s] of sides) {
-        const target = ankle(side, .005 + s * .024, -.805, sideAnkle, s === 1 ? .130 : 0);
+        const target = ankle(side, .005 + s * .020, -.805, sideAnkle, s === 1 ? .155 : .030);
         limb(legs, side, target, v(.95, .12, 0), v(1, 0, 0), sideAnkle);
       }
-      palm('R', -1, v(.235, palmHeight, .43), v(-.30, -1, 0), v(1, 0, 0));
-      limb(arms, 'L', point('Pelvis').add(v(.083, .182, .04)), v(.55, -.25, 1), up,
+      const shoulderR = point('ArmR');
+      const elbowY = .098;
+      const elbowR = v(shoulderR.x, elbowY, shoulderR.z);
+      const forearmLen = bone('HandR').position.length();
+      const wristR = v(elbowR.x + Math.sqrt(Math.max(.01, forearmLen ** 2 - (palmHeight - elbowY) ** 2)), palmHeight + .01, elbowR.z);
+      palm('R', -1, wristR, elbowR.clone().sub(shoulderR), v(1, 0, 0));
+      limb(arms, 'L', point('Pelvis').add(v(.075, .185, .04)), v(.25, .95, .15), up,
         openHand(1, v(-.18, -.14, -1), up));
     },
     [[0, 'Set your right forearm and stack your feet', 'Keep your chest facing sideways.'],
@@ -296,13 +303,13 @@ export function createEntries({ scene, onlyExercises }) {
     [[0, 'Lie on your right side', [0]], [1.12, 'Curl left elbow up', [1]],
       [2.12, 'Lower shoulders', [1]], [3.24, '', [0]]],
     (a) => {
-      torso(v(0, .205, 0), sideFrame(.03), sideFrame(.15 + .18 * a),
+      torso(v(0, .240, 0), sideFrame(.03), sideFrame(.15 + .18 * a),
         sideFrame(.22 + .47 * a), sideFrame(.02 + .56 * a));
       for (const [side, s] of sides) {
-        const foot = ankle(side, .075, -.77, sideAnkle, s === 1 ? .130 : 0);
+        const foot = ankle(side, .075, -.77, sideAnkle, s === 1 ? .140 : .015);
         limb(legs, side, foot, v(.96, .10, 0), v(1, 0, 0), sideAnkle);
       }
-      palm('R', -1, v(.438, palmHeight, .441), v(.06, -.06, -.9), v(1, 0, .04));
+      palm('R', -1, v(.438, palmHeight, .441), v(.12, .25, -.9), v(1, 0, .04));
       const wrist = bone('Head').localToWorld(v(.106, .061, -.045));
       limb(arms, 'L', wrist, v(-.62, 1, .12), up, openHand(1, v(.24, -.27, .91), v(-1, 0, 0)));
     },

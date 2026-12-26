@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ArrowLeft, Cpu, Dumbbell, Flag, ShieldAlert } from 'lucide-react-native'
+import { ArrowLeft, Cpu, Flag, MessageCircle, ShieldAlert } from 'lucide-react-native'
 import { Button } from '../../../components/ui/Controls'
 
 export interface CoachAcceptGateColors {
@@ -52,7 +52,7 @@ export function CoachAcceptGate({
       style={{
         flex: 1,
         backgroundColor: c.canvas,
-        paddingTop: insets.top + 10,
+        paddingTop: insets.top,
       }}
     >
       <View
@@ -60,11 +60,11 @@ export function CoachAcceptGate({
           width: '100%',
           maxWidth: 680,
           alignSelf: 'center',
-          paddingHorizontal: 16,
-          paddingBottom: 12,
+          minHeight: 53,
+          paddingHorizontal: 8,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          gap: 3,
         }}
       >
         <Pressable
@@ -78,26 +78,22 @@ export function CoachAcceptGate({
             borderRadius: 22,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: c.surface,
-            borderWidth: 1,
-            borderColor: c.line,
           }}
         >
-          <ArrowLeft color={c.plum} size={20} />
+          <ArrowLeft color={c.ink} size={21} />
         </Pressable>
-        <View
+        <Text
+          accessibilityRole="header"
           style={{
-            width: 56,
-            height: 56,
-            borderRadius: 28,
-            backgroundColor: c.featured,
-            alignItems: 'center',
-            justifyContent: 'center',
+            flex: 1,
+            color: c.ink,
+            fontFamily: 'DM Sans Semibold',
+            fontSize: 23,
+            letterSpacing: -0.7,
           }}
         >
-          <Dumbbell color={c.onFeatured} size={26} />
-        </View>
-        <View style={{ width: 44 }} />
+          Coach
+        </Text>
       </View>
 
       <ScrollView
@@ -108,68 +104,81 @@ export function CoachAcceptGate({
           maxWidth: 680,
           alignSelf: 'center',
           flexGrow: 1,
-          paddingHorizontal: 20,
-          paddingTop: 10,
+          paddingHorizontal: 16,
+          paddingTop: 8,
           paddingBottom: 18,
           gap: 14,
         }}
       >
-        <View style={{ gap: 8 }}>
-          <Text
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View
             style={{
-              alignSelf: 'flex-start',
-              backgroundColor: c.surface,
-              color: c.ink,
-              borderRadius: 18,
-              paddingHorizontal: 12,
-              paddingVertical: 6,
-              fontFamily: 'DM Sans Semibold',
-              fontSize: 12,
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: c.featured,
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            Optional setup
-          </Text>
-          <Text
-            accessibilityRole="header"
-            style={{
-              color: c.ink,
-              fontFamily: 'DM Sans Semibold',
-              fontSize: 30,
-              lineHeight: 34,
-              letterSpacing: -1.3,
-            }}
-          >
-            On-device Coach
-          </Text>
-          <Text
-            style={{
-              color: c.quiet,
-              fontFamily: 'DM Sans',
-              fontSize: 14,
-              lineHeight: 20,
-            }}
-          >
-            Download a model for offline workout drafts and training guidance. Training works
-            without Coach.
-          </Text>
+            <MessageCircle color={c.onFeatured} size={18} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text
+              accessibilityRole="header"
+              style={{
+                color: c.ink,
+                fontFamily: 'DM Sans Semibold',
+                fontSize: 20,
+                lineHeight: 25,
+                letterSpacing: -0.5,
+              }}
+            >
+              On-device Coach
+            </Text>
+            <Text style={{ color: c.quiet, fontFamily: 'DM Sans', fontSize: 12, lineHeight: 17 }}>
+              Optional setup · Training works without Coach
+            </Text>
+          </View>
         </View>
+
+        <Text
+          style={{
+            color: c.quiet,
+            fontFamily: 'DM Sans',
+            fontSize: 13,
+            lineHeight: 20,
+          }}
+        >
+          Download a model for offline workout drafts and training guidance.
+        </Text>
 
         <View
           style={{
-            backgroundColor: c.surface,
-            borderRadius: 22,
-            padding: 17,
-            gap: 15,
+            borderWidth: 1,
+            borderColor: c.line,
+            borderRadius: 15,
+            paddingHorizontal: 12,
           }}
         >
-          {items.map(({ icon: Icon, title, body }) => (
-            <View key={title} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+          {items.map(({ icon: Icon, title, body }, index) => (
+            <View
+              key={title}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: 12,
+                paddingVertical: 12,
+                borderBottomWidth: index < items.length - 1 ? 1 : 0,
+                borderColor: c.line,
+              }}
+            >
               <View
                 style={{
                   width: 34,
                   height: 34,
-                  borderRadius: 10,
-                  backgroundColor: c.canvas,
+                  borderRadius: 12,
+                  backgroundColor: c.surface,
                   alignItems: 'center',
                   justifyContent: 'center',
                   marginTop: 2,
@@ -177,13 +186,13 @@ export function CoachAcceptGate({
               >
                 <Icon size={17} color={c.plum} />
               </View>
-              <View style={{ flex: 1, gap: 3 }}>
+              <View style={{ flex: 1, gap: 2 }}>
                 <Text
                   style={{
                     color: c.ink,
                     fontFamily: 'DM Sans Semibold',
-                    fontSize: 15,
-                    lineHeight: 20,
+                    fontSize: 14,
+                    lineHeight: 19,
                   }}
                 >
                   {title}
@@ -192,8 +201,8 @@ export function CoachAcceptGate({
                   style={{
                     color: c.quiet,
                     fontFamily: 'DM Sans',
-                    fontSize: 13,
-                    lineHeight: 19,
+                    fontSize: 12,
+                    lineHeight: 18,
                   }}
                 >
                   {body}
@@ -201,38 +210,38 @@ export function CoachAcceptGate({
               </View>
             </View>
           ))}
-          <View
-            style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}
-          >
-            <Text
-              accessibilityRole="link"
-              onPress={onOpenPrivacyPolicy}
-              style={{
-                color: c.plum,
-                fontFamily: 'DM Sans Medium',
-                fontSize: 13,
-                minHeight: 44,
-                paddingVertical: 12,
-              }}
-            >
-              Privacy Policy
-            </Text>
-            <Text
-              accessibilityRole="link"
-              onPress={onOpenTerms}
-              style={{
-                color: c.plum,
-                fontFamily: 'DM Sans Medium',
-                fontSize: 13,
-                minHeight: 44,
-                paddingVertical: 12,
-              }}
-            >
-              Terms of Service
-            </Text>
-          </View>
         </View>
-        <Button className="min-h-[50px]" onPress={onAccept}>
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16 }}>
+          <Text
+            accessibilityRole="link"
+            onPress={onOpenPrivacyPolicy}
+            style={{
+              color: c.plum,
+              fontFamily: 'DM Sans Medium',
+              fontSize: 13,
+              minHeight: 44,
+              paddingVertical: 12,
+            }}
+          >
+            Privacy Policy
+          </Text>
+          <Text
+            accessibilityRole="link"
+            onPress={onOpenTerms}
+            style={{
+              color: c.plum,
+              fontFamily: 'DM Sans Medium',
+              fontSize: 13,
+              minHeight: 44,
+              paddingVertical: 12,
+            }}
+          >
+            Terms of Service
+          </Text>
+        </View>
+
+        <Button shape="pill" className="min-h-[44px]" onPress={onAccept}>
           I understand, continue
         </Button>
         <View style={{ height: insets.bottom }} />

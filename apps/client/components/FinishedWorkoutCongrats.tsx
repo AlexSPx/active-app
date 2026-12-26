@@ -8,15 +8,17 @@ import Svg, { Rect } from 'react-native-svg'
 import { useOptionalFeedback } from './feedback/FeedbackProvider'
 import { CadenceOverlay } from './ui/CadenceOverlay'
 import { Button, IconButton, UiText } from './ui/Controls'
-import { Camera, Download, Share } from './ui/icons'
+import { ArrowLeft, Camera, Download, ImageIcon, Share } from './ui/icons'
 import { useCadenceColors } from './ui/useCadenceColors'
 import { launchFacade } from '../features/launch/launchFacade'
 import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { useWorkoutRecords } from '../features/workouts/hooks/useWorkoutRecords'
+import { WorkoutRecap } from '../features/workout-session/components/WorkoutRecap'
 import { SessionShareCard } from '../features/workout-session/components/SessionShareCard'
 import {
   buildSessionFinishCardModel,
   CARD_SCENES,
+  CARD_PALETTES,
   type ShareCardStyle,
 } from '../features/workout-session/sessionFinishCard'
 import {
@@ -35,10 +37,10 @@ export type FinishedWorkoutCongratsProps = {
 }
 
 const STYLE_OPTIONS: readonly { value: ShareCardStyle; label: string }[] = [
-  { value: 'photo', label: 'Photo' },
-  { value: 'transparent', label: 'Transparent' },
   { value: 'plum', label: 'Plum' },
   { value: 'mint', label: 'Mint' },
+  { value: 'photo', label: 'Photo' },
+  { value: 'transparent', label: 'Transparent' },
 ]
 
 function HistoryRecordsBridge({ onRecords }: { onRecords: (records: WorkoutRecord[]) => void }) {
@@ -69,20 +71,24 @@ function SwatchDot({
     >
       {value === 'photo' && (
         <View style={[styles.dotFill, { backgroundColor: '#2c2836' }]}>
-          <Camera size={8} color="#ffffff" aria-hidden />
+          <Camera size={13} color="#ffffff" aria-hidden />
         </View>
       )}
       {value === 'transparent' && (
         <View style={styles.dotFill}>
-          <Svg width={14} height={14} viewBox="0 0 14 14" aria-hidden>
+          <Svg width={22} height={22} viewBox="0 0 14 14" aria-hidden>
             <Rect width="14" height="14" fill="#ffffff" />
             <Rect x="0" y="0" width="7" height="7" fill="#b8b4be" />
             <Rect x="7" y="7" width="7" height="7" fill="#b8b4be" />
           </Svg>
         </View>
       )}
-      {value === 'plum' && <View style={[styles.dotFill, { backgroundColor: '#2d2235' }]} />}
-      {value === 'mint' && <View style={[styles.dotFill, { backgroundColor: '#cce8df' }]} />}
+      {value === 'plum' && (
+        <View style={[styles.dotFill, { backgroundColor: CARD_PALETTES.plum.background }]} />
+      )}
+      {value === 'mint' && (
+        <View style={[styles.dotFill, { backgroundColor: CARD_PALETTES.mint.background }]} />
+      )}
     </View>
   )
 }
@@ -100,8 +106,10 @@ export function FinishedWorkoutCongrats({
   const queryClient = useContext(QueryClientContext)
   const [loadedHistory, setLoadedHistory] = useState<WorkoutRecord[]>([])
 
-  const [position, setPosition] = useState(0)
-  const [styleMode, setStyleMode] = useState<ShareCardStyle>('photo')
+  const [editorSize, setEditorSize] = useState({ width: 320, height: 480 })
+  const [editing, setEditing] = useState(false)
+  const [position, setPosition] = useState<number | null>(null)
+  const [styleMode, setStyleMode] = useState<ShareCardStyle>('plum')
   const [photoUri, setPhotoUri] = useState<string | null>(null)
   const [cameraOpen, setCameraOpen] = useState(false)
   const [cameraFacing, setCameraFacing] = useState<CameraType>('back')
@@ -118,7 +126,10 @@ export function FinishedWorkoutCongrats({
 
   useEffect(() => {
     if (visible) {
-      setPosition(0)
+      setEditing(false)
+      setStyleMode('plum')
+      setPhotoUri(null)
+      setPosition(null)
       setCameraOpen(false)
       setBusyAction(null)
       haptics.success()
@@ -274,7 +285,14 @@ export function FinishedWorkoutCongrats({
 
   if (!visible) return null
 
-  const snapPoints = [92, 72]
+  const snapPoints = [92, 68]
+  // Reserve room for the swatches and photo actions before fitting the 4:5 preview.
+  const toolsHeight = cameraOpen ? 0 : styleMode === 'photo' ? 140 : 84
+  const previewWidth = Math.min(
+    344,
+    editorSize.width,
+    Math.max(180, ((editorSize.height - toolsHeight) * 4) / 5)
+  )
 
   return (
     <CadenceOverlay
@@ -283,148 +301,185 @@ export function FinishedWorkoutCongrats({
         if (!open) onClose?.()
       }}
       snapPoints={snapPoints}
-      position={position}
+      position={position ?? (editing || model.exerciseCount + model.records.length > 3 ? 0 : 1)}
       onPositionChange={setPosition}
     >
       {shouldLoadHistory && <HistoryRecordsBridge onRecords={setLoadedHistory} />}
       <View className="flex-1 gap-field">
-        <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-          <View className="w-full gap-field pb-2">
-            {/* Calm sheet header */}
-            <View className="gap-compact">
-              <UiText textRole="compactScreenTitle" accessibilityRole="header">
-                {model.workoutTitle}
-              </UiText>
-              <UiText textRole="rowSummary" style={{ fontVariant: ['tabular-nums'] }}>
-                {model.summaryLine}
-              </UiText>
-            </View>
-
-            {/* Shareable Strava-style workout card */}
-            <Reanimated.View entering={reducedMotion ? undefined : FadeInDown.duration(220)}>
-              <SessionShareCard
-                model={model}
-                styleMode={styleMode}
-                photoUri={photoUri}
-                cameraOpen={cameraOpen}
-                cameraGranted={!!cameraPermission?.granted}
-                cameraFacing={cameraFacing}
-                sceneIndex={sceneIndex}
-                captureViewRef={captureViewRef}
-                cameraRef={cameraRef}
-                flashOpacity={flashOpacity}
-                onOpenCamera={() => void handleOpenCamera()}
-                onCloseCamera={() => setCameraOpen(false)}
-                onSnapPhoto={() => void handleSnapPhoto()}
-                onPickFromLibrary={() => void handlePickFromLibrary()}
-                onToggleCameraFacing={handleToggleCameraFacing}
-                onCycleScene={handleCycleScene}
-              />
-            </Reanimated.View>
-
-            {/* Quiet 4-mode swatch picker */}
-            <View
-              className="flex-row items-center justify-between gap-compact py-1"
-              accessibilityRole="radiogroup"
-              accessibilityLabel="Share card background style"
+        {editing && (
+          <View className="flex-row items-center gap-1">
+            <IconButton
+              variant="ghost"
+              accessibilityLabel="Back to recap"
+              disabled={busyAction !== null}
+              onPress={() => {
+                setEditing(false)
+                setCameraOpen(false)
+                setPosition(null)
+              }}
             >
-              {STYLE_OPTIONS.map((option) => {
-                const selected = styleMode === option.value
-                return (
-                  <Pressable
-                    key={option.value}
-                    testID={`share-style-${option.value}`}
-                    accessibilityRole="radio"
-                    accessibilityLabel={option.label}
-                    accessibilityState={{ checked: selected }}
-                    onPress={() => handleSelectStyle(option.value)}
-                    className="min-h-touch flex-row items-center gap-1.5 px-1"
-                  >
-                    <SwatchDot
-                      value={option.value}
-                      selected={selected}
-                      accentColor={colors.accent}
-                      surfaceColor={colors.background}
-                    />
-                    <UiText textRole={selected ? 'bodyEmphasis' : 'meta'}>{option.label}</UiText>
-                  </Pressable>
-                )
-              })}
-            </View>
-
-            {/* Clean hairline PR / progress list */}
-            {model.records.length > 0 && (
-              <View className="gap-2.5 border-t border-divider pt-3">
-                {model.records.map((row, index) => (
-                  <Reanimated.View
-                    key={row.id}
-                    entering={
-                      reducedMotion ? undefined : FadeInDown.duration(220).delay(120 + index * 50)
-                    }
-                    className="flex-row items-baseline justify-between gap-field"
-                  >
-                    <View className="min-w-0 flex-1">
-                      <UiText textRole="bodyEmphasis" numberOfLines={1}>
-                        {row.name}
-                      </UiText>
-                      <UiText textRole="meta" numberOfLines={1}>
-                        {row.kind}
-                      </UiText>
-                    </View>
-                    <View className="flex-row items-baseline gap-1.5">
-                      <UiText textRole="bodyEmphasis" style={{ fontVariant: ['tabular-nums'] }}>
-                        {row.value}
-                      </UiText>
-                      {!!row.delta && (
-                        <UiText
-                          textRole="meta"
-                          style={{
-                            color: colors.trend ?? colors.accent,
-                            fontVariant: ['tabular-nums'],
-                          }}
-                        >
-                          {row.delta}
-                        </UiText>
-                      )}
-                    </View>
-                  </Reanimated.View>
-                ))}
-              </View>
-            )}
+              <ArrowLeft size={21} color={colors.foreground} aria-hidden />
+            </IconButton>
+            <UiText textRole="sectionHeading" accessibilityRole="header">
+              Share card
+            </UiText>
           </View>
+        )}
+        <ScrollView
+          key={editing ? 'editor' : 'recap'}
+          onLayout={
+            editing
+              ? (event) => {
+                  const { width, height } = event.nativeEvent.layout
+                  setEditorSize({ width, height })
+                }
+              : undefined
+          }
+          className="flex-1"
+          showsVerticalScrollIndicator={false}
+        >
+          <Reanimated.View
+            className="gap-field"
+            entering={reducedMotion ? undefined : FadeInDown.duration(180)}
+          >
+            {!editing ? (
+              <WorkoutRecap model={model} exercises={data.exerciseRecords} />
+            ) : (
+              <>
+                <SessionShareCard
+                  width={previewWidth}
+                  model={model}
+                  styleMode={styleMode}
+                  photoUri={photoUri}
+                  cameraOpen={cameraOpen}
+                  cameraGranted={!!cameraPermission?.granted}
+                  cameraFacing={cameraFacing}
+                  sceneIndex={sceneIndex}
+                  captureViewRef={captureViewRef}
+                  cameraRef={cameraRef}
+                  flashOpacity={flashOpacity}
+                  onCloseCamera={() => setCameraOpen(false)}
+                  onSnapPhoto={() => void handleSnapPhoto()}
+                  onPickFromLibrary={() => void handlePickFromLibrary()}
+                  onToggleCameraFacing={handleToggleCameraFacing}
+                  onCycleScene={handleCycleScene}
+                />
+                {!cameraOpen && (
+                  <>
+                    <View
+                      className="flex-row flex-wrap items-center justify-between gap-1"
+                      accessibilityRole="radiogroup"
+                      accessibilityLabel="Share card background style"
+                    >
+                      {STYLE_OPTIONS.map((option) => {
+                        const selected = styleMode === option.value
+                        return (
+                          <Pressable
+                            key={option.value}
+                            testID={`share-style-${option.value}`}
+                            accessibilityRole="radio"
+                            accessibilityLabel={option.label}
+                            accessibilityState={{ checked: selected }}
+                            onPress={() => handleSelectStyle(option.value)}
+                            disabled={busyAction !== null}
+                            className={`min-h-touch grow items-center justify-center gap-1 rounded-control px-1 py-2 ${selected ? 'bg-raised' : ''}`}
+                          >
+                            <SwatchDot
+                              value={option.value}
+                              selected={selected}
+                              accentColor={colors.accent}
+                              surfaceColor={colors.background}
+                            />
+                            <UiText textRole={selected ? 'captionEmphasis' : 'caption'}>
+                              {option.label}
+                            </UiText>
+                          </Pressable>
+                        )
+                      })}
+                    </View>
+
+                    {styleMode === 'photo' && (
+                      <View className="flex-row gap-2">
+                        <Button
+                          testID="share-card-library-button"
+                          variant="secondary"
+                          disabled={busyAction !== null}
+                          className="flex-1 flex-row gap-2"
+                          onPress={() => void handlePickFromLibrary()}
+                        >
+                          <ImageIcon size={16} color={colors.onSecondaryContainer} aria-hidden />
+                          <UiText textRole="captionOnSecondary">Library</UiText>
+                        </Button>
+                        <Button
+                          testID="share-card-snap-button"
+                          variant="secondary"
+                          disabled={busyAction !== null}
+                          className="flex-1 flex-row gap-2"
+                          onPress={() => void handleOpenCamera()}
+                        >
+                          <Camera size={16} color={colors.onSecondaryContainer} aria-hidden />
+                          <UiText textRole="captionOnSecondary">
+                            {photoUri ? 'Retake' : 'Take photo'}
+                          </UiText>
+                        </Button>
+                      </View>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </Reanimated.View>
         </ScrollView>
 
-        {/* Pinned actions */}
-        <View className="shrink-0 gap-1">
-          <View className="flex-row gap-2">
-            <Button
-              testID="finish-share-button"
-              variant="primary"
-              className="flex-1"
-              loading={busyAction === 'share'}
-              disabled={busyAction !== null || cameraOpen}
-              onPress={() => void handleExport('share')}
-            >
-              <View className="flex-row items-center gap-2">
-                <Share size={15} color={colors.onAccent} aria-hidden />
-                <UiText textRole="bodyOnAccent">Share</UiText>
-              </View>
-            </Button>
-            <IconButton
-              testID="finish-save-png-button"
-              variant="secondary"
-              accessibilityLabel="Download PNG"
-              loading={busyAction === 'save'}
-              disabled={busyAction !== null || cameraOpen}
-              onPress={() => void handleExport('save')}
-            >
-              <Download size={16} color={colors.onSecondaryContainer} aria-hidden />
-            </IconButton>
+        {!cameraOpen && (
+          <View className="shrink-0 flex-row gap-2">
+            {!editing ? (
+              <>
+                <Button
+                  testID="finish-open-editor"
+                  variant="secondary"
+                  className="flex-1 flex-row gap-2"
+                  onPress={() => {
+                    setEditing(true)
+                    setPosition(0)
+                  }}
+                >
+                  <Share size={16} color={colors.onSecondaryContainer} aria-hidden />
+                  <UiText textRole="captionOnSecondary">Share card</UiText>
+                </Button>
+                <Button testID="finish-done-button" className="flex-1" onPress={onClose}>
+                  Done
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  testID="finish-share-button"
+                  variant="primary"
+                  className="flex-1"
+                  loading={busyAction === 'share'}
+                  disabled={busyAction !== null || cameraOpen}
+                  onPress={() => void handleExport('share')}
+                >
+                  <View className="flex-row items-center gap-2">
+                    <Share size={15} color={colors.onAccent} aria-hidden />
+                    <UiText textRole="bodyOnAccent">Share</UiText>
+                  </View>
+                </Button>
+                <IconButton
+                  testID="finish-save-png-button"
+                  variant="secondary"
+                  accessibilityLabel="Download PNG"
+                  loading={busyAction === 'save'}
+                  disabled={busyAction !== null || cameraOpen}
+                  onPress={() => void handleExport('save')}
+                >
+                  <Download size={16} color={colors.onSecondaryContainer} aria-hidden />
+                </IconButton>
+              </>
+            )}
           </View>
-          <Button testID="finish-done-button" variant="ghost" onPress={onClose} className="w-full">
-            Done
-          </Button>
-        </View>
+        )}
       </View>
     </CadenceOverlay>
   )
@@ -434,18 +489,18 @@ export default FinishedWorkoutCongrats
 
 const styles = StyleSheet.create({
   dotRing: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
   dotFill: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

@@ -267,13 +267,11 @@ export function SettingsGroup({
   className?: string
 }) {
   return (
-    <View className={`gap-field ${className}`}>
-      <UiText accessibilityRole="header" textRole="captionEmphasis" className="px-field">
+    <View className={`gap-compact ${className}`}>
+      <UiText accessibilityRole="header" textRole="captionEmphasis">
         {title}
       </UiText>
-      <Surface variant="settings" className="py-compact">
-        {children}
-      </Surface>
+      <View>{children}</View>
     </View>
   )
 }
@@ -294,17 +292,15 @@ export const SettingsRow = forwardRef<ViewInstance, SettingsRowProps>(function S
     <Pressable
       ref={ref}
       {...props}
-      className={`-my-1 min-h-touch flex-row items-center justify-between gap-field px-2 py-2 hover:bg-raised active:bg-raised focus:border-2 focus:border-accent ${className}`}
+      className={`min-h-[54px] flex-row items-center justify-between gap-field border-b border-divider py-2 hover:bg-raised active:bg-raised focus:border-2 focus:border-accent ${className}`}
       accessibilityRole="button"
       accessibilityLabel={
         accessibilityLabel ??
         (typeof description === 'string' ? `${title}, ${description}` : undefined)
       }
     >
-      <View className="h-touch w-touch items-center justify-center rounded-control bg-raised">
-        {icon}
-      </View>
-      <View className="flex-1 gap-compact">
+      <View className="w-6 items-center justify-center">{icon}</View>
+      <View className="flex-1">
         <UiText textRole="bodyEmphasis">{title}</UiText>
         {typeof description === 'string' ? (
           <UiText textRole="caption">{description}</UiText>

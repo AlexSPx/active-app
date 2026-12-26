@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { scopedExercises, type ExerciseScope } from './ExerciseShortcuts'
+import { ExerciseShortcuts, scopedExercises, type ExerciseScope } from './ExerciseShortcuts'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, Linking, Pressable, ScrollView, View, type ViewInstance } from 'react-native'
@@ -12,7 +12,15 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated'
 import { Button, IconButton, TextField, UiText } from '../../../components/ui/Controls'
-import { Check, ChevronDown, Heart, X } from '../../../components/ui/icons'
+import {
+  BicepsFlexed,
+  Check,
+  Search,
+  SlidersHorizontal,
+  Star,
+  X,
+} from '../../../components/ui/icons'
+import { ExerciseBadge } from '../../../components/ui/TrainingBadge'
 import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { useTabContentInset } from '../../../navigation/TabContentInset'
@@ -28,18 +36,17 @@ import {
 import { ExerciseDemo, preloadExerciseDemo } from './ExerciseDemo'
 import { MuscleAtlas } from './MuscleAtlas'
 
+const DEMO_HEIGHT = 220
 const EMPTY_FAVORITES: string[] = []
 
 const ExerciseRow = memo(function ExerciseRow({
   exercise,
-  isFirst,
   isLast,
   favorite,
   onFavorite,
   onSelect,
 }: {
   exercise: ApiExercise
-  isFirst: boolean
   isLast: boolean
   favorite: boolean
   onFavorite: (id: string) => void
@@ -48,7 +55,7 @@ const ExerciseRow = memo(function ExerciseRow({
   const colors = useCadenceColors()
   const reducedMotion = useReducedMotion()
   const rowRef = useRef<ViewInstance>(null)
-  const heartScale = useSharedValue(1)
+  const starScale = useSharedValue(1)
   const prevFavoriteRef = useRef(favorite)
   const prevExerciseIdRef = useRef(exercise.id)
 
@@ -58,21 +65,22 @@ const ExerciseRow = memo(function ExerciseRow({
     prevFavoriteRef.current = favorite
     prevExerciseIdRef.current = exercise.id
     if (toggledOn && !reducedMotion) {
-      heartScale.value = withSequence(
+      starScale.value = withSequence(
         withSpring(1.25, { damping: 12, stiffness: 450, mass: 0.6 }),
         withSpring(1, { damping: 14, stiffness: 320, mass: 0.7 })
       )
     }
-  }, [exercise.id, favorite, heartScale, reducedMotion])
+  }, [exercise.id, favorite, starScale, reducedMotion])
 
-  const heartAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: heartScale.value }],
+  const starAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: starScale.value }],
   }))
   const accessibilityLabel = useMemo(
     () =>
       [
         `View ${exercise.name}`,
         ...new Set([...exercise.primaryMuscles, ...exercise.secondaryMuscles]),
+        ...(exercise.equipment ? [exerciseLabel(exercise.equipment)] : []),
       ].join(', '),
     [exercise]
   )
@@ -83,41 +91,39 @@ const ExerciseRow = memo(function ExerciseRow({
   }, [exercise])
 
   return (
-    <View
-      className={`min-h-[72px] flex-row items-center bg-surface pl-card pr-2 ${isFirst ? 'rounded-t-[22px]' : ''} ${isLast ? 'rounded-b-[22px]' : ''}`}
-    >
-      {!isFirst && (
-        <View
-          pointerEvents="none"
-          className="absolute left-card right-card top-0 h-px bg-divider"
-        />
-      )}
-      <Pressable
-        ref={rowRef}
-        accessibilityRole="button"
-        className="min-h-[72px] min-w-0 flex-1 justify-center gap-[3px] rounded-control border border-transparent py-field active:bg-raised focus:border-accent"
-        accessibilityLabel={accessibilityLabel}
-        onPress={() => onSelect(exercise, rowRef.current)}
-      >
-        <UiText textRole="rowTitle">{exercise.name}</UiText>
-        <UiText textRole="rowSummary">{subtitle}</UiText>
-      </Pressable>
-      <IconButton
-        variant="ghost"
-        accessibilityRole="checkbox"
-        accessibilityLabel={`Favorite ${exercise.name}`}
-        accessibilityState={{ checked: favorite }}
-        onPress={() => onFavorite(exercise.id)}
-      >
-        <Animated.View style={heartAnimatedStyle}>
-          <Heart
-            size={20}
-            color={favorite ? colors.destructive : colors.foreground}
-            fill={favorite ? colors.destructive : 'none'}
-            aria-hidden
-          />
-        </Animated.View>
-      </IconButton>
+    <View>
+      <View className="flex-row items-center py-[4px]">
+        <Pressable
+          ref={rowRef}
+          accessibilityRole="button"
+          className="min-h-[52px] min-w-0 flex-1 flex-row items-center gap-field rounded-control px-2 py-[6px] focus:border active:bg-raised focus:border-accent"
+          accessibilityLabel={accessibilityLabel}
+          onPress={() => onSelect(exercise, rowRef.current)}
+        >
+          <ExerciseBadge cardio={exercise.category === 'CARDIO'} equipment={exercise.equipment} />
+          <View className="min-w-0 flex-1">
+            <UiText textRole="rowTitle">{exercise.name}</UiText>
+            <UiText textRole="rowSummary">{subtitle}</UiText>
+          </View>
+        </Pressable>
+        <IconButton
+          variant="ghost"
+          accessibilityRole="checkbox"
+          accessibilityLabel={`Favorite ${exercise.name}`}
+          accessibilityState={{ checked: favorite }}
+          onPress={() => onFavorite(exercise.id)}
+        >
+          <Animated.View style={starAnimatedStyle}>
+            <Star
+              size={17}
+              color={favorite ? colors.accent : colors.muted}
+              fill={favorite ? colors.accent : 'none'}
+              aria-hidden
+            />
+          </Animated.View>
+        </IconButton>
+      </View>
+      {!isLast && <View className="mx-2 border-b border-divider" />}
     </View>
   )
 })
@@ -198,7 +204,6 @@ export function ExerciseCollectionScreen({
     ({ item, index }: { item: ApiExercise; index: number }) => (
       <ExerciseRow
         exercise={item}
-        isFirst={index === 0}
         isLast={index === results.length - 1}
         favorite={favoriteSet.has(item.id)}
         onFavorite={handleToggleFavorite}
@@ -211,100 +216,78 @@ export function ExerciseCollectionScreen({
   return (
     <View className="flex-1 bg-background">
       <View className="w-full max-w-3xl flex-1 self-center">
-        <View className="gap-field px-page pb-compact pt-field">
-          <View className="gap-[6px]">
-            <UiText textRole="rowSummary">Find an exercise</UiText>
-            <View className="justify-center">
-              <TextField
-                value={search}
-                onChangeText={setSearch}
-                accessibilityLabel="Search exercise collection"
-                placeholder="Name, muscle or equipment"
-                returnKeyType="search"
-                autoCorrect={false}
-                onSubmitEditing={() => Keyboard.dismiss()}
-                className="pr-11"
-                backgroundTone="background"
-              />
-              {!!search && (
-                <IconButton
-                  variant="ghost"
-                  className="absolute right-0"
-                  accessibilityLabel="Clear search"
-                  onPress={() => setSearch('')}
-                >
-                  <X size={17} color={colors.muted} />
-                </IconButton>
-              )}
+        <View className="gap-[2px] px-page pt-compact">
+          <View className="justify-center">
+            <TextField
+              value={search}
+              onChangeText={setSearch}
+              accessibilityLabel="Search exercise collection"
+              placeholder="Name, muscle or equipment"
+              returnKeyType="search"
+              autoCorrect={false}
+              onSubmitEditing={() => Keyboard.dismiss()}
+              className="h-touch rounded-full border-transparent bg-surface pl-10 pr-11"
+            />
+            <View pointerEvents="none" className="absolute left-field">
+              <Search size={17} color={colors.muted} aria-hidden />
+            </View>
+            {!!search && (
+              <IconButton
+                variant="ghost"
+                className="absolute right-0"
+                accessibilityLabel="Clear search"
+                onPress={() => setSearch('')}
+              >
+                <X size={17} color={colors.muted} />
+              </IconButton>
+            )}
+          </View>
+          <View className="flex-row flex-wrap items-center justify-between">
+            <ExerciseShortcuts value={scope} onChange={setScope} />
+            <View className="flex-row">
+              <IconButton
+                ref={muscleRef}
+                variant={muscles.muscles.length ? 'secondary' : 'ghost'}
+                accessibilityLabel={`Primary muscle: ${muscles.label}`}
+                onPress={() => {
+                  Keyboard.dismiss()
+                  setMuscleOpen(true)
+                }}
+              >
+                <BicepsFlexed
+                  size={18}
+                  color={muscles.muscles.length ? colors.onSecondaryContainer : colors.foreground}
+                  aria-hidden
+                />
+              </IconButton>
+              <IconButton
+                ref={filterRef}
+                variant={equipment ? 'secondary' : 'ghost'}
+                onPress={() => {
+                  Keyboard.dismiss()
+                  setFilterOpen(true)
+                }}
+                accessibilityLabel={`Filter equipment: ${equipment ? exerciseLabel(equipment) : 'All equipment'}`}
+              >
+                <SlidersHorizontal
+                  size={18}
+                  color={equipment ? colors.onSecondaryContainer : colors.foreground}
+                  aria-hidden
+                />
+              </IconButton>
             </View>
           </View>
-          <View className="flex-row items-stretch gap-[10px]">
-            <Button
-              ref={filterRef}
-              variant="surface"
-              shape="control"
-              className="min-h-action min-w-0 flex-1 flex-row justify-between gap-compact"
-              onPress={() => {
-                Keyboard.dismiss()
-                setFilterOpen(true)
-              }}
-              accessibilityLabel={`Filter equipment: ${equipment ? exerciseLabel(equipment) : 'All equipment'}`}
-            >
-              <UiText textRole="rowTitle" className="shrink">
-                {equipment ? exerciseLabel(equipment) : 'All equipment'}
+          {filtering && (
+            <View className="flex-row items-center justify-between gap-compact">
+              <UiText className="flex-1" textRole="rowSummary" accessibilityLiveRegion="polite">
+                {[
+                  `${results.length} of ${collection.length}`,
+                  muscles.muscles.length > 0 && muscles.label,
+                  equipment && exerciseLabel(equipment),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </UiText>
-              <ChevronDown size={16} color={colors.accent} aria-hidden />
-            </Button>
-            <Button
-              variant={scope === 'Favorites' ? 'primary' : 'secondary'}
-              className="min-h-action flex-row gap-2"
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: scope === 'Favorites' }}
-              accessibilityLabel="Saved exercises"
-              onPress={() => setScope(scope === 'Favorites' ? 'All' : 'Favorites')}
-            >
-              <Heart
-                size={19}
-                color={scope === 'Favorites' ? colors.onAccent : colors.onSecondaryContainer}
-                aria-hidden
-              />
-              <UiText
-                textRole={scope === 'Favorites' ? 'buttonOnAccent' : 'captionOnSecondary'}
-                style={{ fontSize: 14 }}
-              >
-                Saved
-              </UiText>
-            </Button>
-          </View>
-          <View className="flex-row flex-wrap items-center justify-between gap-compact">
-            <UiText textRole="rowSummary" accessibilityLiveRegion="polite">
-              {results.length} of {collection.length}
-            </UiText>
-            <Button
-              ref={muscleRef}
-              variant="ghost"
-              density="compact"
-              className="flex-row gap-compact"
-              accessibilityLabel={`Primary muscle: ${muscles.label}`}
-              onPress={() => {
-                Keyboard.dismiss()
-                setMuscleOpen(true)
-              }}
-            >
-              <UiText textRole="captionEmphasis">{muscles.label}</UiText>
-              <ChevronDown size={14} color={colors.accent} aria-hidden />
-            </Button>
-            <Button
-              variant={scope === 'Recent' ? 'selected' : 'ghost'}
-              density="compact"
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: scope === 'Recent' }}
-              accessibilityLabel="Recent exercises"
-              onPress={() => setScope(scope === 'Recent' ? 'All' : 'Recent')}
-            >
-              <UiText textRole="captionEmphasis">Recent</UiText>
-            </Button>
-            {filtering && (
               <Button
                 variant="ghost"
                 density="compact"
@@ -313,8 +296,8 @@ export function ExerciseCollectionScreen({
               >
                 <UiText textRole="captionEmphasis">Clear</UiText>
               </Button>
-            )}
-          </View>
+            </View>
+          )}
         </View>
 
         <CadenceOverlay
@@ -324,12 +307,13 @@ export function ExerciseCollectionScreen({
           snapPoints={[70]}
           returnFocusRef={muscleRef}
         >
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 2 }}>
             {muscleGroups.map((group) => (
               <Button
                 key={group.label}
                 variant="ghost"
-                density="card"
+                shape="control"
+                density="regular"
                 accessibilityRole="radio"
                 accessibilityState={{ checked: muscles.label === group.label }}
                 onPress={() => {
@@ -355,14 +339,14 @@ export function ExerciseCollectionScreen({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomInset }}
+          contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: bottomInset }}
           renderItem={renderItem}
           ListEmptyComponent={
             <View className="gap-field py-section">
               <UiText textRole="cardTitle">No matching movements.</UiText>
               <UiText textRole="bodyMuted">
                 {scope === 'Favorites'
-                  ? 'Tap a heart to save an exercise, or clear filters.'
+                  ? 'Tap a star to save an exercise, or clear filters.'
                   : scope === 'Recent'
                     ? 'Exercises added to a workout draft appear here. Try clearing filters.'
                     : 'Try a different name, or clear your filters to explore the collection.'}
@@ -382,7 +366,7 @@ export function ExerciseCollectionScreen({
         snapPoints={[70]}
         returnFocusRef={filterRef}
       >
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 2 }}>
           {[
             { value: null, label: 'All equipment' },
             ...equipmentOptions.map((value) => ({ value, label: exerciseLabel(value) })),
@@ -390,8 +374,8 @@ export function ExerciseCollectionScreen({
             <Button
               key={option.value ?? 'all'}
               variant="ghost"
-              density="card"
-              className="mb-compact"
+              shape="control"
+              density="regular"
               accessibilityRole="radio"
               accessibilityState={{ checked: equipment === option.value }}
               onPress={() => {
@@ -427,11 +411,11 @@ export function ExerciseCollectionScreen({
         {selected && (
           <>
             <View className="flex-row items-start gap-field">
-              <UiText textRole="screenTitle" className="flex-1" accessibilityRole="header">
+              <UiText textRole="sectionHeading" className="flex-1" accessibilityRole="header">
                 {selected.name}
               </UiText>
               <IconButton
-                variant="secondary"
+                variant="ghost"
                 accessibilityLabel="Close exercise details"
                 onPress={() => setDetailOpen(false)}
               >
@@ -440,7 +424,7 @@ export function ExerciseCollectionScreen({
             </View>
             <ScrollView
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ gap: 24, paddingBottom: 16 }}
+              contentContainerStyle={{ gap: 12, paddingBottom: 16 }}
             >
               <View className="flex-row flex-wrap gap-2">
                 <Button
@@ -461,8 +445,18 @@ export function ExerciseCollectionScreen({
                     {onAddToSession ? 'Add to this session' : 'Add to new workout'}
                   </UiText>
                 </Button>
-                <Button variant="secondary" onPress={() => handleToggleFavorite(selected.id)}>
-                  <UiText textRole="bodyEmphasis">
+                <Button
+                  variant="ghost"
+                  className="flex-row gap-compact"
+                  onPress={() => handleToggleFavorite(selected.id)}
+                >
+                  <Star
+                    size={16}
+                    color={colors.accent}
+                    fill={favoriteSet.has(selected.id) ? colors.accent : 'none'}
+                    aria-hidden
+                  />
+                  <UiText textRole="captionEmphasis">
                     {favoriteSet.has(selected.id) ? 'Remove favorite' : 'Favorite'}
                   </UiText>
                 </Button>
@@ -473,18 +467,23 @@ export function ExerciseCollectionScreen({
                   exerciseLabel(selected.category),
                   ...(selected.equipment ? [exerciseLabel(selected.equipment)] : []),
                 ].map((label) => (
-                  <View key={label} className="rounded-full bg-raised px-field py-compact">
+                  <View key={label} className="rounded-[9px] bg-surface px-2 py-compact">
                     <UiText textRole="caption">{label}</UiText>
                   </View>
                 ))}
               </View>
               <View
-                className="h-[248px] items-stretch justify-center overflow-hidden rounded-card bg-raised"
+                style={{ height: DEMO_HEIGHT }}
+                className="items-stretch justify-center overflow-hidden rounded-card bg-raised"
                 pointerEvents="none"
               >
-                <ExerciseDemo exerciseId={selected.id} exerciseName={selected.name} />
+                <ExerciseDemo
+                  height={DEMO_HEIGHT}
+                  exerciseId={selected.id}
+                  exerciseName={selected.name}
+                />
               </View>
-              <View className="flex-row items-center gap-field rounded-card bg-raised p-card">
+              <View className="flex-row items-center gap-field border-y border-divider py-compact">
                 <View className="min-w-0 flex-1 gap-field">
                   <View className="gap-compact">
                     <UiText textRole="captionEmphasis">Primary muscles</UiText>
@@ -503,8 +502,8 @@ export function ExerciseCollectionScreen({
                 </View>
                 <MuscleAtlas muscles={selected.primaryMuscles} />
               </View>
-              <View className="gap-card">
-                <UiText textRole="cardTitle" accessibilityRole="header">
+              <View className="gap-field">
+                <UiText textRole="captionEmphasis" accessibilityRole="header">
                   How to do it
                 </UiText>
                 {selected.instructions.length ? (

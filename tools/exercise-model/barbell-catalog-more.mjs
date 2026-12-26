@@ -220,7 +220,7 @@ export function createEntries(asset, helpers) {
   ]) {
     const incline = type === 'row' || type === 'raise';
     const options = incline ? { equipment: 'incline-bench-barbell', framing: 'standing',
-      benchTransform: { angle: .55, position: [0, 0, .08], yaw: 0 } } : bench;
+      benchTransform: { angle: Math.PI / 4, position: [0, 0, -.18], yaw: 0 } } : bench;
     const phases = incline ? up : down;
     const target = { neck: 'the base of the neck', 'wide-neck': 'the neck line', chin: 'the chin',
       forehead: 'the forehead', reverse: 'the lower chest', row: 'the underside of the pad', raise: 'eye level' }[type];
@@ -230,13 +230,15 @@ export function createEntries(asset, helpers) {
       ? 'Keep your upper arms still and bend only the elbows.' : 'Keep the shaft level as both arms move.']), (t) => {
       const a = rep(phases, t);
       if (incline) {
-        torso(v(0, .534, type === 'row' ? .11 : -.04), pitch(1.02));
-        for (const [side, s] of sides) leg(side, v(s * .235, .074, -.405));
+        torso(v(0, .700, .020), pitch(Math.PI / 4), pitch(.30));
+        for (const [side, s] of sides) {
+          leg(side, v(s * .30, .095, -.36), pitch(.45).multiply(yaw(s * .14)), v(s * .45, -.35, -.80));
+        }
         const shoulder = point('ArmL');
         if (type === 'row') {
-          return bar(v(0, shoulder.y + lerp(-.39, -.19, a), shoulder.z + .07), .248, v(0, -1, .4), pullPole);
+          return bar(v(0, shoulder.y + lerp(-.48, -.21, a), shoulder.z + lerp(.16, .12, a)), .248, v(0, -1, .35), pullPole);
         }
-        const angle = lerp(.41, 1.80, a);
+        const angle = lerp(.32, 1.72, a);
         const direction = v(0, -Math.cos(angle), Math.sin(angle));
         const width = .248;
         const { offset } = grip('L', v(-1, 0, 0), direction);

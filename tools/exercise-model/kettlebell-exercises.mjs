@@ -75,7 +75,9 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   function leg(side, ankle, foot = 0, kneeUp = false, spread = .12) {
     const sign = side === 'L' ? 1 : -1;
     const pole = kneeUp ? v(sign * .12, 1, 0) : v(sign * spread, 0, 1);
-    reach('Thigh' + side, 'Shin' + side, 'Foot' + side, ankle, pole, front, pitch(foot));
+    const axis = ankle.clone().sub(point('Thigh' + side)).normalize();
+    const bend = project(pole, axis);
+    reach('Thigh' + side, 'Shin' + side, 'Foot' + side, ankle, pole, bend, pitch(foot));
   }
 
   function stand(position = pelvisRest, tilt = 0, width = .16, spread = .12) {
@@ -252,7 +254,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       const along = v(-.12, 1, 0);
       const grip = carriedCenter(center, reverseX, along);
       held('R', grip, reverseX, along, v(-.6, .1, -.5), true);
-      return prop(grip, xAxis, v(0, -.23, -1));
+      return prop(grip, xAxis, v(0, -.92, -.38));
     });
 
   add('One-Arm_Kettlebell_Para_Press', 'One-Arm Kettlebell Para Press', ['Shoulders'], ['Triceps'],
@@ -263,7 +265,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       const center = point('ArmR').add(mix(v(-.195, .155, .229), v(-.077, .605, .073), a));
       const grip = carriedCenter(center, reverseX, v(0, 1, .12));
       held('R', grip, reverseX, v(0, 1, .04), v(-1, -.75, -.15), true);
-      return prop(grip, xAxis, v(0, -.23, -1));
+      return prop(grip, xAxis, v(THREE.MathUtils.lerp(-.22, -.08, a), -.92, -.38));
     });
 
   const floorPressId = 'One-Arm_Kettlebell_Floor_Press';
@@ -289,7 +291,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       const forearm = q().setFromUnitVectors(bone('HandR').position.clone().applyQuaternion(rotation).normalize(), up);
       world('ForearmR', forearm.multiply(rotation));
       world('HandR', rotation);
-      const bellDown = inward.applyQuaternion(rotation).addScaledVector(up, -.33);
+      const bellDown = inward.applyQuaternion(rotation).multiplyScalar(.42).addScaledVector(up, -.91);
       return prop(wrist.add(offset), axis, bellDown);
     }, 'R', 'floor');
   const floorPress = entries['local:exercise:' + floorPressId];

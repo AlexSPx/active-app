@@ -1,9 +1,5 @@
-Active Next 2.3.0
+Active Next 2.3.1
 
-- On-device AI Coach for workout planning and fitness questions after a one-time model download.
-- Redesigned onboarding and training location settings.
-- Guided workout and routine creation with selectable workout banners.
-- Warm-up sets, AMRAP targets, reps in reserve, drop sets, and a plate calculator.
-- 3D exercise demos and improved exercise search.
-- Faster startup and improved workout recovery and local backups.
-- Refreshed Home, History, and Progress.
+- Refreshed the training and workout screens and made Vibrant the default theme.
+- Share a finished workout over a camera photo or export it as a transparent PNG.
+- Improved workout logging responsiveness, animations, and haptic feedback.

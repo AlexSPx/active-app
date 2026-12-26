@@ -29,10 +29,12 @@ export default function HistoryStackLayout() {
       <Stack.Screen
         name="record/[id]"
         options={{
-          title: '',
+          title: 'Session record',
           headerBackTitle: 'History',
           headerBackVisible: false,
-          headerLeft: () => <BackHeaderButton label="History" fallback="/(tabs)/(history)" />,
+          headerLeft: () => (
+            <BackHeaderButton label="History" showLabel={false} fallback="/(tabs)/(history)" />
+          ),
         }}
       />
     </Stack>

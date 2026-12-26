@@ -43,6 +43,7 @@ jest.mock('react-native', () => {
   return {
     Keyboard: { dismiss: jest.fn() },
     Pressable: primitive('Pressable'),
+    ScrollView: primitive('ScrollView'),
     View: primitive('View'),
   }
 })
@@ -51,10 +52,15 @@ jest.mock('../../components/ui/icons', () => {
   return {
     ArrowDown: Icon,
     ArrowUp: Icon,
+    Check: Icon,
     ChevronDown: Icon,
-
+    Dumbbell: Icon,
+    Flame: Icon,
     MoreHorizontal: Icon,
+    Repeat: Icon,
+    Repeat2: Icon,
     Trash2: Icon,
+    X: Icon,
   }
 })
 jest.mock('../../components/ui/SwipeToDeleteRow', () => ({
@@ -127,7 +133,7 @@ test('the add-set dropdown adds an AMRAP set to a strength draft', () => {
     renderer.root.findAllByType('Pressable').find((item) => item.props.accessibilityLabel === label)
 
   act(() => pressable('Choose set type for Barbell bench press').props.onPress())
-  act(() => pressable('AMRAP set').props.onPress())
+  act(() => pressable('AMRAP').props.onPress())
   expect(props.onAddSet).toHaveBeenCalledWith('bench', 'amrap')
   act(() => renderer.unmount())
 })

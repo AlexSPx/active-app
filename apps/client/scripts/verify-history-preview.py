@@ -24,39 +24,44 @@ def one(label):
 
 def aligned(header, values):
     headings = matches(header)
-    assert headings, f'Missing {header} column'
+    assert len(headings) == 2, f'Expected two {header} headings'
     for label in values:
         cells = matches(label)
         assert cells, f'Missing {label} values'
         for cell in cells:
-            assert any(abs(cell['x'] - heading['x']) <= 1 for heading in headings), (
+            heading = max((h for h in headings if h['y'] < cell['y']), key=lambda h: h['y'])
+            assert all(abs(cell[key] - heading[key]) <= 1 for key in ('x', 'width')), (
                 f'{header} column is misaligned at {label}: {cell}'
             )
 
 
 aligned('Set', ['1', '2', '3'])
-aligned('Weight (kg)', ['70', '20'])
+aligned('kg', ['70', '20'])
 aligned('Reps', ['8', '10'])
-subtitle = one('A session in the books.')
-metrics = [one(label) for label in ['38', '6', '2,280']]
-assert metrics[0]['y'] - (subtitle['y'] + subtitle['height']) >= subtitle['height'], (
+aligned('RIR', ['—'])
+assert len(matches('—')) == 6, 'Expected six complete rows'
+title = one('Lower body foundations')
+metrics = [one(label) for label in ['38m', '6', '2,280']]
+assert metrics[0]['y'] - (title['y'] + title['height']) >= title['height'] * 0.45, (
     'Missing space above summary stats'
 )
-heading = one('Recorded sets')
+heading = one('Duration')
 exercise = one('Barbell full squat')
 assert exercise['y'] - (heading['y'] + heading['height']) >= heading['height'] * 0.8, (
-    'Missing space between Recorded sets and the exercise title'
+    'Missing space between summary stats and the exercise title'
 )
 
 # The fixed dark preview must show both continuous vertical summary dividers.
 centers = [metric['x'] + metric['width'] / 2 for metric in metrics]
 top = metrics[0]['y']
-bottom = one('minutes')['y'] + one('minutes')['height']
+bottom = heading['y'] + heading['height']
 for left, right in zip(centers, centers[1:]):
     center = round((left + right) / 2)
     pixels = sum(
         any(
-            max(abs(a - b) for a, b in zip(image.getpixel((x, y)), (81, 65, 93))) <= 16
+            # A one-pixel border can straddle two pixels at fractional display scales.
+            max(abs(a - b) for a, b in zip(image.getpixel((x, y)), color)) <= 10
+            for color in [(69, 57, 78), (51, 41, 59)]
             for x in range(center - 2, center + 3)
         )
         for y in range(top, bottom)

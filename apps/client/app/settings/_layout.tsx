@@ -29,6 +29,7 @@ export default function SettingsStackLayout() {
       <Stack.Screen
         name="dependencies"
         options={{
+          title: 'Dependencies',
           headerLeft: () => (
             <BackHeaderButton label="About" fallback="/settings/about" showLabel={false} />
           ),

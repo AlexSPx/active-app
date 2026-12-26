@@ -1,26 +1,29 @@
 import type { Exercise, Set as SessionSet, DropEffort } from '../../types/workout-session'
+import { groupSupersetItems } from '../workouts/supersets'
 
 export function getRestTimerNextStepText(exercises: Exercise[], activeSetId: string) {
-  const sets = exercises.flatMap((exercise) =>
-    exercise.sets.map((set, index) => ({ exercise, set, index }))
-  )
+  const sets: { exercise: Exercise; set: SessionSet; index: number; noun?: 'round' }[] = []
+  for (const block of groupSupersetItems(exercises)) {
+    if (block.kind === 'superset') {
+      const rounds = Math.max(block.items[0].sets.length, block.items[1].sets.length)
+      for (let round = 0; round < rounds; round++) {
+        for (const exercise of block.items) {
+          const set = exercise.sets[round]
+          if (set) sets.push({ exercise, set, index: round, noun: 'round' })
+        }
+      }
+    } else {
+      for (let index = 0; index < block.item.sets.length; index++) {
+        sets.push({ exercise: block.item, set: block.item.sets[index], index })
+      }
+    }
+  }
   const activeIndex = sets.findIndex(({ set }) => set.id === activeSetId)
   const nextSet = sets.find(({ set }, index) => index > activeIndex && !set.completed)
 
-  if (nextSet) {
-    const noun =
-      nextSet.exercise.category === 'CARDIO' ||
-      nextSet.exercise.coachPrescription?.sets[0]?.kind === 'timed'
-        ? 'interval'
-        : 'set'
-    return `Next up: ${nextSet.exercise.name}, ${noun} ${nextSet.index + 1}.`
-  }
-
-  if (sets.some(({ set }) => !set.completed)) {
-    return 'You still have unfinished sets. Continue whenever you are ready.'
-  }
-
-  return 'All sets are complete. Finish your workout whenever you are ready.'
+  const next = nextSet ?? sets.find(({ set }) => !set.completed)
+  if (!next) return 'Next · Workout complete'
+  return `Next · ${next.exercise.name}${next.noun ? ', round ' + (next.index + 1) : ''}`
 }
 
 export function isCompleteDrop(
@@ -61,7 +64,7 @@ export function hasSetValues(
 
 export const EMPTY_DROP: DropEffort = { weight: null, reps: null }
 
-export type NewSessionSetKind = NonNullable<SessionSet['setType']> | 'drop-set'
+export type NewSessionSetKind = NonNullable<SessionSet['setType']> | 'drop-set' | 'amrap'
 
 export function addSessionSet(
   sets: SessionSet[],
@@ -78,7 +81,8 @@ export function addSessionSet(
     reps: null,
     weight: null,
     completed: false,
-    setType: kind === 'drop-set' ? 'working' : kind,
+    setType: kind === 'drop-set' || kind === 'amrap' ? 'working' : kind,
+    ...(kind === 'amrap' && { amrap: true }),
     ...(kind === 'drop-set' && {
       stagedSet: { technique: kind, efforts: [EMPTY_DROP] },
     }),

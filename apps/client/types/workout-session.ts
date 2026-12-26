@@ -30,6 +30,7 @@ export interface Set {
 
 export interface Exercise extends ApiExercise {
   sessionId: string
+  supersetGroup?: string
   coachPrescription?: CoachPrescription
   sets: Set[]
 }

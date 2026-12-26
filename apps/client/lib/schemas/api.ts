@@ -47,13 +47,15 @@ export const exerciseSchema = z.object({
   primaryMuscles: z.array(z.string()),
   secondaryMuscles: z.array(z.string()),
   instructions: z.array(z.string()),
-  setupRequirements: z.object({
-    anchors: z.array(z.string()),
-    supports: z.array(z.string()),
-    blocks: z.array(z.string()),
-    minimumEquipmentQuantity: z.number().int().positive().optional(),
-    fixedLoadsKg: z.array(z.number().positive()),
-  }).optional(),
+  setupRequirements: z
+    .object({
+      anchors: z.array(z.string()),
+      supports: z.array(z.string()),
+      blocks: z.array(z.string()),
+      minimumEquipmentQuantity: z.number().int().positive().optional(),
+      fixedLoadsKg: z.array(z.number().positive()),
+    })
+    .optional(),
   category: exerciseCategorySchema.nullable(),
 })
 
@@ -130,6 +132,7 @@ export const workoutDropSetSchema = z.object({
 export const workoutExerciseSchema = z.object({
   exerciseId: z.string(),
   exerciseTitle: z.string(),
+  supersetGroup: z.string().min(1).optional(),
   dropSets: z.array(workoutDropSetSchema).optional(),
   amrapSetIndices: z.array(z.number().int().nonnegative()).optional(),
   notes: z.string().nullable().optional(),
@@ -156,11 +159,19 @@ export const workoutExerciseSchema = z.object({
 export const workoutTemplateSchema = z.object({
   id: z.string(),
   exercises: z.array(workoutExerciseSchema),
-  coachSchedule: z.object({
-    preparation: z.array(z.object({ kind: z.enum(['warmup', 'cooldown']), description: z.string(), durationSeconds: z.number().int().positive() })),
-    estimatedSeconds: z.number().int().nonnegative(),
-    transitionSeconds: z.number().int().nonnegative(),
-  }).optional(),
+  coachSchedule: z
+    .object({
+      preparation: z.array(
+        z.object({
+          kind: z.enum(['warmup', 'cooldown']),
+          description: z.string(),
+          durationSeconds: z.number().int().positive(),
+        })
+      ),
+      estimatedSeconds: z.number().int().nonnegative(),
+      transitionSeconds: z.number().int().nonnegative(),
+    })
+    .optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -182,6 +193,13 @@ export const workoutsArraySchema = z.array(workoutSchema)
 // ==========================================
 
 export const workoutRecordExerciseSchema = z.object({
+  superset: z
+    .object({
+      letter: z.string().regex(/^[A-Z]+$/),
+      position: z.number().int().min(1).max(2),
+      rounds: z.array(z.number().int().positive()),
+    })
+    .optional(),
   occurrence: z.number().int().nonnegative().optional(),
   warmupSetIndices: z.array(z.number().int().nonnegative()).optional(),
   rir: z.array(z.number().int().nonnegative().nullable()).optional(),

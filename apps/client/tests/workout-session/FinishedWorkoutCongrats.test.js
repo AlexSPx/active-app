@@ -117,6 +117,8 @@ jest.mock('react-native-svg', () => {
     __esModule: true,
     default: el('Svg'),
     Circle: el('Circle'),
+    G: el('G'),
+    Text: el('SvgText'),
     Defs: el('Defs'),
     Path: el('Path'),
     Pattern: el('Pattern'),
@@ -128,6 +130,10 @@ jest.mock('react-native-svg', () => {
 jest.mock('../../components/ui/icons', () => {
   const Icon = () => null
   return {
+    ArrowLeft: Icon,
+    Trophy: Icon,
+    ChevronDown: Icon,
+    ChevronUp: Icon,
     Camera: Icon,
     Download: Icon,
     ImageIcon: Icon,
@@ -220,6 +226,11 @@ it('shows the saved local duration, counts cardio intervals as sets, and trigger
   expect(text).toContain('1:30')
   expect(text).toContain('2')
   expect(haptics.success).toHaveBeenCalledTimes(1)
+  expect(text).not.toContain('Volume')
+  act(() => renderer.root.findByType('Pressable').props.onPress())
+  expect(renderer.root.findAllByType('Text').map((node) => node.children.join(''))).toEqual(
+    expect.arrayContaining(['Interval 1', '1:00', 'Interval 2', '0:30'])
+  )
   act(() => renderer.unmount())
 })
 
@@ -234,11 +245,22 @@ it('switches between Photo, Transparent (alpha PNG), Plum, and Mint styles', () 
     )
   })
 
+  expect(renderer.root.findAllByProps({ testID: 'session-share-card-capture' })).toHaveLength(0)
+  const text = renderer.root.findAllByType('Text').map((node) => node.children.join(''))
+  expect(text).toEqual(
+    expect.arrayContaining([
+      'Workout complete',
+      'Personal record',
+      'Barbell Bench Press · Est. 1RM',
+      '+5.8 kg',
+    ])
+  )
+  act(() => renderer.root.findByProps({ testID: 'finish-open-editor' }).props.onPress())
   const captureSurface = () =>
     renderer.root.find((node) => node.props.testID === 'session-share-card-capture')
 
   expect(captureSurface().props.style).toEqual(
-    expect.arrayContaining([expect.objectContaining({ backgroundColor: '#141318' })])
+    expect.arrayContaining([expect.objectContaining({ backgroundColor: '#32243f' })])
   )
 
   // Transparent mode keeps the captured view transparent so PNG export has real alpha
@@ -253,21 +275,22 @@ it('switches between Photo, Transparent (alpha PNG), Plum, and Mint styles', () 
     renderer.root.findByProps({ testID: 'share-style-plum' }).props.onPress()
   })
   expect(captureSurface().props.style).toEqual(
-    expect.arrayContaining([expect.objectContaining({ backgroundColor: '#2d2235' })])
+    expect.arrayContaining([expect.objectContaining({ backgroundColor: '#32243f' })])
   )
 
   act(() => {
     renderer.root.findByProps({ testID: 'share-style-mint' }).props.onPress()
   })
   expect(captureSurface().props.style).toEqual(
-    expect.arrayContaining([expect.objectContaining({ backgroundColor: '#d2ebe2' })])
+    expect.arrayContaining([expect.objectContaining({ backgroundColor: '#ceefe1' })])
   )
 
   expect(haptics.selection).toHaveBeenCalledTimes(3)
 
-  const text = renderer.root.findAllByType('Text').map((node) => node.children.join(''))
-  expect(text).toContain('Barbell Bench Press · Est. 1RM')
-  expect(text).toContain('+5.8 kg new PR')
+  const poster = renderer.root.findAllByType('SvgText').map((node) => node.children.join(''))
+  expect(poster).toEqual(
+    expect.arrayContaining(['Upper Body', '450', 'kg', 'Total volume', '54 min'])
+  )
 
   act(() => renderer.unmount())
 })
@@ -290,6 +313,8 @@ it('opens live camera viewfinder, snaps a photo, and loads photos from library',
     )
   })
 
+  act(() => renderer.root.findByProps({ testID: 'finish-open-editor' }).props.onPress())
+  act(() => renderer.root.findByProps({ testID: 'share-style-photo' }).props.onPress())
   // Open camera viewfinder
   await act(async () => {
     await renderer.root.findByProps({ testID: 'share-card-snap-button' }).props.onPress()
@@ -335,6 +360,7 @@ it('exports PNG via Share and Download PNG buttons and closes on Done', async ()
     )
   })
 
+  act(() => renderer.root.findByProps({ testID: 'finish-open-editor' }).props.onPress())
   // Switch to Transparent sticker mode and share
   act(() => {
     renderer.root.findByProps({ testID: 'share-style-transparent' }).props.onPress()
@@ -353,14 +379,39 @@ it('exports PNG via Share and Download PNG buttons and closes on Done', async ()
   await act(async () => {
     await renderer.root.findByProps({ testID: 'finish-save-png-button' }).props.onPress()
   })
-  expect(mockMediaRequestPermissions).toHaveBeenCalledWith(true, ['photo'])
+  expect(mockMediaRequestPermissions).toHaveBeenCalledWith(true)
   expect(mockMediaAssetCreate).toHaveBeenCalledWith('file:///tmp/workout-card.png')
 
+  act(() => renderer.root.findByProps({ accessibilityLabel: 'Back to recap' }).props.onPress())
+  expect(onClose).not.toHaveBeenCalled()
   // Dismiss via Done
   act(() => {
     renderer.root.findByProps({ testID: 'finish-done-button' }).props.onPress()
   })
   expect(onClose).toHaveBeenCalledTimes(1)
 
+  act(() => renderer.unmount())
+})
+
+it('expands recorded drop efforts under the parent set', () => {
+  let renderer
+  const data = {
+    ...upperPrRecord,
+    exerciseRecords: [
+      {
+        ...upperPrRecord.exerciseRecords[0],
+        stagedSets: [{ setIndex: 0, technique: 'drop-set', efforts: [{ weight: 65, reps: 8 }] }],
+      },
+    ],
+  }
+  act(() => {
+    renderer = create(React.createElement(FinishedWorkoutCongrats, { data, historyRecords: [] }))
+  })
+  const toggle = renderer.root.findByType('Pressable')
+  act(() => toggle.props.onPress())
+  const labels = () => renderer.root.findAllByType('Text').map((node) => node.children.join(''))
+  expect(labels()).toEqual(expect.arrayContaining(['1 set', '90 kg × 5', '↳ Drop 1', '65 kg × 8']))
+  act(() => toggle.props.onPress())
+  expect(labels()).not.toContain('↳ Drop 1')
   act(() => renderer.unmount())
 })

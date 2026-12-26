@@ -11,9 +11,11 @@ const label = { plates: 'Plates', kettlebell: 'Kettlebell', none: 'None' }
 export function GuidedWorkoutBanner({
   value,
   onChange,
+  disabled = false,
 }: {
   value: WorkoutBannerId
   onChange: (choice: WorkoutBannerId) => void
+  disabled?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const palette = value === 'none' ? undefined : bannerColors(value)
@@ -22,6 +24,7 @@ export function GuidedWorkoutBanner({
       <Pressable
         className="min-h-[62px] flex-row items-center justify-between gap-field overflow-hidden rounded-[20px] bg-surface px-field py-compact focus:border-2 focus:border-accent active:opacity-80"
         style={palette ? { backgroundColor: palette.paper } : undefined}
+        disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={`Workout banner, ${label[value]}`}
         onPress={() => {

@@ -34,7 +34,6 @@ jest.mock('../../components/ui/Controls', () => {
         props,
         typeof children === 'string' ? React.createElement('Text', null, children) : children
       ),
-    SegmentedSelection: (props) => React.createElement('SegmentedSelection', props),
     TextField: (props) => React.createElement('Input', props),
     UiText: ({ children, ...props }) => React.createElement('Text', props, children),
   }
@@ -60,38 +59,23 @@ jest.mock('../../navigation/BackHeaderButton', () => ({ BackHeaderButton: () => 
 jest.mock('../../features/workouts', () => ({
   useWorkouts: () => ({ workouts: [{ id: 'upper' }], loading: false }),
 }))
-jest.mock('../../features/routines/components/RoutinePatternEditor', () => ({
-  RoutinePatternEditor: (props) => {
+jest.mock('../../features/routines/components/GuidedRoutinePattern', () => ({
+  GuidedRoutinePattern: (props) => {
     const React = require('react')
-    const { useState } = React
     const { Button } = require('../../components/ui/Controls')
     const { router } = require('expo-router')
-    const [open, setOpen] = useState(false)
     return React.createElement(
-      'PatternEditor',
+      'GuidedPattern',
       props,
-      React.createElement(Button, { onPress: () => setOpen(true) }, 'Open picker'),
-      open
-        ? React.createElement(
-            'Picker',
-            null,
-            React.createElement(
-              Button,
-              {
-                onPress: () => {
-                  setOpen(false)
-                  router.push('/workouts/new?returnTo=routine')
-                },
-              },
-              'Create workout'
-            )
-          )
-        : null
+      React.createElement(
+        Button,
+        {
+          onPress: () => router.push('/workouts/new?returnTo=routine'),
+        },
+        'Create workout'
+      )
     )
   },
-}))
-jest.mock('../../features/routines/components/GuidedRoutinePattern', () => ({
-  GuidedRoutinePattern: (props) => require('react').createElement('GuidedPattern', props),
 }))
 jest.mock('../../lib/sync', () => ({ syncEngine: { resolveId: (_table, id) => id } }))
 
@@ -106,7 +90,7 @@ const { RoutineForm } = require('../../features/routines/components/RoutineForm'
 
 const initialValues = {
   name: 'Strength',
-  description: '',
+  description: 'Keep reps crisp.',
   routineType: 'SEQUENTIAL',
   pattern: [{ dayIndex: 1, dayType: 'WORKOUT', workoutId: 'upper' }],
   active: false,
@@ -135,53 +119,53 @@ function button(renderer, label) {
     .find((item) => item.findAllByType('Text').some((text) => text.children.join('') === label))
 }
 
+function visibleText(renderer) {
+  return renderer.root.findAllByType('Text').map((node) => node.children.join(''))
+}
+
 beforeEach(() => {
   jest.clearAllMocks()
   global.__routinePreventRemove.length = 0
   global.__routineNavigation = { setOptions: jest.fn(), dispatch: jest.fn() }
 })
 
-test('failed save keeps entered routine data and allows a retry', async () => {
+test('edit mode uses the guided flow with prefilled values, retains data on failed save, and allows retry', async () => {
   const onSave = jest.fn().mockResolvedValue(false)
   const onClearError = jest.fn()
   const { renderer, props } = renderForm({ onSave, onClearError })
-  const name = renderer.root.findAllByType('Input')[0]
 
-  act(() => name.props.onChangeText('Strength and mobility'))
-  expect(onClearError).toHaveBeenCalled()
-  expect(renderer.root.findAllByType('Input')[0].props.value).toBe('Strength and mobility')
-
-  await act(async () => button(renderer, 'Save routine').props.onPress())
-  expect(onSave).toHaveBeenCalledTimes(1)
-  expect(onSave.mock.calls[0][0].name).toBe('Strength and mobility')
-  expect(renderer.root.findAllByType('Input')[0].props.value).toBe('Strength and mobility')
-
-  props.error = 'Save failed. Please try again.'
-  act(() => renderer.update(React.createElement(RoutineForm, props)))
-  expect(
-    renderer.root.findAllByType('Text').some((node) => node.children.join('') === props.error)
-  ).toBe(true)
-  await act(async () => button(renderer, 'Save routine').props.onPress())
-
-  expect(onClearError).toHaveBeenCalledTimes(3)
-  expect(onSave).toHaveBeenCalledTimes(2)
-  expect(onSave.mock.calls[1][0].name).toBe('Strength and mobility')
-  expect(router.back).not.toHaveBeenCalled()
-  act(() => renderer.unmount())
-})
-
-test('routine notes and start date stay visible while the routine is inactive', () => {
-  const { renderer } = renderForm()
-
-  expect(renderer.root.findAllByType('Input')).toHaveLength(2)
-  expect(renderer.root.findAllByType('Text').map((node) => node.children.join(''))).toContain(
-    'Notes'
-  )
+  expect(visibleText(renderer)).toContain('Edit routine')
+  expect(renderer.root.findAllByType('Input')[0].props.value).toBe('Strength')
   expect(
     renderer.root
       .findAllByType('Button')
-      .some((item) => item.props.accessibilityLabel?.startsWith('Start date,'))
+      .some((item) => item.props.accessibilityLabel === 'Edit notes')
   ).toBe(true)
+
+  act(() => renderer.root.findAllByType('Input')[0].props.onChangeText('Strength and mobility'))
+  expect(onClearError).toHaveBeenCalled()
+  act(() => button(renderer, 'Next: Training plan').props.onPress())
+  expect(visibleText(renderer)).toContain('Edit training plan')
+  expect(renderer.root.findByType('GuidedPattern').props.pattern).toEqual(initialValues.pattern)
+
+  await act(async () => button(renderer, 'Save changes').props.onPress())
+  expect(onSave).toHaveBeenCalledTimes(1)
+  expect(onSave.mock.calls[0][0].name).toBe('Strength and mobility')
+  expect(onSave.mock.calls[0][0].description).toBe('Keep reps crisp.')
+
+  props.error = 'Save failed. Please try again.'
+  act(() => renderer.update(React.createElement(RoutineForm, props)))
+  expect(visibleText(renderer)).toContain(props.error)
+
+  await act(async () => button(renderer, 'Save changes').props.onPress())
+  expect(onSave).toHaveBeenCalledTimes(2)
+  expect(onSave.mock.calls[1][0].name).toBe('Strength and mobility')
+  expect(router.back).not.toHaveBeenCalled()
+
+  // Back to Details preserves edited name
+  const back = global.__routineNavigation.setOptions.mock.calls.at(-1)[0].headerLeft
+  act(() => back().props.onPress())
+  expect(renderer.root.findAllByType('Input')[0].props.value).toBe('Strength and mobility')
   act(() => renderer.unmount())
 })
 
@@ -207,44 +191,62 @@ test('explicit discard disables prevention and repeats only after confirmation',
   act(() => renderer.unmount())
 })
 
-test('fixing the pattern clears a stale save error as the pattern becomes valid', () => {
+test('fixing the pattern clears a stale save error and enables saving on step 2', async () => {
   const onClearError = jest.fn()
+  const onSave = jest.fn().mockResolvedValue(true)
   const { renderer } = renderForm({
     error: 'Old save error',
     onClearError,
+    onSave,
     initialValues: {
       ...initialValues,
       pattern: [{ dayIndex: 1, dayType: 'WORKOUT', workoutId: null }],
     },
   })
-  const editor = renderer.root.findByType('PatternEditor')
 
-  act(() => editor.props.onChange([{ dayIndex: 1, dayType: 'WORKOUT', workoutId: 'upper' }]))
+  act(() => button(renderer, 'Next: Training plan').props.onPress())
+  // Validation blocks saving when a training day has no workout
+  await act(async () => button(renderer, 'Save changes').props.onPress())
+  expect(onSave).not.toHaveBeenCalled()
 
+  act(() =>
+    renderer.root
+      .findByType('GuidedPattern')
+      .props.onChange([{ dayIndex: 1, dayType: 'WORKOUT', workoutId: 'upper' }])
+  )
   expect(onClearError).toHaveBeenCalledTimes(1)
-  expect(button(renderer, 'Save routine').props.disabled).toBe(false)
+
+  await act(async () => button(renderer, 'Save changes').props.onPress())
+  expect(onSave).toHaveBeenCalledTimes(1)
   act(() => renderer.unmount())
 })
 
-test('create-workout detour leaves the routine form draft mounted and intact', () => {
+test('create-workout detour from step 2 leaves the routine form draft mounted and intact', () => {
   const { renderer } = renderForm()
   act(() => renderer.root.findAllByType('Input')[0].props.onChangeText('Draft to keep'))
-  act(() => button(renderer, 'Open picker').props.onPress())
+  act(() => button(renderer, 'Next: Training plan').props.onPress())
   act(() => button(renderer, 'Create workout').props.onPress())
 
   expect(router.push).toHaveBeenCalledWith('/workouts/new?returnTo=routine')
+  const back = global.__routineNavigation.setOptions.mock.calls.at(-1)[0].headerLeft
+  act(() => back().props.onPress())
   expect(renderer.root.findAllByType('Input')[0].props.value).toBe('Draft to keep')
   act(() => renderer.unmount())
 })
 
-test('guided creation gates Details, preserves cycle and flexible drafts, and only shows activation date on demand', async () => {
-  const { renderer } = renderForm({ guided: true, initialValues: undefined })
+test('create mode gates Details, preserves cycle and flexible drafts, and shows start date when active', async () => {
+  const { renderer } = renderForm({ initialValues: undefined })
+  expect(visibleText(renderer)).toContain('Create routine')
   expect(renderer.root.findAllByType('GuidedPattern')).toHaveLength(0)
+
   act(() => button(renderer, 'Next: Training plan').props.onPress())
   expect(renderer.root.findAllByType('GuidedPattern')).toHaveLength(0)
+
   act(() => renderer.root.findAllByType('Input')[0].props.onChangeText('Strength week'))
   act(() => button(renderer, 'Next: Training plan').props.onPress())
+  expect(visibleText(renderer)).toContain('Build your routine')
   expect(renderer.root.findAllByType('Input')).toHaveLength(0)
+
   const day = { dayIndex: 1, dayType: 'WORKOUT', workoutId: 'upper' }
   const rest = { dayIndex: 2, dayType: 'REST', workoutId: null }
   act(() => renderer.root.findByType('GuidedPattern').props.onChange([day, rest]))
@@ -253,13 +255,18 @@ test('guided creation gates Details, preserves cycle and flexible drafts, and on
       .findAllByType('Button')
       .some((item) => item.props.accessibilityLabel?.startsWith('Start date,'))
   ).toBe(false)
+
   act(() => renderer.root.findByType('Switch').props.onValueChange(true))
   expect(
     renderer.root
       .findAllByType('Button')
       .some((item) => item.props.accessibilityLabel?.startsWith('Start date,'))
   ).toBe(true)
+  expect(button(renderer, 'Save & set active')).toBeDefined()
+
   act(() => renderer.root.findByType('Switch').props.onValueChange(false))
+  expect(button(renderer, 'Save routine')).toBeDefined()
+
   const back = () =>
     global.__routineNavigation.setOptions.mock.calls.at(-1)[0].headerLeft().props.onPress()
   act(back)
@@ -271,5 +278,19 @@ test('guided creation gates Details, preserves cycle and flexible drafts, and on
   act(() => button(renderer, 'Repeating cycle').props.onPress())
   act(() => button(renderer, 'Next: Training plan').props.onPress())
   expect(renderer.root.findByType('GuidedPattern').props.pattern).toEqual([day, rest])
+  act(() => renderer.unmount())
+})
+
+test('edit mode for an active routine shows its prefilled start date and Save & set active action', () => {
+  const { renderer } = renderForm({
+    initialValues: { ...initialValues, active: true },
+  })
+  act(() => button(renderer, 'Next: Training plan').props.onPress())
+  expect(
+    renderer.root
+      .findAllByType('Button')
+      .some((item) => item.props.accessibilityLabel?.startsWith('Start date,'))
+  ).toBe(true)
+  expect(button(renderer, 'Save & set active')).toBeDefined()
   act(() => renderer.unmount())
 })

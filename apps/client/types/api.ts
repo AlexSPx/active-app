@@ -129,6 +129,8 @@ export interface ApiWorkoutExercise {
   exerciseId: string
   exerciseTitle: string
   notes?: string | null
+  /** Device-local superset grouping identifier. Persisted in local SQLite & backups, not sent to strict v1 remote API. */
+  supersetGroup?: string
   coachPrescription?: CoachPrescription
   reps: number[]
   weight: number[]
@@ -146,7 +148,11 @@ export interface ApiWorkoutTemplate {
   bannerId?: WorkoutBannerId
   id: string
   exercises: ApiWorkoutExercise[]
-  coachSchedule?: { preparation: { kind: 'warmup' | 'cooldown'; description: string; durationSeconds: number }[]; estimatedSeconds: number; transitionSeconds: number }
+  coachSchedule?: {
+    preparation: { kind: 'warmup' | 'cooldown'; description: string; durationSeconds: number }[]
+    estimatedSeconds: number
+    transitionSeconds: number
+  }
   createdAt: string
   updatedAt: string
 }
@@ -201,7 +207,15 @@ export interface RecordedDropSet {
   efforts: { weight: number; reps: number; restSeconds?: number | null }[]
 }
 
+/** Local snapshot. Round numbers keep their original positions when sets are skipped. */
+export interface RecordedSuperset {
+  letter: string
+  position: number
+  rounds: number[]
+}
+
 export interface ExerciseRecord {
+  superset?: RecordedSuperset
   exerciseName?: string
   /** Local set metadata. Missing indices mean the old record has unknown set types. */
   warmupSetIndices?: number[]
@@ -226,6 +240,7 @@ export interface WorkoutRecordRequest {
 }
 
 export interface WorkoutRecordExercise {
+  superset?: RecordedSuperset
   /** Local set metadata. Missing indices mean the old record has unknown set types. */
   warmupSetIndices?: number[]
   /** Zero-based occurrence in the session, including earlier skipped exercises. */

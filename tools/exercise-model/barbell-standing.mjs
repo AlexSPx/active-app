@@ -96,7 +96,7 @@ const entries = [
     mode: 'curl', width: .225, underhand: true,
     cue: ['Keep your elbows still', 'Use a shoulder-width palms-up grip and curl the bar toward your shoulders without swinging your torso.'] },
   { id: 'Reverse_Barbell_Curl', name: 'Reverse Barbell Curl', primary: ['Biceps'], supporting: ['Forearms'],
-    mode: 'curl', width: .225,
+    mode: 'curl', width: .255, underhand: false,
     cue: ['Keep your palms down', 'Hold an overhand grip and curl toward shoulder height with your upper arms still.'] },
 ];
 
@@ -132,7 +132,7 @@ function build(scene, spec, grip, gripTransform) {
     const [height, back, lean] = high.map((value, i) => lerp(value, spec.low?.[i] ?? value, depth));
     const torso = pitch(lean);
     const pelvis = v(0, height, back);
-    const shoulderLift = spec.mode === 'shrug' ? .058 * amount : 0;
+    const shoulderLift = spec.mode === 'shrug' ? .030 * amount : 0;
     const shoulder = (bone) => bone.position.clone().add(v(0, shoulderLift, 0))
       .add(shoulderBase).applyQuaternion(torso).add(pelvis);
     const left = shoulder(arm);
@@ -140,9 +140,9 @@ function build(scene, spec, grip, gripTransform) {
     let direction;
     let pole = (sign) => v(sign * .25, 0, -1);
     if (spec.mode === 'curl') {
-      const upper = v(.030, -upperLength, spec.underhand ? -.006 : .020).setLength(upperLength);
+      const upper = v(spec.underhand ? .030 : .042, -upperLength, spec.underhand ? -.006 : .035).setLength(upperLength);
       const elbow = left.clone().add(upper);
-      const angle = lerp(spec.underhand ? .39 : .52, 2.48, amount);
+      const angle = lerp(spec.underhand ? .39 : .46, spec.underhand ? 2.48 : 2.18, amount);
       direction = v(0, -Math.cos(angle), Math.sin(angle));
       const offset = seat[0](direction).offset;
       const lateral = width - elbow.x - offset.x;

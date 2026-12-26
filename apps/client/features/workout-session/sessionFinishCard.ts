@@ -1,6 +1,6 @@
 import { localProgression } from '../exercises/hooks/useExerciseProgression'
 import type { WorkoutRecord } from '../../types/api'
-import { parseServerUtcDate, startOfWeek } from '../../utils/date'
+import { parseServerUtcDate } from '../../utils/date'
 import { displayLoad, type LoadUnit } from '../../utils/load'
 import {
   computeCardioDurationForRecord,
@@ -26,26 +26,15 @@ export interface SessionFinishRecordRow {
   delta?: string
 }
 
-export interface SessionFinishStat {
-  label: string
-  value: string
-}
-
 export interface SessionFinishCardModel {
   workoutTitle: string
   dateLabel: string
-  summaryLine: string
-  durationSeconds: number
+  duration: string
   totalSets: number
-  totalVolumeKg: number
-  heroLabel: string
-  heroValue: string
-  heroUnit: string
-  heroDelta: string | null
-  tracePoints: number[]
-  stats: readonly [SessionFinishStat, SessionFinishStat, SessionFinishStat]
+  exerciseCount: number
+  volume: string | null
+  unit: LoadUnit
   records: SessionFinishRecordRow[]
-  hasPr: boolean
 }
 
 export interface CardScene {
@@ -88,50 +77,12 @@ export const CARD_SCENES: readonly CardScene[] = [
   },
 ] as const
 
-export const CARD_PALETTES: Record<
-  ShareCardStyle,
-  {
-    background: string
-    ink: string
-    sub: string
-    trace: string
-    accent: string
-    shadow: boolean
-  }
-> = {
-  photo: {
-    background: '#141318',
-    ink: '#ffffff',
-    sub: 'rgba(255, 255, 255, 0.78)',
-    trace: '#ffffff',
-    accent: '#a6ebd2',
-    shadow: true,
-  },
-  transparent: {
-    background: 'transparent',
-    ink: '#ffffff',
-    sub: 'rgba(255, 255, 255, 0.78)',
-    trace: '#ffffff',
-    accent: '#a6ebd2',
-    shadow: true,
-  },
-  plum: {
-    background: '#2d2235',
-    ink: '#faf5fc',
-    sub: 'rgba(235, 222, 246, 0.62)',
-    trace: '#e2cdf8',
-    accent: '#99e3c8',
-    shadow: false,
-  },
-  mint: {
-    background: '#d2ebe2',
-    ink: '#173a32',
-    sub: 'rgba(23, 58, 50, 0.62)',
-    trace: '#173a32',
-    accent: '#14634c',
-    shadow: false,
-  },
-}
+export const CARD_PALETTES = {
+  plum: { background: '#32243f', ink: '#faf4ff', accent: '#bbefd9', disc: '#533d69' },
+  mint: { background: '#ceefe1', ink: '#133e37', accent: '#22564a', disc: '#a4dac5' },
+  photo: { background: '#141318', ink: '#ffffff', accent: '#bcf4df', disc: null },
+  transparent: { background: 'transparent', ink: '#ffffff', accent: '#bcf4df', disc: null },
+} as const
 
 const shortMonthDayFormatter = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -190,8 +141,6 @@ interface PrCandidate {
   exerciseName: string
   valueKg: number
   deltaKg: number
-  priorMaxKg: number
-  tracePoints: number[]
 }
 
 function detectSessionPrs(
@@ -231,17 +180,12 @@ function detectSessionPrs(
     if (oneRmValue > 0 && (serverOneRm || (priorMaxOneRm > 0 && oneRmValue > priorMaxOneRm))) {
       const deltaKg =
         priorMaxOneRm > 0 ? Math.max(0, Number((oneRmValue - priorMaxOneRm).toFixed(1))) : 0
-      const trace = (fullProg?.oneRmProgression.map((point) => point.value) ?? [oneRmValue]).slice(
-        -8
-      )
       bestByKey.set(`1RM:${dedupeKey}`, {
         key: `1RM:${dedupeKey}`,
         type: '1RM',
         exerciseName: exercise.exerciseName,
         valueKg: oneRmValue,
         deltaKg,
-        priorMaxKg: priorMaxOneRm,
-        tracePoints: trace,
       })
     }
 
@@ -252,17 +196,12 @@ function detectSessionPrs(
 
     if (volValue > 0 && (serverVol || (priorMaxVol > 0 && volValue > priorMaxVol))) {
       const deltaKg = priorMaxVol > 0 ? Math.max(0, Math.round(volValue - priorMaxVol)) : 0
-      const trace = (fullProg?.volumeProgression.map((point) => point.value) ?? [volValue]).slice(
-        -8
-      )
       bestByKey.set(`VOLUME:${dedupeKey}`, {
         key: `VOLUME:${dedupeKey}`,
         type: 'VOLUME',
         exerciseName: exercise.exerciseName,
         valueKg: volValue,
         deltaKg,
-        priorMaxKg: priorMaxVol,
-        tracePoints: trace,
       })
     }
   }
@@ -288,15 +227,6 @@ export function buildSessionFinishCardModel(input: {
   const createdTime = createdDate.getTime()
   const dateLabel = Number.isFinite(createdTime) ? shortMonthDayFormatter.format(createdDate) : ''
 
-  const summaryParts = [
-    formatDurationSummary(durationSeconds),
-    `${totalSets} ${totalSets === 1 ? 'set' : 'sets'}`,
-  ]
-  if (totalVolumeKg > 0) {
-    summaryParts.push(`${formatLoadNumber(totalVolumeKg, unit, 0)} ${unit}`)
-  }
-  const summaryLine = summaryParts.join(' · ')
-
   const priorRecords = historyRecords
     .filter((candidate) => {
       if (isSameRecord(candidate, record)) return false
@@ -312,252 +242,30 @@ export function buildSessionFinishCardModel(input: {
 
   const recordsUpToCurrent = [...priorRecords, record]
 
-  const weekStart = Number.isFinite(createdTime) ? startOfWeek(createdDate).getTime() : null
-  const weekSessionsCount =
-    weekStart === null
-      ? 1
-      : recordsUpToCurrent.filter((item) => {
-          const t = parseServerUtcDate(item.createdAt).getTime()
-          return Number.isFinite(t) && t >= weekStart && t <= createdTime
-        }).length
-
-  const prs = detectSessionPrs(record, priorRecords, recordsUpToCurrent, serverAchievements)
-
-  if (prs.length > 0) {
-    const heroPr = prs[0]
-    const precision = heroPr.type === '1RM' ? 1 : 0
-    const heroValue = formatLoadNumber(heroPr.valueKg, unit, precision)
-    const heroDelta =
-      heroPr.deltaKg > 0
-        ? `+${formatLoadNumber(heroPr.deltaKg, unit, precision)} ${unit} new PR`
-        : heroPr.type === '1RM'
-          ? 'New 1RM PR'
-          : 'New volume PR'
-
-    const stats: readonly [SessionFinishStat, SessionFinishStat, SessionFinishStat] = [
-      totalVolumeKg > 0
-        ? { label: 'Volume', value: `${formatLoadNumber(totalVolumeKg, unit, 0)} ${unit}` }
-        : { label: 'This week', value: `${weekSessionsCount} / wk` },
-      { label: 'Sets', value: String(totalSets) },
-      { label: 'Time', value: formatDurationStat(durationSeconds) },
-    ]
-
-    const records: SessionFinishRecordRow[] = prs.slice(0, 3).map((pr) => {
-      const p = pr.type === '1RM' ? 1 : 0
-      return {
-        id: pr.key,
-        name: pr.exerciseName,
-        kind: pr.type === '1RM' ? 'Est. 1RM PR' : 'Volume PR',
-        value: `${formatLoadNumber(pr.valueKg, unit, p)} ${unit}`,
-        delta: pr.deltaKg > 0 ? `+${formatLoadNumber(pr.deltaKg, unit, p)}` : undefined,
-      }
-    })
-
+  const records = detectSessionPrs(
+    record,
+    priorRecords,
+    recordsUpToCurrent,
+    serverAchievements
+  ).map((pr) => {
+    const precision = pr.type === '1RM' ? 1 : 0
     return {
-      workoutTitle: record.workoutTitle || 'Workout',
-      dateLabel,
-      summaryLine,
-      durationSeconds,
-      totalSets,
-      totalVolumeKg,
-      heroLabel: `${heroPr.exerciseName} · ${heroPr.type === '1RM' ? 'Est. 1RM' : 'Volume'}`,
-      heroValue,
-      heroUnit: unit,
-      heroDelta,
-      tracePoints: heroPr.tracePoints,
-      stats,
-      records,
-      hasPr: true,
+      id: pr.key,
+      name: pr.exerciseName,
+      kind: pr.type === '1RM' ? 'Est. 1RM' : 'Volume',
+      value: `${formatLoadNumber(pr.valueKg, unit, precision)} ${unit}`,
+      delta:
+        pr.deltaKg > 0 ? `+${formatLoadNumber(pr.deltaKg, unit, precision)} ${unit}` : undefined,
     }
-  }
-
-  // Progress-only mode (strength volume trend or cardio/session duration)
-  if (totalVolumeKg > 0) {
-    const sameWorkoutVolumes = record.workoutId
-      ? priorRecords
-          .filter((item) => item.workoutId === record.workoutId)
-          .map((item) => computeVolumeForRecord(item))
-          .filter((vol) => vol > 0)
-      : []
-
-    const priorVolumes =
-      sameWorkoutVolumes.length > 0
-        ? sameWorkoutVolumes
-        : priorRecords.map((item) => computeVolumeForRecord(item)).filter((vol) => vol > 0)
-
-    const tracePoints = [...priorVolumes.slice(-7), totalVolumeKg]
-    const prevVolume = priorVolumes.at(-1)
-    let pctDelta: number | null = null
-    if (prevVolume && prevVolume > 0) {
-      pctDelta = Math.round(((totalVolumeKg - prevVolume) / prevVolume) * 100)
-    }
-
-    let upStreak = 0
-    for (let i = tracePoints.length - 1; i > 0; i--) {
-      if (tracePoints[i] > tracePoints[i - 1]) upStreak += 1
-      else break
-    }
-
-    const heroDelta =
-      pctDelta === null
-        ? `${totalSets} ${totalSets === 1 ? 'set' : 'sets'} completed`
-        : pctDelta > 0
-          ? `+${pctDelta}% vs last session`
-          : pctDelta < 0
-            ? `${pctDelta}% vs last session`
-            : 'Matched last session'
-
-    const deltaShort =
-      pctDelta === null ? undefined : pctDelta > 0 ? `+${pctDelta}%` : `${pctDelta}%`
-
-    const volumeValue = `${formatLoadNumber(totalVolumeKg, unit, 0)} ${unit}`
-    const records: SessionFinishRecordRow[] = [
-      {
-        id: 'session-volume',
-        name: 'Total volume',
-        kind:
-          upStreak >= 2
-            ? `Up ${upStreak + 1} sessions in a row`
-            : pctDelta !== null
-              ? 'vs last session'
-              : 'Session total',
-        value: volumeValue,
-        delta: deltaShort,
-      },
-      {
-        id: 'weekly-rhythm',
-        name: 'This week',
-        kind: record.workoutTitle || 'Training rhythm',
-        value: `${weekSessionsCount} ${weekSessionsCount === 1 ? 'session' : 'sessions'}`,
-      },
-    ]
-
-    return {
-      workoutTitle: record.workoutTitle || 'Workout',
-      dateLabel,
-      summaryLine,
-      durationSeconds,
-      totalSets,
-      totalVolumeKg,
-      heroLabel: 'Session Volume',
-      heroValue: formatLoadNumber(totalVolumeKg, unit, 0),
-      heroUnit: unit,
-      heroDelta,
-      tracePoints,
-      stats: [
-        { label: 'This week', value: `${weekSessionsCount} / wk` },
-        { label: 'Sets', value: String(totalSets) },
-        { label: 'Time', value: formatDurationStat(durationSeconds) },
-      ],
-      records,
-      hasPr: false,
-    }
-  }
-
-  // Cardio or bodyweight-only session (no lifted volume)
-  const priorDurations = priorRecords
-    .map((item) => getRecordDurationSeconds(item))
-    .filter((secs) => secs > 0)
-  const useDurationHero = durationSeconds > 0
-  const tracePoints = useDurationHero
-    ? [...priorDurations.slice(-7), durationSeconds]
-    : [...priorRecords.map((item) => countSetsForRecord(item)).slice(-7), totalSets]
-
-  const records: SessionFinishRecordRow[] = [
-    {
-      id: 'weekly-rhythm',
-      name: 'This week',
-      kind: record.workoutTitle || 'Training rhythm',
-      value: `${weekSessionsCount} ${weekSessionsCount === 1 ? 'session' : 'sessions'}`,
-    },
-  ]
-
+  })
   return {
     workoutTitle: record.workoutTitle || 'Workout',
     dateLabel,
-    summaryLine,
-    durationSeconds,
+    duration: formatDurationSummary(durationSeconds),
     totalSets,
-    totalVolumeKg,
-    heroLabel: useDurationHero ? 'Session Time' : 'Completed Sets',
-    heroValue: useDurationHero ? formatDurationStat(durationSeconds) : String(totalSets),
-    heroUnit: useDurationHero ? '' : totalSets === 1 ? 'set' : 'sets',
-    heroDelta: `${totalSets} ${totalSets === 1 ? 'set' : 'sets'} completed`,
-    tracePoints,
-    stats: [
-      { label: 'Exercises', value: String(record.exerciseRecords.length) },
-      { label: 'Sets', value: String(totalSets) },
-      { label: 'Time', value: formatDurationStat(durationSeconds) },
-    ],
+    exerciseCount: record.exerciseRecords.length,
+    volume: totalVolumeKg > 0 ? formatLoadNumber(totalVolumeKg, unit, 0) : null,
+    unit,
     records,
-    hasPr: false,
-  }
-}
-
-export interface SmoothTraceGeometry {
-  path: string
-  startPoint: readonly [number, number] | null
-  endPoint: readonly [number, number] | null
-  coords: readonly (readonly [number, number])[]
-}
-
-/**
- * Compute a single smooth Catmull-Rom cubic Bezier progression trace matching the Strava-style card.
- */
-export function buildSmoothTraceGeometry(
-  points: readonly number[],
-  width: number,
-  height: number,
-  padX = 6,
-  padY = 8
-): SmoothTraceGeometry {
-  const valid = points.filter((v) => Number.isFinite(v))
-  if (valid.length === 0) {
-    return { path: '', startPoint: null, endPoint: null, coords: [] }
-  }
-
-  if (valid.length === 1) {
-    const midY = height / 2
-    const startPoint: readonly [number, number] = [padX, midY]
-    const endPoint: readonly [number, number] = [width - padX, midY]
-    return {
-      path: `M ${startPoint[0].toFixed(1)} ${startPoint[1].toFixed(1)} L ${endPoint[0].toFixed(1)} ${endPoint[1].toFixed(1)}`,
-      startPoint,
-      endPoint,
-      coords: [startPoint, endPoint],
-    }
-  }
-
-  const min = Math.min(...valid)
-  const max = Math.max(...valid)
-  const span = Math.max(1e-6, max - min)
-  const flat = max === min
-
-  const coords: (readonly [number, number])[] = valid.map((value, index) => {
-    const x = padX + (index / (valid.length - 1)) * (width - padX * 2)
-    const y = flat
-      ? height / 2
-      : padY + (height - padY * 2) - ((value - min) / span) * (height - padY * 2)
-    return [x, y] as const
-  })
-
-  let path = `M ${coords[0][0].toFixed(1)} ${coords[0][1].toFixed(1)}`
-  for (let i = 0; i < coords.length - 1; i++) {
-    const p0 = coords[Math.max(0, i - 1)]
-    const p1 = coords[i]
-    const p2 = coords[i + 1]
-    const p3 = coords[Math.min(coords.length - 1, i + 2)]
-    const cp1x = p1[0] + (p2[0] - p0[0]) / 6
-    const cp1y = p1[1] + (p2[1] - p0[1]) / 6
-    const cp2x = p2[0] - (p3[0] - p1[0]) / 6
-    const cp2y = p2[1] - (p3[1] - p1[1]) / 6
-    path += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`
-  }
-
-  return {
-    path,
-    startPoint: coords[0],
-    endPoint: coords[coords.length - 1],
-    coords,
   }
 }

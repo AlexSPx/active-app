@@ -3,18 +3,23 @@ jest.mock('react-native', () => {
   ReactNative.Platform.OS = 'ios'
   return ReactNative
 })
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ left: 0, right: 0 }),
+}))
 jest.mock('lucide-react-native', () => ({ MessageCircle: () => null }))
 jest.mock('../../components/ui/icons', () => ({}))
 jest.mock('../../components/ui/useCadenceColors', () => ({
-  useCadenceColors: () => ({ foreground: '#2d2235' }),
+  useCadenceColors: () => ({ foreground: '#2d2235', background: '#fcf9fd' }),
 }))
 jest.mock('expo-router', () => {
   const React = require('react')
-  const Tabs = ({ children, tabBar }) => React.createElement(React.Fragment, null, children, tabBar({}))
+  const Tabs = ({ children, tabBar }) =>
+    React.createElement(React.Fragment, null, children, tabBar({}))
   Tabs.Screen = (props) => React.createElement('TabScreen', props)
   return {
     Tabs,
     Link: (props) => React.createElement('Link', props),
+    usePathname: () => '/',
     useFocusEffect: jest.fn(),
     useRouter: () => ({ push: jest.fn() }),
   }
@@ -52,7 +57,10 @@ test('the Coach launcher is available from the tab bar', () => {
   })
   const tabs = tree.root.findAllByType('TabScreen')
   expect(tabs.map((tab) => tab.props.name)).toEqual([
-    'index', '(history)', '(workouts)', 'exercises',
+    'index',
+    '(history)',
+    '(workouts)',
+    'exercises',
   ])
   const links = tree.root.findAllByType('Link')
   expect(links.map((link) => link.props.href)).toEqual(['/coach'])

@@ -1,5 +1,3 @@
-import { CadenceOverlay } from '../../components/ui/CadenceOverlay'
-import { ExerciseDemo } from '../../features/exercises/components/ExerciseDemo'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Keyboard,
@@ -18,6 +16,7 @@ import { useCadenceColors } from '../../components/ui/useCadenceColors'
 
 import {
   WorkoutSessionExercise,
+  WorkoutSessionSuperset,
   WorkoutSessionHeader,
   WorkoutActions,
   useWorkoutSession,
@@ -27,18 +26,15 @@ import {
 import { useAppNavigation } from '../../navigation/useAppNavigation'
 import type { Exercise } from '../../types/workout-session'
 import { useWorkoutCompletion } from '../../features/workout-session/hooks/useWorkoutCompletion'
-import { getRestTimerNextStepText, hasSetValues } from '../../features/workout-session/utils'
+import { hasSetValues, getRestTimerNextStepText } from '../../features/workout-session/utils'
 
+import { useSettingsStore } from '../../features/settings/stores/settingsStore'
 import { useWorkoutRecords } from '../../features/workouts/hooks/useWorkoutRecords'
 import { previousByExercise } from '../../features/workout-session/previous'
-
-function SessionExerciseSeparator() {
-  return <View style={{ height: 12 }} />
-}
+import { groupSupersetItems, type WorkoutDisplayBlock } from '../../features/workouts/supersets'
 
 export default function WorkoutSessionScreen() {
   const { goBack } = useAppNavigation()
-  const [demo, setDemo] = useState<Exercise | null>(null)
   const headerHeight = useHeaderHeight()
   const { width } = useWindowDimensions()
   const { accent } = useCadenceColors()
@@ -73,6 +69,8 @@ export default function WorkoutSessionScreen() {
     toggleSetComplete,
     addSet,
     removeSet,
+    addSupersetRound,
+    removeSupersetRound,
     startRestTimer,
     extendRestTimer,
     skipRestTimer,
@@ -91,17 +89,26 @@ export default function WorkoutSessionScreen() {
   const nextExerciseId = nextExercise?.sessionId
   const nextSetId = nextExercise?.sets.find((set) => !set.completed)?.id
 
-  const [lastCompletion, setLastCompletion] = useState<{
-    exerciseId: string
-    setId: string
-  } | null>(null)
+  // FlashList recycles rows, including repeated occurrences of the same exercise.
+  const [expandedIds, setExpandedIds] = useState(
+    () => new Set(nextExerciseId ? [nextExerciseId] : [])
+  )
+  useEffect(() => {
+    if (nextExerciseId)
+      setExpandedIds((ids) => (ids.has(nextExerciseId) ? ids : new Set(ids).add(nextExerciseId)))
+  }, [nextExerciseId])
+  const toggleExercise = useCallback((id: string) => {
+    Keyboard.dismiss()
+    setPlateKeyboardAction(null)
+    setExpandedIds((ids) => {
+      const next = new Set(ids)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }, [])
+
   const sets = exercises.flatMap((exercise) => exercise.sets)
   const completed = sets.filter((set) => set.completed).length
-  const undoExercise = exercises.find(
-    (exercise) => exercise.sessionId === lastCompletion?.exerciseId
-  )
-  const undoIndex =
-    undoExercise?.sets.findIndex((set) => set.id === lastCompletion?.setId && set.completed) ?? -1
   const exercisesRef = useRef(exercises)
   exercisesRef.current = exercises
   const activeTimerRef = useRef(activeTimer)
@@ -123,10 +130,11 @@ export default function WorkoutSessionScreen() {
       if (!set || (!runningExercise && !fallbackExercise)) return
       if (set.completed && activeTimerRef.current === setId) skipRestTimer()
       toggleSetComplete(exerciseId, setId)
-      if (set.completed) setLastCompletion(null)
-      else if (hasSetValues(category ?? null, set, coachPrescription?.sets[0]?.kind === 'timed')) {
+      if (
+        !set.completed &&
+        hasSetValues(category ?? null, set, coachPrescription?.sets[0]?.kind === 'timed')
+      ) {
         Keyboard.dismiss()
-        setLastCompletion({ exerciseId, setId })
       }
     },
     [skipRestTimer, toggleSetComplete]
@@ -149,69 +157,95 @@ export default function WorkoutSessionScreen() {
       : []
   }, [exerciseIdsKey])
 
-  const renderExercise = useCallback(
-    ({ item: exercise, index }: { item: Exercise; index: number }) => (
-      <WorkoutSessionExercise
-        exercise={exercise}
-        index={index}
-        nextSetId={exercise.sessionId === nextExerciseId ? nextSetId : undefined}
-        previousExercise={previousSets.get(exercise.id)?.get(occurrence[index])}
-        onDemo={setDemo}
-        onUpdateSet={updateSet}
-        onToggleSetComplete={toggle}
-        onAddSet={addSet}
-        onRemoveSet={removeSet}
-        onStartRestTimer={startRestTimer}
-        onPlateKeyboardAction={onPlateKeyboardAction}
-      />
-    ),
+  const displayBlocks = useMemo(() => groupSupersetItems(exercises), [exercises])
+
+  const renderBlock = useCallback(
+    ({ item: block }: { item: WorkoutDisplayBlock<Exercise>; index: number }) => {
+      if (block.kind === 'superset') {
+        return (
+          <WorkoutSessionSuperset
+            letter={block.letter}
+            label={block.label}
+            groupId={block.groupId}
+            exercises={block.items}
+            previousExercises={[
+              previousSets.get(block.items[0].id)?.get(occurrence[block.indices[0]]),
+              previousSets.get(block.items[1].id)?.get(occurrence[block.indices[1]]),
+            ]}
+            activeTimer={activeTimer}
+            onUpdateSet={updateSet}
+            onToggleSetComplete={toggle}
+            onStartRestTimer={startRestTimer}
+            onSkipRestTimer={skipRestTimer}
+            onAddRound={addSupersetRound}
+            onRemoveRound={removeSupersetRound}
+            onPlateKeyboardAction={onPlateKeyboardAction}
+          />
+        )
+      }
+      const { item: exercise, index } = block
+      return (
+        <WorkoutSessionExercise
+          exercise={exercise}
+          expanded={expandedIds.has(exercise.sessionId)}
+          onToggle={toggleExercise}
+          nextSetId={exercise.sessionId === nextExerciseId ? nextSetId : undefined}
+          previousExercise={previousSets.get(exercise.id)?.get(occurrence[index])}
+          onUpdateSet={updateSet}
+          onToggleSetComplete={toggle}
+          onAddSet={addSet}
+          onRemoveSet={removeSet}
+          onStartRestTimer={startRestTimer}
+          onPlateKeyboardAction={onPlateKeyboardAction}
+        />
+      )
+    },
     [
+      activeTimer,
       addSet,
+      expandedIds,
+      toggleExercise,
+      addSupersetRound,
       nextExerciseId,
       nextSetId,
       onPlateKeyboardAction,
       previousSets,
       occurrence,
       removeSet,
+      removeSupersetRound,
+      skipRestTimer,
       startRestTimer,
       toggle,
       updateSet,
     ]
   )
 
-  const sessionDate = useMemo(
-    () =>
-      new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
-    []
-  )
-  const listHeader = useMemo(
-    () => <WorkoutSessionHeader startTime={startTime} date={sessionDate} />,
-    [sessionDate, startTime]
-  )
-  const sessionList = useMemo(
+  const headerRight = useCallback(
     () => (
-      <FlashList
-        style={{ flex: 1 }}
-        data={exercises}
-        renderItem={renderExercise}
-        keyExtractor={(item) => item.sessionId}
-        ItemSeparatorComponent={SessionExerciseSeparator}
-        ListHeaderComponent={listHeader}
-        ListHeaderComponentStyle={{ marginBottom: 12 }}
-        showsVerticalScrollIndicator={false}
-        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-        keyboardShouldPersistTaps="handled"
-      />
+      <View className="flex-row items-center gap-2">
+        <RirToggle />
+        <WorkoutSessionHeader startTime={startTime} />
+      </View>
     ),
-    [listHeader, exercises, renderExercise]
+    [startTime]
   )
-  const nextStepText = useMemo(
-    () =>
-      activeTimer
-        ? getRestTimerNextStepText(exercises, activeTimer)
-        : 'Continue whenever you are ready.',
-    [activeTimer, exercises]
+  const sessionList = (
+    <FlashList
+      style={{ flex: 1 }}
+      data={displayBlocks}
+      renderItem={renderBlock}
+      getItemType={(block) => block.kind}
+      keyExtractor={(block) => (block.kind === 'superset' ? block.groupId : block.item.sessionId)}
+      extraData={expandedIds}
+      showsVerticalScrollIndicator={false}
+      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      keyboardShouldPersistTaps="handled"
+    />
   )
+  const nextStepText =
+    activeTimer && displayBlocks.some((block) => block.kind === 'superset')
+      ? getRestTimerNextStepText(exercises, activeTimer)
+      : `Next · ${nextExercise?.name ?? 'Workout complete'}`
 
   const backAction = useCallback(
     () => (
@@ -233,33 +267,17 @@ export default function WorkoutSessionScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={headerHeight}
     >
-      <View className="flex-1 bg-background" style={{ paddingHorizontal: width < 366 ? 10 : 18 }}>
+      <View className="flex-1 bg-background" style={{ paddingHorizontal: width < 336 ? 2 : 8 }}>
         <Stack.Screen
           options={{
             title: workoutName || 'Workout',
             headerTitleAlign: 'left',
             headerBackVisible: false,
             headerLeft: backAction,
-            headerRight: () => null,
+            headerRight,
           }}
         />
         {sessionList}
-        {demo && (
-          <CadenceOverlay
-            title={demo.name}
-            open
-            onOpenChange={(open) => {
-              if (!open) setDemo(null)
-            }}
-          >
-            <View className="h-[248px] overflow-hidden rounded-card bg-raised">
-              <ExerciseDemo exerciseId={demo.id} exerciseName={demo.name} />
-            </View>
-            <Button variant="secondary" onPress={() => setDemo(null)}>
-              Back to workout
-            </Button>
-          </CadenceOverlay>
-        )}
         <RestTimerOverlay
           active={!!activeTimer}
           deadlineMs={restDeadlineMs}
@@ -269,41 +287,22 @@ export default function WorkoutSessionScreen() {
           onSkip={skipRestTimer}
           onFinish={finishRestTimer}
         />
-        <View className="border-t border-divider pb-compact">
-          <View className="min-h-8 flex-row flex-wrap items-center justify-between gap-compact">
-            <UiText
-              textRole="rowSummary"
-              accessibilityLiveRegion="polite"
-              style={{ fontVariant: ['tabular-nums'] }}
+        {keyboardVisible && plateKeyboardAction && (
+          <View className="flex-row justify-end border-t border-divider py-compact">
+            <Button
+              variant="secondary"
+              density="compact"
+              accessibilityLabel="Open plate calculator"
+              onPress={plateKeyboardAction}
             >
-              {completed} of {sets.length} sets complete
-            </UiText>
-            {undoExercise && undoIndex >= 0 && lastCompletion && (
-              <Button
-                variant="ghost"
-                density="compact"
-                accessibilityLabel={`Undo completion of ${undoExercise.name}, set ${undoIndex + 1}`}
-                onPress={() => toggle(lastCompletion.exerciseId, lastCompletion.setId)}
-              >
-                <UiText textRole="captionEmphasis">Undo</UiText>
-              </Button>
-            )}
-            {keyboardVisible && plateKeyboardAction && (
-              <View className="flex-row justify-end border-t border-divider py-compact">
-                <Button
-                  variant="secondary"
-                  density="compact"
-                  accessibilityLabel="Open plate calculator"
-                  onPress={plateKeyboardAction}
-                >
-                  <View className="flex-row items-center gap-compact">
-                    <Weight size={16} aria-hidden />
-                    <UiText textRole="captionOnSecondary">Plates</UiText>
-                  </View>
-                </Button>
+              <View className="flex-row items-center gap-compact">
+                <Weight size={16} aria-hidden />
+                <UiText textRole="captionOnSecondary">Plates</UiText>
               </View>
-            )}
+            </Button>
           </View>
+        )}
+        <View className="border-t border-divider px-2 pb-compact pt-2">
           <WorkoutActions
             completed={completed}
             total={sets.length}
@@ -317,5 +316,22 @@ export default function WorkoutSessionScreen() {
         </View>
       </View>
     </KeyboardAvoidingView>
+  )
+}
+
+function RirToggle() {
+  const showRir = useSettingsStore((state) => state.showRir)
+  const setShowRir = useSettingsStore((state) => state.setShowRir)
+  return (
+    <Button
+      variant={showRir ? 'selected' : 'ghost'}
+      density="compact"
+      accessibilityRole="switch"
+      accessibilityLabel="Show reps in reserve"
+      accessibilityState={{ checked: showRir }}
+      onPress={() => setShowRir(!showRir)}
+    >
+      <UiText textRole={showRir ? 'captionOnSecondary' : 'captionEmphasis'}>RIR</UiText>
+    </Button>
   )
 }

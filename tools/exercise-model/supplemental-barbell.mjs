@@ -227,7 +227,7 @@ export function createEntries(asset, helpers) {
     const delivery = type === 'delivery';
     const behind = type === 'behind';
     const fingers = type === 'fingers';
-    const fixtures = prone ? [block([.36, .12, 1.10], [0, .71, -.26]), block([.36, .65, .33], [0, .325, -.43])] : [];
+    const fixtures = prone ? [block([.36, .10, 1.05], [0, .63, -.24]), block([.36, .58, .33], [0, .29, -.42])] : [];
     const options = anti ? { equipment: 'incline-bench-barbell', benchTransform: { angle: .60, position: [0, 0, -.01] } }
       : row ? { equipment: 'bench-barbell', benchTransform: { yaw: Math.PI / 2 } }
         : fingers ? { equipment: 'bench-barbell', benchTransform: { position: [0, 0, -.08] }, fingers: 'dynamic' }
@@ -241,9 +241,10 @@ export function createEntries(asset, helpers) {
     delivery ? 'Stay tall and rotate the elbows around the bar.' : 'Keep the upper arms steady and move without swinging.'], (t) => {
       const a = rep(up, t);
       if (prone || anti) {
-        torso(v(0, prone ? .907 : .560, prone ? -.25 : .062), pitch(prone ? Math.PI / 2 : .96));
-        for (const [side, s] of sides) leg(side, v(s * .19, prone ? .737 : .341, prone ? -1.02 : -.64),
-          pitch(prone ? 1.37 : .92), v(s * .20, -.78, -.09));
+        // Plant both feet/toes firmly on the floor instead of levitating legs in midair.
+        torso(v(0, prone ? .815 : .560, prone ? -.24 : .062), pitch(prone ? Math.PI / 2 : .96));
+        for (const [side, s] of sides) leg(side, v(s * .21, .178, prone ? -.78 : -.58),
+          pitch(1.16), v(s * .20, -.65, .75));
       } else if (fingers) {
         torso(v(0, .552, .34), pitch(.55), pitch(.32));
         stance(.26, .74, .20);
@@ -263,12 +264,14 @@ export function createEntries(asset, helpers) {
       if (anti) return bar(v(0, shoulder.y - .117 + .152 * a, shoulder.z + .155 + .454 * a),
         .234, v(0, lerp(.65, .07, a), 1), elbows);
       if (prone) {
-        const upper = v(.12, -1, .10).setLength(bone('ForearmL').position.length());
-        const direction = v(0, -1, 0).applyQuaternion(pitch(lerp(-.13, -1.73, a)));
+        // True elbow-flexion biceps curl: upper arms stay hanging down while forearms curl from straight up to ~135°.
+        const upper = v(.06, -1, .03).setLength(bone('ForearmL').position.length());
+        const flex = lerp(.10, 2.30, a);
+        const direction = v(0, -Math.cos(flex), Math.sin(flex));
         const { offset } = grip('L', X, direction);
-        const seat = shoulder.add(upper).addScaledVector(direction, bone('HandL').position.length()).add(offset);
+        const seat = shoulder.clone().add(upper).addScaledVector(direction, bone('HandL').position.length() - .002).add(offset);
         return bar(v(0, seat.y, seat.z), seat.x, direction,
-          (sign) => v(sign * upper.x, upper.y, upper.z), { underhand: true });
+          (sign) => v(sign * .08, -1, -.15), { underhand: true });
       }
       if (row) return bar(v(0, shoulder.y + lerp(-.613, -.278, a), shoulder.z + lerp(.027, -.217, a)),
         .255, hanging, pull);
@@ -279,10 +282,13 @@ export function createEntries(asset, helpers) {
           .195, direction, (s) => v(s * .28, -.78, -.25), { underhand: true, frame: pitch(lerp(-.28, .48, a)) });
         return [...result, { L: .38 + .62 * a, R: .38 + .62 * a }];
       }
-      const z = -.242;
-      const direction = v(0, -1 + .52 * a, -lerp(.27, .91, a));
-      return bar(v(0, hangY(z, .195, direction, false) + .056 * a, z),
-        .195, direction, elbows, { underhand: false, frame: pitch(-.42 * a) });
+      // Keep arms hanging straight behind the glutes and curl strictly through the wrists.
+      const z = -.255;
+      const curl = lerp(.10, 1.05, a);
+      const direction = v(0, -Math.cos(curl), -Math.sin(curl));
+      const baseY = hangY(z, .205, v(0, -1, -.10), true);
+      return bar(v(0, baseY + .018 * a, z),
+        .205, direction, (s) => v(s * .14, -.12, -1), { underhand: true, frame: pitch(-.52 * a) });
     }, options);
   }
 

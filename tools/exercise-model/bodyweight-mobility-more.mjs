@@ -166,7 +166,7 @@ export function createEntries({ scene, onlyExercises }) {
 
   function supine(r = 0, head = 0) {
     const onBack = pitch(-flat);
-    torso(v(0, .129 + .027 * Math.abs(r), 0), roll(r).multiply(onBack),
+    torso(v(0, .178 + .027 * Math.abs(r), 0), roll(r).multiply(onBack),
       roll(r * .32).multiply(pitch(-flat - .25 * Math.abs(r))),
       onBack, roll(head).multiply(pitch(-flat - .31)));
   }
@@ -185,7 +185,7 @@ export function createEntries({ scene, onlyExercises }) {
 
   add('Ankle_On_The_Knee', 'Ankle On The Knee', glutes, [],
     [[0, 'Feet planted', 0], [.65, 'Cross ankle over knee', .43], [1.65, 'Pull both legs in', 1],
-      [11.65, 'Release', 1], [12.65, 'Uncross the ankle', .43], [13.3, '', 0]],
+      [3.85, 'Release', 1], [4.75, 'Uncross the ankle', .43], [5.4, '', 0]],
     (a) => {
       supine();
       const pull = smoothstep(a, .43, 1);
@@ -207,7 +207,7 @@ export function createEntries({ scene, onlyExercises }) {
   add('Groin_and_Back_Stretch', 'Groin and Back Stretch', ['Adductors'], back,
     hold('Sit with soles together', 'Curl between thighs', .38),
     (a) => {
-      torso(v(0, .135, 0), pitch(.12 + .62 * a), pitch(.13 + 1.13 * a),
+      torso(v(0, .195, 0), pitch(.12 + .62 * a), pitch(.13 + 1.13 * a),
         pitch(.12 + 1.35 * a), pitch(.08 + 1.48 * a));
       butterfly();
       for (const [side, s] of sides) {
@@ -256,13 +256,13 @@ export function createEntries({ scene, onlyExercises }) {
       [1.2, 'Guide the left knee across with your right hand', 'Turn your head left and keep your shoulders down. Repeat on the other side.']]);
 
   add('Looking_At_Ceiling', 'Looking At Ceiling', ['Quadriceps'], ['Core'],
-    hold('Kneel and take both heels', 'Lift hips and look up', 3),
+    hold('Kneel and take both heels', 'Lift hips and look up', 2.4),
     (a) => {
       const angle = .96 - .81 * a;
-      torso(v(0, .058 + .445 * Math.cos(angle), -.061 - .445 * Math.sin(angle)), pitch(-.46 - .18 * a),
+      torso(v(0, .105 + .445 * Math.cos(angle), -.061 - .445 * Math.sin(angle)), pitch(-.46 - .18 * a),
         pitch(-.87 - .18 * a), pitch(-1.11 - .13 * a), pitch(-1.12 - .29 * a));
       for (const [side, s] of sides) {
-        leg(side, s * .112, -.438, pitch(2.48), 0, v(s * .045, -.43, 1));
+        leg(side, s * .112, -.438, pitch(2.96), .02, v(s * .045, -.43, 1));
         const heel = bone('Foot' + side).localToWorld(v(s * .017, -.007, -.025));
         touch(side, s, heel, v(s * .82, -.27, -.57), v(-s * .24, -1, -.13), v(s, .08, 0));
       }
@@ -299,23 +299,24 @@ export function createEntries({ scene, onlyExercises }) {
       [1.2, 'Press your palms toward the ceiling', 'Lengthen through the torso and let your shoulders stay away from your ears.']], standingFrame);
 
   add('Runners_Stretch', "Runner's Stretch", ['Hamstrings'], ['Calves', 'Glutes', 'Quadriceps'],
-    hold('Low lunge with both palms down', 'Lift hips to lengthen front leg', 2),
+    hold('Deep runner’s lunge with palms framing front foot', 'Shift hips gently back to lengthen front hamstring', 2),
     (a) => {
-      const tilt = 1.37 + .51 * a;
-      torso(v(-.013, .365 + .253 * a, -.159 - .104 * a), pitch(tilt), pitch(tilt + .08),
-        pitch(tilt + .03), pitch(tilt - .20));
-      leg('L', .091, .308, pitch(0), 0, v(.12, .16, 1));
-      leg('R', -.136, -.930, pitch(1.08 - .26 * a), 0, v(.02, -.91, .45));
-      palm('L', 1, v(.308, palmHeight, .422), v(.85, .1, -.39));
-      palm('R', -1, v(-.109, palmHeight, .421), v(-.85, .1, -.39));
+      // Split-leg deep lunge: front foot planted forward beside the hands, rear leg extended long behind.
+      const tilt = lerp(.96, 1.24, a);
+      torso(v(0, lerp(.415, .515, a), lerp(.02, -.14, a)), pitch(tilt), pitch(tilt + .05),
+        pitch(tilt + .02), pitch(tilt - .24));
+      leg('L', .16, .52, pitch(-.22 * a), 0, v(.14, .28, 1));
+      leg('R', -.14, -.72, pitch(1.16 - .12 * a), 0, v(-.06, -.45, .88));
+      palm('L', 1, v(.36, palmHeight, .48), v(.40, .14, -.85));
+      palm('R', -1, v(-.08, palmHeight, .48), v(-.40, .14, -.85));
     },
-    [[0, 'Frame your front foot with your hands', 'Step the other foot well back. Keep the front heel down.'],
-      [1.2, 'Lift your hips and lengthen your front leg', 'Keep the front heel and both hands down as you return to the lunge. Repeat on the other side.']]);
+    [[0, 'Step into a deep runner’s lunge with hands framing your front foot', 'Plant your front foot flat and extend your back leg long behind you.'],
+      [1.2, 'Shift your hips back to lengthen your front hamstring', 'Keep your hands planted and chest long, then return to the lunge. Repeat on the other side.']]);
 
   add('Seated_Calf_Stretch', 'Seated Calf Stretch', ['Calves'], ['Hamstrings', 'Upper back'],
-    hold('Sit with one knee bent', 'Draw toes toward shin', 10),
+    hold('Sit with one knee bent', 'Draw toes toward shin', 2.2),
     (a) => {
-      torso(v(0, .133, 0), pitch(.16 + .43 * a), pitch(.19 + .54 * a),
+      torso(v(0, .195, 0), pitch(.16 + .43 * a), pitch(.19 + .54 * a),
         pitch(.24 + .58 * a), pitch(.20 + .36 * a));
       leg('L', .100, .819, pitch(-1.28 - .37 * a), 0, up);
       leg('R', -.195, .344, pitch(0), 0, v(-.55, 1, .19));
@@ -328,9 +329,9 @@ export function createEntries({ scene, onlyExercises }) {
       [1.2, 'Draw the toes of the long leg toward you', 'Use your hand if you can reach comfortably. Keep the knee straight and repeat on the other side.']]);
 
   add('Seated_Overhead_Stretch', 'Seated Overhead Stretch', core, ['Upper back'],
-    hold('Sit tall with soles together', 'Lift elbow and side bend', 10),
+    hold('Sit tall with soles together', 'Lift elbow and side bend', 2.2),
     (a) => {
-      torso(v(0, .132, 0), pitch(.06), roll(.15 + .06 * a), roll(.30 + .13 * a), roll(.10 + .37 * a));
+      torso(v(0, .195, 0), pitch(.06), roll(.15 + .06 * a), roll(.30 + .13 * a), roll(.10 + .37 * a));
       butterfly();
       palm('R', -1, v(-.323, palmHeight, -.062), v(-.12, -.16, -1), v(-.16, 0, 1));
       const head = point('Head');
@@ -342,7 +343,7 @@ export function createEntries({ scene, onlyExercises }) {
 
   function shrug(x, y, z) {
     standing();
-    // The rig has no clavicles, so move the shoulder sockets while the trunk stays still.
+    // The rig has no clavicles, so move the shoulder sockets modestly (<= 0.030m) while the trunk stays still.
     for (const [side, s] of sides) {
       bone('Arm' + side).position.copy(shoulderSockets[s > 0 ? 0 : 1]).add(v(s * x, y, z));
       relaxed(side, s);
@@ -354,30 +355,30 @@ export function createEntries({ scene, onlyExercises }) {
       [5.4, 'Complete backward circle', 1], [7.2, '', 0]],
     (a) => {
       const angle = 2 * Math.PI * a;
-      shrug(.011 * Math.sin(angle), .059 * (1 - Math.cos(angle)) / 2, .049 * Math.sin(angle));
+      shrug(.005 * Math.sin(angle), .026 * (1 - Math.cos(angle)) / 2, .016 * Math.sin(angle));
     },
     [[0, 'Let your arms hang', 'Roll both shoulders forward, up, back, and down.'],
       [3.6, 'Reverse the circles', 'Move the shoulders smoothly while your arms stay relaxed.']], standingFrame, true);
 
   add('Shoulder_Raise', 'Shoulder Raise', shoulders, back,
     hold('Relax your shoulders', 'Shrug toward ears', .35),
-    (a) => shrug(-.010 * a, .078 * a, 0),
+    (a) => shrug(-.005 * a, .027 * a, 0),
     [[0, 'Let your arms hang at your sides', 'Stand tall with your head still.'],
       [1.2, 'Lift both shoulders toward your ears', 'Pause briefly, then lower without rolling forward.']], standingFrame, true);
 
   const rightSide = pitch(-.22).multiply(roll(flat)).multiply(pitch(flat));
   function sideLying(chest = rightSide, head = rightSide) {
-    torso(v(0, .210, 0), rightSide, rightSide, chest, head);
-    leg('R', .332, -.421, roll(flat), 0, v(1, .12, -.04));
+    torso(v(0, .248, 0), rightSide, rightSide, chest, head);
+    leg('R', .332, -.421, roll(flat), .03, v(1, .12, -.04));
   }
 
   add('Side-Lying_Floor_Stretch', 'Side-Lying Floor Stretch', back, core,
-    hold('Lie on left side', 'Lengthen top side', 5),
+    hold('Lie on left side', 'Lengthen top side', 2.4),
     (a) => {
       const leftSide = pitch(-.22).multiply(roll(-flat)).multiply(pitch(flat));
-      torso(v(0, .210, 0), leftSide, pitch(-.09 * a).multiply(leftSide),
+      torso(v(0, .248, 0), leftSide, pitch(-.09 * a).multiply(leftSide),
         pitch(-.16 * a).multiply(leftSide), pitch(-.13 * a).multiply(leftSide));
-      leg('L', -.333, -.425, roll(-flat), 0, v(-1, .12, -.05));
+      leg('L', -.333, -.425, roll(-flat), .03, v(-1, .12, -.05));
       leg('R', .235 + .03 * a, -.757, roll(-flat).multiply(pitch(-.54)), 0, v(-.05, .7, .2));
       arm('R', -1, v(-.123, .350 - .076 * a, .684 + .173 * a),
         v(-.74, .11, -.42), null, v(.07, .97, .18));
@@ -442,9 +443,9 @@ export function createEntries({ scene, onlyExercises }) {
       [1.2, 'Draw the elbow gently farther across', 'Relax the right shoulder. Hold, then repeat with the other arm.']], standingFrame);
 
   add('Upper_Back-Leg_Grab', 'Upper Back-Leg Grab', ['Hamstrings'], back,
-    hold('Sit with legs long and together', 'Fold over thighs', 4),
+    hold('Sit with legs long and together', 'Fold over thighs', 2.4),
     (a) => {
-      torso(v(0, .135, 0), pitch(.42 + .40 * a), pitch(.58 + .52 * a),
+      torso(v(0, .195, 0), pitch(.42 + .40 * a), pitch(.58 + .52 * a),
         pitch(.74 + .52 * a), pitch(.82 + .48 * a));
       for (const [side, s] of sides) leg(side, s * .079, .755, pitch(-.55), 0, v(0, 1, -.08));
       for (const [side, s] of sides) {

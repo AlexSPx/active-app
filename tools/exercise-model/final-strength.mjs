@@ -23,8 +23,8 @@ const metadata = {
   'Kneeling_Jump_Squat': ['Kneeling Jump Squat', ['Glutes'], ['Calves', 'Hamstrings', 'Quadriceps']],
   'Log_Lift': ['Log Lift', ['Shoulders'], ['Core', 'Chest', 'Glutes', 'Hamstrings', 'Upper back', 'Quadriceps', 'Triceps']],
   'Lying_Cambered_Barbell_Row': ['Lying Cambered Barbell Row', ['Upper back'], ['Biceps']],
-  'Lying_Face_Down_Plate_Neck_Resistance': ['Lying Face Down Plate Neck Resistance', [], []],
-  'Lying_Face_Up_Plate_Neck_Resistance': ['Lying Face Up Plate Neck Resistance', [], []],
+  'Lying_Face_Down_Plate_Neck_Resistance': ['Lying Face Down Plate Neck Resistance', ['Other anatomy'], []],
+  'Lying_Face_Up_Plate_Neck_Resistance': ['Lying Face Up Plate Neck Resistance', ['Other anatomy'], []],
   'One-Arm_Open_Palm_Kettlebell_Clean': ['One-Arm Open Palm Kettlebell Clean', ['Hamstrings'], ['Forearms', 'Glutes', 'Upper back', 'Quadriceps', 'Shoulders']],
   'Open_Palm_Kettlebell_Clean': ['Open Palm Kettlebell Clean', ['Hamstrings'], ['Glutes', 'Upper back', 'Quadriceps', 'Shoulders']],
   'Otis-Up': ['Otis-Up', ['Core'], ['Chest', 'Shoulders', 'Triceps']],
@@ -33,7 +33,7 @@ const metadata = {
   'Rickshaw_Carry': ['Rickshaw Carry', ['Forearms'], ['Core', 'Calves', 'Glutes', 'Hamstrings', 'Upper back', 'Quadriceps']],
   'Rickshaw_Deadlift': ['Rickshaw Deadlift', ['Quadriceps'], ['Forearms', 'Glutes', 'Hamstrings', 'Upper back']],
   'Sandbag_Load': ['Sandbag Load', ['Quadriceps'], ['Core', 'Biceps', 'Calves', 'Forearms', 'Glutes', 'Hamstrings', 'Upper back', 'Shoulders']],
-  'Seated_Head_Harness_Neck_Resistance': ['Seated Head Harness Neck Resistance', [], []],
+  'Seated_Head_Harness_Neck_Resistance': ['Seated Head Harness Neck Resistance', ['Other anatomy'], []],
   'Sledgehammer_Swings': ['Sledgehammer Swings', ['Core'], ['Calves', 'Forearms', 'Upper back', 'Shoulders']],
   'Standing_Olympic_Plate_Hand_Squeeze': ['Standing Olympic Plate Hand Squeeze', ['Forearms'], ['Biceps']],
   'Tire_Flip': ['Tire Flip', ['Quadriceps'], ['Calves', 'Chest', 'Forearms', 'Glutes', 'Hamstrings', 'Upper back', 'Shoulders', 'Triceps']],
@@ -369,16 +369,17 @@ export function createEntries(asset, helpers) {
   loaded('Lying_Cambered_Barbell_Row', 'cambered', up, ['Take a wide overhand grip', 'Lie face down with the cambered bar underneath the bench.'],
     ['Row toward your lower chest', 'Drive the elbows back and pause with the arch clearing the bench.'], (t) => {
       const a = rep(up, t);
-      prone(.566, .10);
+      // Position the bench back so its front edge (z=+0.414) and front upright (z=+0.27) stay completely clear of the cambered bar.
+      prone(.566, .08);
       world('Head', pitch(1.36));
-      return bar(v(0, lerp(.249, .508, a), lerp(.61, .52, a)), .29, v(0, -1, .18), (s) => v(s * .3, .89, -.68));
-    }, { ...bench, benchTransform: { position: [0, 0, .05] } });
+      return bar(v(0, lerp(.245, .495, a), lerp(.60, .54, a)), .29, v(0, -1, .16), (s) => v(s * .35, .89, -.65));
+    }, { ...bench, benchTransform: { position: [0, 0, -.18] } });
 
   loaded('Otis-Up', 'otis', up, ['Anchor your feet and hold the plate to your chest', 'Start with your knees bent and your shoulder blades just off the floor.'],
     ['Sit up and press overhead', 'Raise your chest and finish with both arms straight.'], (t) => {
       const a = rep(up, t);
       const tilt = pitch(lerp(-1.41, -.06, a));
-      torso(v(0, .15 + .017 * a, 0), pitch(lerp(-1.41, -.31, a)), tilt);
+      torso(v(0, .185 + .015 * a, 0), pitch(lerp(-1.41, -.31, a)), tilt);
       world('Lumbar', pitch(lerp(-1.41, -.19, a)));
       world('Chest', tilt);
       stance(.155, .61, .04);
@@ -525,7 +526,7 @@ export function createEntries(asset, helpers) {
       [4.05, 'Reverse each position', 'Keep the working elbow locked and the bell stacked over your shoulder.']], (t) => {
       const at = (values) => motion(times, [...values, ...values.slice().reverse()], t);
       const hip = v(at([0, .023, .035, .14, .025, -.07, -.03]),
-        at([.153, .174, .20, squat ? .33 : .43, squat ? .45 : .52, .73, .869]),
+        at([.185, .195, .22, squat ? .34 : .43, squat ? .45 : .52, .73, .869]),
         at([0, .042, .10, .14, .22, .32, .38]));
       const incline = at([-quarter + .035, -1.00, -.47, -.32, squat ? .32 : -.04, .06, .028]);
       const sideBend = at([0, -.38, -.42, -.46, -.22, -.03, 0]);
@@ -591,29 +592,33 @@ export function createEntries(asset, helpers) {
   }
 
   {
-    const times = [0, .44, .68, .92, 1.10, 1.52, 1.73, 1.97, 2.14, 2.47];
-    const phases = [[0, 'Right hand on bell'], [.44, 'Lower'], [.68, 'Push off'], [1.10, 'Left hand on bell'],
-      [1.52, 'Lower'], [1.73, 'Push off'], [2.14, 'Right hand on bell']];
+    const times = [0, .44, .68, .92, 1.14, 1.56, 1.80, 2.04, 2.26, 2.60];
+    const phases = [[0, 'Right hand on bell'], [.44, 'Lower'], [.68, 'Push off'], [1.14, 'Left hand on bell'],
+      [1.56, 'Lower'], [1.80, 'Push off'], [2.26, 'Right hand on bell']];
     add('Plyo_Kettlebell_Pushups', phases,
       [[0, 'Set one hand on the bell and one on the floor', 'Keep a straight line from shoulders to heels.'],
         [.68, 'Push off and switch hands in the air', 'Land with the opposite hand on the bell.'],
-        [1.52, 'Lower and spring back', 'Bend the elbows to absorb the landing before the next push.']], (t) => {
+        [1.56, 'Lower and spring back', 'Bend the elbows to absorb the landing before the next push.']], (t) => {
       const at = (values) => motion(times, values, t);
-      const shift = at([1, 1, .98, -.84, -1, -1, -.98, .84, 1, 1]);
-      const h = at([0, -.184, .016, .055, 0, -.184, .016, .055, 0, 0]);
-      const air = at([0, 0, .02, .31, 0, 0, .02, .31, 0, 0]);
-      torso(v(.268 * shift, .399 + h * .55, -.495), pitch(1.28 - h * .48).multiply(roll(-.127 * shift)), pitch(1.23));
+      const shift = at([1, 1, .95, -.75, -1, -1, -.95, .75, 1, 1]);
+      // depth: 0 = high plank, 1 = push-up bottom; air: 0 = planted, 1 = explosive lateral hop apex.
+      const depth = at([0, 1, 0, 0, 0, 1, 0, 0, 0, 0]);
+      const air = at([0, 0, .08, 1, 0, 0, .08, 1, 0, 0]);
+      const hipY = .490 - .120 * depth + .115 * air;
+      const bodyPitch = 1.20 + .16 * depth - .14 * air;
+      torso(v(.21 * shift, hipY, -.46), pitch(bodyPitch).multiply(roll(-.10 * shift)), pitch(bodyPitch - .12));
       for (const [side, s] of sides) {
-        leg(side, v(s * .118 + .109 * shift, .175 + .14 * air, -1.215), pitch(.62), v(s * .10, -.13, 1));
+        leg(side, v(s * .125 + .11 * shift, .210 + .04 * air, -1.19), pitch(1.14), v(s * .10, -.85, .50));
         const use = (1 - s * shift) / 2;
-        const handle = v(.058 * s, .254, .233);
-        const floor = v(s * .49, palmHeight + .011, .16);
+        const handle = v(.045 * s, .254, .26);
+        const floor = v(s * .42, palmHeight + .005, .26);
         const wrist = mix(floor, handle, use);
         const { hand, offset } = grip(side, across, Z);
-        wrist.addScaledVector(offset, -use).y += air;
-        arm(side, wrist, v(s * .76, .2, -.75), openHand(s, v(0, .12, 1), Y).slerp(hand, use));
+        wrist.addScaledVector(offset, -use);
+        wrist.y += .13 * air;
+        arm(side, wrist, v(s * .55, .18, -.88), openHand(s, v(0, .08, 1), Y).slerp(hand, use), true);
       }
-      return [v(0, .254, .233), q(), { L: (1 - shift) / 2, R: (1 + shift) / 2 }];
+      return [v(0, .254, .26), q(), { L: (1 - shift) / 2, R: (1 + shift) / 2 }];
     }, { ...bellOptions, duration: 2.6, fingers: 'dynamic' });
   }
 

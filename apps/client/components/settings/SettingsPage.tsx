@@ -1,3 +1,4 @@
+import { Stack } from 'expo-router'
 import { useTabContentInset } from '../../navigation/TabContentInset'
 import type { ReactNode } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
@@ -25,25 +26,21 @@ export function SettingsPage({
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={headerHeight}
     >
+      <Stack.Screen options={{ title }} />
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: footer ? 0 : bottomInset }}
       >
-        <View className={`w-full max-w-[720px] self-center gap-section p-page ${className}`}>
-          <View className="gap-field">
-            <UiText accessibilityRole="header" textRole="screenTitle">
-              {title}
-            </UiText>
-            {description && <UiText textRole="bodyMuted">{description}</UiText>}
-          </View>
+        <View className={`w-full max-w-[720px] self-center gap-4 px-page py-2 ${className}`}>
+          {description && <UiText textRole="bodyMuted">{description}</UiText>}
           {children}
         </View>
       </ScrollView>
       {footer && (
         <View
-          className="gap-field border-t border-divider p-page"
+          className="gap-field border-t border-divider px-page py-2"
           style={{ marginBottom: bottomInset }}
         >
           {footer}

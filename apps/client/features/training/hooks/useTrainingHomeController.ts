@@ -12,11 +12,8 @@ import {
 } from '../../../utils/date'
 
 const shortWeekdayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
-const todayLabelFormatter = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-})
+const weekdayFormatter = new Intl.DateTimeFormat('en-GB', { weekday: 'long' })
+const dayMonthFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' })
 
 type WeekDayBase = {
   date: Date
@@ -147,20 +144,27 @@ function getWeekPlan(input: {
   }
 
   const monday = startOfWeek(today)
-  const completedDays = new Set<number>()
+  const completedDays = new Map<number, Set<string>>()
+  const horizon = new Date(monday)
+  horizon.setDate(horizon.getDate() + 14)
   for (const record of records ?? []) {
     const date = parseServerUtcDate(record.createdAt)
-    if (Number.isFinite(date.getTime())) completedDays.add(date.setHours(0, 0, 0, 0))
+    if (!Number.isFinite(date.getTime()) || date < monday || date >= horizon) continue
+    const key = date.setHours(0, 0, 0, 0)
+    const ids = completedDays.get(key) ?? new Set<string>()
+    if (record.workoutId) ids.add(record.workoutId)
+    completedDays.set(key, ids)
   }
   const days = Array.from({ length: routine ? 14 : 7 }, (_, index): TrainingHomeWeekDay => {
     const date = new Date(monday)
     date.setDate(monday.getDate() + index)
+    const completed = completedDays.get(date.getTime())
     const base = {
       date,
       weekday: shortWeekdayFormatter.format(date),
       isToday: sameDay(date, today),
       isSelected: sameDay(date, selectedDate),
-      completed: completedDays.has(new Date(date).setHours(0, 0, 0, 0)),
+      completed: !!completed,
     }
 
     if (!routine) return { ...base, kind: 'setup' }
@@ -174,7 +178,7 @@ function getWeekPlan(input: {
 
     const workout = pattern.workoutId ? workoutById.get(pattern.workoutId) : undefined
     return workout
-      ? { ...base, kind: 'scheduled', workout }
+      ? { ...base, kind: 'scheduled', workout, completed: completed?.has(workout.id) ?? false }
       : { ...base, kind: 'unavailable', workoutId: pattern.workoutId }
   })
 
@@ -283,22 +287,23 @@ export function useTrainingHomeController() {
     const setup: TrainingHomeSetup = !hasWorkouts
       ? {
           kind: 'first-workout',
-          title: 'Build your own workout.',
-          description: 'Choose exercises and set your sets and reps to create your first workout.',
+          title: 'Your first workout',
+          description:
+            'Give it a name and choose your exercises. You can adjust sets and reps later.',
           actionLabel: 'Create workout',
           onAction: () => router.push('/workouts/new'),
         }
       : routines.length === 0
         ? {
             kind: 'create-routine',
-            title: 'Set up your routine.',
+            title: 'Set up your routine',
             description: 'Your workouts are ready. Create a routine to plan your training.',
             actionLabel: 'Create routine',
             onAction: () => router.push('/routines/new'),
           }
         : {
             kind: 'choose-routine',
-            title: 'Choose an active routine.',
+            title: 'Choose an active routine',
             description: 'Select a routine to see your plan for today and this week.',
             actionLabel: 'Manage routines',
             onAction: manageRoutines,
@@ -324,10 +329,23 @@ export function useTrainingHomeController() {
     }
   }
 
+  const scheduledDays =
+    weekPlan.kind === 'cycle'
+      ? weekPlan.days.slice(0, 7).filter((day) => day.kind === 'scheduled')
+      : []
+  const runningWorkout = workoutActions.runningWorkoutId
+    ? workouts.find((workout) => workout.id === workoutActions.runningWorkoutId)
+    : undefined
   return {
     state,
-    quickWorkout: workouts.find((workout) => workout.workoutTemplate?.exercises?.length > 0),
-    todayLabel: todayLabelFormatter.format(today),
+    weeklyProgress:
+      scheduledDays.length && !recordsLoading && !recordsError
+        ? `${scheduledDays.filter((day) => day.completed).length} of ${scheduledDays.length} done`
+        : null,
+    runningWorkout,
+    quickWorkout:
+      runningWorkout ?? workouts.find((workout) => workout.workoutTemplate?.exercises?.length > 0),
+    todayLabel: `${weekdayFormatter.format(today)}, ${dayMonthFormatter.format(today)}`,
     selectedDate,
     selectDate: setSelectedDate,
     retry,

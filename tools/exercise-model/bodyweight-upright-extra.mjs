@@ -52,19 +52,36 @@ export function createEntries({ scene, onlyExercises }) {
     joint.quaternion.copy(joint.parent.getWorldQuaternion(q()).invert().multiply(orientation));
   };
   const aim = (segment, target) => q().setFromUnitVectors(segment.clone().normalize(), target.clone().normalize());
-  function limb(names, target, pole, orientation, matchWrist = false) {
+  // Twist-controlled aim avoids the 180° antiparallel singularity when raising an arm straight overhead.
+  function aimGuided(segment, target, refAxis, facing) {
+    const axis = target.clone().normalize();
+    const rest = segment.clone().normalize();
+    const turn = rest.dot(axis) < -.999
+      ? q().setFromAxisAngle(refAxis.clone().cross(rest).normalize(), Math.PI)
+      : q().setFromUnitVectors(rest, axis);
+    const current = refAxis.clone().applyQuaternion(turn);
+    current.addScaledVector(axis, -current.dot(axis));
+    const goal = facing.clone().addScaledVector(axis, -facing.dot(axis));
+    if (current.lengthSq() > 1e-6 && goal.lengthSq() > 1e-6) {
+      const twist = Math.atan2(axis.dot(current.clone().cross(goal)), current.dot(goal));
+      turn.premultiply(q().setFromAxisAngle(axis, twist));
+    }
+    return turn;
+  }
+  function limb(names, target, pole, orientation, matchWrist = false, upperFacing = null) {
     const [upper, lower, end] = names.map(bone);
     const origin = point(upper.name);
     const joint = bend(origin, target, lower.position.length(), end.position.length(), pole);
     const distal = target.clone().sub(joint);
+    const proximal = joint.clone().sub(origin);
     const lowerRotation = aim(end.position, distal);
     const attitude = typeof orientation === 'function' ? orientation(distal.clone().normalize()) : orientation;
-    world(upper, aim(lower.position, joint.sub(origin)));
+    world(upper, upperFacing ? aimGuided(lower.position, proximal, v(0, 0, 1), upperFacing) : aim(lower.position, proximal));
     world(lower, matchWrist ? forearmRoll(end.name.at(-1), lowerRotation, distal, attitude) : lowerRotation);
     world(end, attitude);
   }
-  const arm = (side, target, pole, orientation) =>
-    limb(['Arm', 'Forearm', 'Hand'].map((name) => name + side), target, pole, orientation, true);
+  const arm = (side, target, pole, orientation, upperFacing = null) =>
+    limb(['Arm', 'Forearm', 'Hand'].map((name) => name + side), target, pole, orientation, true, upperFacing);
   // Targets expressed relative to the chest follow the torso during a twist or side bend.
   const chestArm = (side, sign, target, pole, along, dorsal) => {
     const chest = bone('Chest');
@@ -172,15 +189,14 @@ export function createEntries({ scene, onlyExercises }) {
       [4.2, 'Release slowly', 'Ease the pressure between the hands.']]);
 
   add('Middle_Back_Stretch', 'Middle Back Stretch', ['Upper back'], ['Core'],
-    alternate('Rotate left', 'Rotate right', 10),
+    alternate('Rotate left', 'Rotate right', 1.8),
     ([amount]) => {
       stance({ twist: .82 * amount });
       eachSide(hipHand);
     }, [[0, 'Set your feet and hips', 'Stand shoulder-width apart with your hands on your hips.'],
-      [1.2, 'Rotate at the waist', 'Keep your hips facing forward. Hold for ten seconds on each side.']]);
+      [1.2, 'Rotate at the waist', 'Keep your hips facing forward. Hold gently on each side.']]);
 
-  // The rig has no dedicated neck highlight material.
-  add('Side_Neck_Stretch', 'Side Neck Stretch', [], [], alternate('Tilt left', 'Tilt right', 3),
+  add('Side_Neck_Stretch', 'Side Neck Stretch', ['Other anatomy'], [], alternate('Tilt left', 'Tilt right', 2),
     ([amount]) => {
       stance();
       bone('Head').quaternion.copy(rotation(0, 0, -.34 * amount));
@@ -211,28 +227,33 @@ export function createEntries({ scene, onlyExercises }) {
       [1.2, 'Bend toward the hand on your hip', 'Place the other hand behind your head and reach through that elbow.']]);
 
   add('Triceps_Stretch', 'Triceps Stretch', ['Triceps'], ['Upper back'],
-    alternate('Stretch the left arm', 'Stretch the right arm', 10),
+    alternate('Stretch the left arm', 'Stretch the right arm', 1.8),
     ([amount]) => {
       stance();
       const sign = amount >= 0 ? 1 : -1;
       const [side, assistSide] = sign === 1 ? sides : [...sides].reverse();
       const reach = Math.abs(amount);
-      const raisedWrist = point('Arm' + side).add(v(sign * .072, -.484, .04))
-        .lerp(v(sign * .083, 1.492, -.167), reach);
-      raisedWrist.x += sign * .23 * Math.sin(Math.PI * reach);
-      raisedWrist.z += .12 * Math.sin(Math.PI * reach);
-      arm(side, raisedWrist, v(sign * .15, -.35, -1).lerp(v(sign * .26, 1, .65), reach),
-        (distal) => openHand(sign, distal.lerp(v(-sign * .14 * reach, -1, .16 - .59 * reach), .56),
-          v(sign * (1 - reach), 0, -reach), reach));
+      const shoulder = point('Arm' + side);
+      const raisedWrist = shoulder.clone().add(v(sign * .072, -.484, .04))
+        .lerp(v(sign * .065, 1.495, -.145), reach);
+      raisedWrist.x += sign * .26 * Math.sin(Math.PI * reach);
+      raisedWrist.z += .18 * Math.sin(Math.PI * reach);
+      // Use a smooth guided upper-arm frame so raising the arm overhead never hits the 180° singularity.
+      const raisedPole = v(sign * .25, -.30, -.85).lerp(v(sign * .32, .85, .55), reach);
+      const upperFacing = v(0, 0, 1).lerp(v(0, -.35, .94), reach);
+      arm(side, raisedWrist, raisedPole,
+        (distal) => openHand(sign, distal.lerp(v(-sign * .14 * reach, -1, .16 - .52 * reach), .52),
+          v(sign * (1 - reach), .10 * reach, -reach), reach), upperFacing);
       const elbow = point('Forearm' + side);
       const assistWrist = point('Arm' + assistSide).add(v(-sign * .072, -.484, .04))
-        .lerp(elbow.clone().add(v(-sign * .094, .005, .092)), reach);
-      assistWrist.z += .17 * Math.sin(Math.PI * reach);
-      arm(assistSide, assistWrist, v(-sign * .15, -.35, -1).lerp(v(-sign, .18, .40), reach),
-        (distal) => openHand(-sign, distal.lerp(v(sign * .81, 0, -.58), .57 * reach),
-          v(-sign * (1 - reach), 0, reach), reach));
+        .lerp(elbow.clone().add(v(-sign * .094, .012, .085)), reach);
+      assistWrist.z += .18 * Math.sin(Math.PI * reach);
+      const assistPole = v(-sign * .20, -.35, -.85).lerp(v(-sign * .90, .28, .45), reach);
+      arm(assistSide, assistWrist, assistPole,
+        (distal) => openHand(-sign, distal.lerp(v(sign * .81, 0, -.58), .52 * reach),
+          v(-sign * (1 - reach), .10 * reach, reach), reach), v(0, 0, 1));
     }, [[0, 'Raise one arm and bend the elbow', 'Reach your hand behind your head.'],
-      [1.2, 'Guide the raised elbow', 'Hold gently for ten seconds, then stretch the other side.']]);
+      [1.2, 'Guide the raised elbow', 'Hold gently, then stretch the other side.']]);
 
   add('Upper_Back_Stretch', 'Upper Back Stretch', ['Upper back'], [], hold('Round and reach'),
     ([amount]) => {

@@ -9,8 +9,10 @@ const COLOR_VARIABLES: string[] = [
   '--color-on-accent',
   '--color-on-secondary-container',
   '--color-featured',
+  '--color-on-featured',
   '--color-featured-muted',
   '--color-featured-divider',
+  '--color-on-session-complete',
   '--color-trend',
   '--color-destructive',
 ] as const
@@ -26,8 +28,10 @@ export type CadenceColors = {
   onAccent: CadenceHexColor
   onSecondaryContainer: CadenceHexColor
   featured: CadenceHexColor
+  onFeatured: CadenceHexColor
   featuredMuted: CadenceHexColor
   featuredDivider: CadenceHexColor
+  onSessionComplete: CadenceHexColor
   trend: CadenceHexColor
   destructive: CadenceHexColor
 }
@@ -43,11 +47,15 @@ export function useCadenceColors(): CadenceColors {
     onAccent,
     onSecondaryContainer,
     featured,
+    onFeatured,
     featuredMuted,
     featuredDivider,
+    onSessionComplete,
     trend,
     destructive,
   ] = useCSSVariable(COLOR_VARIABLES) as [
+    CadenceHexColor,
+    CadenceHexColor,
     CadenceHexColor,
     CadenceHexColor,
     CadenceHexColor,
@@ -71,8 +79,10 @@ export function useCadenceColors(): CadenceColors {
     onAccent,
     onSecondaryContainer,
     featured,
+    onFeatured,
     featuredMuted,
     featuredDivider,
+    onSessionComplete,
     trend,
     destructive,
   }

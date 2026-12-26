@@ -37,12 +37,6 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
       <View
         className={`w-full min-w-0 flex-row items-center gap-compact rounded-[11px] ${background}`}
       >
-        {highlighted && (
-          <View
-            pointerEvents="none"
-            className="absolute inset-0 rounded-[11px] border-l-2 border-accent"
-          />
-        )}
         <Pressable
           className="min-h-touch w-touch items-center justify-center"
           accessibilityRole="button"
@@ -96,7 +90,8 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
             style={{ fontVariant: ['tabular-nums'] }}
             accessibilityLabel={`Previous interval, ${previous} seconds`}
           >
-            {Math.floor(previous / 60)}:{String(previous % 60).padStart(2, '0')}
+            {String(Math.floor(previous / 60)).padStart(2, '0')}:
+            {String(previous % 60).padStart(2, '0')}
           </UiText>
         ) : previous != null && Number.isSafeInteger(previous) && previous > 0 ? (
           <Button
@@ -115,7 +110,8 @@ export const CardioSessionSetRow = memo(function CardioSessionSetRow({
             }}
           >
             <UiText textRole="captionEmphasis" style={{ fontVariant: ['tabular-nums'] }}>
-              {Math.floor(previous / 60)}:{String(previous % 60).padStart(2, '0')}
+              {String(Math.floor(previous / 60)).padStart(2, '0')}:
+              {String(previous % 60).padStart(2, '0')}
             </UiText>
           </Button>
         ) : (

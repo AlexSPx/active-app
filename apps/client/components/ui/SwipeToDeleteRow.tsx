@@ -84,7 +84,7 @@ export function SwipeToDeleteRow({
   return (
     <View
       className={
-        header ? 'overflow-hidden rounded-t-[20px]' : 'mb-compact overflow-hidden rounded-control'
+        header ? 'overflow-hidden rounded-control' : 'mb-compact overflow-hidden rounded-control'
       }
     >
       <Animated.View

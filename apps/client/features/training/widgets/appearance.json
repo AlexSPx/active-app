@@ -1,20 +1,20 @@
 {
   "light": {
-    "paper": "#f0e9f5",
-    "ink": "#2d2235",
-    "muted": "#705c78",
-    "accent": "#624572",
-    "onAccent": "#faf5fc",
-    "border": "#dcd0e4",
-    "panel": "#e9dff0"
+    "paper": "#f3ebfa",
+    "ink": "#1d1a24",
+    "muted": "#4a4453",
+    "accent": "#750dff",
+    "onAccent": "#ffffff",
+    "border": "#cbc3d5",
+    "panel": "#ede5f4"
   },
   "dark": {
-    "paper": "#382b42",
-    "ink": "#faf5fc",
-    "muted": "#c0afcb",
-    "accent": "#e3d7ee",
-    "onAccent": "#2d2235",
-    "border": "#51415d",
-    "panel": "#42314d"
+    "paper": "#211e28",
+    "ink": "#e7e0ee",
+    "muted": "#cbc3d5",
+    "accent": "#d2bcff",
+    "onAccent": "#3d008f",
+    "border": "#4a4453",
+    "panel": "#2c2833"
   }
 }

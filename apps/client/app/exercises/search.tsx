@@ -128,10 +128,10 @@ function TemplateExercisePicker() {
         }}
       />
 
-      <View className="w-full max-w-3xl flex-1 self-center gap-field px-page pt-section">
+      <View className="w-full max-w-3xl flex-1 self-center gap-compact px-page pt-compact">
         <View className="gap-compact">
-          <UiText textRole="screenTitle" accessibilityRole="header">
-            Add exercises.
+          <UiText textRole="sectionHeading" accessibilityRole="header">
+            Add exercises
           </UiText>
           <UiText textRole="bodyMuted">
             {workoutName ? `For ${workoutName}` : 'Choose exercises for your workout.'}
@@ -145,9 +145,9 @@ function TemplateExercisePicker() {
             value={search}
             onChangeText={setSearch}
             returnKeyType="search"
-            className="pl-12"
+            className="h-touch rounded-full border-transparent bg-surface pl-10"
           />
-          <View className="absolute left-compact">
+          <View pointerEvents="none" className="absolute left-field">
             <Search size={18} color={colors.muted} aria-hidden />
           </View>
         </View>

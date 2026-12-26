@@ -74,9 +74,7 @@ export function CoachModelStatusCard({
   const pct = Math.round(clampedProgress * 100)
   const totalGB = Number.parseFloat(modelDownloadGB)
   const downloadedGB =
-    Number.isFinite(totalGB) && clampedProgress > 0
-      ? (totalGB * clampedProgress).toFixed(2)
-      : null
+    Number.isFinite(totalGB) && clampedProgress > 0 ? (totalGB * clampedProgress).toFixed(2) : null
 
   if (status === 'download') {
     const scopeLabel = progressionOnly
@@ -88,64 +86,77 @@ export function CoachModelStatusCard({
     return (
       <View
         style={{
-          backgroundColor: c.surface,
           borderColor: c.line,
           borderWidth: 1,
-          borderRadius: 22,
-          padding: 20,
-          gap: 16,
+          borderRadius: 15,
+          padding: 14,
+          gap: 12,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 14,
+              width: 34,
+              height: 34,
+              borderRadius: 17,
               backgroundColor: c.featured,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Download size={21} color={c.onFeatured} />
+            <Download size={18} color={c.onFeatured} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text
               accessibilityRole="header"
-              style={{ color: c.ink, fontFamily: 'DM Sans Semibold', fontSize: 18, lineHeight: 23 }}
+              style={{ color: c.ink, fontFamily: 'DM Sans Semibold', fontSize: 16, lineHeight: 21 }}
             >
               Download AI Coach
             </Text>
-            <Text style={{ color: c.quiet, fontFamily: 'DM Sans', fontSize: 13 }}>
+            <Text style={{ color: c.quiet, fontFamily: 'DM Sans', fontSize: 12 }}>
               One-time setup · {modelDownloadGB} GB
             </Text>
           </View>
         </View>
 
-        <Text style={{ color: c.quiet, fontFamily: 'DM Sans', fontSize: 14, lineHeight: 20 }}>
+        <Text style={{ color: c.quiet, fontFamily: 'DM Sans', fontSize: 13, lineHeight: 20 }}>
           Download {scopeLabel} to run privately on your device. Once installed, Coach works
           completely offline.
         </Text>
 
         <View
           style={{
-            backgroundColor: c.canvas,
+            borderTopWidth: 1,
             borderColor: c.line,
-            borderWidth: 1,
-            borderRadius: 14,
-            padding: 12,
-            gap: 9,
+            paddingTop: 10,
+            gap: 8,
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
             <Wifi size={15} color={c.plum} />
-            <Text style={{ flex: 1, color: c.quiet, fontFamily: 'DM Sans', fontSize: 12, lineHeight: 17 }}>
+            <Text
+              style={{
+                flex: 1,
+                color: c.quiet,
+                fontFamily: 'DM Sans',
+                fontSize: 12,
+                lineHeight: 17,
+              }}
+            >
               Wi-Fi recommended. Extra free space is needed during verification.
             </Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
             <HardDrive size={15} color={c.plum} />
-            <Text style={{ flex: 1, color: c.quiet, fontFamily: 'DM Sans', fontSize: 12, lineHeight: 17 }}>
+            <Text
+              style={{
+                flex: 1,
+                color: c.quiet,
+                fontFamily: 'DM Sans',
+                fontSize: 12,
+                lineHeight: 17,
+              }}
+            >
               You can remove downloaded model files anytime from Coach history.
             </Text>
           </View>
@@ -161,7 +172,9 @@ export function CoachModelStatusCard({
           </Text>
         )}
 
-        <Button onPress={onDownload}>Download model ({modelDownloadGB} GB)</Button>
+        <Button shape="pill" onPress={onDownload}>
+          {`Download model (${modelDownloadGB} GB)`}
+        </Button>
       </View>
     )
   }
@@ -328,9 +341,7 @@ export function CoachModelStatusCard({
             >
               {title}
             </Text>
-            <Text style={{ color: c.quiet, fontFamily: 'DM Sans', fontSize: 13 }}>
-              {subtitle}
-            </Text>
+            <Text style={{ color: c.quiet, fontFamily: 'DM Sans', fontSize: 13 }}>{subtitle}</Text>
           </View>
           {status === 'checking' && pct > 0 ? (
             <View
@@ -354,9 +365,7 @@ export function CoachModelStatusCard({
 
         <View
           accessibilityRole="progressbar"
-          accessibilityValue={
-            showDeterminateBar ? { min: 0, max: 100, now: pct } : undefined
-          }
+          accessibilityValue={showDeterminateBar ? { min: 0, max: 100, now: pct } : undefined}
           style={{
             height: 8,
             borderRadius: 4,

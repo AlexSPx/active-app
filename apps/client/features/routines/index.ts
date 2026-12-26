@@ -7,5 +7,4 @@ export { useActiveRoutine } from './hooks/useActiveRoutine'
 // Components
 export { RoutineCard } from './components/RoutineCard'
 export { RoutineList } from './components/RoutineList'
-export { RoutinePatternEditor } from './components/RoutinePatternEditor'
 export { RoutineEditorSheet } from './components/RoutineEditorSheet'

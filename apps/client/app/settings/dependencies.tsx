@@ -16,10 +16,7 @@ export default function DependenciesScreen() {
       data={dependencies}
       keyExtractor={(item) => `${item.ecosystem}:${item.name}:${item.version}`}
       ListHeaderComponent={
-        <View className="gap-field pb-section">
-          <UiText accessibilityRole="header" textRole="screenTitle">
-            Dependencies
-          </UiText>
+        <View className="pb-field">
           <UiText textRole="bodyMuted">
             Expo client runtime dependencies and their dependencies from the Yarn lockfile. License
             identifiers come from package registries and may be unknown. Open a package for its
@@ -29,7 +26,7 @@ export default function DependenciesScreen() {
       }
       renderItem={({ item }) => (
         <Pressable
-          className="min-h-touch flex-row items-center gap-field rounded-settings border border-divider bg-surface p-field hover:bg-raised active:bg-raised focus:border-2 focus:border-accent"
+          className="min-h-[55px] flex-row items-center gap-field py-[6px] hover:bg-raised active:bg-raised focus:border-2 focus:border-accent"
           accessibilityRole="button"
           accessibilityLabel={`Open ${item.name}, ${item.version}, ${item.license ?? 'Unknown'} license, package details`}
           onPress={() => {
@@ -44,11 +41,11 @@ export default function DependenciesScreen() {
               {item.version} · {item.license ?? 'Unknown'}
             </UiText>
           </View>
-          <ChevronRight size={20} color={colors.muted} aria-hidden />
+          <ChevronRight size={15} color={colors.muted} aria-hidden />
         </Pressable>
       )}
-      ItemSeparatorComponent={() => <View className="h-compact" />}
-      contentContainerClassName="w-full max-w-[720px] self-center p-page"
+      ItemSeparatorComponent={() => <View className="h-px bg-divider" />}
+      contentContainerClassName="w-full max-w-[720px] self-center px-page py-2"
     />
   )
 }

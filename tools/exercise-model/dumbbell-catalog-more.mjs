@@ -25,27 +25,31 @@ export function createEntries(asset, helpers) {
     const heads = mode === 'head';
     const hands = mode === 'one' ? oneSide : 'LR';
     const angle = heads ? .73 : incline ? Math.PI / 12 : 0;
-    const options = incline ? { framing: 'floor', benchTransform: { angle, position: [0, 0, heads ? -.252 : .42] } }
-      : { framing: 'floor', benchTransform: { position: [0, 0, .65] } };
+    const options = incline ? { framing: 'floor', benchTransform: { angle, position: [0, 0, heads ? -.252 : -.18] } }
+      : { framing: 'floor', benchTransform: { position: [0, 0, .05] } };
     add(id, up, cues(up, [heads ? 'Hinge and rest your forehead lightly on the incline' : 'Set your chest against the pad',
       'Start with the working arm hanging and the elbow soft.'],
     ['Raise outward at shoulder level', 'Lead with your elbow and avoid shrugging.'],
     ['Return to a hang', 'Lower the dumbbell on the same arc.']), (t) => {
       const a = rep(up, t);
       const tilt = heads ? 1.24 : Math.PI / 2 - angle;
-      torso(v(0, heads ? .777 : incline ? .572 : .594, heads ? -.454 : .018),
-        pitch(tilt + (incline && !heads ? .18 : 0)), pitch(tilt));
+      torso(v(0, heads ? .777 : incline ? .585 : .545, heads ? -.454 : incline ? .005 : -.05),
+        pitch(tilt), pitch(heads ? tilt : tilt - .12));
       for (const [side, s] of sides) {
-        leg(side, v(s * (heads ? .31 : .32), .074, heads ? -.75 : -.59), yaw(s * .17),
-          v(s * (heads ? .15 : .9), 0, 1));
+        if (heads) {
+          leg(side, v(s * .31, .074, -.75), yaw(s * .17), v(s * .15, 0, 1));
+        } else {
+          leg(side, v(s * .26, .125, incline ? -.45 : -.55), pitch(.58).multiply(yaw(s * .10)),
+            v(s * .12, -1, -.15));
+        }
         const shoulder = point('Arm' + side);
         if (!hands.includes(side)) {
-          free(side, v(.15, .25, .51), v(-.38, -.86, .22));
+          free(side, v(.14, .52, .52), v(-.25, -.65, .65), v(.45, -.55, -.35));
           continue;
         }
         const theta = heads ? lerp(.28, 1.49, a) : 1.49 * a;
         const direction = v(s * Math.sin(theta), -Math.cos(theta), -.03);
-        const wrist = shoulder.addScaledVector(direction, mode === 'flat' ? .391 + .124 * a : .515);
+        const wrist = shoulder.addScaledVector(direction, mode === 'flat' ? .405 + .105 * a : .510);
         const axis = v(Math.cos(theta), s * Math.sin(theta), .10).normalize();
         arm(side, wrist, v(s * .16, -.19, -.86), (forearm) => grip(side, axis, forearm).hand);
       }

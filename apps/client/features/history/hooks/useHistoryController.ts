@@ -11,7 +11,7 @@ export function useHistoryController() {
   const [selectedDate, setSelectedDate] = useState(() => new Date())
   const [monthDate, setMonthDate] = useState(() => new Date())
   const [filterDate, setFilterDate] = useState<Date | null>(null)
-  const [view, setView] = useState<HistoryCalendarView>('week')
+  const [view, setView] = useState<HistoryCalendarView>('month')
   const [refreshing, setRefreshing] = useState(false)
 
   const allRecords = useMemo(
@@ -38,8 +38,7 @@ export function useHistoryController() {
             intervals: totalSets - strengthSets,
             totalVolume: computeVolumeForRecord(record),
             exerciseNames: record.exerciseRecords.map((exercise) => exercise.exerciseName),
-            prOneRm: achievements.some((achievement) => achievement.type === '1RM'),
-            prVolume: achievements.some((achievement) => achievement.type === 'VOLUME'),
+            prCount: achievements.length,
           }
         })
         .sort((a, b) => b.date.getTime() - a.date.getTime()),

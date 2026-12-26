@@ -18,7 +18,7 @@ import {
   type TodayPlanProps,
 } from './todayPlan'
 
-function getWidgetColors(palette: Exclude<ColorSchemePreference, 'cadence'>, mode: AppearanceMode) {
+function getWidgetColors(palette: ColorSchemePreference, mode: AppearanceMode) {
   const colors = getMaterialThemeColors(palette, mode)
   return {
     paper: colors['--color-surface'],
@@ -56,13 +56,13 @@ export function TodayPlanWidgetSync() {
     let midnightTimer: ReturnType<typeof setTimeout> | undefined
     const update = () => {
       clearTimeout(midnightTimer)
-      const appearance =
-        palette === 'cadence'
-          ? undefined
-          : { light: getWidgetColors(palette, 'light'), dark: getWidgetColors(palette, 'dark') }
+      const appearance = {
+        light: getWidgetColors(palette, 'light'),
+        dark: getWidgetColors(palette, 'dark'),
+      }
       const withAppearance = (plan: TodayPlanProps): TodayPlanProps => ({
         ...plan,
-        appearance: appearance ?? plan.appearance,
+        appearance,
         mode: mode === 'system' ? undefined : mode,
       })
       if (isProfileTransitioning) {

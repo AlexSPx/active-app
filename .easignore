@@ -62,7 +62,29 @@ yarn-error.log*
 web-build/
 coverage/
 build-*.apk
+*.aab
 
 # Misc
 .DS_Store
 Thumbs.db
+
+# Monorepo non-mobile artifacts & local credentials
+/target/
+/build/
+/_site/
+/promo/
+/benchmarks/
+/services/
+/docs/
+tools/promo/.venv/
+tools/promo/out/
+tools/coach-sft/
+.agents/
+.antigravitycli/
+.codex
+activenext-*.json
+*-firebase-adminsdk-*.json
+keystore.jks
+credentials.json
+google-services.json
+GoogleService-Info.plist

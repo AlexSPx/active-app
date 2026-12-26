@@ -1,5 +1,5 @@
 import {
-  X, Y, ankleHeight, createAuthor, cues, down, lerp, mix, motion, pitch, q, rep, sides, up, v, yaw,
+  X, Y, ankleHeight, createAuthor, cues, down, frameFromDown, lerp, mix, motion, pitch, q, rep, sides, up, v, yaw,
 } from './barbell-standing-more.mjs';
 import { stepPlatformHeight } from './dumbbell-expansion.mjs';
 
@@ -31,9 +31,16 @@ export function createEntries(asset, helpers) {
   function recline(angle) {
     const facing = yaw(Math.PI);
     const lean = halfPi - angle + .068;
-    torso(v(0, .564, -.069), pitch(lean).multiply(facing), pitch(lean + .085).multiply(facing));
+    const legGuide = v(-1, 0, 0);
+    torso(v(0, .572, -.069), pitch(lean).multiply(facing), pitch(lean + .085).multiply(facing));
     for (const [side, sign] of sides) {
-      leg(side, v(-sign * .255, ankleHeight, angle > .8 ? -.56 : -.44), facing, v(-sign * .20, .85, -1));
+      const ankleTarget = v(-sign * .280, ankleHeight, angle > .8 ? -.56 : -.50);
+      leg(side, ankleTarget, facing, v(-sign * .22, 1, -.70), legGuide);
+      // Match shin roll to the reversed thigh guide so the shin faces -Z cleanly.
+      const lower = ankleTarget.clone().sub(point('Shin' + side)).normalize();
+      world('Shin' + side, frameFromDown(lower, legGuide)
+        .multiply(frameFromDown(bone('Foot' + side).position.clone().normalize(), X).invert()));
+      world('Foot' + side, facing);
     }
   }
 
@@ -61,12 +68,12 @@ export function createEntries(asset, helpers) {
     ['Curl without swinging', 'Keep your upper arms hanging and squeeze your biceps.'],
     ['Lower to the hang', 'Straighten your elbows under control.']), (t) => {
     const a = rep(up, t);
-    torso(v(0, .800, .204), pitch(Math.PI / 6), pitch(.43));
-    for (const [side, sign] of sides) leg(side, v(sign * .30, ankleHeight, -.15), yaw(sign * .17), v(sign * .7, -.15, -.8));
-    const angle = lerp(.25, 2.28, a);
+    torso(v(0, .865, .155), pitch(Math.PI / 6), pitch(.38));
+    for (const [side, sign] of sides) leg(side, v(sign * .30, ankleHeight, -.22), yaw(sign * .17), v(sign * .5, -.25, -.8));
+    const angle = lerp(.22, 2.24, a);
     const direction = v(0, -Math.cos(angle), Math.sin(angle));
     return anchoredBar(q(), .214, direction, (side, sign, offset) => {
-      const elbow = point('Arm' + side).addScaledVector(v(sign * .09, -1, .13).normalize(), bone('Forearm' + side).position.length());
+      const elbow = point('Arm' + side).addScaledVector(v(sign * .10, -1, .30).normalize(), bone('Forearm' + side).position.length());
       const length = bone('Hand' + side).position.length();
       const x = sign * .214 - offset.x - elbow.x;
       return { wrist: elbow.addScaledVector(direction, Math.sqrt(length ** 2 - x ** 2)).add(v(x, 0, 0)),
@@ -94,7 +101,7 @@ export function createEntries(asset, helpers) {
     const a = rep(up, t);
     recline(raiseAngle);
     const frame = yaw(Math.PI);
-    const shift = v(0, Math.cos(raiseAngle), -Math.sin(raiseAngle)).multiplyScalar(.055);
+    const shift = v(0, Math.cos(raiseAngle), -Math.sin(raiseAngle)).multiplyScalar(.030);
     for (const [side] of sides) {
       const socket = bone('Arm' + side);
       socket.position.copy(socket.parent.worldToLocal(point('Arm' + side).addScaledVector(shift, a)));

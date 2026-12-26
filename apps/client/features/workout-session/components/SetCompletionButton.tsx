@@ -24,7 +24,7 @@ export function SetCompletionButton({
   onPress: () => void
 }) {
   const colors = useCadenceColors()
-  const completionInk = useCSSVariable('--color-session-complete')
+  const completionInk = useCSSVariable('--color-on-session-complete')
   const checkColor = typeof completionInk === 'string' ? completionInk : colors.onAccent
   const reducedMotion = useReducedMotion()
   const scale = useSharedValue(1)
@@ -70,7 +70,7 @@ export function SetCompletionButton({
     >
       <Animated.View
         style={animatedStyle}
-        className={`h-[21px] w-[21px] items-center justify-center ${completed ? 'rounded-md bg-on-session-complete' : isNext ? 'rounded-full border-2 border-accent' : 'rounded-full border border-muted'}`}
+        className={`size-[23px] items-center justify-center ${completed ? 'rounded-full bg-session-complete' : isNext ? 'rounded-[7px] border-2 border-accent' : 'rounded-full border-[1.5px] border-muted'}`}
       >
         {completed && <Check size={16} color={checkColor} aria-hidden />}
       </Animated.View>

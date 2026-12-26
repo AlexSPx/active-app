@@ -1,3 +1,9 @@
+# Release Notes - v2.3.1
+
+- Refreshed the training and workout screens and made Vibrant the default theme.
+- Share a finished workout over a camera photo or export it as a transparent PNG.
+- Improved workout logging responsiveness, animations, and haptic feedback.
+
 # Release Notes - v2.3.0
 
 - Added AI Coach for workout planning and fitness questions. It runs on your device after a one-time model download.

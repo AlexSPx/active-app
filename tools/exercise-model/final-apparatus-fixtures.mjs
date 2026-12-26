@@ -17,8 +17,15 @@ const gripMaterial = material(0x18252c);
 const teal = material(0x2f8186);
 const webbing = material(0xd38636);
 const ropeMaterial = material(0xa98259);
-const partnerMaterial = material(0x90a8b1);
-const partnerClothes = material(0x485f6b);
+const ghostBody = new THREE.MeshStandardMaterial({
+  color: 0x7b8f9d, roughness: .52, metalness: .08, transparent: true, opacity: .42, depthWrite: false,
+});
+const ghostLimb = new THREE.MeshStandardMaterial({
+  color: 0x90a4b2, roughness: .48, metalness: .06, transparent: true, opacity: .42, depthWrite: false,
+});
+const ghostJoint = new THREE.MeshStandardMaterial({
+  color: 0x6c808e, roughness: .50, metalness: .08, transparent: true, opacity: .42, depthWrite: false,
+});
 const signs = [1, -1];
 const sides = ['L', 'R'];
 
@@ -75,12 +82,32 @@ function seat(root) {
   }
 }
 
+function taperedSegment(root, name, radiusTop, radiusBottom, surface) {
+  const part = mesh(root, name, new THREE.CylinderGeometry(radiusTop, radiusBottom, 1, 16), [0, 0, 0], surface);
+  return (from, to) => {
+    const axis = to.clone().sub(from);
+    const len = axis.length();
+    part.position.copy(from).addScaledVector(axis, .5);
+    part.scale.y = Math.max(.0001, len);
+    if (len > 1e-6) part.quaternion.setFromUnitVectors(up, axis.multiplyScalar(1 / len));
+  };
+}
+
+function jointSphere(root, name, radius, position = [0, 0, 0], surface = ghostJoint) {
+  return mesh(root, name, new THREE.SphereGeometry(radius, 16, 12), position, surface);
+}
+
 function rack(root, anchorX, height, z) {
   for (const x of [-anchorX, anchorX]) {
-    box(root, 'Rack upright', [.05, height, .05], [x, height / 2, z]);
-    box(root, 'Rack foot', [.065, .035, .88], [x, .018, z]);
+    const sign = Math.sign(x);
+    box(root, 'Rack upright', [.048, height, .048], [x, height / 2, z]);
+    box(root, 'Rack foot', [.062, .034, .76], [x, .017, z]);
+    for (const dz of [-.36, .36]) {
+      box(root, 'Rack foot cap', [.068, .038, .06], [x, .019, z + dz], gripMaterial);
+    }
+    rod(root, 'Rack gusset', .015, [x, height - .25, z], [x - sign * .22, height - .019, z]);
   }
-  cylinder(root, 'Overhead crossmember', .027, anchorX * 2, [0, height - .019, z]);
+  cylinder(root, 'Overhead crossmember', .026, anchorX * 2 + .04, [0, height - .019, z]);
 }
 
 function stage(root, name, height, z, depth) {
@@ -132,7 +159,7 @@ function animatedProp(root, kind) {
 
 function propSampler(prop, clip) {
   const [position, orientation] = clip.tracks.map((track) => track.createInterpolant());
-  return (time) => {
+  return (time = 0) => {
     prop.position.fromArray(position.evaluate(time));
     prop.quaternion.fromArray(orientation.evaluate(time));
   };
@@ -144,26 +171,26 @@ function propSampler(prop, clip) {
 export function makeAssistant(root, scene, contact, prop, handoff) {
   const layouts = {
     // hip XYZ, facing yaw, forward lean; the low hips are kneeling.
-    cross: [-.66, .39, -.13, Math.PI / 2, .99],
-    glute: [-.60, .39, .42, 2.26, .78],
-    groin: [-.12, .39, .81, 2.92, .91],
-    hamstring: [-.53, .39, .34, 2.10, .54],
-    prone: [-.55, .39, -.46, Math.PI / 2, .84],
-    'seated-glute': [0, .80, -.54, 0, 1.21],
-    'seated-hamstring': [0, .80, -.49, 0, 1.26],
-    'seated-biceps': [0, .39, -.93, 0, .31],
-    'seated-deltoid': [0, .39, -.59, 0, .38],
-    triceps: [.10, .39, -.57, 0, .14],
-    lat: [-.08, .39, -.55, 0, .11],
-    adductor: [0, .81, .53, Math.PI, .94],
-    towel: [0, .84, -.92, 0, .07],
+    cross: [-.56, .40, -.12, Math.PI / 2, .42],
+    glute: [-.52, .40, .38, 2.26, .40],
+    groin: [-.10, .40, .70, 2.92, .42],
+    hamstring: [-.48, .40, .32, 2.10, .36],
+    prone: [-.48, .40, -.42, Math.PI / 2, .40],
+    'seated-glute': [0, .72, -.42, 0, .40],
+    'seated-hamstring': [0, .72, -.39, 0, .42],
+    'seated-biceps': [0, .40, -.78, 0, .28],
+    'seated-deltoid': [0, .40, -.56, 0, .32],
+    triceps: [.10, .40, -.55, 0, .14],
+    lat: [-.08, .40, -.53, 0, .12],
+    adductor: [0, .40, .60, Math.PI, .38],
+    towel: [0, .84, -.90, 0, .08],
     pass: [0, .84, -.64, Math.PI, 0],
   };
   const [x, y, z, yaw, lean] = layouts[contact];
   const hip = v(x, y, z);
   const ahead = v(Math.sin(yaw), 0, Math.cos(yaw));
   const across = v(ahead.z, 0, -ahead.x);
-  const neck = hip.clone().addScaledVector(ahead, .52 * Math.sin(lean)).addScaledVector(up, .52 * Math.cos(lean));
+  const neck = hip.clone().addScaledVector(ahead, .50 * Math.sin(lean)).addScaledVector(up, .50 * Math.cos(lean));
   const joint = new Map();
   function at(name, dx = 0, dy = 0, dz = 0) {
     if (!joint.has(name)) joint.set(name, scene.getObjectByName(name));
@@ -185,42 +212,63 @@ export function makeAssistant(root, scene, contact, prop, handoff) {
     adductor: () => both('Foot', -.033, -.021, .034).reverse(),
     towel: () => signs.map((s) => prop.position.clone().add(v(s * .036, 0, 0))),
   };
-  segment(root, 'Partner torso', .126, partnerClothes)(hip, neck);
-  const head = mesh(root, 'Partner head', new THREE.SphereGeometry(.084, 16, 12),
-    neck.clone().addScaledVector(ahead, .045).addScaledVector(up, .114).toArray(), partnerMaterial);
-  head.scale.set(.9, 1.24, 1);
-  const shoulders = segment(root, 'Partner shoulders', .056, partnerClothes);
-  const orient = (lateral) => shoulders(...signs.map((s) =>
-    neck.clone().addScaledVector(lateral, s * .157).addScaledVector(up, -.065)));
+  jointSphere(root, 'Partner pelvis', .105, hip.toArray(), ghostBody).scale.set(1.12, .88, .92);
+  taperedSegment(root, 'Partner torso', .122, .102, ghostBody)(hip, neck);
+  jointSphere(root, 'Partner chest cap', .118, neck.clone().lerp(hip, .12).toArray(), ghostBody).scale.set(1.12, .75, .90);
+  taperedSegment(root, 'Partner neck', .042, .046, ghostLimb)(neck, neck.clone().addScaledVector(up, .075));
+  const head = jointSphere(root, 'Partner head', .086,
+    neck.clone().addScaledVector(ahead, .032).addScaledVector(up, .125).toArray(), ghostLimb);
+  head.scale.set(.88, 1.16, .95);
+  const shoulders = taperedSegment(root, 'Partner shoulders', .044, .044, ghostBody);
+  const shoulderJoints = signs.map(() => jointSphere(root, 'Partner shoulder', .052, [0, 0, 0], ghostJoint));
+  const orient = (lateral) => {
+    const pts = signs.map((s, i) => {
+      const p = neck.clone().addScaledVector(lateral, s * .156).addScaledVector(up, -.058);
+      shoulderJoints[i].position.copy(p);
+      return p;
+    });
+    shoulders(...pts);
+  };
   orient(across);
   const arms = signs.map((s) => {
     const kneeling = y < .5;
-    const knee = hip.clone().addScaledVector(across, s * .163)
-      .addScaledVector(ahead, kneeling ? .23 : .12).setY(kneeling ? .074 : .438);
-    const ankle = hip.clone().addScaledVector(across, s * .181)
-      .addScaledVector(ahead, kneeling ? -.16 : 0).setY(.063);
-    segment(root, 'Partner thigh', .066, partnerClothes)(hip.clone().addScaledVector(across, s * .074), knee);
-    segment(root, 'Partner calf', .048, partnerClothes)(knee, ankle);
-    box(root, 'Partner shoe', [.087, .069, .17],
-      ankle.clone().addScaledVector(ahead, kneeling ? -.041 : .041).setY(.036).toArray(), gripMaterial).rotation.y = yaw;
-    const upper = segment(root, 'Partner upper arm', .043, partnerClothes);
-    const lower = segment(root, 'Partner forearm', .032, partnerMaterial);
-    const hand = mesh(root, 'Partner hand', new THREE.SphereGeometry(.042, 16, 12), [0, 0, 0], partnerMaterial);
+    const hipJoint = hip.clone().addScaledVector(across, s * .082);
+    const knee = hip.clone().addScaledVector(across, s * .148)
+      .addScaledVector(ahead, kneeling ? .21 : .11).setY(kneeling ? .072 : .425);
+    const ankle = hip.clone().addScaledVector(across, s * .162)
+      .addScaledVector(ahead, kneeling ? -.17 : -.01).setY(.058);
+    jointSphere(root, 'Partner hip', .062, hipJoint.toArray(), ghostJoint);
+    taperedSegment(root, 'Partner thigh', .052, .064, ghostBody)(hipJoint, knee);
+    jointSphere(root, 'Partner knee', .049, knee.toArray(), ghostJoint);
+    taperedSegment(root, 'Partner calf', .036, .048, ghostLimb)(knee, ankle);
+    jointSphere(root, 'Partner ankle', .036, ankle.toArray(), ghostJoint);
+    const foot = jointSphere(root, 'Partner foot', .042,
+      ankle.clone().addScaledVector(ahead, kneeling ? -.045 : .045).setY(.036).toArray(), ghostJoint);
+    foot.scale.set(.88, .72, 1.95);
+    foot.rotation.y = yaw;
+    const upper = taperedSegment(root, 'Partner upper arm', .035, .042, ghostBody);
+    const elbowJoint = jointSphere(root, 'Partner elbow', .037, [0, 0, 0], ghostJoint);
+    const lower = taperedSegment(root, 'Partner forearm', .028, .035, ghostLimb);
+    const hand = jointSphere(root, 'Partner hand', .038, [0, 0, 0], ghostLimb);
     return (target, lateral) => {
-      const shoulder = neck.clone().addScaledVector(lateral, s * .157).addScaledVector(up, -.065);
+      const shoulder = neck.clone().addScaledVector(lateral, s * .156).addScaledVector(up, -.058);
       const axis = target.clone().sub(shoulder);
-      const bend = Math.sqrt(Math.max(.001, .304 ** 2 - axis.lengthSq() * .25));
-      axis.normalize();
-      const pole = lateral.clone().multiplyScalar(s * .51).addScaledVector(up, -1).addScaledVector(ahead, -.19);
-      const elbow = shoulder.clone().lerp(target, .5)
-        .addScaledVector(pole.addScaledVector(axis, -pole.dot(axis)).normalize(), bend);
+      const dist = axis.length();
+      const segLen = Math.max(.31, dist * .52);
+      const bend = Math.sqrt(Math.max(.002, segLen ** 2 - dist * dist * .25));
+      if (dist > 1e-5) axis.multiplyScalar(1 / dist);
+      const pole = lateral.clone().multiplyScalar(s * .68).addScaledVector(up, -.85).addScaledVector(ahead, -.24);
+      const proj = pole.addScaledVector(axis, -pole.dot(axis));
+      if (proj.lengthSq() > 1e-6) proj.normalize();
+      const elbow = shoulder.clone().lerp(target, .5).addScaledVector(proj, bend);
       upper(shoulder, elbow);
+      elbowJoint.position.copy(elbow);
       lower(elbow, target);
       hand.position.copy(target);
     };
   });
 
-  return (time) => {
+  return (time = 0) => {
     if (contact !== 'pass') {
       const targets = contacts[contact]();
       arms.forEach((move, i) => move(targets[i], across));
@@ -244,26 +292,37 @@ function makePartner(root, contact, point, heel) {
   const isHeel = contact === 'heel';
   const x = isHeel ? .432 : 0;
   const z = isHeel ? -.74 : -.51;
-  const hip = v(x, isHeel ? .31 : .20, z);
-  const neck = v(x, isHeel ? .79 : .72, z + .06);
-  segment(root, 'Partner torso', .126, partnerClothes)(hip, neck);
-  mesh(root, 'Partner head', new THREE.SphereGeometry(.084, 16, 12), neck.clone().add(v(0, .108, .02)).toArray(), partnerMaterial)
-    .scale.set(.9, 1.24, 1);
+  const hip = v(x, isHeel ? .34 : .26, z);
+  const neck = v(x, isHeel ? .81 : .76, z + .07);
+  jointSphere(root, 'Partner pelvis', .105, hip.toArray(), ghostBody).scale.set(1.12, .88, .92);
+  taperedSegment(root, 'Partner torso', .122, .102, ghostBody)(hip, neck);
+  jointSphere(root, 'Partner chest cap', .118, neck.clone().lerp(hip, .12).toArray(), ghostBody).scale.set(1.12, .75, .90);
+  taperedSegment(root, 'Partner neck', .042, .046, ghostLimb)(neck, neck.clone().add(v(0, .075, 0)));
+  jointSphere(root, 'Partner head', .086, neck.clone().add(v(0, .122, .02)).toArray(), ghostLimb)
+    .scale.set(.88, 1.16, .95);
   const hands = signs.map((s, i) => {
-    const shoulder = neck.clone().add(v(s * .153, -.09, .026));
-    const knee = hip.clone().add(v(s * .14, isHeel ? -.17 : -.05, .244));
-    const ankle = hip.clone().add(v(s * .14, -hip.y + .061, isHeel ? -.15 : .37));
-    segment(root, 'Partner thigh', .068, partnerClothes)(hip.clone().add(v(s * .072, 0, 0)), knee);
-    segment(root, 'Partner calf', .047, partnerClothes)(knee, ankle);
-    box(root, 'Partner shoe', [.085, .062, .17], ankle.clone().add(v(0, -.02, .045)).toArray(), gripMaterial);
-    const upper = segment(root, 'Partner upper arm', .043, partnerClothes);
-    const lower = segment(root, 'Partner forearm', .032, partnerMaterial);
-    const hand = mesh(root, 'Partner hand', new THREE.SphereGeometry(.040, 16, 12), [0, 0, 0], partnerMaterial);
+    const shoulder = neck.clone().add(v(s * .154, -.075, .026));
+    const hipJoint = hip.clone().add(v(s * .078, 0, 0));
+    const knee = hip.clone().add(v(s * .142, isHeel ? -.20 : -.11, .23));
+    const ankle = hip.clone().add(v(s * .145, -hip.y + .058, isHeel ? -.15 : .36));
+    jointSphere(root, 'Partner shoulder', .052, shoulder.toArray(), ghostJoint);
+    jointSphere(root, 'Partner hip', .062, hipJoint.toArray(), ghostJoint);
+    taperedSegment(root, 'Partner thigh', .052, .064, ghostBody)(hipJoint, knee);
+    jointSphere(root, 'Partner knee', .049, knee.toArray(), ghostJoint);
+    taperedSegment(root, 'Partner calf', .036, .048, ghostLimb)(knee, ankle);
+    jointSphere(root, 'Partner ankle', .036, ankle.toArray(), ghostJoint);
+    const foot = jointSphere(root, 'Partner foot', .042, ankle.clone().add(v(0, -.02, .045)).toArray(), ghostJoint);
+    foot.scale.set(.88, .72, 1.95);
+    const upper = taperedSegment(root, 'Partner upper arm', .035, .042, ghostBody);
+    const elbowJoint = jointSphere(root, 'Partner elbow', .037, [0, 0, 0], ghostJoint);
+    const lower = taperedSegment(root, 'Partner forearm', .028, .035, ghostLimb);
+    const hand = jointSphere(root, 'Partner hand', .038, [0, 0, 0], ghostLimb);
     return () => {
       const target = isHeel ? (i ? heel('L') : knee.clone().add(v(0, .081, 0)))
         : point('Forearm' + sides[i]).add(v(s * .017, .016, -.057));
-      const elbow = shoulder.clone().lerp(target, .47).add(v(s * .090, -.16, -.030));
+      const elbow = shoulder.clone().lerp(target, .48).add(v(s * .11, -.15, -.035));
       upper(shoulder, elbow);
+      elbowJoint.position.copy(elbow);
       lower(elbow, target);
       hand.position.copy(target);
     };
@@ -326,16 +385,33 @@ export function createFinalApparatusFixture(entry, scene, _bar) {
       stage(root, 'Forefoot block', .17, -.08, .272);
       for (const s of signs) {
         box(root, 'Side base', [.07, .06, 1.31], [s * .39, .03, .17]);
-        rod(root, 'Handle post', .025, [s * .425, .06, .459], [s * .425, .86, .459]);
+        rod(root, 'Handle post', .024, [s * .425, .06, .459], [s * .425, .86, .459]);
         cylinder(root, 'Side handle', .023, .22, [s * .315, .86, .459], gripMaterial, 'X');
       }
-      box(root, 'Weight stack housing', [.22, 1.38, .216], [0, .70, .744]);
-      const lever = segment(root, 'Padded lever arm', .033, steel);
-      const hanger = segment(root, 'Pad hanger', .029, steel);
+      // Offset weight tower to the far side (-X) so the athlete's face and torso centerline stay unobstructed.
+      const tx = -.46;
+      const tz = .66;
+      const ty = 1.40;
+      box(root, 'Weight tower base', [.28, .05, .32], [tx, .025, tz], gripMaterial);
+      for (const dx of [-.10, .10]) {
+        box(root, 'Pulley mast', [.036, ty, .042], [tx + dx, ty / 2, tz]);
+      }
+      for (let i = 0; i < 6; i++) {
+        box(root, 'Weight stack', [.18, .034, .16], [tx, .10 + i * .042, tz], pad);
+      }
+      box(root, 'Tower crosshead', [.26, .05, .09], [tx, ty, tz]);
+      rod(root, 'Cantilever pivot arm', .028, [tx, ty - .02, tz], [0, ty - .02, tz]);
+      cylinder(root, 'Lever pivot hub', .042, .085, [0, ty - .02, tz], pad);
+      cylinder(root, 'Stack pulley', .040, .024, [tx, ty - .06, tz], gripMaterial, 'Z');
+      cylinder(root, 'Pivot pulley', .040, .024, [0, ty - .06, tz], gripMaterial, 'Z');
+      rod(root, 'Overhead drive cable', .005, [tx, .34, tz], [tx, ty - .06, tz], gripMaterial);
+      rod(root, 'Overhead drive cable', .005, [tx, ty - .06, tz], [0, ty - .06, tz], gripMaterial);
+      const lever = segment(root, 'Padded lever arm', .030, steel);
+      const hanger = segment(root, 'Pad hanger', .026, steel);
       updates.push(() => {
         const mount = animated.position.clone().add(v(0, .075, 0));
-        const elbow = mount.clone().add(v(0, .235, 0));
-        lever(v(0, 1.36, .644), elbow);
+        const elbow = mount.clone().add(v(0, .225, 0));
+        lever(v(0, ty - .02, tz), elbow);
         hanger(elbow, mount);
       });
       break;
@@ -363,8 +439,12 @@ export function createFinalApparatusFixture(entry, scene, _bar) {
       break;
     }
     case 'suspension': {
-      rack(root, .70, config.anchors[0][1] + .019, config.anchors[0][2]);
-      for (const [i, anchor] of config.anchors.entries()) {
+      const topY = config.rings ? Math.max(config.anchors[0][1], 3.16) : config.anchors[0][1];
+      const maxAnchorX = Math.max(...config.anchors.map(([ax]) => Math.abs(ax)));
+      const rackHalfW = Math.max(.56, maxAnchorX + .24);
+      rack(root, rackHalfW, topY + .019, config.anchors[0][2]);
+      for (const [i, rawAnchor] of config.anchors.entries()) {
+        const anchor = [rawAnchor[0], topY, rawAnchor[2]];
         const end = config.endpoint === 'hands' ? () => hand(i) : () => foot(config.endpoint === 'footR' ? 'R' : sides[i]);
         const link = segment(root, config.rings ? 'Ring strap' : 'Suspension strap', .013, webbing, true);
         const top = v(...anchor);

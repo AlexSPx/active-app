@@ -1,21 +1,20 @@
-import { useId, useMemo, type RefObject } from 'react'
-import {
-  Animated,
-  Image,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type TextStyle,
-  type ViewInstance,
-} from 'react-native'
+import { useId, type RefObject } from 'react'
+import { Animated, Image, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native'
 import { CameraView, type CameraType } from 'expo-camera'
 import { LinearGradient } from 'expo-linear-gradient'
-import Svg, { Circle, Defs, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg'
-import { Camera, ImageIcon, RefreshCw, X } from '../../../components/ui/icons'
+import Svg, {
+  G,
+  Text as SvgText,
+  Circle,
+  Defs,
+  Path,
+  Pattern,
+  RadialGradient,
+  Rect,
+  Stop,
+} from 'react-native-svg'
+import { RefreshCw, X } from '../../../components/ui/icons'
 import {
-  buildSmoothTraceGeometry,
   CARD_PALETTES,
   CARD_SCENES,
   type CardScene,
@@ -23,7 +22,10 @@ import {
   type ShareCardStyle,
 } from '../sessionFinishCard'
 
+import { discCenterY, rings, plates, brandPath, posterText } from '../shareCardLayout'
+
 export interface SessionShareCardProps {
+  width: number
   model: SessionFinishCardModel
   styleMode: ShareCardStyle
   photoUri: string | null
@@ -34,7 +36,6 @@ export interface SessionShareCardProps {
   captureViewRef: RefObject<ViewInstance | null>
   cameraRef: RefObject<CameraView | null>
   flashOpacity: Animated.Value
-  onOpenCamera: () => void
   onCloseCamera: () => void
   onSnapPhoto: () => void
   onPickFromLibrary: () => void
@@ -89,21 +90,8 @@ function AtmosphericSceneBackdrop({ id, scene }: { id: string; scene: CardScene 
   )
 }
 
-function BrandBarbell({ color }: { color: string }) {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 32 32" fill="none" aria-hidden>
-      <Path
-        d="M4 12v8m5-13v18m14-18v18m5-13v8M9 16h14"
-        stroke={color}
-        strokeWidth={2.6}
-        strokeLinecap="round"
-        opacity={0.85}
-      />
-    </Svg>
-  )
-}
-
 export function SessionShareCard({
+  width,
   model,
   styleMode,
   photoUri,
@@ -114,7 +102,6 @@ export function SessionShareCard({
   captureViewRef,
   cameraRef,
   flashOpacity,
-  onOpenCamera,
   onCloseCamera,
   onSnapPhoto,
   onPickFromLibrary,
@@ -126,23 +113,14 @@ export function SessionShareCard({
   const scene = CARD_SCENES[sceneIndex % CARD_SCENES.length]
   const liveCameraActive = styleMode === 'photo' && cameraOpen && cameraGranted
 
-  const trace = useMemo(
-    () => buildSmoothTraceGeometry(model.tracePoints, 260, 56, 6, 8),
-    [model.tracePoints]
-  )
-
-  const shadowStyle: TextStyle | undefined = palette.shadow
-    ? {
-        textShadowColor: 'rgba(0, 0, 0, 0.52)',
-        textShadowOffset: { width: 0, height: 2 },
-        textShadowRadius: 10,
-      }
-    : undefined
-
   return (
     <View
       testID="session-share-card-frame"
-      style={[styles.frame, styleMode === 'transparent' && styles.transparentFrameBorder]}
+      style={[
+        styles.frame,
+        { width },
+        styleMode === 'transparent' && styles.transparentFrameBorder,
+      ]}
     >
       {/* Checkerboard stays outside captureViewRef so transparent PNG export keeps true alpha */}
       {styleMode === 'transparent' && <CheckerboardBackdrop id={uid} />}
@@ -168,7 +146,7 @@ export function SessionShareCard({
               <AtmosphericSceneBackdrop id={uid} scene={scene} />
             )}
             <LinearGradient
-              colors={['rgba(10, 9, 14, 0.40)', 'rgba(10, 9, 14, 0.16)', 'rgba(10, 9, 14, 0.62)']}
+              colors={['rgba(10, 9, 14, 0.40)', 'rgba(10, 9, 14, 0.48)', 'rgba(10, 9, 14, 0.62)']}
               locations={[0, 0.45, 1]}
               style={StyleSheet.absoluteFill}
               pointerEvents="none"
@@ -176,123 +154,55 @@ export function SessionShareCard({
           </View>
         )}
 
-        <View
-          pointerEvents="none"
-          style={[
-            styles.content,
-            styleMode === 'photo' && cameraOpen && styles.contentWithViewfinder,
-          ]}
-        >
-          {/* Top row: workout title + short date */}
-          <View style={styles.topRow}>
-            <Text
-              numberOfLines={1}
-              style={[styles.workoutTitle, { color: palette.ink }, shadowStyle]}
-            >
-              {model.workoutTitle}
-            </Text>
-            {!!model.dateLabel && (
-              <Text style={[styles.dateLabel, { color: palette.sub }, shadowStyle]}>
-                {model.dateLabel.toUpperCase()}
-              </Text>
-            )}
-          </View>
-
-          {/* Center: hero metric + single unboxed progression trace */}
-          <View style={styles.center}>
-            <View>
-              <Text
-                numberOfLines={1}
-                style={[styles.heroLabel, { color: palette.sub }, shadowStyle]}
-              >
-                {model.heroLabel}
-              </Text>
-              <View style={styles.heroValueRow}>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={[styles.heroValue, { color: palette.ink }, shadowStyle]}
-                >
-                  {model.heroValue}
-                </Text>
-                {!!model.heroUnit && (
-                  <Text style={[styles.heroUnit, { color: palette.sub }, shadowStyle]}>
-                    {model.heroUnit}
-                  </Text>
-                )}
-              </View>
-              {!!model.heroDelta && (
-                <Text
-                  numberOfLines={1}
-                  style={[styles.heroDelta, { color: palette.accent }, shadowStyle]}
-                >
-                  {model.heroDelta}
-                </Text>
-              )}
-            </View>
-
-            {!!trace.path && (
-              <View style={styles.traceWrap}>
-                <Svg width="100%" height={52} viewBox="0 0 260 56" aria-hidden>
-                  <Path
-                    d={trace.path}
-                    fill="none"
-                    stroke={palette.trace}
-                    strokeWidth={3}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+        {!cameraOpen && (
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox="0 0 320 400"
+            pointerEvents="none"
+            accessibilityLabel={`${model.workoutTitle}, ${model.duration}, ${model.totalSets} sets${model.volume ? ', ' + model.volume + ' ' + model.unit : ''}`}
+          >
+            {palette.disc && (
+              <G transform={`translate(239 ${discCenterY}) rotate(-30)`}>
+                <Circle r={114} fill={palette.disc} />
+                {rings.map((r) => (
+                  <Circle key={r} r={r} stroke={palette.accent} opacity={0.22} fill="none" />
+                ))}
+                {plates.map(([x, y, width, height, rx]) => (
+                  <Rect
+                    key={x}
+                    x={x}
+                    y={y}
+                    width={width}
+                    height={height}
+                    rx={rx}
+                    fill={palette.accent}
                   />
-                  {trace.startPoint && (
-                    <Circle
-                      cx={trace.startPoint[0]}
-                      cy={trace.startPoint[1]}
-                      r={2.8}
-                      fill={palette.trace}
-                      opacity={0.48}
-                    />
-                  )}
-                  {trace.endPoint && (
-                    <Circle
-                      cx={trace.endPoint[0]}
-                      cy={trace.endPoint[1]}
-                      r={5}
-                      fill={palette.accent}
-                    />
-                  )}
-                </Svg>
-              </View>
+                ))}
+              </G>
             )}
-          </View>
-
-          {/* Bottom: 3 bare stats + brand wordmark */}
-          <View style={styles.bottom}>
-            <View style={styles.statsRow}>
-              {model.stats.map((stat) => (
-                <View key={stat.label} style={styles.statCol}>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.statLabel, { color: palette.sub }, shadowStyle]}
-                  >
-                    {stat.label}
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.statValue, { color: palette.ink }, shadowStyle]}
-                  >
-                    {stat.value}
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            <View style={styles.brandRow}>
-              <BrandBarbell color={palette.ink} />
-              <Text style={[styles.brandText, { color: palette.sub }, shadowStyle]}>
-                active next
-              </Text>
-            </View>
-          </View>
-        </View>
+            {posterText(model, styleMode).map(({ text, x, y, fontSize, fill }) => (
+              <SvgText
+                key={x + '-' + y}
+                x={x}
+                y={y}
+                fill={fill}
+                fontSize={fontSize}
+                fontFamily="DM Sans Semibold"
+              >
+                {text}
+              </SvgText>
+            ))}
+            <Path d="M22 278H298" stroke={palette.ink} opacity={0.28} />
+            <Path
+              d={brandPath}
+              stroke={palette.accent}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              fill="none"
+            />
+          </Svg>
+        )}
       </View>
 
       {/* Shutter flash animation (outside captureViewRef) */}
@@ -300,32 +210,6 @@ export function SessionShareCard({
         pointerEvents="none"
         style={[styles.shutterFlash, { opacity: flashOpacity }]}
       />
-
-      {/* Floating camera & library triggers on Photo mode when viewfinder is closed */}
-      {styleMode === 'photo' && !cameraOpen && (
-        <View style={styles.floatingControls}>
-          <Pressable
-            testID="share-card-library-button"
-            accessibilityRole="button"
-            accessibilityLabel="Choose photo from library"
-            onPress={onPickFromLibrary}
-            style={({ pressed }) => [styles.camPill, pressed && styles.pillPressed]}
-          >
-            <ImageIcon size={12} color="#ffffff" aria-hidden />
-            <Text style={styles.camPillText}>Library</Text>
-          </Pressable>
-          <Pressable
-            testID="share-card-snap-button"
-            accessibilityRole="button"
-            accessibilityLabel={photoUri ? 'Retake background photo' : 'Snap background photo'}
-            onPress={onOpenCamera}
-            style={({ pressed }) => [styles.camPill, pressed && styles.pillPressed]}
-          >
-            <Camera size={12} color="#ffffff" aria-hidden />
-            <Text style={styles.camPillText}>{photoUri ? 'Retake' : 'Snap photo'}</Text>
-          </Pressable>
-        </View>
-      )}
 
       {/* Live viewfinder reticles and shutter bar (outside captureViewRef) */}
       {styleMode === 'photo' && cameraOpen && (
@@ -404,11 +288,9 @@ export function SessionShareCard({
 
 const styles = StyleSheet.create({
   frame: {
-    width: '100%',
-    maxWidth: 344,
     alignSelf: 'center',
     aspectRatio: 4 / 5,
-    borderRadius: 22,
+    borderRadius: 18,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -422,140 +304,9 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  content: {
-    flex: 1,
-    justifyContent: 'space-between',
-    paddingHorizontal: 22,
-    paddingTop: 22,
-    paddingBottom: 20,
-  },
-  contentWithViewfinder: {
-    paddingBottom: 68,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  workoutTitle: {
-    flexShrink: 1,
-    fontSize: 15,
-    lineHeight: 20,
-    letterSpacing: -0.25,
-    fontFamily: 'DM Sans Semibold',
-  },
-  dateLabel: {
-    fontSize: 11,
-    lineHeight: 15,
-    letterSpacing: 0.6,
-    fontFamily: 'DM Sans Medium',
-    fontVariant: ['tabular-nums'],
-  },
-  center: {
-    gap: 14,
-    marginVertical: 'auto',
-  },
-  heroLabel: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontFamily: 'DM Sans Medium',
-    marginBottom: 2,
-  },
-  heroValueRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-  },
-  heroValue: {
-    fontSize: 48,
-    lineHeight: 50,
-    letterSpacing: -2.2,
-    fontFamily: 'DM Sans Semibold',
-    fontWeight: Platform.OS === 'web' ? '700' : undefined,
-    fontVariant: ['tabular-nums'],
-  },
-  heroUnit: {
-    fontSize: 20,
-    lineHeight: 24,
-    letterSpacing: -0.4,
-    fontFamily: 'DM Sans Medium',
-  },
-  heroDelta: {
-    marginTop: 4,
-    fontSize: 13,
-    lineHeight: 18,
-    letterSpacing: -0.15,
-    fontFamily: 'DM Sans Semibold',
-    fontVariant: ['tabular-nums'],
-  },
-  traceWrap: {
-    width: '100%',
-    height: 52,
-  },
-  bottom: {
-    gap: 14,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  statCol: {
-    flex: 1,
-    minWidth: 0,
-  },
-  statLabel: {
-    fontSize: 10.5,
-    lineHeight: 14,
-    fontFamily: 'DM Sans Medium',
-    marginBottom: 2,
-  },
-  statValue: {
-    fontSize: 16,
-    lineHeight: 19,
-    letterSpacing: -0.4,
-    fontFamily: 'DM Sans Semibold',
-    fontVariant: ['tabular-nums'],
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  brandText: {
-    fontSize: 11.5,
-    lineHeight: 15,
-    letterSpacing: -0.2,
-    fontFamily: 'DM Sans Semibold',
-  },
   shutterFlash: {
     ...StyleSheet.absoluteFill,
     backgroundColor: '#ffffff',
-  },
-  floatingControls: {
-    position: 'absolute',
-    right: 12,
-    bottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  camPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
-    backgroundColor: 'rgba(16, 14, 22, 0.62)',
-  },
-  camPillText: {
-    color: '#ffffff',
-    fontSize: 11,
-    lineHeight: 14,
-    fontFamily: 'DM Sans Semibold',
   },
   pillPressed: {
     opacity: 0.78,

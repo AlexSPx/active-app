@@ -12,7 +12,7 @@ export default {
   expo: {
     name: 'Active Next',
     slug: 'active-next',
-    version: '2.3.0',
+    version: '2.3.1',
     orientation: 'portrait',
     scheme: 'activenext',
     userInterfaceStyle: 'automatic',
@@ -44,6 +44,11 @@ export default {
       package: 'com.alexspx.activenext',
       predictiveBackGestureEnabled: true,
       permissions: ['POST_NOTIFICATIONS', 'VIBRATE', 'android.permission.SCHEDULE_EXACT_ALARM'],
+      blockedPermissions: [
+        'android.permission.READ_MEDIA_IMAGES',
+        'android.permission.READ_MEDIA_VIDEO',
+        'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+      ],
     },
     web: {
       bundler: 'metro',
@@ -155,7 +160,7 @@ export default {
           savePhotosPermission:
             'Allow Active Next to save your workout share card to your photo library.',
           isAccessMediaLocationEnabled: false,
-          granularPermissions: ['photo'],
+          granularPermissions: [],
         },
       ],
       'expo-status-bar',

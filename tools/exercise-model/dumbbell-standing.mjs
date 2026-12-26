@@ -25,10 +25,10 @@ function curl(grip, direction = 0) {
   return (sign, amount, time) => {
     const reverse = grip === 'reverse';
     const crossBody = direction < 0;
-    const outward = crossBody ? THREE.MathUtils.lerp(.33, -.76, amount) : reverse ? .39 : .25;
-    const forward = crossBody ? THREE.MathUtils.lerp(.27, .90, amount) : reverse ? .38 : .16;
+    const outward = crossBody ? THREE.MathUtils.lerp(.22, -.76, amount) : reverse ? .18 : .13;
+    const forward = crossBody ? THREE.MathUtils.lerp(.24, .90, amount) : reverse ? .26 : .14;
     const upper = v(sign * outward, -1, forward).normalize();
-    const start = v(sign * (reverse ? .30 : .15), -1, reverse ? .48 : grip === 'zottman' ? .40 : .15).normalize();
+    const start = v(sign * (reverse ? .14 : .08), -1, reverse ? .36 : grip === 'zottman' ? .32 : .15).normalize();
     const plane = v(sign * (crossBody ? direction * ease((amount - .12) / .62) : direction), 0, 1);
     const axis = start.clone().cross(plane).normalize();
     const lift = rotation(axis, amount * (crossBody ? 2.48 : grip === 'reverse' || grip === 'zottman' ? 2.03 : 2.21));
@@ -62,7 +62,7 @@ function press(sign, amount) {
   return { wrist, pole: v(sign, -.55, -.15), palm: forward };
 }
 
-const hang = (sign) => ({ upper: v(sign * .32, -1, .16), lower: v(sign * .25, -1, .14), palm: neutral(sign) });
+const hang = (sign) => ({ upper: v(sign * .22, -1, .14), lower: v(sign * .16, -1, .12), palm: neutral(sign) });
 
 function pressDirections(wrist, pole, upperLength, lowerLength) {
   const distance = wrist.length();
@@ -151,7 +151,7 @@ function makeClip(scene, name, pose, mode, gripTracks) {
     }
     // shortcut: translate the shoulder joint, upgrade when the rig has clavicle bones.
     if (mode === 'shrug') samples(arm, 'position', times.map((time) =>
-      arm.position.clone().add(v(0, .045 * effort(time), 0))));
+      arm.position.clone().add(v(0, .030 * effort(time), 0))));
     [arm, forearm, hand].forEach((bone, index) => samples(bone, 'quaternion', values[index]));
   }
   return new THREE.AnimationClip(name, duration, [

@@ -11,7 +11,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <ScrollViewStyleReset />
 
         {/* PWA Meta Tags */}
-        <meta name="theme-color" content="#FAF7FC" />
+        <meta name="theme-color" content="#fef7ff" />
         <meta name="description" content="Active Next - Your personal activity companion" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -42,8 +42,8 @@ html, body, #root {
 
 html, body {
   min-height: 100svh;
-  background-color: #faf7fc;
-  color: #2d2235;
+  background-color: #fef7ff;
+  color: #1d1a24;
 }
 
 #root {
@@ -52,7 +52,7 @@ html, body {
   min-height: 100svh;
   margin: 0 auto;
   position: relative;
-  background-color: var(--color-background, #faf7fc);
+  background-color: var(--color-background, #fef7ff);
 }
 
 body {
@@ -61,23 +61,23 @@ body {
 
 @media (prefers-color-scheme: dark) {
   html, body {
-    background-color: #211927;
-    color: #fbf6fd;
+    background-color: #15121c;
+    color: #e7e0ee;
   }
   #root {
-    background-color: var(--color-background, #211927);
+    background-color: var(--color-background, #15121c);
   }
 }
 
 @media (min-width: 768px) {
   body {
-    background-color: #f0e9f5;
+    background-color: #f3ebfa;
   }
 }
 
 @media (min-width: 768px) and (prefers-color-scheme: dark) {
   body {
-    background-color: #302638;
+    background-color: #211e28;
   }
 }`
 

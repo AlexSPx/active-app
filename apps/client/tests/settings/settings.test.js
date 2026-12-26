@@ -5,6 +5,7 @@ jest.mock('../../components/ui/CadenceOverlay', () => ({
 const React = require('react')
 const { act, create } = require('react-test-renderer')
 
+jest.mock('expo-router', () => ({ Stack: { Screen: 'StackScreen' } }))
 jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 80 }))
 jest.mock('react-native', () => {
   const React = require('react')
@@ -343,6 +344,7 @@ test('Settings keyboard avoidance includes footer and uses the native header off
         )
       )
     })
+    expect(view.root.findByType('StackScreen').props.options.title).toBe('Body measurements')
     const avoider = view.root.findByType('KeyboardAvoidingView')
     expect(avoider.props.behavior).toBe(behavior)
     expect(avoider.props.keyboardVerticalOffset).toBe(80)

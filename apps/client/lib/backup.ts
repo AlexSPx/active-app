@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite'
 import { digestStringAsync, CryptoDigestAlgorithm } from 'expo-crypto'
 import { z } from 'zod'
+import { defaultColorScheme } from '../features/settings/appearance/palettes'
 import { LOCAL_PROFILE_OWNER, LOCAL_USER_ID } from './profileScope'
 import {
   routinePatternItemSchema,
@@ -66,19 +67,21 @@ const preferences = z.strictObject({
         }
       }),
     theme: z.enum(['system', 'light', 'dark']),
-    colorScheme: z.enum([
-      'cadence',
-      'device',
-      'tonal-spot',
-      'vibrant',
-      'expressive',
-      'fruit-salad',
-      'rainbow',
-      'fidelity',
-      'content',
-      'neutral',
-      'monochrome',
-    ]),
+    colorScheme: z
+      .enum([
+        'cadence',
+        'device',
+        'tonal-spot',
+        'vibrant',
+        'expressive',
+        'fruit-salad',
+        'rainbow',
+        'fidelity',
+        'content',
+        'neutral',
+        'monochrome',
+      ])
+      .transform((scheme) => (scheme === 'cadence' ? defaultColorScheme : scheme)),
     bodyWeight: z.number().nullable(),
     height: z.number().nullable(),
     bodyWeightUnit: z.enum(['kg', 'lb']),

@@ -80,11 +80,12 @@ export function createEntries(asset, helpers) {
     }
   }
 
-  function plant(side, target, heading = 0, toe = .10, bend = null) {
+  function plant(side, target, heading = 0, toe = .10, bend = null, footPitch = 0) {
     const sign = side === 'L' ? 1 : -1;
     const turn = yaw(heading);
-    leg(side, v(...target).add(v(0, ankleHeight, 0)), yaw(heading + sign * toe),
-      bend ?? v(sign * .12, 0, 1).applyQuaternion(turn));
+    const guide = v(1, 0, 0).applyQuaternion(turn);
+    leg(side, v(...target).add(v(0, ankleHeight, 0)), yaw(heading + sign * toe).multiply(pitch(footPitch)),
+      bend ?? v(sign * .12, 0, 1).applyQuaternion(turn), guide);
   }
 
   function swingArm(side, sign, angle, heading = 0, running = false, startAngle = 0, blend = 1) {
@@ -182,13 +183,13 @@ export function createEntries(asset, helpers) {
   bound('Quick_Leap', [
     j(0, 'Load', 0, -.72, 0, .67, -.40),
     j(.22, 'Hop onto the box', 0, -.72, 0, .85, .76, .38),
-    j(.71, 'Land flat on the box', 0, .10, .27, .69, .96),
-    j(.92, 'Explode off the box', 0, .10, .27, .85, 2.65, .65),
-    j(1.57, 'Land on the floor', 0, 1.06, 0, .76, 1.10),
-    j(1.79, '', 0, 1.06, 0, .66, .12),
-  ], [[0, 'Hop onto the box', 'Land on both feet with your knees bent.'],
-    [3, 'Drive up immediately', 'Reach overhead and absorb the final landing through both legs.']],
-  [box(0, .10, .27)], { armsAt: reachOverhead });
+    j(.72, 'Land flat on the box', 0, .10, .27, .69, .96),
+    j(.94, 'Explode up off the box', 0, .10, .27, .85, 2.55, .52),
+    j(1.52, 'Stick landing on the box', 0, .10, .27, .70, .95),
+    j(1.82, '', 0, .10, .27, .84, .10),
+  ], [[0, 'Hop onto the box', 'Land squarely on top of the box with both feet and knees bent.'],
+    [3, 'Drive straight up and stick the landing', 'Reach overhead and land cleanly back on top of the box.']],
+  [box(0, .10, .27, .66, .62)], { armsAt: reachOverhead });
 
   for (const [id, low, high, gap, flight] of [
     ['Depth_Jump_Leap', .34, .61, 1.20, .62], ['Linear_Depth_Jump', .35, .40, 1.38, .47],
@@ -583,14 +584,18 @@ export function createEntries(asset, helpers) {
   const jumpRope = { kind: 'jumpRope', period: .76 };
   exercise('Rope_Jumping', 2.28, [[0, 'Turn the rope'], [.24, 'Hop as it passes underfoot'], [.60, 'Land softly']],
     [[0, 'Circle the rope with your wrists', 'Hold one handle in each hand and keep your elbows close to your sides.'],
-    [1, 'Hop as the rope reaches your feet', 'Clear the rope with a small two-foot jump and land softly.']], (t) => {
+    [1, 'Hop as the rope reaches your feet', 'Clear the rope with a crisp two-foot hop and land softly on the balls of your feet.']], (t) => {
     const a = tau * (t / jumpRope.period - .40);
-    const lift = .17 * Math.max(0, (Math.cos(a) - .19) / .81);
-    body(0, .81 + .81 * lift - .035 * Math.max(0, -Math.cos(a)), 0, .06);
+    // Crisp rhythmic jump timed with cos(a) > 0.12 so both feet clearly clear the passing rope underfoot.
+    const air = Math.max(0, (Math.cos(a) - .12) / .88);
+    const lift = .20 * air ** .85;
+    const dip = .032 * Math.max(0, -Math.cos(a));
+    body(0, .852 + .95 * lift - dip, 0, .05);
     for (const [side, sign] of sides) {
-      plant(side, foot(sign * .126, 0, lift));
-      take(side, v(sign * .38, .92 - .055 * Math.cos(a), .16 - .055 * Math.sin(a)), v(sign, 0, 0),
-        v(0, -.3 - .44 * Math.cos(a), .86 + .26 * Math.sin(a)), v(sign * .38, -.8, -.78));
+      plant(side, foot(sign * .126, 0, lift), 0, .08, null, .28 * air);
+      const { hand, offset } = grip(side, v(sign, 0, 0), v(0, -.22 - .22 * Math.cos(a), .94 + .14 * Math.sin(a)));
+      arm(side, v(sign * .38, .92 - .04 * Math.cos(a) + .04 * lift, .16 - .04 * Math.sin(a)).sub(offset),
+        v(sign * .38, -.82, -.78), hand, true);
     }
   }, { fixture: jumpRope, fingers: 'LR' });
 

@@ -6,6 +6,7 @@ import type {
 } from '../types/workout'
 import type { ApiWorkout, ApiWorkoutExercise, UpdateWorkoutRequest } from '../types/api'
 import type { WorkoutRecord, WorkoutRecordExercise } from '../types/api'
+import { normalizeSupersetGroups } from '../features/workouts/supersets'
 
 export function summarizeWorkoutExercises(exercises: ApiWorkoutExercise[], restSeconds: number) {
   let strengthSets = 0
@@ -182,56 +183,59 @@ export const buildUpdateWorkoutRequest = (params: {
 
 /** Convert an ApiWorkout to editable WorkoutExercise[] used by the editor */
 export const apiWorkoutToEditableExercises = (workout: ApiWorkout): CreateWorkoutExercise[] => {
-  return workout.workoutTemplate.exercises.map((ex) => {
-    const isTimed = ex.category === 'CARDIO' || ex.coachPrescription?.sets[0]?.kind === 'timed'
+  return normalizeSupersetGroups(
+    workout.workoutTemplate.exercises.map((ex) => {
+      const isTimed = ex.category === 'CARDIO' || ex.coachPrescription?.sets[0]?.kind === 'timed'
 
-    return {
-      // Editor expects Exercise-like object with id/name/muscles.
-      // Use API exerciseTitle when present; fall back to a readable ID.
-      id: ex.exerciseId,
-      name: ex.exerciseTitle?.trim() || ex.exerciseId.replace(/_/g, ' '),
-      notes: ex.notes ?? undefined,
-      additionalTemplateSets: isTimed
-        ? (ex.reps?.length ?? 0) > 0
-          ? { reps: ex.reps, weight: ex.weight }
-          : undefined
-        : ex.durationSeconds?.length
-          ? { durationSeconds: ex.durationSeconds }
-          : undefined,
-      level: 'INTERMEDIATE',
-      force: 'PUSH',
-      mechanic: 'COMPOUND',
-      equipment: 'OTHER',
-      primaryMuscles: ex.primaryMuscles || [],
-      secondaryMuscles: ex.secondaryMuscles || [],
-      instructions: [],
-      category: ex.category,
-      coachPrescription: ex.coachPrescription,
-      sets: isTimed
-        ? (typeof ex.durationSeconds === 'number'
-            ? [ex.durationSeconds]
-            : (ex.durationSeconds ?? [0])
-          ).map((durationSeconds) => ({
-            reps: null,
-            weight: null,
-            durationSeconds,
-          }))
-        : (ex.reps ?? []).map((reps, i) => {
-            const dropSet = ex.dropSets?.find((set) => set.setIndex === i)
-            return {
-              reps: ex.amrapSetIndices?.includes(i) ? null : reps,
-              ...(ex.amrapSetIndices?.includes(i) ? { amrap: true } : {}),
-              ...(dropSet && { dropEfforts: dropSet.efforts }),
-              weight: ex.weight?.[i] ?? null,
-              ...(ex.warmupSetIndices?.includes(i) ? { setType: 'warmup' as const } : {}),
-              ...(ex.coachPrescription?.sets[i]?.kind === 'strength' &&
-              ex.coachPrescription.sets[i].load.kind === 'bodyweight'
-                ? { coachBodyweight: true }
-                : {}),
-            }
-          }),
-    }
-  })
+      return {
+        // Editor expects Exercise-like object with id/name/muscles.
+        // Use API exerciseTitle when present; fall back to a readable ID.
+        id: ex.exerciseId,
+        name: ex.exerciseTitle?.trim() || ex.exerciseId.replace(/_/g, ' '),
+        notes: ex.notes ?? undefined,
+        ...(ex.supersetGroup ? { supersetGroup: ex.supersetGroup } : {}),
+        additionalTemplateSets: isTimed
+          ? (ex.reps?.length ?? 0) > 0
+            ? { reps: ex.reps, weight: ex.weight }
+            : undefined
+          : ex.durationSeconds?.length
+            ? { durationSeconds: ex.durationSeconds }
+            : undefined,
+        level: 'INTERMEDIATE',
+        force: 'PUSH',
+        mechanic: 'COMPOUND',
+        equipment: 'OTHER',
+        primaryMuscles: ex.primaryMuscles || [],
+        secondaryMuscles: ex.secondaryMuscles || [],
+        instructions: [],
+        category: ex.category,
+        coachPrescription: ex.coachPrescription,
+        sets: isTimed
+          ? (typeof ex.durationSeconds === 'number'
+              ? [ex.durationSeconds]
+              : (ex.durationSeconds ?? [0])
+            ).map((durationSeconds) => ({
+              reps: null,
+              weight: null,
+              durationSeconds,
+            }))
+          : (ex.reps ?? []).map((reps, i) => {
+              const dropSet = ex.dropSets?.find((set) => set.setIndex === i)
+              return {
+                reps: ex.amrapSetIndices?.includes(i) ? null : reps,
+                ...(ex.amrapSetIndices?.includes(i) ? { amrap: true } : {}),
+                ...(dropSet && { dropEfforts: dropSet.efforts }),
+                weight: ex.weight?.[i] ?? null,
+                ...(ex.warmupSetIndices?.includes(i) ? { setType: 'warmup' as const } : {}),
+                ...(ex.coachPrescription?.sets[i]?.kind === 'strength' &&
+                ex.coachPrescription.sets[i].load.kind === 'bodyweight'
+                  ? { coachBodyweight: true }
+                  : {}),
+              }
+            }),
+      }
+    })
+  )
 }
 
 /**
