@@ -401,4 +401,106 @@ describe('Coach v2 solver, state reducer, and draft mutator', () => {
     const schemaErrors = validateDraftAgainstState(state, emptyWorkout)
     expect(schemaErrors.some((e) => e.startsWith('schema:'))).toBe(true)
   })
+
+  test('programming quality: full-body covers push+pull+legs, push orders compounds first, and multi-day alternates arms', () => {
+    // 1. Dumbbell-only full-body covers lower + push + pull (never 0 back exercises)
+    let home = createInitialCoachState()
+    home.profile.experience = 'BEGINNER'
+    home = applyBriefUpdate(home, {
+      action: 'update_brief',
+      split: 'single',
+      focus: 'full_body',
+      equipment: ['dumbbells'],
+    })
+    const homeSolved = solveWorkoutBrief(home)
+    expect(homeSolved.report.ok).toBe(true)
+    const homeMuscles = homeSolved.draft.workout.exercises.flatMap(
+      (e) => catalogById.get(e.catalogId)?.primaryMuscles ?? []
+    )
+    expect(homeMuscles.some((m) => ['quadriceps', 'hamstrings', 'glutes'].includes(m))).toBe(true)
+    expect(homeMuscles.includes('chest')).toBe(true)
+    expect(homeMuscles.some((m) => ['lats', 'middle back'].includes(m))).toBe(true)
+
+    // 2. Push workout places all compounds before isolations and avoids two flat presses
+    let push = createInitialCoachState()
+    push = applyBriefUpdate(push, {
+      action: 'update_brief',
+      split: 'single',
+      focus: 'push',
+      equipment: 'full_gym',
+      includeExercise: 'Dumbbell Shoulder Press',
+    })
+    const pushSolved = solveWorkoutBrief(push)
+    expect(pushSolved.report.ok).toBe(true)
+    const pushMechanics = pushSolved.draft.workout.exercises.map(
+      (e) => catalogById.get(e.catalogId)?.mechanic
+    )
+    const firstIso = pushMechanics.indexOf('ISOLATION')
+    const lastComp = pushMechanics.lastIndexOf('COMPOUND')
+    if (firstIso >= 0 && lastComp >= 0) expect(lastComp).toBeLessThan(firstIso)
+    const pushIds = pushSolved.draft.workout.exercises.map((e) => e.catalogId)
+    expect(
+      pushIds.includes('local:exercise:Barbell_Bench_Press_-_Medium_Grip') &&
+        pushIds.includes('local:exercise:Dumbbell_Bench_Press')
+    ).toBe(false)
+
+    // 3. 3-day beginner full-body alternates biceps & triceps and avoids unassisted Pullups
+    let fb = createInitialCoachState()
+    fb.profile.experience = 'BEGINNER'
+    fb = applyBriefUpdate(fb, {
+      action: 'update_brief',
+      split: 'full_body',
+      daysPerWeek: 3,
+      equipment: 'full_gym',
+    })
+    const fbSolved = solveWorkoutBrief(fb)
+    expect(fbSolved.report.ok).toBe(true)
+    const fbExercises = fbSolved.draft.workouts.flatMap((w) => w.exercises)
+    const fbMuscles = fbExercises.flatMap((e) => catalogById.get(e.catalogId)?.primaryMuscles ?? [])
+    expect(fbMuscles.includes('biceps')).toBe(true)
+    expect(fbMuscles.includes('triceps')).toBe(true)
+    expect(fbExercises.some((e) => e.catalogId === 'local:exercise:Pullups')).toBe(false)
+
+    // 4. 4-day Upper/Lower trains both biceps and triceps across Upper A / Upper B
+    let ul = createInitialCoachState()
+    ul = applyBriefUpdate(ul, {
+      action: 'update_brief',
+      split: 'upper_lower',
+      daysPerWeek: 4,
+      equipment: 'full_gym',
+    })
+    const ulSolved = solveWorkoutBrief(ul)
+    expect(ulSolved.report.ok).toBe(true)
+    const ulMuscles = ulSolved.draft.workouts.flatMap((w) =>
+      w.exercises.flatMap((e) => catalogById.get(e.catalogId)?.primaryMuscles ?? [])
+    )
+    expect(ulMuscles.includes('biceps')).toBe(true)
+    expect(ulMuscles.includes('triceps')).toBe(true)
+
+    // 5. Beginner full-body uses conservative starting volume (12-15 sets/session) and rotates pressing
+    const fbFirstDaySets = fbSolved.draft.workouts[0].exercises.reduce((s, e) => s + e.sets.length, 0)
+    expect(fbFirstDaySets).toBeGreaterThanOrEqual(12)
+    expect(fbFirstDaySets).toBeLessThanOrEqual(15)
+    const benchDays = fbSolved.draft.workouts.filter((w) =>
+      w.exercises.some((e) => e.catalogId === 'local:exercise:Barbell_Bench_Press_-_Medium_Grip')
+    ).length
+    expect(benchDays).toBeLessThan(3)
+
+    // 6. Compound lifts in slot 4+ still receive compound rest (>= 90s), not 60s isolation rest
+    const ohp = ulSolved.draft.workouts[0].exercises.find(
+      (e) => e.catalogId === 'local:exercise:Standing_Military_Press'
+    )
+    if (ohp) expect(ohp.guidance.restSeconds).toBeGreaterThanOrEqual(90)
+
+    // 7. Upper day immediately preceding a Lower day avoids unsupported axial barbell rows
+    const upperAIds = ulSolved.draft.workouts[0].exercises.map((e) => e.catalogId)
+    expect(upperAIds).not.toContain('local:exercise:Bent_Over_Barbell_Row')
+
+    // 8. Full-body Day B rotates chest to a compound press rather than dropping to an isolation fly
+    const dayBChest = fbSolved.draft.workouts[1].exercises
+      .map((e) => catalogById.get(e.catalogId))
+      .filter((ex) => ex?.primaryMuscles.includes('chest'))
+    expect(dayBChest.length).toBeGreaterThanOrEqual(1)
+    expect(dayBChest.some((ex) => ex?.mechanic === 'COMPOUND')).toBe(true)
+  })
 })

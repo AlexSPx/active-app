@@ -216,3 +216,91 @@ test('failed replacement leaves the verified installation alone and offers the r
     await act(async()=>tree?.unmount())
   }
 })
+
+test('saved PPL expansion stays on the saved routine through conflicting counts and bad model actions', async () => {
+  const {
+    messages,
+    fallbacks,
+    savedPpl,
+  } = require('../../scripts/coach/benchmark/savedRoutineReplay')
+  const { CoachLibraryRepository } = require('../../lib/repositories/CoachLibraryRepository')
+  const { CoachDraftRepository } = require('../../lib/repositories/CoachDraftRepository')
+  const library = savedPpl()
+  const read = jest.spyOn(CoachLibraryRepository.prototype, 'read').mockResolvedValue(library)
+  const save = jest.spyOn(CoachLibraryRepository.prototype, 'save').mockResolvedValue()
+  const saveDraft = jest.spyOn(CoachDraftRepository.prototype, 'save').mockResolvedValue({})
+  const conversations = new Map()
+  mockDb.runAsync = async (sql, id, time, json) => {
+    if (sql.includes('INSERT INTO coach_conversations')) conversations.set(id, { items_json: json })
+  }
+  mockDb.getFirstAsync = async (sql, id) =>
+    sql.includes('FROM coach_conversations') ? conversations.get(id) : null
+  let controller
+  let tree
+  try {
+    await act(async () => {
+      tree = create(
+        React.createElement(Harness, {
+          onController: (value) => {
+            controller = value
+          },
+        })
+      )
+      await flush()
+    })
+    const responses = []
+    for (const [i, message] of messages.entries()) {
+      mockOutputs = [fallbacks[i]]
+      await act(async () => {
+        await controller.send(message)
+        await flush()
+      })
+      expect(controller.status).toBe('ready')
+      expect(controller.items.at(-1).request).toBe(message)
+      responses.push(controller.items.at(-1).response)
+    }
+    expect(responses[1].kind).toBe('clarification')
+    for (const reply of responses.slice(1)) {
+      if (reply.kind === 'routine_draft') expect(reply.appendTo?.id).toBe(library.activeRoutineId)
+    }
+    expect(read).toHaveBeenCalled()
+    const preview = responses.at(-1)
+    expect(preview).toMatchObject({
+      kind: 'routine_draft',
+      appendTo: { id: library.activeRoutineId },
+    })
+    expect(preview.workouts).toHaveLength(2)
+    const [push, pull] = preview.workouts
+    expect(push.title).toMatch(/push/i)
+    expect(pull.title).toMatch(/pull/i)
+    expect(push.exercises[0].catalogId).toMatch(/Standing_Military_Press$/)
+    expect(push.exercises[Math.floor(push.exercises.length / 2)].catalogId).toMatch(
+      /Barbell_Bench_Press_-_Medium_Grip$/
+    )
+    expect(mockEvents.filter(([event]) => event === 'generate').length).toBeLessThanOrEqual(1)
+    expect(save).not.toHaveBeenCalled()
+    expect(saveDraft).not.toHaveBeenCalled()
+    expect(library).toEqual(savedPpl())
+  } finally {
+    read.mockRestore()
+    save.mockRestore()
+    saveDraft.mockRestore()
+    if (tree) await act(async () => tree.unmount())
+  }
+})
+
+test('both extra days resolves the conflict without requiring the user to repeat the exercises', async () => {
+  const { messages, savedPpl } = require('../../scripts/coach/benchmark/savedRoutineReplay')
+  const { expandSavedRoutine } = require('../../features/coach/v2/routineExpansion')
+  const { createInitialCoachState } = require('../../features/coach/v2/stateReducer')
+  const turn = (message, state) => expandSavedRoutine(message, state, async () => savedPpl())
+  const conflict = await turn(messages[1], createInitialCoachState())
+  const gym = await turn(messages[2], conflict.state)
+  const four = await turn('4 total', gym.state)
+  expect(four.response.kind).toBe('clarification')
+  expect(four.response.question).not.toEqual(gym.response.question)
+  const both = await turn('both extra days', four.state)
+  expect(both.response.appendTo.id).toBe('active-ppl')
+  expect(both.response.appendTo.title).toBe('PPL')
+  expect(both.response.workouts).toHaveLength(2)
+})

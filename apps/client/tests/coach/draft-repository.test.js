@@ -1,5 +1,8 @@
 jest.mock('../../features/launch/launchFacade', () => ({
-  launchFacade: { api: { backendMode: () => 'device' } },
+  launchFacade: {
+    api: { backendMode: jest.fn(() => 'device') },
+    sync: { queueMode: jest.fn(() => 'local-only') },
+  },
 }))
 jest.mock('../../lib/sync', () => {
   let tail = Promise.resolve()
@@ -30,9 +33,10 @@ function createDb() {
       return sql.prepare(query).get(...params) ?? null
     },
     async runAsync(query, ...params) {
-      sql.prepare(query).run(...params)
+      const result = sql.prepare(query).run(...params)
       if (query.includes('INSERT INTO workouts') && ++this.inserted === this.failOnWorkout)
         throw new Error('injected failure')
+      return result
     },
     async withTransactionAsync(fn) {
       sql.exec('BEGIN')
@@ -318,6 +322,174 @@ test('reviewSave rejects empty reviewId and non-review CoachResponse kinds', asy
       )
     ).rejects.toThrow(/titles and set values/i)
   } finally {
+    db.sql.close()
+  }
+})
+
+test.each(['SEQUENTIAL', 'WEEKLY_COMPLETION'])(
+  'confirms an append once and preserves the %s routine and workouts',
+  async (type) => {
+    const db = createDb()
+    db.sql.exec(`ALTER TABLE routines ADD COLUMN is_deleted INTEGER DEFAULT 0;
+    ALTER TABLE workouts ADD COLUMN is_deleted INTEGER DEFAULT 0;
+    INSERT INTO workouts (id, title, workout_template) VALUES ('old','Push','legacy');`)
+    const pattern = [{ dayIndex: 1, dayType: 'WORKOUT', workoutId: 'old', note: 'keep' }]
+    if (type === 'SEQUENTIAL') pattern.push({ dayIndex: 2, dayType: 'REST', workoutId: null })
+    db.sql
+      .prepare(
+        `INSERT INTO routines (id,name,routine_type,pattern,updated_at,is_active)
+    VALUES ('r','PPL',?,?,'v1',1)`
+      )
+      .run(type, JSON.stringify(pattern))
+    const additions = {
+      ...draft,
+      workouts: draft.workouts.slice(0, 2),
+      appendTo: { id: 'r', title: 'PPL', updatedAt: 'v1', pattern: JSON.stringify(pattern) },
+      routine:
+        type === 'SEQUENTIAL'
+          ? { type, title: 'PPL', days: [draft.routine.days[0], draft.routine.days[2]] }
+          : { type, title: 'PPL', workoutRefs: ['a', 'b'] },
+    }
+    const input = {
+      revision: 'add',
+      draft: additions,
+      scope: getProfileScope(),
+      request: 'append push and pull',
+    }
+    const repo = new CoachDraftRepository(db)
+    const result = await repo.save(input)
+    expect(await repo.save(input)).toEqual(result)
+    expect(result.routineId).toBe('r')
+    await expect(repo.save({ ...input, revision: 'stale' })).rejects.toThrow(
+      /changed or was deleted/
+    )
+    expect(db.sql.prepare('SELECT count(*) n FROM workouts').get().n).toBe(3)
+    expect(
+      db.sql.prepare("SELECT workout_template FROM workouts WHERE id='old'").get().workout_template
+    ).toBe('legacy')
+    const rows = db.sql.prepare('SELECT * FROM routines').all()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ name: 'PPL', is_active: 1, routine_type: type })
+    expect(JSON.parse(rows[0].pattern)).toEqual([
+      ...pattern,
+      ...result.workoutIds.map((workoutId, i) => ({
+        dayIndex: pattern.length + i + 1,
+        dayType: 'WORKOUT',
+        workoutId,
+      })),
+    ])
+  }
+)
+
+test.each([
+  ['SEQUENTIAL', ['4 total', 'Push'], ['Push']],
+  ['WEEKLY_COMPLETION', ['both extra days'], ['Push', 'Pull']],
+])('appends only the confirmed additions to a real %s PPL review', async (type, choice, titles) => {
+  const { messages, savedPpl } = require('../../scripts/coach/benchmark/savedRoutineReplay')
+  const { runCoachV2Turn } = require('../../features/coach/v2/coachLoop')
+  const { createReviewSaver } = require('../../features/coach/reviewSave')
+  const db = createDb()
+  try {
+    const library = savedPpl()
+    const routine = library.routines[0]
+    routine.routineType = type
+    if (type === 'SEQUENTIAL') routine.pattern.push({ dayIndex: 4, dayType: 'REST', workoutId: null })
+    db.sql.exec('ALTER TABLE routines ADD COLUMN is_deleted INTEGER DEFAULT 0; ALTER TABLE workouts ADD COLUMN is_deleted INTEGER DEFAULT 0')
+    for (const w of library.workouts) db.sql.prepare('INSERT INTO workouts (id, title, workout_template) VALUES (?,?,?)').run(w.id,w.title,JSON.stringify(w.workoutTemplate))
+    db.sql.prepare('INSERT INTO routines (id,name,routine_type,pattern,updated_at,is_active) VALUES (?,?,?,?,?,1)').run(routine.id,routine.name,type,JSON.stringify(routine.pattern),routine.updatedAt)
+    let result
+    for (const message of [...messages.slice(1,3),...choice]) {
+      result = await runCoachV2Turn({ message, state:result?.state, readLibrary:async()=>library, signal:new AbortController().signal,isCurrentProfile:()=>true,brain:{act:jest.fn(),narrate:jest.fn()} })
+    }
+    const reviewed = structuredClone(result.response)
+    expect(reviewed.workouts.map(w=>w.title)).toEqual(titles)
+    for (const day of reviewed.workouts) {
+      for (const exercise of day.exercises) {
+        for (const set of exercise.sets) {
+          if (set.load?.kind === 'user_selected') set.load = {kind:'kilograms',value:15}
+        }
+      }
+    }
+    const save = createReviewSaver(db,getProfileScope(),()=>true)
+    const saved = await save(reviewed,'live-replay',choice.at(-1),result.state)
+    expect(saved.routineId).toBe(routine.id)
+    expect(saved.workoutIds).toHaveLength(titles.length)
+    const records = db.sql.prepare('SELECT * FROM routines').all()
+    expect(records).toHaveLength(1)
+    expect(JSON.parse(records[0].pattern)).toEqual([...routine.pattern,...saved.workoutIds.map((workoutId,i)=>({dayType:'WORKOUT',dayIndex:routine.pattern.length+i+1,workoutId}))])
+    for (const w of library.workouts) expect(JSON.parse(db.sql.prepare('SELECT workout_template FROM workouts WHERE id=?').get(w.id).workout_template)).toEqual(w.workoutTemplate)
+  } finally {db.sql.close()}
+})
+
+test('appends to routines with untrimmed names, empty routine_type, and gapped dayIndex without duplicating indices', async () => {
+  const db = createDb()
+  try {
+    db.sql.exec(`ALTER TABLE routines ADD COLUMN is_deleted INTEGER DEFAULT 0;
+    ALTER TABLE workouts ADD COLUMN is_deleted INTEGER DEFAULT 0;
+    INSERT INTO workouts (id, title, workout_template) VALUES ('old1','Push','{}'), ('old2','Pull','{}');`)
+    const pattern = [
+      { dayIndex: 1, dayType: 'WORKOUT', workoutId: 'old1' },
+      { dayIndex: 3, dayType: 'WORKOUT', workoutId: 'old2' },
+    ]
+    db.sql
+      .prepare(
+        `INSERT INTO routines (id, name, routine_type, pattern, updated_at, is_active)
+         VALUES ('r-space', ' PPL ', '', ?, 'v1', 1)`
+      )
+      .run(JSON.stringify(pattern))
+    const repo = new CoachDraftRepository(db)
+    const result = await repo.save({
+      revision: 'add-gapped',
+      request: 'append legs',
+      scope: getProfileScope(),
+      draft: {
+        ...draft,
+        workouts: draft.workouts.slice(0, 1),
+        appendTo: {
+          id: 'r-space',
+          title: ' PPL ',
+          updatedAt: 'v1',
+          pattern: JSON.stringify(pattern),
+        },
+        routine: { type: 'SEQUENTIAL', title: 'PPL', days: [draft.routine.days[0]] },
+      },
+    })
+    expect(result.routineId).toBe('r-space')
+    const savedPattern = JSON.parse(
+      db.sql.prepare("SELECT pattern FROM routines WHERE id = 'r-space'").get().pattern
+    )
+    expect(savedPattern.map((d) => d.dayIndex)).toEqual([1, 3, 4])
+  } finally {
+    db.sql.close()
+  }
+})
+
+test('rejects corrupted routine JSON cleanly as stale and blocks non-local-only sync mode', async () => {
+  const { launchFacade } = require('../../features/launch/launchFacade')
+  const db = createDb()
+  try {
+    db.sql.exec(`ALTER TABLE routines ADD COLUMN is_deleted INTEGER DEFAULT 0;
+    ALTER TABLE workouts ADD COLUMN is_deleted INTEGER DEFAULT 0;
+    INSERT INTO routines (id, name, routine_type, pattern, updated_at, is_active)
+    VALUES ('r-bad', 'PPL', 'SEQUENTIAL', '{not-json', 'v1', 1);`)
+    const repo = new CoachDraftRepository(db)
+    const baseInput = {
+      revision: 'bad-json',
+      request: 'append legs',
+      scope: getProfileScope(),
+      draft: {
+        ...draft,
+        workouts: draft.workouts.slice(0, 1),
+        appendTo: { id: 'r-bad', title: 'PPL', updatedAt: 'v1', pattern: '{not-json' },
+        routine: { type: 'SEQUENTIAL', title: 'PPL', days: [draft.routine.days[0]] },
+      },
+    }
+    await expect(repo.save(baseInput)).rejects.toThrow(/changed or was deleted/)
+
+    launchFacade.sync.queueMode.mockReturnValueOnce('outbox')
+    await expect(repo.save({ ...baseInput, revision: 'wrong-sync' })).rejects.toThrow(/local-only/)
+  } finally {
+    launchFacade.sync.queueMode.mockReturnValue('local-only')
     db.sql.close()
   }
 })

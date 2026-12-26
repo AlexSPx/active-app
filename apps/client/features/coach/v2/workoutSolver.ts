@@ -41,7 +41,7 @@ const MAIN_LIFTS = [
 ].map(id)
 const STAPLES = new Set([
   'Incline_Dumbbell_Press', 'Dumbbell_Bench_Press', 'Barbell_Incline_Bench_Press_-_Medium_Grip', 'Seated_Dumbbell_Press', 'Pushups',
-  'Seated_Cable_Rows', 'One-Arm_Dumbbell_Row', 'Close-Grip_Front_Lat_Pulldown', 'T-Bar_Row_with_Handle', 'Chin-Up',
+  'Seated_Cable_Rows', 'One-Arm_Dumbbell_Row', 'Bent_Over_Two-Dumbbell_Row', 'Dumbbell_Incline_Row', 'Lying_T-Bar_Row', 'Close-Grip_Front_Lat_Pulldown', 'T-Bar_Row_with_Handle', 'Chin-Up',
   'Leg_Press', 'Hack_Squat', 'Dumbbell_Lunges', 'Barbell_Hip_Thrust', 'Goblet_Squat', 'Stiff-Legged_Dumbbell_Deadlift',
   'Dips_-_Triceps_Version', 'Cable_Crossover', 'Dumbbell_Flyes', 'Butterfly', 'Side_Lateral_Raise', 'Reverse_Flyes', 'Face_Pull',
   'Triceps_Pushdown', 'Triceps_Pushdown_-_Rope_Attachment', 'EZ-Bar_Skullcrusher', 'Barbell_Curl', 'Dumbbell_Bicep_Curl',
@@ -169,11 +169,32 @@ export function findExercise(query: string, pool: readonly SolverExercise[]): So
 const FAMILIES: [RegExp, string][] = [
   [/calf/, 'calf'], [/leg extension/, 'knee-extension'], [/leg curl|hamstring curl/, 'knee-flexion'],
   [/military|shoulder press|overhead press|arnold|seated dumbbell press|push press/, 'vertical-press'],
-  [/bench press|chest press|floor press|incline.*press|decline.*press|push ?up|dip/, 'horizontal-press'],
+  [/incline.*(?:bench|press)/, 'incline-press'],
+  [/decline.*(?:bench|press)|dip/, 'decline-press'],
+  [/bench press|chest press|floor press|push ?up/, 'flat-press'],
   [/squat|leg press|lunge|step ?up/, 'squat'], [/deadlift|good morning|hip thrust|glute bridge/, 'hinge'],
   [/pulldown|pull ?up|chin ?up/, 'vertical-pull'], [/row/, 'row'], [/fly|flye|crossover|butterfly/, 'fly'],
-  [/raise/, 'raise'], [/curl/, 'curl'], [/pushdown|extension|skull|kickback|triceps press/, 'triceps-extension'], [/shrug/, 'shrug'],
+  [/front.*raise/, 'front-raise'], [/raise/, 'raise'], [/curl/, 'curl'], [/pushdown|extension|skull|kickback|triceps press/, 'triceps-extension'], [/shrug/, 'shrug'],
 ]
+const ISOLATION_FAMILIES = new Set(['fly', 'curl', 'shrug', 'raise', 'front-raise', 'triceps-extension', 'calf'])
+const BEGINNER_HARD_MOVEMENTS = new Set([
+  'local:exercise:Pullups',
+  'local:exercise:Chin-Up',
+  'local:exercise:Dips_-_Triceps_Version',
+])
+const AXIAL_ROWS = new Set([
+  'local:exercise:Bent_Over_Barbell_Row',
+  'local:exercise:Bent_Over_Two-Dumbbell_Row',
+  'local:exercise:Bent_Over_Two-Dumbbell_Row_With_Palms_In',
+])
+
+function fullBodyRegion(exercise: SolverExercise): 'lower' | 'push' | 'pull' | null {
+  const m = exercise.primaryMuscles[0]
+  if (m === 'quadriceps' || m === 'hamstrings' || m === 'glutes') return 'lower'
+  if (m === 'chest') return 'push'
+  if (m === 'lats' || m === 'middle back') return 'pull'
+  return null
+}
 function familyOf(exercise: SolverExercise): string {
   const name = normalize(exercise.name)
   return FAMILIES.find(([pattern]) => pattern.test(name))?.[1] ?? name
@@ -202,7 +223,7 @@ export function estimateWorkoutSeconds(workout: CoachWorkout, pool?: readonly So
 // ---------------------------------------------------------------------------
 // Brief interpretation (shared by the solver and save-time validation)
 
-type DaySpec = { focus: DayFocus; weekday?: number; ref: string; title: string }
+type DaySpec = { focus: DayFocus; occurrence: number; weekday?: number; ref: string; title: string }
 
 function expandDays(brief: TrainingBrief, failures: SolverReport['failures']): DaySpec[] {
   const split = brief.split
@@ -231,7 +252,7 @@ function expandDays(brief: TrainingBrief, failures: SolverReport['failures']): D
     const occurrence = seen.get(focus) ?? 0
     seen.set(focus, occurrence + 1)
     const suffix = (totals.get(focus) ?? 0) > 1 ? ` ${String.fromCharCode(65 + occurrence)}` : ''
-    return { focus, weekday: day.weekday, ref: days.length === 1 ? 'workout' : `day-${index + 1}`, title: FOCUS_SPECS[focus].title + suffix }
+    return { focus, occurrence, weekday: day.weekday, ref: days.length === 1 ? 'workout' : `day-${index + 1}`, title: FOCUS_SPECS[focus].title + suffix }
   })
 }
 
@@ -304,11 +325,14 @@ type Slot = { group: number; role?: SlotRole; target?: string; exercise?: Solver
 type DayContext = {
   day: DaySpec
   index: number
+  nextFocus?: DayFocus
   constraints: Constraint[]
   pool: SolverExercise[]
   includes: SolverExercise[]
   prior: string[]
   usedElsewhere: Set<string>
+  secondaryMuscleCounts: Map<string, number>
+  experience?: CoachProfile['experience']
 }
 type DayAttempt = { slots: Slot[]; groups: Group[]; relaxations: Relaxation[]; failures: Failure[] }
 
@@ -330,19 +354,30 @@ function countRange(context: DayContext, groups: Group[], relaxations: Relaxatio
   return { lo, hi, target: Math.min(hi, Math.max(lo, counts?.min ?? DEFAULT_EXERCISE_COUNT)) }
 }
 
-function allocate(n: number, groups: Group[]): number[] {
+function allocate(n: number, groups: Group[], dayIndex: number): number[] {
   const counts = groups.map(group => group.min)
   let remaining = n - counts.reduce((sum, value) => sum + value, 0)
   const primaryTarget = Math.min(groups[0].max, Math.max(groups[0].min, Math.ceil(n / 2)))
   while (remaining > 0 && groups[0].primary && counts[0] < primaryTarget) { counts[0]++; remaining-- }
-  groups.forEach((group, index) => {
-    if (remaining > 0 && counts[index] < 1 && group.max >= 1) { counts[index]++; remaining-- }
-  })
+  // Keep the first secondary group (e.g. shoulders on Upper) anchored, and rotate remaining arm/accessory groups across days.
+  const secondaryIndices = groups.map((_, index) => index).filter(index => !groups[index].primary)
+  const rotatedSecondary = secondaryIndices.length > 2
+    ? [
+        secondaryIndices[0],
+        ...secondaryIndices.slice(1).map((_, i, rest) => rest[(i + dayIndex) % rest.length]),
+      ]
+    : secondaryIndices.length === 2
+      ? secondaryIndices.map((_, i) => secondaryIndices[(i + dayIndex) % secondaryIndices.length])
+      : secondaryIndices
+  const order = [...groups.map((_, index) => index).filter(index => groups[index].primary), ...rotatedSecondary]
+  for (const index of order) {
+    if (remaining > 0 && counts[index] < 1 && groups[index].max >= 1) { counts[index]++; remaining-- }
+  }
   while (remaining > 0) {
     let progressed = false
-    groups.forEach((group, index) => {
-      if (remaining > 0 && counts[index] < group.max) { counts[index]++; remaining--; progressed = true }
-    })
+    for (const index of order) {
+      if (remaining > 0 && counts[index] < groups[index].max) { counts[index]++; remaining--; progressed = true }
+    }
     if (!progressed) break
   }
   return counts
@@ -353,7 +388,7 @@ function solveDay(context: DayContext, n: number, baseRelaxations: Relaxation[])
   const failures: Failure[] = []
   const ref = context.day.ref
   const groups = dayGroups(context.day.focus, context.constraints)
-  const tokens = allocate(n, groups)
+  const tokens = allocate(n, groups, context.day.occurrence)
   const slots: (Slot | undefined)[] = Array.from({ length: n }, () => undefined)
   const hasCandidate = (group: number, role: SlotRole) =>
     context.pool.some(exercise => groupIndexOf(exercise, groups) === group && satisfiesRole(exercise, role, groups))
@@ -423,11 +458,45 @@ function solveDay(context: DayContext, n: number, baseRelaxations: Relaxation[])
     const chosen = filled.flatMap(item => (item.exercise ? [item.exercise] : []))
     const muscle = exercise.primaryMuscles[0]
     const spread = (groups[slot.group]?.muscles.length ?? 0) > 1 ? chosen.filter(item => item.primaryMuscles[0] === muscle).length * 8 : 0
-    const family = chosen.filter(item => familyOf(item) === familyOf(exercise)).length * 6
+    const fam = familyOf(exercise)
+    const familyPenalty = ISOLATION_FAMILIES.has(fam) ? 20 : 18
+    const family = chosen.filter(item => familyOf(item) === fam).length * familyPenalty
+    // On full-body days, strongly reward covering all three primary regions (lower, push, pull).
+    const region = context.day.focus === 'full_body' && groups[slot.group]?.primary ? fullBodyRegion(exercise) : null
+    const regionBonus = region && !chosen.some(item => fullBodyRegion(item) === region) ? 25 : 0
+    // Alternate secondary muscles (e.g. biceps vs triceps) across multi-day routines.
+    const secondaryRepeat =
+      slot.group >= 0 && !groups[slot.group]?.primary && (groups[slot.group]?.muscles.length ?? 0) > 1
+        ? (context.secondaryMuscleCounts.get(muscle) ?? 0) * 8
+        : 0
+    // Penalize unassisted pullups/chinups/dips for beginners when machine/cable/dumbbell staples exist.
+    const beginnerPenalty = context.experience === 'BEGINNER' && BEGINNER_HARD_MOVEMENTS.has(exercise.id) ? 15 : 0
+    // Avoid front raises when a press is already in the workout (anterior delts already stimulated).
+    const hasPress = chosen.some(item => ['flat-press', 'incline-press', 'decline-press', 'vertical-press'].includes(familyOf(item)))
+    const frontRaisePenalty = fam === 'front-raise' && hasPress ? 10 : 0
+    // Favor compound lifts on primary slots so cross-day rotation swaps to another compound rather than an isolation.
+    const primaryCompoundBonus =
+      !slot.role && slot.group >= 0 && groups[slot.group]?.primary && exercise.mechanic === 'COMPOUND' ? 5 : 0
+    // Prefer chest-supported or cable rows when a lower/legs day immediately follows, reducing lower-back fatigue.
+    const axialBeforeLegsPenalty =
+      (context.nextFocus === 'lower' || context.nextFocus === 'legs') && AXIAL_ROWS.has(exercise.id) ? 14 : 0
     const priorIndex = context.prior.indexOf(exercise.id)
     const prior = priorIndex === position ? 60 : priorIndex >= 0 ? 50 : 0
-    const placement = !slot.role && ((exercise.mechanic === 'COMPOUND' && position < middle) || (exercise.mechanic === 'ISOLATION' && position > middle)) ? 3 : 0
-    return rankExercise(exercise) + prior + placement - spread - family - (context.usedElsewhere.has(exercise.id) ? 12 : 0)
+    const placement = !slot.role && ((exercise.mechanic === 'COMPOUND' && position < middle) || (exercise.mechanic === 'ISOLATION' && position > middle)) ? 4 : 0
+    return (
+      rankExercise(exercise) +
+      prior +
+      placement +
+      regionBonus +
+      primaryCompoundBonus -
+      spread -
+      family -
+      secondaryRepeat -
+      beginnerPenalty -
+      frontRaisePenalty -
+      axialBeforeLegsPenalty -
+      (context.usedElsewhere.has(exercise.id) ? 14 : 0)
+    )
   }
   const positions = filled.map((_, index) => index).sort((a, b) => Number(!filled[a].role) - Number(!filled[b].role) || a - b)
   for (const position of positions) {
@@ -462,24 +531,58 @@ function solveDay(context: DayContext, n: number, baseRelaxations: Relaxation[])
     slot.kept = context.prior.includes(exercise.id)
     used.add(exercise.id)
   }
+  // 5. Sequence unlocked slots so compounds always precede isolations (primary compounds first).
+  if (!context.prior.length && failures.length === 0) {
+    const pinnedIncludeIds = new Set(
+      context.constraints
+        .filter((c): c is Extract<Constraint, { kind: 'include' }> => c.kind === 'include' && c.position !== undefined)
+        .map(c => c.catalogId)
+        .filter((cid): cid is string => !!cid)
+    )
+    const unlockedIndices = filled
+      .map((slot, idx) => ({ slot, idx }))
+      .filter(({ slot }) => !slot.role && (!slot.exercise || !pinnedIncludeIds.has(slot.exercise.id)))
+      .map(({ idx }) => idx)
+    const sortedUnlocked = unlockedIndices
+      .map(idx => filled[idx])
+      .sort((a, b) => {
+        const aComp = a.exercise?.mechanic === 'COMPOUND' ? 0 : 1
+        const bComp = b.exercise?.mechanic === 'COMPOUND' ? 0 : 1
+        if (aComp !== bComp) return aComp - bComp
+        const aPrim = a.group >= 0 && groups[a.group]?.primary ? 0 : 1
+        const bPrim = b.group >= 0 && groups[b.group]?.primary ? 0 : 1
+        if (aPrim !== bPrim) return aPrim - bPrim
+        return 0
+      })
+    unlockedIndices.forEach((idx, i) => {
+      filled[idx] = sortedUnlocked[i]
+    })
+  }
   return { slots: filled, groups, relaxations, failures }
 }
 
 type Prescription = { sets: number; reps: Range; restSeconds: number; tier: 'main' | 'compound' | 'accessory' }
 
-function prescribe(slots: Slot[], constraints: Constraint[], level: number): Prescription[] {
+function prescribe(
+  slots: Slot[],
+  constraints: Constraint[],
+  level: number,
+  experience?: CoachProfile['experience']
+): Prescription[] {
   const n = slots.length
-  const middle = Math.floor(n / 2)
   const dayScheme = lastOf(constraints, 'scheme', c => c.slotIndex === undefined)
+  const beginner = experience === 'BEGINNER'
   return slots.map((slot, position) => {
     const exercise = slot.exercise!
     const tier = slot.role === 'main_compound' || (!slot.role && position === 0 && exercise.mechanic === 'COMPOUND')
       ? 'main'
-      : slot.role === 'secondary_compound' || (exercise.mechanic === 'COMPOUND' && position <= middle)
+      : slot.role === 'secondary_compound' || (slot.role !== 'isolation' && exercise.mechanic === 'COMPOUND')
         ? 'compound'
         : 'accessory'
-    // Dose-aware defaults keep total volume roughly constant as the exercise count grows.
-    let sets = tier === 'main' ? (n <= 5 ? 4 : 3) : tier === 'compound' ? (n <= 4 ? 4 : 3) : n <= 5 ? 3 : n <= 7 ? (position >= n - 2 ? 2 : 3) : 2
+    // Dose-aware defaults keep total volume appropriate for experience and exercise count.
+    let sets = beginner
+      ? (tier === 'accessory' ? 2 : 3)
+      : tier === 'main' ? (n <= 5 ? 4 : 3) : tier === 'compound' ? (n <= 4 ? 4 : 3) : n <= 5 ? 3 : n <= 7 ? (position >= n - 2 ? 2 : 3) : 2
     const highReps = exercise.primaryMuscles.some(muscle => muscle === 'calves' || muscle === 'abdominals')
     let reps = tier === 'main' ? { min: 6, max: 8 } : tier === 'compound' ? { min: 8, max: 10 } : highReps ? { min: 12, max: 15 } : { min: 10, max: 12 }
     let restSeconds = tier === 'main' ? (n <= 5 ? 150 : 120) : tier === 'compound' ? (n <= 5 ? 120 : 90) : 60
@@ -582,6 +685,7 @@ export function solveWorkoutBrief(state: CoachState, pool?: SolverExercise[]): {
 
   const prior = priorWorkouts(state.draft)
   const usedElsewhere = new Set<string>()
+  const secondaryMuscleCounts = new Map<string, number>()
   const workouts: CoachWorkout[] = []
   const reports: DayReport[] = []
 
@@ -596,9 +700,11 @@ export function solveWorkoutBrief(state: CoachState, pool?: SolverExercise[]): {
       else if (!includes.includes(found)) includes.push(found)
     }
     const context: DayContext = {
-      day, index, constraints, pool: available, includes,
+      day, index, nextFocus: days[index + 1]?.focus, constraints, pool: available, includes,
       prior: prior[index]?.exercises.map(exercise => exercise.catalogId) ?? [],
       usedElsewhere,
+      secondaryMuscleCounts,
+      experience: state.profile.experience,
     }
     const rangeRelaxations: Relaxation[] = []
     const range = countRange(context, dayGroups(day.focus, constraints), rangeRelaxations)
@@ -610,7 +716,7 @@ export function solveWorkoutBrief(state: CoachState, pool?: SolverExercise[]): {
       const attempt = solveDay(context, n, rangeRelaxations)
       if (attempt.failures.length) { chosen ??= undefined; if (n === range.lo) chosen = { attempt, workout: undefined as never, prescriptions: [] }; continue }
       for (let level = 0; level <= 4; level++) {
-        const prescriptions = prescribe(attempt.slots, constraints, level)
+        const prescriptions = prescribe(attempt.slots, constraints, level, state.profile.experience)
         const workout = renderWorkout(day, attempt.slots, prescriptions, available)
         const fits = workout.schedule!.estimatedSeconds <= maxSeconds
         if (fits || (n === range.lo && level === 4)) {
@@ -626,7 +732,13 @@ export function solveWorkoutBrief(state: CoachState, pool?: SolverExercise[]): {
     }
     const { attempt, workout } = chosen
     relaxations.push(...attempt.relaxations)
-    for (const slot of attempt.slots) usedElsewhere.add(slot.exercise!.id)
+    for (const slot of attempt.slots) {
+      usedElsewhere.add(slot.exercise!.id)
+      if (slot.group >= 0 && !attempt.groups[slot.group]?.primary) {
+        const m = slot.exercise!.primaryMuscles[0]
+        if (m) secondaryMuscleCounts.set(m, (secondaryMuscleCounts.get(m) ?? 0) + 1)
+      }
+    }
     workouts.push(workout)
     const groupCounts = attempt.groups.map((_, group) => attempt.slots.filter(slot => groupIndexOf(slot.exercise!, attempt.groups) === group).length)
     reports.push({
@@ -747,6 +859,8 @@ export function validateDraftAgainstState(state: CoachState, draft: Draft, pool?
     for (const c of constraints) {
       if (c.kind !== 'include') continue
       const target = c.catalogId ?? findExercise(c.query, [...byId.values()])?.id
+      if (c.position && workout.exercises[resolvePosition(c.position, n)]?.catalogId !== target)
+        errors.push(`${at}: expected ${c.query} at ${c.position}`)
       const present = workout.exercises.some(item => item.catalogId === target || (byId.get(item.catalogId) && findExercise(c.query, [byId.get(item.catalogId)!])))
       if (!present) errors.push(`${at}: missing included exercise ${c.query}`)
     }

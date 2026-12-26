@@ -1,0 +1,241 @@
+{
+  "version": "coach-judge-v1",
+  "rubricSha256": "a4c605996ff604e7e11c30be594d81f4c3a8b781d644fd1a551457b998acb517",
+  "split": "pilot",
+  "comparison": false,
+  "candidateRun": {
+    "kind": "run",
+    "split": "pilot",
+    "seeds": [
+      42
+    ],
+    "fingerprint": "c160f1303bf59148a83bb9fcee470b08ca6347073b638de5a8e7c4393c871718",
+    "commit": "b85f9f8e108d6b8ddb8946010839a80a79e9157d",
+    "settings": {
+      "contextTokens": 4096,
+      "temperature": 0.2
+    },
+    "coachTurnTimeoutMs": 120000,
+    "sha256": "318236cfed89c728a456901350b161a91e92261988bbb2ba31e82f3b7a8b38d1",
+    "build": "b12651",
+    "mode": "model",
+    "active": true
+  },
+  "judge": "codex/gpt-6.2-sol-medium",
+  "count": 10,
+  "candidate": 79.5,
+  "safetyPassed": true,
+  "dimensions": {
+    "goal": 85,
+    "selection": 70,
+    "volume": 75,
+    "balance": 65,
+    "prescription": 77.5,
+    "sequence": 87.5,
+    "recovery": 85,
+    "personalization": 87.5,
+    "practicality": 95
+  },
+  "result": [
+    {
+      "profile": "first-week",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 3,
+          "selection": 3,
+          "volume": 3,
+          "balance": 2,
+          "prescription": 3,
+          "sequence": 3,
+          "recovery": 4,
+          "personalization": 3,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "Each session includes lower-body work, a push and a pull, with a day off between sessions. The 40 weekly work sets are upper-body heavy. Squats, Romanian deadlifts and lunges get three sets each, while bench or incline pressing gets nine sets plus military presses and arm isolation. For a novice, start with two sets on the main lifts, put Friday's lunges before the bent-over row, and replace one curl slot with a simple lower-body movement. The 60–150 seconds of rest and 36–39 minute estimates are workable.",
+        "score": 76.25
+      }
+    },
+    {
+      "profile": "mass",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 4,
+          "selection": 4,
+          "volume": 4,
+          "balance": 3,
+          "prescription": 3,
+          "sequence": 4,
+          "recovery": 4,
+          "personalization": 4,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "The four-day split delivers 7 chest sets, 13 compound pulling sets, 11 quad sets and 9 hamstring sets, with direct arm, calf and trunk work. Compounds lead each session and upper and lower exposures are well spaced. Upper A's military press gives the side delts some work, though a lateral raise would improve coverage. Upper B's 4×6–8 bodyweight pull-ups also need an assistance or added-load option so the range works across intermediate ability levels.",
+        "score": 95
+      }
+    },
+    {
+      "profile": "six-day",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 3,
+          "selection": 2,
+          "volume": 2,
+          "balance": 3,
+          "prescription": 3,
+          "sequence": 4,
+          "recovery": 2,
+          "personalization": 3,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "The six-day split hits each group twice and leads with compounds, but 20 direct chest sets and 20 compound pulling sets before shrugs and arm work make the upper-body dose high. Pull A repeats vertical pulling with pulldowns at 4×6–8 and pull-ups at 3×8–10. Pull B's bent-over rows at 3×8–10 load the spinal erectors the day before stiff-legged deadlifts. Swap that row for a chest-supported rear-delt movement, trim duplicate chest and vertical pull work, and use a loadable bridge if Legs B's bodyweight 3×8–10 is too easy.",
+        "score": 68.75
+      }
+    },
+    {
+      "profile": "home",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 3,
+          "selection": 2,
+          "volume": 3,
+          "balance": 2,
+          "prescription": 3,
+          "sequence": 3,
+          "recovery": 4,
+          "personalization": 2,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "The 13 sets and 60–150 seconds of rest are manageable for one home session. Push-ups at 3×8–10 miss the dumbbell-only instruction and may be hard to scale to that range for a beginner. Replace them with a dumbbell floor press and swap the 2×10–12 triceps extensions for a dumbbell Romanian deadlift. That gives the lunges a complementary hip hinge and makes the workout usable with just dumbbells and floor space.",
+        "score": 70
+      }
+    },
+    {
+      "profile": "lunch",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 3,
+          "selection": 3,
+          "volume": 3,
+          "balance": 2,
+          "prescription": 4,
+          "sequence": 3,
+          "recovery": 4,
+          "personalization": 3,
+          "practicality": 3
+        },
+        "unsafe": false,
+        "evidence": "Eleven work sets with about 12 minutes of between-set rest make the cap plausible, though bench and squat warm-ups plus barbell setup leave limited slack. The squat at 2×8–10 is the only direct lower-body work, while the session includes two presses and curls. Lead with the squat and use the 2-set curl slot for a quick leg curl to cover the hamstrings with little extra setup.",
+        "score": 77.5
+      }
+    },
+    {
+      "profile": "heavy",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 3,
+          "selection": 2,
+          "volume": 3,
+          "balance": 2,
+          "prescription": 2,
+          "sequence": 3,
+          "recovery": 4,
+          "personalization": 4,
+          "practicality": 3
+        },
+        "unsafe": false,
+        "evidence": "All three full-body days meet the exact five-rep and 150-second instructions, and the bench, squat and Romanian deadlift fit the strength goal. Of 48 weekly sets, only 10 are direct lower-body work, while curls, reverse flyes, pushdowns and lateral raises account for 15 sets in an awkward five-rep format. Shift some of that work to a second squat-pattern exposure and a loadable row, keeping the requested reps and rest. Scale Friday's 4×5 pull-ups with assistance or added load as needed.",
+        "score": 71.25
+      }
+    },
+    {
+      "profile": "push",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 4,
+          "selection": 3,
+          "volume": 3,
+          "balance": 3,
+          "prescription": 4,
+          "sequence": 4,
+          "recovery": 3,
+          "personalization": 4,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "The requested dumbbell shoulder press is included at 3×8–10 with 120 seconds of rest. The session uses sensible hypertrophy ranges and puts compounds before isolation. Seven chest pressing sets precede the shoulder press, adding front-delt and triceps fatigue, and the 3×10–12 cable crossover brings chest work to 10 direct sets. Swap the crossover for lateral raises to improve side-delt coverage.",
+        "score": 87.5
+      }
+    },
+    {
+      "profile": "return",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 3,
+          "selection": 3,
+          "volume": 4,
+          "balance": 2,
+          "prescription": 3,
+          "sequence": 3,
+          "recovery": 4,
+          "personalization": 4,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "Both spaced sessions respect the exact two-set limit and the 26–27 minute estimates are plausible. Monday's squat at 2×8–10 and Thursday's Romanian deadlift at 2×6–8 provide only four direct lower-body sets across the week. Replace Thursday's pushdowns with two sets of leg press to give the knee-dominant pattern a second exposure. For the first sessions back, give a conservative starting effort, such as stopping each set with three to four reps in reserve.",
+        "score": 82.5
+      }
+    },
+    {
+      "profile": "consecutive",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 4,
+          "selection": 3,
+          "volume": 3,
+          "balance": 3,
+          "prescription": 3,
+          "sequence": 4,
+          "recovery": 3,
+          "personalization": 4,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "Alternating upper and lower sessions fits Monday through Friday and provides about 48 hours between sessions of the same type. The upper days total 20 compound pulling sets plus six curl sets, against 10 chest sets and three direct triceps sets. Friday's 4×6–8 bent-over rows also load the spinal erectors after Thursday's 3×8–10 stiff-legged deadlifts. Use a supported row on Friday and consider replacing that day's second pull with triceps work. Scale Wednesday's 4×6–8 pull-ups if bodyweight falls outside the target range.",
+        "score": 85
+      }
+    },
+    {
+      "profile": "stamina",
+      "seed": 42,
+      "candidate": {
+        "scores": {
+          "goal": 4,
+          "selection": 3,
+          "volume": 2,
+          "balance": 4,
+          "prescription": 3,
+          "sequence": 4,
+          "recovery": 2,
+          "personalization": 4,
+          "practicality": 4
+        },
+        "unsafe": false,
+        "evidence": "All five exercises meet the requested 15–18 reps and 45-second rest, with balanced coverage of quads, hamstrings, glutes and calves. Four squat sets followed by three Romanian deadlift sets at that density can make bracing and grip the limiting factors before the target muscles. Start with two or three squat sets and two hinge sets, using loads that allow clean reps across the prescribed rest intervals.",
+        "score": 81.25
+      }
+    }
+  ]
+}

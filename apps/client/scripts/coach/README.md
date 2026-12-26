@@ -1,5 +1,7 @@
 # Local Coach checks
 
+For scored training quality, paired conversations and blind comparisons, see the [Active Coach benchmark](../../../../benchmarks/coach/README.md).
+
 From the client directory, start a trusted llama.cpp server with the candidate GGUF on loopback. Use the same build, hardware and settings for each candidate.
 
 ```sh

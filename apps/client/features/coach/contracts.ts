@@ -137,7 +137,18 @@ const modelResponseSchemas = [
 const modelResponseShapeSchema = z.discriminatedUnion('kind', modelResponseSchemas)
 
 const coachResponseShapeSchema = z.discriminatedUnion('kind', [
-  ...modelResponseSchemas,
+  answerSchema,
+  workoutDraftSchema,
+  routineDraftSchema.extend({
+    appendTo: z.strictObject({
+      id: z.string().min(1),
+      title: z.string().min(1),
+      updatedAt: z.string(),
+      pattern: z.string().min(1),
+    }).optional(),
+  }),
+  clarificationSchema,
+  cannotFulfillSchema,
   libraryEditResponseSchema,
   progressionReviewSchema,
   startingLoadSchema,
