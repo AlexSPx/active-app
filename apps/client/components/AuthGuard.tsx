@@ -1,6 +1,6 @@
 import { useAuth } from '../contexts/AuthContext'
 import { RootLayoutNav } from '../components/RootLayoutNav'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { useRouter, useSegments, useRootNavigationState } from 'expo-router'
 import { View } from 'react-native'
 import { initializeAuth, useAuthStore } from '../stores/authStore'
@@ -53,6 +53,7 @@ function AuthRedirectEffect() {
   const segments = useSegments()
   const routeSegments: readonly string[] = segments
   const navigationState = useRootNavigationState()
+  const registeringOwner = useRef<string | null>(null)
 
   useEffect(() => {
     // Wait until the root navigation is mounted to avoid navigating before mount
@@ -66,7 +67,22 @@ function AuthRedirectEffect() {
       secondSegment: routeSegments[1],
       thirdSegment: routeSegments[2],
     })
-    if (destination) router.replace(destination as any)
+    if (routeSegments[0] !== 'welcome') registeringOwner.current = null
+    else if (
+      user &&
+      !user.registrationCompleted &&
+      launchFacade.auth.getStartupPlan().kind === 'local-profile'
+    ) {
+      registeringOwner.current = profileOwnerId
+    }
+    if (
+      destination === '/(tabs)' &&
+      registeringOwner.current !== null &&
+      registeringOwner.current === profileOwnerId &&
+      user?.registrationCompleted
+    ) {
+      router.replace('/onboarding')
+    } else if (destination) router.replace(destination)
   }, [
     isAuthenticated,
     isStartupReady,

@@ -31,7 +31,7 @@ export function GuidedDetailsBack({
 }
 
 interface GuidedCreationFrameProps {
-  step: 1 | 2
+  step?: 1 | 2
   stepLabel: string
   title: string
   action: string
@@ -70,22 +70,24 @@ export function GuidedCreationFrame({
       >
         <View className="w-full max-w-3xl self-center gap-[10px] px-card pb-section pt-[18px]">
           <View className="gap-[8px]">
-            <View className="flex-row items-center justify-between gap-field">
-              <UiText
-                textRole="captionEmphasis"
-                className="flex-1 uppercase tracking-[1.4px]"
-                accessibilityLiveRegion="polite"
-              >
-                {step} of 2 · {stepLabel}
-              </UiText>
-              <View className="flex-row gap-compact" aria-hidden>
-                <View className="h-1 w-[17px] rounded-full bg-accent" />
-                <View
-                  className={`h-1 w-[17px] rounded-full ${step === 2 ? 'bg-accent' : 'bg-divider'}`}
-                />
+            {step && (
+              <View className="flex-row items-center justify-between gap-field">
+                <UiText
+                  textRole="captionEmphasis"
+                  className="flex-1 uppercase tracking-[1.4px]"
+                  accessibilityLiveRegion="polite"
+                >
+                  {step} of 2 · {stepLabel}
+                </UiText>
+                <View className="flex-row gap-compact" aria-hidden>
+                  <View className="h-1 w-[17px] rounded-full bg-accent" />
+                  <View
+                    className={`h-1 w-[17px] rounded-full ${step === 2 ? 'bg-accent' : 'bg-divider'}`}
+                  />
+                </View>
               </View>
-            </View>
-            <UiText textRole="heroHeading" accessibilityRole="header">
+            )}
+            <UiText textRole={step ? 'heroHeading' : 'sectionHeading'} accessibilityRole="header">
               {title}
             </UiText>
           </View>

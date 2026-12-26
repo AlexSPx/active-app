@@ -45,6 +45,53 @@ describe('RoutineRepository', () => {
     repo = new RoutineRepository(db)
   })
 
+  it('rolls back inline workouts on failure and maps draft IDs on retry', async () => {
+    const payload = {
+      name: 'Strength',
+      active: true,
+      pattern: [
+        { dayIndex: 1, dayType: 'WORKOUT', workoutId: 'a' },
+        { dayIndex: 2, dayType: 'REST', workoutId: null },
+        { dayIndex: 3, dayType: 'WORKOUT', workoutId: 'b' },
+      ],
+    }
+    const drafts = ['a', 'b'].map((id) => ({
+      id,
+      name: 'Workout ' + id,
+      exercises: [
+        { name: 'Squat', id: 'squat', category: 'STRENGTH', sets: [{ weight: 20, reps: 8 }] },
+      ],
+    }))
+    syncEngine.enqueue
+      .mockResolvedValueOnce()
+      .mockResolvedValueOnce()
+      .mockRejectedValueOnce(new Error('queue failed'))
+    await expect(repo.create(payload, drafts)).rejects.toThrow('queue failed')
+    expect(db.getTableRows('routines')).toHaveLength(0)
+    expect(db.getTableRows('workouts')).toHaveLength(0)
+    expect(syncEngine.scheduleQueueProcessing).not.toHaveBeenCalled()
+    syncEngine.enqueue.mockClear()
+    const created = await repo.create(payload, drafts)
+    const workouts = db.getTableRows('workouts')
+    expect(workouts).toHaveLength(2)
+    expect(created.pattern.map((day) => day.workoutId)).toEqual([
+      workouts[0].id,
+      null,
+      workouts[1].id,
+    ])
+    expect(JSON.parse(workouts[0].workout_template).exercises[0]).toMatchObject({
+      exerciseTitle: 'Squat',
+      reps: [8],
+      weight: [20],
+    })
+    expect(syncEngine.enqueue.mock.calls.map(([job]) => job.apiMethod)).toEqual([
+      'createWorkout',
+      'createWorkout',
+      'createRoutine',
+    ])
+    expect(syncEngine.scheduleQueueProcessing).toHaveBeenCalledTimes(1)
+  })
+
   it('creates a local routine row and enqueues createRoutine', async () => {
     const payload = {
       name: 'Week A',

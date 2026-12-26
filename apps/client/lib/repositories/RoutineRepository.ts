@@ -5,6 +5,9 @@
  * All writes go to local SQLite first, then to the sync queue.
  */
 import { BaseRepository, nextUpdatedAt } from './BaseRepository'
+import { WorkoutRepository } from './WorkoutRepository'
+import type { WorkoutExercise } from '../../types/workout'
+import { convertToCreateWorkoutRequest } from '../../utils/workoutUtils'
 import { syncEngine } from '../sync'
 import { getCurrentProfileVersion } from '../profileScope'
 import type {
@@ -38,6 +41,8 @@ interface RoutineRow {
 // Repository
 // ---------------------------------------------------------------------------
 
+export type RoutineWorkoutDraft = { id: string; name: string; exercises: WorkoutExercise[] }
+
 export class RoutineRepository extends BaseRepository {
   // -------------------------------------------------------------------------
   // Reads
@@ -69,8 +74,25 @@ export class RoutineRepository extends BaseRepository {
   // Writes
   // -------------------------------------------------------------------------
 
-  async create(payload: CreateRoutineRequest): Promise<Routine> {
+  async create(payload: CreateRoutineRequest, drafts?: RoutineWorkoutDraft[]): Promise<Routine> {
     return this.commitMutation(async (tx) => {
+      let pattern = payload.pattern
+      if (drafts) {
+        const repository = new WorkoutRepository(tx)
+        const ids = new Map<string, string>()
+        for (const draft of drafts) {
+          const request = convertToCreateWorkoutRequest(draft.name.trim(), draft.exercises)
+          const { value, job } = await repository.insertWorkout(request, draft.exercises)
+          await syncEngine.enqueue(job, tx, { processAfterInsert: false })
+          ids.set(draft.id, value.id)
+        }
+        pattern = pattern.map((day) => {
+          if (day.dayType === 'REST') return day
+          const workoutId = day.workoutId && ids.get(day.workoutId)
+          if (!workoutId) throw new Error('Missing workout in this routine.')
+          return { ...day, workoutId }
+        })
+      }
       const profileBaseVersion = getCurrentProfileVersion()
       const today = new Date()
       const resolvedPayload: CreateRoutineRequest = {
@@ -78,7 +100,7 @@ export class RoutineRepository extends BaseRepository {
         startDate:
           payload.startDate ??
           new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10),
-        pattern: this.resolvePatternWorkoutIds(payload.pattern),
+        pattern: this.resolvePatternWorkoutIds(pattern),
         ...(payload.active && profileBaseVersion !== null ? { profileBaseVersion } : {}),
       }
       const localId = this.generateLocalId()

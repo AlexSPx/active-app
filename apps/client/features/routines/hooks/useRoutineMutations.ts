@@ -1,3 +1,4 @@
+import type { RoutineWorkoutDraft } from '../../../lib/repositories/RoutineRepository'
 import { useCallback } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { CreateRoutineRequest, UpdateRoutineRequest, Routine } from '../../../types/routine'
@@ -29,7 +30,13 @@ export function useRoutineMutations() {
 
   const createMutation = useMutation({
     networkMode: 'always',
-    mutationFn: (payload: CreateRoutineRequest) => repo.create(payload),
+    mutationFn: ({
+      payload,
+      drafts,
+    }: {
+      payload: CreateRoutineRequest
+      drafts?: RoutineWorkoutDraft[]
+    }) => repo.create(payload, drafts),
     retry: false,
     onSuccess: invalidateRoutines,
   })
@@ -49,9 +56,13 @@ export function useRoutineMutations() {
     onSuccess: invalidateRoutines,
   })
 
-  const createRoutine = async (payload: CreateRoutineRequest): Promise<Routine | null> => {
+  const createRoutine = async (
+    payload: CreateRoutineRequest,
+    drafts?: RoutineWorkoutDraft[]
+  ): Promise<Routine | null> => {
     try {
-      const routine = await createMutation.mutateAsync(payload)
+      const routine = await createMutation.mutateAsync({ payload, drafts })
+      if (drafts) queryClient.invalidateQueries({ queryKey: ownerKeys.workouts.all })
       if (payload.active) {
         queryClient.invalidateQueries({ queryKey: ownerKeys.routines.active() })
       }

@@ -1,3 +1,5 @@
+import LocalProfileRegistration from '../../features/onboarding/components/LocalProfileRegistration'
+import { launchFacade } from '../../features/launch/launchFacade'
 import { useRouter } from 'expo-router'
 import { Image, Platform, ScrollView, useColorScheme, View } from 'react-native'
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg'
@@ -73,6 +75,14 @@ function WelcomeIllustration() {
 }
 
 export default function WelcomeHome() {
+  return launchFacade.auth.getStartupPlan().kind === 'local-profile' ? (
+    <LocalProfileRegistration />
+  ) : (
+    <AccountWelcome />
+  )
+}
+
+function AccountWelcome() {
   const router = useRouter()
   const colors = useCadenceColors()
   const colorScheme = useColorScheme()

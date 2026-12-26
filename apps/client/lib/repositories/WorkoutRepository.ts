@@ -8,7 +8,7 @@ import type { WorkoutExercise } from '../../types/workout'
  * All writes go to local SQLite first, then to the sync queue.
  */
 import { BaseRepository, nextUpdatedAt } from './BaseRepository'
-import { syncEngine } from '../sync'
+import { syncEngine, type SyncJobConfig } from '../sync'
 import type {
   ApiExercise,
   ApiWorkout,
@@ -91,6 +91,15 @@ export class WorkoutRepository extends BaseRepository {
       Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription' | 'supersetGroup'>>)[],
     bannerId?: WorkoutBannerId
   ): Promise<ApiWorkout> {
+    return this.commitMutation(() => this.insertWorkout(workout, selectedExercises, bannerId))
+  }
+
+  async insertWorkout(
+    workout: CreateWorkoutRequest,
+    selectedExercises: (ApiExercise &
+      Partial<Pick<WorkoutExercise, 'sets' | 'coachPrescription' | 'supersetGroup'>>)[],
+    bannerId?: WorkoutBannerId
+  ): Promise<{ value: ApiWorkout; job: SyncJobConfig }> {
     const localId = this.generateLocalId()
     const now = new Date().toISOString()
 
@@ -102,39 +111,37 @@ export class WorkoutRepository extends BaseRepository {
       updatedAt: now,
     }
 
-    return this.commitMutation(async (tx) => {
-      await tx.runAsync(
-        `INSERT INTO workouts (id, title, notes, created_at, updated_at, workout_template, is_synced)
+    await this.db.runAsync(
+      `INSERT INTO workouts (id, title, notes, created_at, updated_at, workout_template, is_synced)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        localId,
-        workout.title || '',
-        workout.notes || null,
-        now,
-        now,
-        JSON.stringify(templatePayload),
-        0
-      )
+      localId,
+      workout.title || '',
+      workout.notes || null,
+      now,
+      now,
+      JSON.stringify(templatePayload),
+      0
+    )
 
-      return {
-        value: this.rowToWorkout({
-          id: localId,
-          title: workout.title || '',
-          notes: workout.notes || null,
-          created_at: now,
-          updated_at: now,
-          workout_template: JSON.stringify(templatePayload),
-          is_synced: 0,
-          synced_at: null,
-          server_version: null,
-        }),
-        job: {
-          apiMethod: 'createWorkout',
-          payload: workout,
-          localTable: 'workouts',
-          localId,
-        },
-      }
-    })
+    return {
+      value: this.rowToWorkout({
+        id: localId,
+        title: workout.title || '',
+        notes: workout.notes || null,
+        created_at: now,
+        updated_at: now,
+        workout_template: JSON.stringify(templatePayload),
+        is_synced: 0,
+        synced_at: null,
+        server_version: null,
+      }),
+      job: {
+        apiMethod: 'createWorkout',
+        payload: workout,
+        localTable: 'workouts',
+        localId,
+      },
+    }
   }
 
   async update(

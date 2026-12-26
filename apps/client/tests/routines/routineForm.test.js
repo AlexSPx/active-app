@@ -1,3 +1,11 @@
+jest.mock('../../features/exercises/components/ExerciseEditor', () => 'ExerciseEditor')
+jest.mock('../../features/exercises/components/ExerciseList', () => ({
+  ExerciseList: 'ExerciseList',
+}))
+jest.mock('../../components/ui/ActionMenu', () => ({ ActionMenu: 'ActionMenu' }))
+jest.mock('../../features/routines/components/PatternSelector', () => ({
+  PatternSelector: 'PatternSelector',
+}))
 jest.mock('react-native', () => {
   const React = require('react')
   const primitive = (name) =>
@@ -16,7 +24,7 @@ jest.mock('react-native', () => {
   }
 })
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), push: jest.fn() },
+  router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() },
   useNavigation: () => global.__routineNavigation,
   useFocusEffect: () => {},
 }))
@@ -53,7 +61,7 @@ jest.mock('../../components/ui/CadenceOverlay', () => ({
 }))
 jest.mock('../../components/ui/icons', () => {
   const Icon = () => null
-  return { Check: Icon, ChevronLeft: Icon, ChevronRight: Icon, Plus: Icon }
+  return { ChevronDown: Icon, Check: Icon, ChevronLeft: Icon, ChevronRight: Icon, Plus: Icon }
 })
 jest.mock('../../navigation/BackHeaderButton', () => ({ BackHeaderButton: () => null }))
 jest.mock('../../features/workouts', () => ({
@@ -292,5 +300,48 @@ test('edit mode for an active routine shows its prefilled start date and Save & 
       .some((item) => item.props.accessibilityLabel?.startsWith('Start date,'))
   ).toBe(true)
   expect(button(renderer, 'Save & set active')).toBeDefined()
+  act(() => renderer.unmount())
+})
+
+test('onboarding creates workouts inline, keeps rest days across pattern changes and saves once', async () => {
+  const onSave = jest.fn().mockResolvedValue(true)
+  const { renderer } = renderForm({ onboarding: true, initialValues: undefined, onSave })
+  const press = (label) => act(() => button(renderer, label).props.onPress())
+  expect(visibleText(renderer)).toContain('Build your routine')
+  press('Save routine')
+  expect(onSave).not.toHaveBeenCalled()
+  press('Add exercises')
+  const picker = () => renderer.root.findByType('ExerciseList').props
+  const [first, second] = picker().exercises.filter((e) => e.category !== 'CARDIO')
+  act(() => picker().onExerciseSelect(first))
+  act(() => picker().onExerciseSelect(second))
+  press('Add 2 exercises')
+  expect(renderer.root.findAllByType('ExerciseEditor')).toHaveLength(2)
+  press('Rest day')
+  act(() =>
+    renderer.root
+      .findAllByType('ActionMenu')[0]
+      .props.actions.find((a) => a.label === 'Duplicate workout')
+      .onPress()
+  )
+  const editor = renderer.root.findAllByType('ExerciseEditor')[0].props
+  act(() => editor.onUpdateSets(first.id, [{ weight: 5, reps: 12 }]))
+  const pattern = () => renderer.root.findByType('PatternSelector').props
+  act(() => pattern().onChange('WEEKLY_COMPLETION'))
+  expect(visibleText(renderer)).not.toContain('Rest day')
+  act(() => pattern().onChange('SEQUENTIAL'))
+  await act(async () => button(renderer, 'Save routine').props.onPress())
+  expect(onSave).toHaveBeenCalledTimes(1)
+  const [routine, drafts] = onSave.mock.calls[0]
+  expect(routine.active).toBe(true)
+  expect(routine.pattern).toEqual([
+    { dayType: 'WORKOUT', dayIndex: 1, workoutId: drafts[0].id },
+    { dayType: 'REST', dayIndex: 2, workoutId: null },
+    { dayType: 'WORKOUT', dayIndex: 3, workoutId: drafts[1].id },
+  ])
+  expect(drafts[0].exercises[0].sets[0].reps).toBe(10)
+  expect(drafts[1].exercises[0].sets[0].reps).toBe(12)
+  expect(router.push).not.toHaveBeenCalled()
+  expect(router.replace).toHaveBeenCalledWith('/onboarding/notifications')
   act(() => renderer.unmount())
 })

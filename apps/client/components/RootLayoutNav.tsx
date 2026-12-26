@@ -53,6 +53,18 @@ export const RootLayoutNav = memo(function RootLayoutNav() {
           />
 
           <Stack.Screen
+            name="onboarding/index"
+            options={{ headerShown: false, animation: 'fade' }}
+          />
+          <Stack.Screen
+            name="onboarding/coach"
+            options={{ title: 'Ask AI Coach', ...compactHeader }}
+          />
+          <Stack.Screen
+            name="onboarding/notifications"
+            options={{ headerShown: false, animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
             name="progress"
             options={{ title: 'Progress', headerBackTitle: 'Home', ...compactHeader }}
           />
