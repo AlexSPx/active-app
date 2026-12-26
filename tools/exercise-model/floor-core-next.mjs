@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { plankPose } from './plank.mjs';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { createSupportHands, forearmRoll, handAlong, handDorsal, openHand, palmHeight, supportFingerNames } from './hand-frame.mjs';
 
@@ -309,9 +310,9 @@ export function createEntries({ scene, onlyExercises }) {
     (lower, step, flight, outsideStep) => {
       const rotation = yaw(step * Math.PI / 6);
       const position = (x, y, z) => v(x, y, z + .30).applyQuaternion(rotation);
-      const hip = position(0, .417 - .206 * lower + .13 * flight, -.03);
-      const body = rotation.clone().multiply(pitch(flat - .26 + .242 * lower));
-      torso(hip, body, body, body, rotation.clone().multiply(pitch(flat - .39 + .19 * lower)));
+      const { hip, tilt } = plankPose(bone, ankle('L', .112, -.824, toes), v(.217, palmHeight, .475), .205, lower);
+      const body = rotation.clone().multiply(pitch(tilt));
+      torso(position(0, hip.y + .13 * flight, hip.z), body, body, body, rotation.clone().multiply(pitch(tilt - .19)));
       for (const [side, s] of sides) {
         const foot = rotation.clone().multiply(toes);
         const outside = s === -1 ? outsideStep : 0;

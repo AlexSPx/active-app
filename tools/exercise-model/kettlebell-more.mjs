@@ -44,18 +44,20 @@ export function createEntries(asset, helpers) {
     return [center, frameFromDown(axis, bellDown)];
   }
 
-  function turnover(center, axis, direction, pole, rising = 1, lift = 1) {
+  function turnover(center, axis, direction, pole, rising = 1, lift = 1, guide = X) {
     const { offset } = grip('R', axis, direction);
     let seat;
     arm('R', center.clone().sub(offset), pole, (forearm) => {
       // Roll the bell around the outside of the forearm while keeping the handle seated.
       const handle = axis.clone().addScaledVector(forearm, -lift * axis.dot(forearm)).normalize();
       const gripFrame = grip('R', handle, mix(direction, forearm, lift));
-      const cradle = handle.clone().cross(forearm).multiplyScalar(.42).addScaledVector(forearm, -.91).normalize();
-      const bellDown = mix(below, forearm.clone().lerp(cradle, smoothstep(rising, .47, .98)), lift);
+      // Swing through an arc around the handle. Blending nearly opposite
+      // vectors would flip the bell through the wrist halfway through.
+      const turn = Math.atan2(.42, -.91) * smoothstep(rising, .1, 1);
+      const bellDown = mix(below, forearm.clone().applyAxisAngle(handle, turn), lift);
       seat = { offset: gripFrame.offset, frame: frameFromDown(handle, bellDown) };
       return gripFrame.hand;
-    }, true);
+    }, true, guide);
     return [point('HandR').add(seat.offset), seat.frame];
   }
 
@@ -153,15 +155,16 @@ export function createEntries(asset, helpers) {
       const end = shoulder.add(snatch ? v(-.054, .595, .071) : hang || swing ? v(-.095, .100, .254) : v(-.173, .100, .254));
       const center = mix(start, end, a);
       center.z += (snatch ? .18 : .09) * Math.sin(Math.PI * a);
-      const catchAmount = snatch ? smoothstep(a, .24, .81) : smoothstep(a, .44, .96);
+      const catchAmount = snatch ? smoothstep(a, .14, .91) : smoothstep(a, .22, .98);
       const angle = lerp(.10, Math.PI - .13, catchAmount);
       const snatchTurn = snatch ? smoothstep(a, .72, .99) : 0;
       const direction = v(0, -Math.cos(angle), Math.sin(angle));
-      const lowHandleYaw = snatch ? lerp(-.65, .48, smoothstep(a, .23, .54))
-        : hang || swing ? lerp(-.15, .82, smoothstep(a, .35, .95)) : .48;
+      const lowHandleYaw = snatch ? lerp(-.35, .32, smoothstep(a, .15, .70))
+        : hang || swing ? lerp(-.15, .82, smoothstep(a, .48, 1)) : .48;
       const axis = right.clone().applyQuaternion(yaw(lerp(lowHandleYaw, -.10, snatchTurn)));
       const bellRoll = hang || swing ? lerp(.35, 1, smoothstep(a, .30, .98)) : catchAmount;
-      return turnover(center, axis, direction, v(-.33, -1, .95), bellRoll, dead ? smoothstep(a, 0, .28) : 1);
+      return turnover(center, axis, direction, v(-.9, -.75, -.25), bellRoll,
+        dead ? smoothstep(a, 0, .28) : 1, snatch ? v(1, 0, .85) : X);
     }, { equipment: 'kettlebell', fingers: 'R' });
   }
 

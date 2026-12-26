@@ -51,20 +51,13 @@ const phasesAt = (times, labels) => labels.map((label, i) => [times[i], label]);
 const returnCue = ['Reverse with control', 'Keep the load close and return along the same path.'];
 
 export function createEntries(asset, helpers) {
-  const { entries, add, torso, bone, point, rotation, world, stance, leg, arm, free, grip, bar, backRack, armLength } =
+  const { entries, add, torso, bone, point, rotation, world, stance, leg, arm, free, grip, bar, backRack, armLength, hangY } =
     createAuthor(asset, helpers, metadata);
 
   function take(side, center, axis, direction, pole) {
     const { hand, offset } = grip(side, axis, direction);
     arm(side, center.clone().sub(offset), pole, hand);
     return point('Hand' + side).add(offset);
-  }
-
-  function takeAligned(side, center, axis, direction, pole) {
-    for (let pass = 0; pass < 4; pass++) {
-      take(side, center, axis, direction, pole);
-      direction = point('Hand' + side).sub(point('Forearm' + side));
-    }
   }
 
   function palm(side, sign, center, along, dorsal, pole, followWrist = false) {
@@ -101,36 +94,48 @@ export function createEntries(asset, helpers) {
     });
   }
 
-  for (const [id, kind, width, bottom, front, depth, lean] of [
-    ['Axle_Deadlift', 'axle', .265, .225, .30, .55, 1.01],
-    ['Car_Deadlift', 'car', .355, .285, .095, .49, .76],
-    ['Rickshaw_Deadlift', 'rickshaw', .372, .235, .087, .42, .73],
-    ['Trap_Bar_Deadlift', 'trap', .32, .225, .103, .41, .72],
+  for (const [id, kind, width, bottom, front, lean] of [
+    ['Axle_Deadlift', 'axle', .265, .225, .366, 1.01],
+    ['Car_Deadlift', 'car', .355, .285, .095, .76],
+    ['Rickshaw_Deadlift', 'rickshaw', .372, .235, .087, .73],
+    ['Trap_Bar_Deadlift', 'trap', .32, .225, .103, .72],
   ]) {
     loaded(id, kind, up, ['Set your grip', kind === 'axle' ? 'Use a shoulder-width mixed grip on the thick axle.'
       : 'Stand between the handles and brace before lifting.'],
     ['Stand tall with the load', 'Drive through both feet and extend your hips and knees.'], (t) => {
       const a = rep(up, t);
-      torso(v(0, lerp(depth, .866, a), lerp(-.105, -.015, a)), pitch(lerp(lean, .025, a)), pitch(.10 * (1 - a)));
+      const axle = kind === 'axle';
+      const car = kind === 'car';
+      const frame = pitch(car ? .396 * a : 0);
+      const center = car ? v(0, 0, -1.62).applyQuaternion(frame).add(v(0, bottom, front + 1.62))
+        : v(0, bottom, axle ? lerp(front, .205, a) : front);
+      const tilt = pitch(lerp(lean, .025, a));
+      const hipZ = lerp(-.105, -.015, a);
+      torso(v(0, 0, hipZ), tilt);
+      const slots = sides.map(([side, s]) => {
+        const axis = axle ? (s > 0 ? across : X) : Z.clone().multiplyScalar(-s).applyQuaternion(frame);
+        // Roll the mixed grip so both wrist centres sit directly over the axle.
+        const along = axle ? v(0, -1, s * .45) : below;
+        const { hand, offset } = grip(side, axis, along);
+        const wrist = center.clone().add(v(s * width, 0, 0)).sub(offset);
+        if (axle) wrist.x = s * width;
+        return { side, s, wrist, hand };
+      });
+      // Keep straight arms throughout the pull. Solve hip height from the
+      // loaded wrist at setup, then raise the implement with the shoulders.
+      const shoulder = point('ArmL');
+      const delta = slots[0].wrist.clone().sub(shoulder);
+      const vertical = Math.sqrt((armLength - .001) ** 2 - delta.x ** 2 - delta.z ** 2);
+      const base = delta.y + vertical;
+      const y = car ? base : lerp(base, .893, a);
+      torso(v(0, y, hipZ), tilt, pitch(.10 * (1 - a)));
       stance(kind === 'trap' ? .159 : .145, .02);
-      if (kind === 'axle') {
-        const center = v(0, lerp(bottom, .708, a), lerp(.366, .235, a));
-        const slots = sides.map(([side, s]) => ({
-          side, at: v(s * width, 0, 0), axis: s > 0 ? across : X,
-          along: below, pole: hanging(s),
-        }));
-        const [fit] = handles(center, q(), slots);
-        for (const { side, at, axis, pole } of slots) takeAligned(side, fit.clone().add(at), axis, below, pole);
-        return [fit, q()];
+      center.y += y - base;
+      for (const { side, s, wrist, hand } of slots) {
+        wrist.y += y - base;
+        arm(side, wrist, hanging(s), hand);
       }
-      if (kind === 'car') {
-        const frame = pitch(.351 * a);
-        const center = v(0, 0, -1.62).applyQuaternion(frame).add(v(0, bottom, front + 1.62));
-        for (const [side, s] of sides) take(side, center.clone().add(v(s * width, 0, 0)),
-          Z.clone().applyQuaternion(frame), below, hanging(s));
-        return [center, frame];
-      }
-      return handles(v(0, lerp(bottom, .715, a), front), q(), neutral(width));
+      return [center, frame];
     });
   }
 
@@ -328,7 +333,7 @@ export function createEntries(asset, helpers) {
         const held = sides.map(([side, s]) => {
           const shoulder = point('Arm' + side);
           const center = shoulder.add(v(s * (extension ? .025 : lerp(.037, .178, a)),
-            extension ? .32 + .275 * Math.cos(1.65 * a) : lerp(.585, .169, a),
+            extension ? .32 + .294 * Math.cos(1.65 * a) : lerp(.605, .225, a),
             extension ? -.265 * Math.sin(1.65 * a) : lerp(.065, .112, a)));
           return [take(side, center, across, v(0, extension ? Math.cos(1.65 * a) : 1,
             extension ? -Math.sin(1.65 * a) : .28), extension ? v(s * .035, 1, .32) : v(s, -.15, -.15)), q()];
@@ -369,11 +374,13 @@ export function createEntries(asset, helpers) {
   loaded('Lying_Cambered_Barbell_Row', 'cambered', up, ['Take a wide overhand grip', 'Lie face down with the cambered bar underneath the bench.'],
     ['Row toward your lower chest', 'Drive the elbows back and pause with the arch clearing the bench.'], (t) => {
       const a = rep(up, t);
-      // Position the bench back so its front edge (z=+0.414) and front upright (z=+0.27) stay completely clear of the cambered bar.
-      prone(.566, .08);
+      // Support the chest while keeping the front upright behind the bar path.
+      prone(.876, .08);
       world('Head', pitch(1.36));
-      return bar(v(0, lerp(.245, .495, a), lerp(.60, .54, a)), .29, v(0, -1, .16), (s) => v(s * .35, .89, -.65));
-    }, { ...bench, benchTransform: { position: [0, 0, -.18] } });
+      const direction = v(0, -1, .16);
+      const low = hangY(.60, .29, direction);
+      return bar(v(0, lerp(low, .719, a), lerp(.60, .54, a)), .29, direction, (s) => v(s * .35, .89, -.65));
+    }, { ...bench, benchTransform: { position: [0, .31, -.04] }, viewAngle: 67 });
 
   loaded('Otis-Up', 'otis', up, ['Anchor your feet and hold the plate to your chest', 'Start with your knees bent and your shoulder blades just off the floor.'],
     ['Sit up and press overhead', 'Raise your chest and finish with both arms straight.'], (t) => {
@@ -383,7 +390,7 @@ export function createEntries(asset, helpers) {
       world('Lumbar', pitch(lerp(-1.41, -.19, a)));
       world('Chest', tilt);
       stance(.155, .61, .04);
-      const center = point('Chest').add(v(0, lerp(.135, .692, a), lerp(.193, .072, a)).applyQuaternion(tilt));
+      const center = point('Chest').add(v(0, lerp(.135, .755, a), lerp(.193, .072, a)).applyQuaternion(tilt));
       const frame = pitch(lerp(-.12, 1.38, a));
       for (const [side, s] of sides) palm(side, s, center.clone().add(v(s * .135, 0, 0)),
         v(-s * .8, .45, .1), v(s, 0, -.3), elbows(s));
@@ -393,7 +400,7 @@ export function createEntries(asset, helpers) {
   loaded('Weighted_Squat', 'belt', down, ['Set a bench under each foot', 'Fasten the belt and let the load hang between the benches.'],
     ['Sit below parallel', 'Keep your chest up and use the arms to balance.'], (t) => {
       const a = rep(down, t);
-      torso(v(0, lerp(1.29, .886, a), -.14 * a), pitch(.025 + .36 * a), pitch(.07));
+      torso(v(0, lerp(1.314, .829, a), -.18 * a), pitch(.025 + .36 * a), pitch(.07));
       stance(.24, 0, .29, .43);
       for (const [side, s] of sides) free(side, v(s * lerp(.54, .67, a), lerp(1.24, 1.20, a), .025 + .16 * a), v(s, -.2, .15));
       return [point('Pelvis'), q()];
@@ -551,7 +558,7 @@ export function createEntries(asset, helpers) {
   }
 
   for (const [id, two] of [['One-Arm_Open_Palm_Kettlebell_Clean', false], ['Open_Palm_Kettlebell_Clean', true]]) {
-    const times = [0, .34, .67, .92, 1.12, 1.38, 1.63, 1.87, 2.08, 2.43, 3.25, 3.52];
+    const times = [0, .34, .67, .92, 1.19, 1.38, 1.63, 1.87, 2.08, 2.43, 3.25, 3.52];
     const phases = [[0, 'Grip'], [.34, 'Drive'], [.92, 'Flip'], [1.38, 'Catch on palm'], [1.63, 'Toss'],
       [2.08, 'Catch handle'], [3.25, 'Set down']];
     add(id, phases, [[0, 'Grip the bell between your feet', two ? 'Set both hands on the handle.' : 'Take the handle in one hand.'],

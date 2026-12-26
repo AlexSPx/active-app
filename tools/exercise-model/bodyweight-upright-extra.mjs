@@ -234,24 +234,26 @@ export function createEntries({ scene, onlyExercises }) {
       const [side, assistSide] = sign === 1 ? sides : [...sides].reverse();
       const reach = Math.abs(amount);
       const shoulder = point('Arm' + side);
-      const raisedWrist = shoulder.clone().add(v(sign * .072, -.484, .04))
-        .lerp(v(sign * .065, 1.495, -.145), reach);
-      raisedWrist.x += sign * .26 * Math.sin(Math.PI * reach);
-      raisedWrist.z += .18 * Math.sin(Math.PI * reach);
-      // Use a smooth guided upper-arm frame so raising the arm overhead never hits the 180° singularity.
-      const raisedPole = v(sign * .25, -.30, -.85).lerp(v(sign * .32, .85, .55), reach);
-      const upperFacing = v(0, 0, 1).lerp(v(0, -.35, .94), reach);
-      arm(side, raisedWrist, raisedPole,
-        (distal) => openHand(sign, distal.lerp(v(-sign * .14 * reach, -1, .16 - .52 * reach), .52),
-          v(sign * (1 - reach), .10 * reach, -reach), reach), upperFacing);
+      // Swing the upper arm in front, then fold the forearm behind the head.
+      // Interpolating directly to the final wrist sent it through the shoulder.
+      const sweep = Math.PI * reach;
+      const flex = .48 + 2.21 * reach;
+      const lateral = Math.sin(Math.PI * reach);
+      const upper = v(sign * (.12 + .49 * lateral - .30 * reach), -Math.cos(sweep), Math.sin(sweep));
+      const lower = v(sign * (.12 + .38 * lateral - .48 * reach), -Math.cos(sweep + flex), Math.sin(sweep + flex));
+      const raisedWrist = shoulder.clone().addScaledVector(upper.normalize(), bone('Forearm' + side).position.length())
+        .addScaledVector(lower.normalize(), bone('Hand' + side).position.length());
+      const facing = v(0, Math.sin(sweep), Math.cos(sweep));
+      arm(side, raisedWrist, upper, (distal) => openHand(sign, distal, v(sign, 0, -.52 * reach), reach), facing);
       const elbow = point('Forearm' + side);
-      const assistWrist = point('Arm' + assistSide).add(v(-sign * .072, -.484, .04))
+      const assistWrist = point('Arm' + assistSide).add(v(-sign * .12, -1, 0).setLength(bone('Forearm' + assistSide).position.length()))
+        .add(v(-sign * .12, -Math.cos(.48), Math.sin(.48)).setLength(bone('Hand' + assistSide).position.length()))
         .lerp(elbow.clone().add(v(-sign * .094, .012, .085)), reach);
       assistWrist.z += .18 * Math.sin(Math.PI * reach);
-      const assistPole = v(-sign * .20, -.35, -.85).lerp(v(-sign * .90, .28, .45), reach);
+      const assistPole = v(-sign * .12, -1, 0).lerp(v(-sign * .90, .28, .45), reach);
       arm(assistSide, assistWrist, assistPole,
         (distal) => openHand(-sign, distal.lerp(v(sign * .81, 0, -.58), .52 * reach),
-          v(-sign * (1 - reach), .10 * reach, reach), reach), v(0, 0, 1));
+          v(-sign * (1 - reach), .10 * reach, reach), reach), v(0, Math.sin(sweep), Math.cos(sweep)));
     }, [[0, 'Raise one arm and bend the elbow', 'Reach your hand behind your head.'],
       [1.2, 'Guide the raised elbow', 'Hold gently, then stretch the other side.']]);
 

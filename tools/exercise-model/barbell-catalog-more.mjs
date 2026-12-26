@@ -6,7 +6,7 @@ const out = (s) => v(s, -.70, -.2);
 const pullPole = (s) => v(s * .3, 0, -1);
 
 export function createEntries(asset, helpers) {
-  const { add, entries, torso, stance, leg, bar, backRack, crossedFrontRack, point, hangY, pelvis, grip, armLength, bone } =
+  const { add, entries, torso, stance, leg, bar, backRack, crossedFrontRack, point, hangY, pressTop, pelvis, grip, armLength, bone } =
     createAuthor(asset, helpers, metadata);
   const feet = (width = .16, raise = 0) => stance(width, 0, .16, raise);
   const key = (times, values, t) => motion(times, values, t);
@@ -69,7 +69,7 @@ export function createEntries(asset, helpers) {
       for (const [side, s] of sides) leg(side, v(s * (.155 + .025 * split), .074 + (s < 0 ? .078 * split : 0),
         (s > 0 ? .39 : -.46) * split), s < 0 ? pitch(.62 * split) : yaw(.13));
       return bar(v(0, height, z), width, direction,
-        (s) => v(s * .68, lerp(-.2, -.9, rise), lerp(-1, .2, rise)));
+        (s) => v(s * (overhead ? .36 : .68), lerp(-.2, -.9, rise), lerp(-1, .2, rise)));
     }, { duration: 4.5 });
   }
 
@@ -252,8 +252,10 @@ export function createEntries(asset, helpers) {
       const end = { neck: [.17, -.105], 'wide-neck': [.193, -.13], chin: [.15, -.205],
         forehead: [.18, -.29], reverse: [.147, .16] }[type];
       const width = { neck: .42, 'wide-neck': .25, chin: .147, forehead: .186, reverse: .156 }[type];
-      return bar(v(0, shoulder.y + lerp(.54, end[0], a), shoulder.z + lerp(.025, end[1], a)),
-        width, v(0, 1, -a * .57), out, { underhand: type === 'reverse' });
+      const underhand = type === 'reverse';
+      const center = pressTop(width, shoulder.z + .025, v(0, 1, 0), yaw(0), underhand)
+        .lerp(v(0, shoulder.y + end[0], shoulder.z + end[1]), a);
+      return bar(center, width, v(0, 1, -a * .57), out, { underhand });
     }, options);
   }
   return entries;

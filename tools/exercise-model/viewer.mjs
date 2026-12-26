@@ -100,7 +100,8 @@ const viewAzimuths = {
   side: Math.PI / 2,
   back: Math.PI,
 };
-const candidateAngleOffsets = [35, -35, 142, -142].map(THREE.MathUtils.degToRad);
+const standardAngles = [35, -35, 142, -142].map(THREE.MathUtils.degToRad);
+const profileAngles = [55, -55, 125, -125].map(THREE.MathUtils.degToRad);
 const posteriorMuscles = new Set(['Upper back', 'Lower back', 'Glutes', 'Hamstrings', 'Triceps', 'Calves']);
 const anteriorMuscles = new Set(['Chest', 'Core', 'Quadriceps', 'Biceps', 'Adductors', 'Sartorius']);
 const raycaster = new THREE.Raycaster();
@@ -657,7 +658,12 @@ function enableFixtureShadows(root) {
 }
 
 function selectBestAngle(id) {
+  // Some implements hide the working arm from the default muscle-facing view.
+  if (exercise.viewAngle !== undefined) return THREE.MathUtils.degToRad(exercise.viewAngle);
   if (exerciseAngles.has(id)) return exerciseAngles.get(id);
+  // A more lateral view reveals depth, but rack uprights can hide the lifter.
+  const profile = framing === 'bench' || framing === 'floor' || exercise.clip.name.endsWith('Squat');
+  const candidateAngleOffsets = profile && !rack ? profileAngles : standardAngles;
   const isPosterior = exercise.primary.length > 0 &&
     exercise.primary.every((m) => posteriorMuscles.has(m)) &&
     !exercise.primary.some((m) => anteriorMuscles.has(m));
@@ -686,10 +692,10 @@ function selectBestAngle(id) {
     let score = 0;
     if (isPosterior) {
       score += isRear ? 2.2 : 0;
-      if (index === 2) score += 0.15; // slight preference for rear-right (+142°) on ties
+      if (index === 2) score += 0.15;
     } else {
       score += isRear ? 0 : 2.2;
-      if (index === 0) score += 0.15; // slight preference for classic front-right (+35°) on ties
+      if (index === 0) score += 0.15;
     }
     return score;
   });

@@ -574,8 +574,8 @@ export function createEntries(asset, helpers) {
         planted('L', 1, reactive ? .20 : .11);
         planted('R', -1, reactive ? -.29 : -.10);
         const z = reactive
-          ? tracks([[0, .35], [.49, .51], [.68, .405], [release, .61], [1.35, .52], [2, .26]], at)
-          : tracks([[0, .34], [.45, .336], [release, .55], [1.20, .44], [receive, .46], [2.18, .34]], at);
+          ? tracks([[0, .35], [.49, .51], [.68, .405], [release, .75], [1.35, .52], [2, .26]], at)
+          : tracks([[0, .34], [.45, .336], [release, .65], [1.20, .55], [receive, .59], [2.18, .34]], at);
         return v(0, point('ArmL').y - .118, z);
       }
       let projectile;
@@ -652,8 +652,8 @@ export function createEntries(asset, helpers) {
       [4, 'Catch the ball as it bounces', 'Bend your knees and keep the catch in front of you.'],
     ], (t) => {
       function body(at) {
-        const hinge = tracks([[0, .15], [.98, -.07], [release, .68], [1.35, .86], [receive, .56], [2.3, .15]], at);
-        const lift = tracks([[0, 0], [.60, 0], [.98, .07], [release, 0]], at);
+        const hinge = tracks([[0, .15], [.925, -.07], [release, .60], [1.35, .86], [receive, .56], [2.3, .15]], at);
+        const lift = tracks([[0, 0], [.60, 0], [.925, .07], [release, 0]], at);
         const turn = yaw(single ? -.23 + .43 * hinge : 0).multiply(pitch(hinge));
         torso(v(single ? .054 : 0, .86 - .29 * Math.max(hinge, 0) + lift, -.091 * Math.max(hinge, 0)), turn, pitch(.6 * hinge));
         if (single) {
@@ -664,12 +664,12 @@ export function createEntries(asset, helpers) {
         } else stance(.186, 0, .15, lift);
         const x = single ? .265 : 0;
         const center = position([[0, [1.55 * x, single ? 1.21 : 1.33, .35]],
-          [.58, [1.2 * x, 1.72, .32]], [.91, [x, 1.985, -.066]], [1.10, [x, 1.702, .455]],
-          [release, [x, 1.02, .672]], [1.34, [x, .43, .68]], [receive, [x, .68, .75]],
+          [.58, [1.2 * x, 1.72, .32]], [.87, [x, 1.985, -.066]], [1.052, [x, 1.76, .53]],
+          [release, [x, 1.02, .807]], [1.34, [x, .43, .68]], [receive, [x, .68, .75]],
           [2.3, [1.55 * x, single ? 1.21 : 1.33, .35]]], at);
         const down = tracks([[0, 0], [.91, 0], [release, 1], [1.37, 1], [receive, .75], [2.3, 0]], at);
         return [center, undefined, hands, single ? .68 : 1,
-          v(0, single ? -.42 : -.11, -.22 * down)];
+          v(0, single ? -.42 : -.11, -.22 * down), q(), X];
       }
       let projectile;
       if (t > release && t < receive) {
@@ -688,7 +688,7 @@ export function createEntries(asset, helpers) {
       for (const [side, sign] of sides) {
         if (!hands.includes(side)) continue;
         const wrist = point('Arm' + side).add(v(sign * .085, -.33, .30));
-        easeGrip(side, wrist, openHand(sign, v(0, -.65, .76), v(sign, 0, 0)), followThrough, slamElbow(sign));
+        easeGrip(side, wrist, openHand(sign, v(0, -.65, .76), v(sign, 0, 0)), followThrough, slamElbow(sign), X);
       }
       return [projectile, pitch(2 * Math.PI * (t - release) / (receive - release))];
     }, ball, standing);
@@ -706,11 +706,11 @@ export function createEntries(asset, helpers) {
     const body = (at) => {
       torso(v(0, .178, .172), pitch(-1.51), pitch(-1.68));
       for (const [side, s] of sides) planted(side, s, .663, s * .176);
-      return position([[0, [0, .391, -.282]], [.43, [0, .367, -.282]], [release, [0, .700, -.282]],
-        [receive, [0, .641, -.282]], [2.21, [0, .391, -.282]]], at);
+      return position([[0, [0, .391, -.282]], [.43, [0, .367, -.282]], [release, [0, .846, -.282]],
+        [receive, [0, .78, -.282]], [2.21, [0, .391, -.282]]], at);
     };
-    const cradleElbow = (s) => v(s * .36, -1, 0);
-    const cradle = (center) => holdBall(center, Y, 'LR', 1, v(0, -.32, 0), q(), undefined, cradleElbow);
+    const cradleElbow = (s) => v(s * .8, -.3, .65);
+    const cradle = (center) => holdBall(center, Y, 'LR', 1, v(0, -.32, 0), q(), X, cradleElbow);
     if (t > release && t < receive) {
       const start = cradle(body(release));
       const end = cradle(body(receive));
@@ -719,7 +719,7 @@ export function createEntries(asset, helpers) {
       const extension = smoothstep(t, release, release + .13) * (1 - smoothstep(t, receive - .13, receive));
       for (const [side, s] of sides) {
         const wrist = point('Hand' + side).add(v(s * .025, .042, .015));
-        easeGrip(side, wrist, openHand(s, Y, v(s, 0, 0)), extension, cradleElbow(s));
+        easeGrip(side, wrist, openHand(s, Y, v(s, 0, 0)), extension, cradleElbow(s), X);
       }
       return [flight(start, end, receive - release, t - release), roll(2 * Math.PI * (t - release) / (receive - release))];
     }
@@ -751,8 +751,8 @@ export function createEntries(asset, helpers) {
           arm('R', support, elbow, openHand(-1, along, Y));
         }
         const x = single ? .22 : 0;
-        const center = position([[0, [x, .189, -.852]], [.38, [x, .249, -.822]], [.62, [x, .796, -.550]], [.74, [x, .973, -.185]],
-          [release, [x, .919, .420]], [1.44, [x, .667, .567]], [2.33, [x, .61, .38]]], at);
+        const center = position([[0, [x, .189, -.852]], [.38, [x, .249, -.822]], [.58, [x, .785, -.550]], [.735, [x, 1.075, -.11]],
+          [release, [x, .933, .515]], [1.44, [x, .667, .567]], [2.33, [x, .61, .38]]], at);
         const y = tracks([[0, .14], [.62, .83], [release, .48], [1.44, -.12]], at);
         const z = tracks([[0, -.98], [.62, .08], [release, .90]], at);
         return [center, v(0, y, z), hands, single ? .40 : 1, v(0, -.37, 0), q(), X];

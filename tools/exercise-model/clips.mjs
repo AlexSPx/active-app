@@ -34,7 +34,7 @@ import { createEntries as createMobilityExercises } from './mobility-exercises.m
 import { createEntries as createDumbbellCompound } from './dumbbell-compound.mjs';
 import { createEntries as createPullUpExercises } from './pull-up-bar-exercises.mjs';
 import { createEntries as createKettlebellExercises } from './kettlebell-exercises.mjs';
-import { createEntries as createRackExercises } from './rack-exercises.mjs';
+import { createEntries as createRackExercises, solveJoint } from './rack-exercises.mjs';
 import { createEntries as createInclineBenchExercises } from './incline-bench-exercises.mjs';
 import { createEntries as createDipStationExercises } from './dip-station-exercises.mjs';
 import { createEntries as createEzCurlExercises } from './ez-curl-exercises.mjs';
@@ -196,55 +196,84 @@ function hangingArms(forearm, hand, sign, chest) {
     upperRotation.clone().invert().multiply(lowerRotation), lowerRotation.clone().invert().multiply(handRotation)];
 }
 
-// Run the squat ascent backward on landing so the recovery starts at its deepest pose.
-const jumpKeys = [[0, 0], [.18, .48], [.87, 1.88], [1.26, 3.19],
-  [1.51, 3.52], [1.76, 3.19], [2.09, 2.28], [2.86, 3.52], [3.1, 4]];
-
+// Match vertical speed on both sides of takeoff and landing. The last
+// seven centimetres of extension come from rolling onto the toes.
 function jumpPose(time) {
-  const end = jumpKeys.findIndex(([at]) => at >= time);
-  if (end === 0) return [0, 0];
-  const [startTime, startPose] = jumpKeys[end - 1];
-  const [endTime, endPose] = jumpKeys[end];
-  const fraction = (time - startTime) / (endTime - startTime);
-  const flight = Math.max(0, (time - 1.26) * (1.76 - time));
-  return [THREE.MathUtils.lerp(startPose, endPose, fraction), 4.9 * flight];
+  const takeoff = 1.26;
+  const landing = 1.76;
+  const speed = 4.9 * (landing - takeoff);
+  const rise = .894 - .48 + .07;
+  if (time < .87 || time > 2.09) {
+    const depth = THREE.MathUtils.smoothstep(time, .18, .87) * (1 - THREE.MathUtils.smoothstep(time, 2.09, 2.86));
+    return { depth, lift: 0, flight: 0 };
+  }
+  if (time >= takeoff && time <= landing) {
+    const flight = (time - takeoff) * (landing - time);
+    return { depth: 0, lift: .07 + 4.9 * flight, flight };
+  }
+  const drive = time < takeoff;
+  const duration = drive ? takeoff - .87 : 2.09 - landing;
+  const u = (drive ? time - .87 : 2.09 - time) / duration;
+  const height = rise * u * u * (3 - 2 * u) + speed * duration * u * u * (u - 1);
+  const lift = .07 * u ** (speed * duration / .07);
+  return { depth: 1 - (height - lift) / (rise - .07), lift, flight: 0 };
 }
 
 function variant(figure, base, name, jumping, head) {
   const duration = jumping ? 3.1 : base.duration;
   const frameCount = Math.round(duration * 100);
   const times = Array.from({ length: frameCount + 1 }, (_, frame) => frame / 100);
-  const sources = new Map(base.tracks.map((track) => [track.name, track.createInterpolant()]));
-  const arms = ['L', 'R'].map((side) => ['Arm', 'Forearm', 'Hand'].map((name) =>
-    figure.getObjectByName(name + side)));
-  const armTracks = new Map(arms.flat().map((bone) => [bone.name + '.quaternion', []]));
-  const tracks = base.tracks.filter((track) => !armTracks.has(track.name))
-    .map((track) => ({ track, values: [] }));
+  // Retain the embedded clip's cadence. Re-solve both legs at the requested
+  // depth so the feet stay planted even when the hips travel farther.
+  const path = base.tracks.find((track) => track.name === 'Pelvis.position').createInterpolant();
+  const start = path.evaluate(0)[1];
+  const travel = start - path.evaluate(2)[1];
+  const limbs = ['L', 'R'].map((side, index) => {
+    const sign = index === 0 ? 1 : -1;
+    const [thigh, shin, foot, arm, forearm, hand] = ['Thigh', 'Shin', 'Foot', 'Arm', 'Forearm', 'Hand']
+      .map((part) => figure.getObjectByName(part + side));
+    return { sign, thigh, shin, foot, arm, forearm, hand };
+  });
+  const samples = new Map();
+  function write(name, value) {
+    if (!samples.has(name)) samples.set(name, []);
+    samples.get(name).push(...value.toArray());
+  }
+  const pitch = (angle) => new THREE.Quaternion().setFromAxisAngle(vector(1, 0, 0), angle);
   for (const time of times) {
-    const [pose, lift] = jumping ? jumpPose(time) : [time, 0];
-    const chest = new THREE.Quaternion();
-    for (const bone of ['Pelvis', 'Lumbar', 'Chest']) {
-      const source = sources.get(bone + '.quaternion');
-      if (source) chest.multiply(new THREE.Quaternion().fromArray(source.evaluate(pose)));
-    }
-    arms.forEach(([arm, forearm, hand], index) => {
-      const sign = index === 0 ? 1 : -1;
+    const { depth, lift, flight } = jumping ? jumpPose(time)
+      : { depth: (start - path.evaluate(time)[1]) / travel, lift: 0, flight: 0 };
+    const roll = Math.min(1, lift / .07);
+    const footPitch = .45 * roll + 2 * flight;
+    const toeShift = .187 * (1 - Math.cos(.45 * roll)) + .071 * Math.sin(.45 * roll);
+    const bottom = jumping ? .48 : head ? .36 : .445;
+    const pelvis = vector(0, THREE.MathUtils.lerp(.894, bottom, depth) + lift, -.235 * depth);
+    const chest = pitch(.035 + .56 * depth);
+    const neck = pitch(-.025 - .41 * depth);
+    write('Pelvis.position', pelvis);
+    write('Pelvis.quaternion', chest);
+    write('Head.quaternion', neck);
+    for (const { sign, thigh, shin, foot, arm, forearm, hand } of limbs) {
+      const hip = thigh.position.clone().applyQuaternion(chest).add(pelvis);
+      const target = vector(sign * .155, .074 + lift + .20 * flight, -.006 + toeShift).sub(hip);
+      const knee = solveJoint(target, vector(sign * .24, 0, 1), shin.position.length(), foot.position.length());
+      const upper = rotation(shin.position, knee);
+      const lower = rotation(foot.position, target.sub(knee));
+      const toe = new THREE.Quaternion().setFromAxisAngle(vector(0, 1, 0), sign * .18).multiply(pitch(footPitch));
+      write(thigh.name + '.quaternion', chest.clone().invert().multiply(upper));
+      write(shin.name + '.quaternion', upper.invert().multiply(lower));
+      write(foot.name + '.quaternion', lower.invert().multiply(toe));
       const quaternions = head || jumping
-        ? bentArms(arm, forearm, hand, sign, head, head && new THREE.Quaternion().fromArray(sources.get('Head.quaternion').evaluate(pose)))
+        ? bentArms(arm, forearm, hand, sign, head, neck)
         : hangingArms(forearm, hand, sign, chest);
-      [arm, forearm, hand].forEach((bone, i) =>
-        armTracks.get(bone.name + '.quaternion').push(...quaternions[i].toArray()));
-    });
-    for (const { track, values } of tracks) {
-      const sample = Array.from(sources.get(track.name).evaluate(pose));
-      if (track.name === 'Pelvis.position') sample[1] += lift;
-      values.push(...sample);
+      [arm, forearm, hand].forEach((bone, i) => write(bone.name + '.quaternion', quaternions[i]));
     }
   }
+  const tracks = Array.from(samples, ([name, values]) => name.endsWith('.position')
+    ? new THREE.VectorKeyframeTrack(name, times, values)
+    : new THREE.QuaternionKeyframeTrack(name, times, values));
   return new THREE.AnimationClip(name, duration,
-    [...tracks.map(({ track, values }) => new track.constructor(track.name, times, values)),
-      ...Array.from(armTracks, ([name, values]) => new THREE.QuaternionKeyframeTrack(name, times, values)),
-      ...(head || jumping ? relaxedFingerTracks(figure, .23) : createDumbbellGripTracks(figure))]);
+    tracks.concat(head || jumping ? relaxedFingerTracks(figure, .23) : createDumbbellGripTracks(figure)));
 }
 
 export function createExerciseClips({ scene, animations }, onlyId) {

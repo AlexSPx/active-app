@@ -138,6 +138,15 @@ export function createAuthor({ scene, onlyExercises }, { createDumbbellGripTrack
     return [fitted, frame];
   }
 
+  function pressTop(width, z, direction, frame = q(), underhand = false) {
+    const axis = X.clone().applyQuaternion(frame).multiplyScalar(underhand ? 1 : -1);
+    const { offset } = grip('L', axis, direction);
+    const shoulder = point('ArmL');
+    const x = v(width, 0, 0).applyQuaternion(frame).x;
+    return v(0, shoulder.y + offset.y + Math.sqrt((armLength - .002) ** 2 -
+      (x - offset.x - shoulder.x) ** 2 - (z - offset.z - shoulder.z) ** 2), z);
+  }
+
   function hangY(z, width, direction, underhand = false) {
     const { offset } = grip('L', v(underhand ? 1 : -1, 0, 0), direction);
     const shoulder = point('ArmL');
@@ -226,7 +235,7 @@ export function createAuthor({ scene, onlyExercises }, { createDumbbellGripTrack
     };
   }
 
-  return { entries, add, bone, point, rotation, pelvis, torso, world, arm, leg, stance, free, grip, bar, hangY,
+  return { entries, add, bone, point, rotation, pelvis, torso, world, arm, leg, stance, free, grip, bar, hangY, pressTop,
     backRack, crossedFrontRack, armLength };
 }
 
@@ -239,11 +248,15 @@ export const cues = (phases, setup, peak, reset) => [setup, peak, reset].map(([t
 export function createEntries(asset, helpers) {
   const rig = createAuthor(asset, helpers, metadata);
   const { add, entries, torso, world, point, rotation, stance, leg, arm, armLength, grip, bar, hangY,
-    backRack, crossedFrontRack, pelvis, bone } = rig;
+    backRack, crossedFrontRack, pelvis, bone, pressTop } = rig;
   const elbowsOut = (sign) => v(sign, -.6, -.2);
   const hangPole = (sign) => v(sign * .25, 0, -1);
+  // Respect lateral stance width when straightening the knees. Leave a
+  // millimeter of slack so the leg solver never has to move a planted foot.
+  const legReach = bone('ShinL').position.length() + bone('FootL').position.length() - .001;
+  const standingHeight = (width) => ankleHeight + Math.sqrt(legReach ** 2 - (width - bone('ThighL').position.x) ** 2);
   const squatPose = (a, width, depth, drift, lean, toe = .18) => {
-    torso(v(0, lerp(.868, depth, a), drift * a), pitch(lean * a + .04), pitch(.15 * a));
+    torso(v(0, lerp(standingHeight(width), depth, a), drift * a), pitch(lean * a + .04), pitch(.15 * a));
     stance(width, 0, toe);
   };
 
@@ -254,7 +267,7 @@ export function createEntries(asset, helpers) {
     const step = motion([0, .72, 2.45, 3.35], [0, 1, 1, 0], t);
     const a = motion([0, .72, 1.55, 2.08, 2.45], [0, 0, 1, 1, 0], t);
     const swingHeight = .10 * Math.sin(Math.PI * step);
-    torso(v(-.045 * step, .867 - .065 * step - .265 * a, .24 * step + .12 * a), pitch(.04 + .14 * a));
+    torso(v(-.045 * step, lerp(standingHeight(.14), .802, step) - .265 * a, .24 * step + .12 * a), pitch(.04 + .14 * a));
     leg('R', v(-.14, ankleHeight + swingHeight, .66 * step), yaw(-.12));
     leg('L', v(.14, ankleHeight + .09 * a + .025 * step, -.075 * a), yaw(.14).multiply(pitch(.55 * a + .12 * step)));
     return backRack();
@@ -289,16 +302,20 @@ export function createEntries(asset, helpers) {
       ? 'Drive through your hips, knees and ankles and finish with a shrug.' : 'Stand tall with the bar near your thighs.']], (t) => {
       const lift = motion([0, .25, 1.08, 1.75, 2.02, 3.35], [0, 0, .46, 1, 1, 0], t);
       const drive = motion([0, 1.36, 1.72, 2.02, 2.23, 3.35], [0, 0, 1, .68, 0, 0], t) * Number(isPull);
-      const straight = stiff ? lift : smoothstep(lift, .24, 1);
+      const straight = stiff ? lift : smoothstep(lift, .35, 1);
       const direction = v(0, -1, -.12 + .2 * drive);
-      const z = lerp(stiff ? .18 : .247, .153, lift) + .028 * drive;
-      const hipZ = lerp(stiff ? -.37 : -.24, -.015, lift);
+      const z = lerp(stiff ? .18 : .247, .153, stiff ? lift : smoothstep(lift, .22, .89)) + .028 * drive;
+      const hipZ = lerp(stiff ? -.37 : -.24, -.015, stiff ? lift : smoothstep(lift, .31, 1));
       const hipY = stiff ? ankleHeight + Math.sqrt(.806 ** 2 - (.34 - .102) ** 2 - hipZ ** 2) : .72;
       torso(v(0, hipY, hipZ), pitch(lerp(startLean, .04, straight)), pitch(.32 * (1 - lift)));
       for (const [side] of sides) bone('Arm' + side).position.y += .037 * drive;
-      const standingY = .790 + (width - .243) * .15;
       const reachY = hangY(z, width, direction);
-      const y = stiff ? Math.max(.225, reachY) : lerp(.225, standingY, lift) + .10 * drive;
+      // Wide and narrow grips finish at different shaft heights. Derive
+      // lockout from leg extension and the loaded arm reach for this grip.
+      const lockout = reachY + standingHeight(.15) + .071 * drive - hipY;
+      const firstPull = lerp(.225, .49, lift / .46);
+      const y = stiff ? Math.max(.225, reachY)
+        : lerp(firstPull, lockout, smoothstep(lift, .46, 1));
       if (!stiff) pelvis.position.y += y - reachY;
       for (const [side, sign] of sides) {
         leg(side, v(sign * (stiff ? .34 : .15), ankleHeight + .071 * drive, -.02 * drive),
@@ -328,12 +345,15 @@ export function createEntries(asset, helpers) {
       ['Curl toward your shoulders', 'Flex the elbows without rocking the torso.'],
       ['Lower the shaft slowly', 'Straighten the elbows back to the hang.']), (t) => {
       const a = rep(up, t);
-      torso(v(0, .865, 0));
+      torso(v(0, standingHeight(.15), 0));
       stance(.15);
-      const angle = lerp(.20, 2.43, a);
+      const angle = lerp(.225, 2.62, a);
       const direction = v(0, -Math.cos(angle), Math.sin(angle));
       const { offset } = grip('L', X, direction);
-      const upper = (sign) => v(sign * .09, -1, .26).normalize();
+      // Keep the elbow just ahead of the ribs. At the hang it lies
+      // between the shoulder and the wrist for either grip width.
+      const acrossArm = (width - offset.x - point('ArmL').x) / armLength;
+      const upper = (sign) => v(sign * acrossArm, -Math.sqrt(1 - acrossArm ** 2 - .14 ** 2), .14);
       const elbow = point('ArmL').addScaledVector(upper(1), bone('ForearmL').position.length());
       const length = bone('HandL').position.length();
       const across = width - offset.x - elbow.x;
@@ -391,21 +411,22 @@ export function createEntries(asset, helpers) {
     [1.25, 'Finish overhead', 'Extend your elbows and lower the bar to the rack.']], (t) => {
     const dip = motion([0, .36, .68, 3.35], [0, 1, 0, 0], t);
     const a = motion([0, .36, .70, 1.25, 1.86, 3.35], [0, 0, .47, 1, 1, 0], t);
-    torso(v(0, .865 - .118 * dip, -.028 * dip), pitch(.05 * dip));
+    torso(v(0, standingHeight(.16) - .118 * dip, -.028 * dip), pitch(.05 * dip));
     stance(.16);
     const shoulder = point('ArmL');
-    return bar(v(0, shoulder.y + lerp(.039, .595, a), lerp(.219, .044, a) + .04 * Math.sin(Math.PI * a)),
+    const top = pressTop(.249, .044, Y);
+    return bar(v(0, lerp(shoulder.y + .039, top.y, a), lerp(.219, .044, a) + .04 * Math.sin(Math.PI * a)),
       .249, v(0, 1, lerp(-.35, 0, a)), elbowsOut);
   });
 
   add('Standing_Front_Barbell_Raise_Over_Head', up, cues(up, ['Start with the bar at your thighs', 'Use a close overhand grip.'],
     ['Trace a long forward arc', 'Lift overhead with a small bend in your elbows.'],
     ['Reverse the arc', 'Lower without leaning back.']), (t) => {
-    torso(v(0, .865, 0));
+    torso(v(0, standingHeight(.157), 0));
     stance(.157);
     const angle = lerp(.30, Math.PI - .08, rep(up, t));
     const direction = v(0, -Math.cos(angle), Math.sin(angle));
-    const center = point('ArmL').addScaledVector(direction, .585);
+    const center = point('ArmL').addScaledVector(direction, .606);
     return bar(v(0, center.y, center.z), .162, direction, (sign) => v(sign * .3, -1, -.4));
   });
 
@@ -413,7 +434,7 @@ export function createEntries(asset, helpers) {
     ['Send your hips back', 'Hinge until your torso approaches parallel.'],
     ['Stand by extending your hips', 'Keep your back steady and your feet planted.']), (t) => {
     const a = rep(down, t);
-    torso(v(0, .863 - .085 * a, -.31 * a), pitch(.05 + 1.36 * a), pitch(.30 * a));
+    torso(v(0, ankleHeight + Math.sqrt(.815 ** 2 - (.31 * a) ** 2), -.31 * a), pitch(.05 + 1.36 * a), pitch(.30 * a));
     stance(.162);
     return backRack();
   });
@@ -422,9 +443,10 @@ export function createEntries(asset, helpers) {
     ['Lead with your elbows', 'Pull the shaft close and keep the elbows higher than the wrists.'],
     ['Extend your arms', 'Lower along the same path without leaning.']), (t) => {
     const a = rep(up, t);
-    torso(v(0, .865, 0));
+    torso(v(0, standingHeight(.162), 0));
     stance(.162);
-    return bar(v(0, lerp(.82, 1.22, a), lerp(.144, .212, a)), .219,
+    const hang = hangY(.144, .219, v(0, -1, .12));
+    return bar(v(0, lerp(hang, 1.25, a), lerp(.144, .212, a)), .219,
       v(0, -1, .12 + .50 * a), (sign) => v(sign * .76, lerp(-.2, .64, a), -.16));
   });
 

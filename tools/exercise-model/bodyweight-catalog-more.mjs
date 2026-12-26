@@ -1,4 +1,5 @@
 import { QuaternionKeyframeTrack } from 'three';
+import { plankPose } from './plank.mjs';
 import { createAuthor, cues, down, lerp, motion, pitch, rep, roll, sides, up, v, yaw } from './barbell-standing-more.mjs';
 import { metadata } from './catalog-more.mjs';
 import { createSupportHands, openHand, palmHeight, supportFingerNames } from './hand-frame.mjs';
@@ -11,7 +12,7 @@ const alternating = [[0, 'Setup'], [.85, 'First side'], [1.62, 'Center'], [2.45,
 const handPole = (s) => v(s, -.65, -.28);
 
 export function createEntries(asset, helpers) {
-  const { add, entries, torso, stance, leg, arm, free, point, grip, bone, world } = createAuthor(asset, helpers, metadata);
+  const { add, entries, torso, stance, leg, arm, free, point, grip, bone, world, armLength } = createAuthor(asset, helpers, metadata);
   const reach = (side, target, direction) => free(side, target, direction);
   const palms = (side, s, target, direction) => {
     const hand = openHand(s, direction, v(0, 1, 0));
@@ -35,20 +36,18 @@ export function createEntries(asset, helpers) {
   ]) {
     const reversed = id === 'Incline_Push-Up_Reverse_Grip';
     const shaft = v(0, .520, .490);
-    const topTilt = reversed ? .983 : width > .30 ? 1.023 : 1.000;
-    const bottomTilt = reversed ? 1.140 : 1.175;
-    const ankleY = .204;
-    const ankleZ = -1.040;
+    const ankle = v(.115, .204, -1.040);
+    const wrist = reversed ? shaft.clone().setX(width).sub(grip('L', v(1, 0, 0), v(0, -.68, .73)).offset)
+      : v(width, .430 + palmHeight, .317);
     const direction = (s) => v(0, 0, 1).applyQuaternion(yaw(s * angle));
     add(id, down, exerciseCues(down, [reversed ? 'Set your hands on the fixed bar' : 'Plant your hands on the bench', detail],
       [reversed ? 'Lower your chest toward the bar' : 'Lower your chest toward the bench',
         'Keep your shoulders, hips, and ankles in line.']), (t) => {
       const a = rep(down, t);
-      const tilt = lerp(topTilt, bottomTilt, a);
-      const hip = v(0, ankleY + .820 * Math.cos(tilt), ankleZ + .820 * Math.sin(tilt));
+      const { hip, tilt } = plankPose(bone, ankle, wrist, reversed ? .75 : .695, a);
       torso(hip, pitch(tilt), pitch(.88 + a * .13));
       for (const [side, s] of sides) {
-        leg(side, v(s * .115, ankleY, ankleZ), pitch(1.11), v(s * .1, -.6, .9));
+        leg(side, v(s * ankle.x, ankle.y, ankle.z), pitch(1.11), v(s * .1, -.6, .9));
         if (reversed) {
           const along = v(0, -.68, .73);
           const { hand, offset } = grip(side, v(1, 0, 0), along);
@@ -337,18 +336,28 @@ export function createEntries(asset, helpers) {
     const sternum = working === 'sternum';
     const phases = sternum ? up : alternating;
     add(id, phases, exerciseCues(phases, ['Take a secure grip on the shaft',
-      sternum ? 'Use an overhand grip and lift your chest.' : 'Set both hands wider than your shoulders.'],
+      sternum ? 'Use a shoulder-width underhand grip and lift your chest.' : 'Set both hands wider than your shoulders.'],
     [sternum ? 'Lean back and pull your sternum toward the bar' : 'Pull toward each hand in turn',
       'Lift without kicking and lower all the way between efforts.']), (t) => {
       const a = sternum ? rep(up, t) : motion([0, .85, 1.62, 2.45, 3.35], [0, 1, 0, -1, 0], t);
       const b = Math.abs(a);
-      torso(v(sternum ? 0 : .27 * a, 1.245 + .405 * b, .057 + (sternum ? .24 : .08) * b), pitch(-.08 - (sternum ? .62 : .13) * b));
+      const width = sternum ? .20 : .38;
+      const axis = v(sternum ? 1 : -1, 0, 0);
+      const direction = v(0, 1, sternum ? .18 : -.10);
+      const { offset } = grip('L', axis, direction);
+      const shoulder = bone('Lumbar').position.clone().add(bone('Chest').position).add(bone('ArmL').position);
+      const span = v(width, 2.30, 0).sub(offset).sub(shoulder.applyQuaternion(pitch(-.08)));
+      const start = span.y - Math.sqrt((armLength - .001) ** 2 - span.x ** 2 - (span.z - .057) ** 2);
+      const tilt = -.08 - (sternum ? .70 : .26) * b;
+      const base = v(sternum ? 0 : .24 * a, lerp(start, sternum ? 1.904 : 1.80, b), lerp(.057, sternum ? .140 : -.018, b));
+      torso(base, pitch(tilt), pitch(tilt - (sternum ? .66 : .08) * b));
       for (const [side, s] of sides) {
-        leg(side, v(s * .113, .395 + .45 * b, -.11 - .06 * b), pitch(.19));
-      }
-      for (const [side, s] of sides) {
-        const { hand, offset } = grip(side, v(-1, 0, 0), v(0, 1, -.10));
-        arm(side, v(s * (sternum ? .27 : .38), 2.30, 0).sub(offset), handPole(s), hand);
+        const foot = base.clone().add(v(s * .113, -.82, 0).applyQuaternion(pitch(tilt)));
+        leg(side, foot, pitch(tilt + .20), v(s * .10, 0, 1));
+        const { hand, offset } = grip(side, axis, direction);
+        // Guide the shoulder through the near-vertical hang without twisting the upper arm.
+        arm(side, v(s * width, 2.30, 0).sub(offset), sternum ? v(s * .32, -1, .52) : handPole(s),
+          hand, sternum, sternum ? v(1, 0, 0) : undefined);
       }
     }, { ...upright, equipment: 'pull-up-bar', fingers: 'LR' });
   }

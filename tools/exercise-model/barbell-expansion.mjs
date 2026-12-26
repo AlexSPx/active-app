@@ -142,7 +142,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     return { hand, offset: position.clone().applyQuaternion(hand) };
   }
 
-  function hold(center, width, direction, pole, { underhand = false, frame = yaw(0), alignWrist = false } = {}) {
+  function hold(center, width, direction, pole, { underhand = false, frame = yaw(0), alignWrist = false, alignment = 1 } = {}) {
     const inverse = frame.clone().invert();
     for (const [i, [side, sign]] of sides.entries()) {
       const contact = v(sign * width, 0, 0).applyQuaternion(frame).add(center);
@@ -153,7 +153,10 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
         const wrist = contact.clone().sub(offset);
         if (pass && wrist.distanceTo(point('Arm' + side)) > armLength) break;
         arm(side, wrist, guide, hand);
-        if (alignWrist) along = point('Hand' + side).sub(point('Forearm' + side)).applyQuaternion(inverse);
+        if (alignWrist) {
+          const forearm = point('Hand' + side).sub(point('Forearm' + side)).applyQuaternion(inverse).normalize();
+          along = direction.clone().lerp(forearm, alignment);
+        }
       }
     }
   }
@@ -305,7 +308,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       const low = incline ? v(0, .898, .273) : onFloor ? v(0, .372, .043) : v(0, .730, .066);
       const center = v(0, topY, topZ).lerp(low, amount);
       hold(center, width, direction, (sign) => v(sign * (onFloor ? .37 : .72), -.25, onFloor ? .92 : .78)
-        .applyQuaternion(frame), { frame, alignWrist: !incline });
+        .applyQuaternion(frame), { frame, alignWrist: !incline, alignment: smoothstep(amount, 0, .25) });
       return [center, frame];
     }, incline ? inclineBench : onFloor ? floor : flatBench);
   }
@@ -379,7 +382,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       const amount = 1 - lower;
       const lean = (1.02 - .075 * first - .55 * sweep - .45 * drive + .132 * decel) * amount + 1.02 * lower;
       const z = .247 + (-.060 * first - .068 * sweep + .031 * drive) * amount;
-      const y = .225 + (.261 * first + .168 * sweep + .224 * drive - .091 * decel) * amount;
+      const y = .225 + (.261 * first + .168 * sweep + .261 * drive - .091 * decel) * amount;
       const width = .243;
       const direction = v(0, -1, -.12 + .32 * drive * (1 - decel));
       const back = -.237 + (.031 * first + .073 * sweep + .148 * drive - .036 * decel) * amount;
@@ -569,13 +572,13 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
       [1.95, 'Lower to your collarbone', 'Guide the bar past your face while keeping your knees straight.'],
       [2.25, 'Press without leg drive', 'Press up, then bring your head through as the bar clears it.']], (amount) => {
       const lean = .12 * Math.sin(amount * Math.PI / 2);
-      torso(v(0, .88, -.009), -lean, -.12 * Math.sin(amount * Math.PI));
+      torso(v(0, .894, -.009), -lean, -.12 * Math.sin(amount * Math.PI));
       stance(.145);
       const direction = v(0, 1, lerp(.10, -.36, amount));
       const top = overhead(.019, .246, direction);
       const center = top.lerp(v(0, 1.381, .060), amount);
       center.z += .147 * Math.sin(amount * Math.PI);
-      hold(center, .246, direction, (sign) => v(sign * .36, -1, .31), { alignWrist: true });
+      hold(center, .246, direction, (sign) => v(sign * .36, -1, .31), { alignWrist: true, alignment: smoothstep(amount, 0, .25) });
       return [center];
     });
 

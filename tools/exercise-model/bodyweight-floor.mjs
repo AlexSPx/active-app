@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { plankPose } from './plank.mjs';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { forearmRoll, openHand, palmHeight, supportFingerNames, createSupportHands } from './hand-frame.mjs';
 
@@ -104,21 +105,25 @@ export function createEntries({ scene, onlyExercises }) {
   const back = ['Upper back'];
   const posterior = ['Glutes', 'Hamstrings'];
 
-  function prone(width, angleFromFloor, plank = false, splay) {
+  function prone(width, lower, plank = false, splay) {
     const ankle = .207;
-    const angle = flat - angleFromFloor;
-    const body = pitch(angle);
-    torso(v(0, plank ? .265 : .205, -.824).add(v(0, .824, 0).applyQuaternion(body)), angle);
+    if (plank) {
+      const angle = flat - .082;
+      torso(v(0, .205, -.824).add(v(0, .822, 0).applyQuaternion(pitch(angle))), angle);
+    } else {
+      const { hip, tilt } = plankPose(bone, v(.078, ankle, -.824), v(width, palmHeight, .420), .226, lower);
+      torso(hip, tilt);
+    }
     sides.forEach((side, i) => {
       const s = i === 0 ? 1 : -1;
       legs(side, v(s * .078, ankle, -.824), v(0, -1, 0), pitch(1.18), v(0, -1, .1));
       if (plank) {
         const shoulder = point('Arm' + side);
-        const elbowY = .092;
+        const elbowY = .043;
         const elbow = v(s * .178, elbowY, shoulder.z - .02);
         const forearmLen = bone('Hand' + side).position.length();
         const wristZ = elbow.z + Math.sqrt(Math.max(.01, forearmLen ** 2 - (palmHeight - elbowY) ** 2));
-        arms(side, v(s * .178, palmHeight + .01, wristZ), elbow.sub(shoulder), flatHand(s, splay), v(s * .20, 0, 1), true);
+        arms(side, v(s * .178, palmHeight, wristZ), elbow.sub(shoulder), flatHand(s, splay), v(s * .20, 0, 1), true);
       } else {
         const wrist = v(s * width, palmHeight, .420);
         arms(side, wrist, v(s * Math.max(0, width - .14) * 4.2, .18, -1),
@@ -126,19 +131,22 @@ export function createEntries({ scene, onlyExercises }) {
       }
     });
   }
-  for (const [key, name, width, top, splay, primary, supporting, setup] of [
-    ['Pushups', 'Pushups', .43, .233, .53, ['Chest'], ['Shoulders', 'Triceps'],
+  for (const [key, name, width, splay, primary, supporting, setup] of [
+    ['Pushups', 'Pushups', .43, .53, ['Chest'], ['Shoulders', 'Triceps'],
       'Place your hands wide and balance on your toes.'],
-    ['Push-Up_Wide', 'Push-Up Wide', .49, .204, .53, ['Chest'], ['Core', 'Shoulders', 'Triceps'],
+    ['Push-Up_Wide', 'Push-Up Wide', .49, .53, ['Chest'], ['Core', 'Shoulders', 'Triceps'],
       'Set your hands well outside shoulder width.'],
-    ['Push-Ups_-_Close_Triceps_Position', 'Push-Ups - Close Triceps Position', .132, .273, -.10,
+    ['Push-Ups_-_Close_Triceps_Position', 'Push-Ups - Close Triceps Position', .132, -.10,
       ['Triceps'], ['Chest', 'Shoulders'], 'Place your hands inside shoulder width and keep elbows close.'],
   ]) {
-    add(key, name, primary, supporting, rep, (a) => prone(width, THREE.MathUtils.lerp(top, .012, a), false, splay),
+    add(key, name, primary, supporting, rep, (a) => prone(width, a, false, splay),
       pressPhases, [[0, 'Set your hands', setup], [.65, 'Lower together', 'Keep your hips in line with your chest.'],
         [2, 'Press the floor away', 'Raise your chest and hips together.']]);
   }
-  add('Plank', 'Plank', core, [], [[0, 0], [2.25, 1], [4.5, 0]], (a) => prone(.19, .145 + .012 * a, true), [[0, 'Hold']],
+  add('Plank', 'Plank', core, [], [[0, 0], [2.25, 1], [4.5, 0]], (a) => {
+    prone(.19, 0, true);
+    world('Head', pitch(flat - .16 + .035 * a));
+  }, [[0, 'Hold']],
     [[0, 'Brace on forearms and toes', 'Keep your elbows under your shoulders and your hips in line.']]);
 
   const floorBack = .175;
@@ -221,7 +229,9 @@ export function createEntries({ scene, onlyExercises }) {
           const pole = v(s * (1 - 2.9 * reach), 1.15 - .50 * reach, 1.55 * reach);
           const behind = v(s * .36, 1, 0).normalize().applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));
           arms(side, wrist, pole,
-            (forearm) => openHand(s, forearm.lerp(behind, .50), v(s, .55, 0)), v(0, 1, 0), true);
+            (forearm) => openHand(s, forearm.lerp(behind, .50), v(s, .55, 0)),
+            // The humerus passes through vertical. Keep its roll aligned to the bent elbow instead.
+            wrist.clone().sub(point('Arm' + side)), true);
         } else {
           const wrist = head.localToWorld(v(s * .134, .054, .080));
           const towardTemple = v(-s * .12, .97, .15).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));
