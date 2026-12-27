@@ -1,3 +1,4 @@
+import { withCoachMemory, type MemorySource } from '../memory'
 import { expandSavedRoutine, type ReadLibrary } from './routineExpansion'
 import type { CoachResponse } from '../contracts'
 import type { CoachHistoryRepository } from '../../../lib/repositories/CoachHistoryRepository'
@@ -13,7 +14,7 @@ import {
 } from './catalogPool'
 import { mutateDraft } from './draftMutator'
 import { applyAsk, applyBriefUpdate, applySolverResult, createInitialCoachState } from './stateReducer'
-import { solveWorkoutBrief, type SolverExercise } from './workoutSolver'
+import { filteredPool, solveWorkoutBrief, type SolverExercise } from './workoutSolver'
 import type { CoachBrain, CoachProfile, CoachState, Draft, SolverReport, UpdateBriefAction } from './types'
 
 export type CoachV2TurnResult =
@@ -45,6 +46,7 @@ const EQUIPMENT_ALIAS: Record<string, Equipment> = {
   machines: 'MACHINE',
   bench: 'BENCH',
   rack: 'SQUAT_RACK',
+  weight_plates: 'WEIGHT_PLATES',
   squat_rack: 'SQUAT_RACK',
   pull_up_bar: 'PULL_UP_BAR',
   pullup_bar: 'PULL_UP_BAR',
@@ -159,6 +161,7 @@ function describeFailureFromReport(report: SolverReport): string {
 export async function runCoachV2Turn(input: {
   message: string
   state?: CoachState
+  memory?: MemorySource
   history?: { role: 'user' | 'coach'; text: string }[]
   brain: CoachBrain
   pool?: SolverExercise[]
@@ -189,7 +192,7 @@ export async function runCoachV2Turn(input: {
   }
 
   const expansion = await expandSavedRoutine(
-    input.message, state, input.readLibrary, input.pool ?? poolForProfile
+    input.message, state, input.readLibrary, input.pool ?? poolForProfile, input.memory
   )
   if (!alive()) return {
     kind: 'failure',
@@ -212,11 +215,14 @@ export async function runCoachV2Turn(input: {
   }
 
   // 2. Ask CoachBrain to pick one flat action (1 LLM call)
-  const action = await input.brain.act({
-    state,
+  const effective = withCoachMemory(state, input.memory)
+  const context = {
+    state: { ...state, profile: effective.profile },
     message: input.message,
     history: input.history,
-  })
+    defaults: input.memory?.coachMemory.enabled ? input.memory : undefined,
+  }
+  const action = await input.brain.act(context)
   if (!alive()) {
     return {
       kind: 'failure',
@@ -226,11 +232,7 @@ export async function runCoachV2Turn(input: {
   }
   if (!action) {
     const fallbackText =
-      (await input.brain.narrate({
-        state,
-        message: input.message,
-        history: input.history,
-      })) ?? 'Could you clarify what you would like to build, change, or ask?'
+      (await input.brain.narrate(context)) ?? 'Could you clarify what you would like to build, change, or ask?'
     if (!alive()) {
       return {
         kind: 'failure',
@@ -284,8 +286,9 @@ export async function runCoachV2Turn(input: {
       }
     }
     let nextState = applyBriefUpdate(state, action)
-    const activePool = input.pool ?? poolForProfile(nextState.profile.equipment)
-    const solved = solveWorkoutBrief(nextState, activePool)
+    const planning = withCoachMemory(nextState, input.memory)
+    const activePool = input.pool ?? poolForProfile(planning.profile.equipment)
+    const solved = solveWorkoutBrief(planning, activePool)
     const { draft, report } = solved
     nextState = applySolverResult(nextState, solved)
 
@@ -341,7 +344,7 @@ export async function runCoachV2Turn(input: {
       }
     }
     const { action: _kind, ...op } = action
-    const activePool = input.pool ?? poolForProfile(state.profile.equipment)
+    const activePool = filteredPool(effective, input.pool ?? poolForProfile(effective.profile.equipment))
     const mutated = mutateDraft(state.draft, op, activePool)
     if (mutated.ok && mutated.draft) {
       const { pending: _cleared, ...withoutPending } = state
@@ -369,7 +372,6 @@ export async function runCoachV2Turn(input: {
   }
 
   // lookup: history | catalog | knowledge
-  const activePool = input.pool ?? poolForProfile(state.profile.equipment)
   const observations: string[] = []
   let historyFallback: string | undefined
   let groundedSessionCount: number | undefined
@@ -390,7 +392,7 @@ export async function runCoachV2Turn(input: {
       )
     } else {
       const q = action.query.toLowerCase()
-      const matches = activePool
+      const matches = filteredPool(effective, input.pool ?? poolForProfile(effective.profile.equipment))
         .filter(
           (ex) =>
             ex.name.toLowerCase().includes(q) ||
@@ -478,12 +480,7 @@ export async function runCoachV2Turn(input: {
     }
   }
 
-  const narrated = await input.brain.narrate({
-    state,
-    message: input.message,
-    history: input.history,
-    observations,
-  })
+  const narrated = await input.brain.narrate({ ...context, observations })
   if (!alive()) {
     return {
       kind: 'failure',

@@ -105,6 +105,13 @@ export default function SettingsMenuScreen() {
                 />
               </Link>
             )}
+            <Link href="/settings/coach-memory" asChild>
+              <SettingsRow
+                title="Coach memory"
+                icon={<UserRound size={18} color={colors.foreground} />}
+                trailing={<SettingValue />}
+              />
+            </Link>
             <Link href="/settings/body" asChild>
               <SettingsRow
                 title="Body measurements"

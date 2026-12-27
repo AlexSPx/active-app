@@ -248,3 +248,15 @@ test('onboarding training choices and logging settings survive a restart', async
   await restarted.hydrateProfileStores(OWNER, OWNER)
   expect(restarted.useSettingsStore.getState()).toMatchObject(choices)
 })
+
+test('Coach memory persists on this device and stays separate across profile changes', async () => {
+  const app = boot()
+  await app.hydrateProfileStores(OWNER, OWNER)
+  const empty = app.useSettingsStore.getState().coachMemory
+  const memory = { ...empty, preferred: ['local:exercise:Pushups'], limitations: ['Shoulder'] }
+  await app.saveSettingsProfile(app.scope, { coachMemory: memory })
+  await app.hydrateProfileStores('account:another', null)
+  expect(app.useSettingsStore.getState().coachMemory).toEqual(empty)
+  await app.hydrateProfileStores(OWNER, OWNER)
+  expect(app.useSettingsStore.getState().coachMemory).toEqual(memory)
+})

@@ -333,6 +333,7 @@ type DayContext = {
   usedElsewhere: Set<string>
   secondaryMuscleCounts: Map<string, number>
   experience?: CoachProfile['experience']
+  preferred: Set<string>
 }
 type DayAttempt = { slots: Slot[]; groups: Group[]; relaxations: Relaxation[]; failures: Failure[] }
 
@@ -485,6 +486,7 @@ function solveDay(context: DayContext, n: number, baseRelaxations: Relaxation[])
     const placement = !slot.role && ((exercise.mechanic === 'COMPOUND' && position < middle) || (exercise.mechanic === 'ISOLATION' && position > middle)) ? 4 : 0
     return (
       rankExercise(exercise) +
+      (context.preferred.has(exercise.id) ? 40 : 0) +
       prior +
       placement +
       regionBonus +
@@ -652,7 +654,7 @@ function diffDrafts(before: CoachWorkout[], after: CoachWorkout[]): string[] {
   return changes
 }
 
-function filteredPool(state: CoachState, base: readonly SolverExercise[]): SolverExercise[] {
+export function filteredPool(state: CoachState, base: readonly SolverExercise[]): SolverExercise[] {
   const allowed = equipmentFilter(state.profile.equipment)
   const excludes = state.brief.constraints.filter((c): c is Extract<Constraint, { kind: 'exclude' }> => c.kind === 'exclude')
   const limits = state.profile.limitations.map(limitationBlocks)
@@ -677,6 +679,7 @@ export function solveWorkoutBrief(state: CoachState, pool?: SolverExercise[]): {
   if (failures.length) return finish()
 
   const base = pool ?? defaultSolverPool()
+  const preferred = new Set(state.profile.preferred)
   const available = filteredPool(state, base)
   if (!available.length) {
     failures.push({ rule: 'equipment', detail: 'empty_pool', suggestion: 'Add equipment or remove exclusions and limitations.' })
@@ -704,7 +707,7 @@ export function solveWorkoutBrief(state: CoachState, pool?: SolverExercise[]): {
       prior: prior[index]?.exercises.map(exercise => exercise.catalogId) ?? [],
       usedElsewhere,
       secondaryMuscleCounts,
-      experience: state.profile.experience,
+      experience: state.profile.experience, preferred,
     }
     const rangeRelaxations: Relaxation[] = []
     const range = countRange(context, dayGroups(day.focus, constraints), rangeRelaxations)

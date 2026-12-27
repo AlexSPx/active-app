@@ -1,3 +1,4 @@
+import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { isExpansionRequest } from '../v2/routineExpansion'
 import { coachDownloadGB, generalFiles, manifests, overallBytes, progressionFiles } from '../runtime/coachDownloads'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -611,10 +612,12 @@ export function useCoachController(initialDraft = '') {
           if (lib) result = { kind: 'response', response: lib }
         }
         if (!result) {
+          const { trainingPreferences, coachMemory } = useSettingsStore.getState()
           result = await track(
             runCoachV2Turn({
               message,
               state: priorCoachState,
+              memory: { trainingPreferences, coachMemory },
               readLibrary: () => new CoachLibraryRepository(db).read(),
               history: items.slice(-6).map((item) =>
                 item.kind === 'user'
