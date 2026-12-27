@@ -1,3 +1,4 @@
+import { progressionDecision } from './progressionRule'
 import { z } from 'zod'
 import { historyExerciseFilter, resolveHistoryExercise } from './historyQuery'
 import type { CoachHistoryRepository } from '../../lib/repositories/CoachHistoryRepository'
@@ -413,13 +414,13 @@ export async function runProgressionReview(input: {
       return draft(
         'Check that the minimum reps do not exceed the maximum and the next weight is higher than the working weight.'
       )
-    const lowest = Math.min(...completed)
+    const decision = progressionDecision(completed, low, high, reserve, current, next)
     const text =
-      lowest < low || reserve < 2
+      decision === 'below_target' || decision === 'too_hard'
         ? `Hold at ${current} kg and repeat the current rep range.`
-        : lowest < high
+        : decision === 'add_rep'
           ? `Keep ${current} kg and aim to add one rep to a set below ${high}.`
-          : next / current <= 1.15 + 1e-9
+          : decision === 'increase'
             ? `Try ${next} kg at the low end of your ${low}–${high} rep range.`
             : `Hold at ${current} kg. The next available load is more than 15% higher.`
     return {

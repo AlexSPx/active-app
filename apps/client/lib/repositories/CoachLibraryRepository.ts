@@ -1,3 +1,4 @@
+import { reviewNextSession, type ProgressionInputs } from '../../features/coach/nextSession'
 import type { SQLiteDatabase } from 'expo-sqlite'
 import {
   coachLibraryChangeSchema,
@@ -13,6 +14,7 @@ import type {
   ApiWorkoutExercise,
   ApiWorkoutTemplate,
   CoachPrescription,
+  WorkoutRecordExercise,
 } from '../../types/api'
 import type { Routine, RoutinePatternItem, RoutineType } from '../../types/routine'
 import { exerciseCatalog } from '../exercises/catalog'
@@ -396,8 +398,98 @@ export function previewCoachLibraryEdit(
   throw new Error(staleTarget)
 }
 
+type SessionSnapshot = {
+  workout_template: string
+  updated_at: string
+  exercise_records: string
+  start_time: string
+  created_at: string
+}
+
+export type SessionReview = {
+  recordId: string
+  workoutId: string
+  scope: ProfileScope
+  snapshot: SessionSnapshot
+  template: ApiWorkoutTemplate
+  records: WorkoutRecordExercise[]
+}
+
 export class CoachLibraryRepository {
   constructor(private readonly db: SQLiteDatabase) {}
+
+  async sessionReview(
+    recordId: string,
+    workoutId: string,
+    scope: ProfileScope
+  ): Promise<SessionReview | null> {
+    const allowed = () => isCurrentProfile(scope) && launchFacade.api.backendMode() === 'device'
+    if (!allowed()) return null
+    const row = await this.db.getFirstAsync<SessionSnapshot>(
+      `SELECT w.workout_template, w.updated_at, r.exercise_records, r.start_time, r.created_at
+       FROM workouts w JOIN workout_records r ON w.id = r.workout_id
+       WHERE w.id = ? AND w.is_deleted = 0 AND r.is_deleted = 0
+         AND r.id = ? AND r.id = (
+           SELECT id FROM workout_records WHERE workout_id = w.id AND is_deleted = 0
+           ORDER BY created_at DESC, rowid DESC LIMIT 1
+         )`,
+      workoutId,
+      recordId
+    )
+    // Local session start times are recorded to whole seconds.
+    if (
+      !row ||
+      !allowed() ||
+      !(
+        Date.parse(row.updated_at) < Date.parse(row.start_time) + 1000 &&
+        Date.parse(row.updated_at) <= Date.parse(row.created_at)
+      )
+    )
+      return null
+    return {
+      recordId,
+      workoutId,
+      scope,
+      snapshot: row,
+      template: JSON.parse(row.workout_template),
+      records: JSON.parse(row.exercise_records),
+    }
+  }
+
+  async applyProgression(review: SessionReview, inputs: ProgressionInputs) {
+    const { recordId, workoutId, scope } = review
+    await syncEngine.withIdRemapLock(() =>
+      this.db.withTransactionAsync(async () => {
+        const current = await this.sessionReview(recordId, workoutId, scope)
+        if (!current || JSON.stringify(current.snapshot) !== JSON.stringify(review.snapshot))
+          throw new Error(staleTarget)
+        const changes = reviewNextSession(current.template, current.records, inputs).filter(
+          (item) => item.updated
+        )
+        if (!changes.length) throw new Error(noChange)
+        const exercises = [...current.template.exercises]
+        for (const change of changes) if (change.updated) exercises[change.index] = change.updated
+        const { workout_template, updated_at, created_at } = current.snapshot
+        const now = nextUpdatedAt(created_at)
+        const template = updatedTemplate(current.template, exercises)
+        const result = await this.db.runAsync(
+          `UPDATE workouts SET workout_template = ?, updated_at = ?, is_synced = 0
+         WHERE id = ? AND is_deleted = 0 AND updated_at = ? AND workout_template = ?`,
+          JSON.stringify({ ...template, updatedAt: now }),
+          now,
+          workoutId,
+          updated_at,
+          workout_template
+        )
+        if (
+          result.changes !== 1 ||
+          !isCurrentProfile(scope) ||
+          launchFacade.api.backendMode() !== 'device'
+        )
+          throw new Error(staleTarget)
+      })
+    )
+  }
 
   async read(): Promise<Library> {
     const routinesRepo = new RoutineRepository(this.db)
