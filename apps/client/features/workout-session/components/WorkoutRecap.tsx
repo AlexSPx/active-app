@@ -91,9 +91,11 @@ function ExerciseResult({ exercise, unit }: { exercise: WorkoutRecordExercise; u
 export function WorkoutRecap({
   model,
   exercises,
+  analysis,
 }: {
   model: SessionFinishCardModel
   exercises: WorkoutRecordExercise[]
+  analysis: { name: string; text: string }[]
 }) {
   const colors = useCadenceColors()
   const metrics = [
@@ -139,6 +141,19 @@ export function WorkoutRecap({
           </View>
         ))}
       </View>
+      {analysis.length > 0 && (
+        <View className="gap-field rounded-card bg-raised p-3">
+          <UiText textRole="cardTitle" accessibilityRole="header">
+            Coach · Session review
+          </UiText>
+          {analysis.map(({ name, text }, index) => (
+            <View key={index} className="gap-1">
+              <UiText textRole="bodyEmphasis">{name}</UiText>
+              <UiText textRole="rowSummary">{text}</UiText>
+            </View>
+          ))}
+        </View>
+      )}
       {model.records.map((record) => (
         <View key={record.id} className="flex-row items-center gap-3 rounded-card bg-featured p-3">
           <Trophy size={22} color={colors.onFeatured} aria-hidden />

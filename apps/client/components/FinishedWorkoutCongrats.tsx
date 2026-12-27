@@ -19,6 +19,7 @@ import { CadenceOverlay } from './ui/CadenceOverlay'
 import { Button, IconButton, UiText } from './ui/Controls'
 import { ArrowLeft, Camera, Download, ImageIcon, Share } from './ui/icons'
 import { useCadenceColors } from './ui/useCadenceColors'
+import { postWorkoutAnalysis } from '../features/coach/postWorkoutAnalysis'
 import { launchFacade } from '../features/launch/launchFacade'
 import { useSettingsStore } from '../features/settings/stores/settingsStore'
 import { useWorkoutRecords } from '../features/workouts/hooks/useWorkoutRecords'
@@ -55,10 +56,10 @@ const STYLE_OPTIONS: readonly { value: ShareCardStyle; label: string }[] = [
 ]
 
 function HistoryRecordsBridge({ onRecords }: { onRecords: (records: WorkoutRecord[]) => void }) {
-  const { workoutRecords } = useWorkoutRecords()
+  const { workoutRecords, loading, error } = useWorkoutRecords()
   useEffect(() => {
-    onRecords(workoutRecords)
-  }, [workoutRecords, onRecords])
+    if (!loading && !error) onRecords(workoutRecords)
+  }, [workoutRecords, loading, error, onRecords])
   return null
 }
 
@@ -164,6 +165,11 @@ export function FinishedWorkoutCongrats({
         unit,
       }),
     [data, historyRecords, serverAchievements, unit]
+  )
+
+  const analysis = useMemo(
+    () => postWorkoutAnalysis(data, historyRecords, unit),
+    [data, historyRecords, unit]
   )
 
   const triggerShutterFlash = useCallback(() => {
@@ -356,7 +362,7 @@ export function FinishedWorkoutCongrats({
           >
             {!editing ? (
               <>
-                <WorkoutRecap model={model} exercises={data.exerciseRecords} />
+                <WorkoutRecap model={model} exercises={data.exerciseRecords} analysis={analysis} />
                 {queryClient && visible && data.id && data.workoutId && (
                   <Suspense fallback={null}>
                     <NextSessionReview

@@ -415,3 +415,34 @@ it('expands recorded drop efforts under the parent set', () => {
   expect(labels()).not.toContain('↳ Drop 1')
   act(() => renderer.unmount())
 })
+
+it('keeps the Coach comparison in the private recap and out of the share card', () => {
+  const local = (record) => ({
+    ...record,
+    exerciseRecords: record.exerciseRecords.map((exercise) => ({
+      ...exercise,
+      warmupSetIndices: [],
+      occurrence: 0,
+    })),
+  })
+  let renderer
+  act(() => {
+    renderer = create(
+      React.createElement(FinishedWorkoutCongrats, {
+        data: local(upperPrRecord),
+        historyRecords: upperPrHistory.map(local),
+      })
+    )
+  })
+  const text = () =>
+    renderer.root
+      .findAllByType('Text')
+      .map((node) => node.children.join(''))
+      .join(' ')
+  expect(text()).toContain('Coach · Session review')
+  expect(text()).toContain('90 kg, compared with 85 kg')
+  act(() => renderer.root.findByProps({ testID: 'finish-open-editor' }).props.onPress())
+  expect(text()).not.toContain('Coach · Session review')
+  expect(text()).not.toContain('compared with 85 kg')
+  act(() => renderer.unmount())
+})
