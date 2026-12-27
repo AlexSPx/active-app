@@ -1,3 +1,4 @@
+import { emptyCoachMemory, type CoachMemory } from '../../coach/memory'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -17,6 +18,7 @@ interface SettingsState {
   toggleFavorite: (id: string) => void
 
   trainingPreferences: TrainingPreferences
+  coachMemory: CoachMemory
   // Rest timer settings
   restTimerEnabled: boolean
   restTimerDefaultSeconds: number
@@ -58,6 +60,7 @@ export type SettingsProfileChanges = Partial<
     | 'bodyWeightUnit'
     | 'heightUnit'
     | 'trainingPreferences'
+    | 'coachMemory'
     | 'restTimerEnabled'
     | 'restTimerDefaultSeconds'
     | 'showRir'
@@ -121,6 +124,7 @@ const defaultSettings = () => ({
   recentExercises: [] as string[],
   favoriteExercises: [] as string[],
   trainingPreferences: emptyTrainingPreferences(),
+  coachMemory: emptyCoachMemory(),
   restTimerEnabled: true,
   restTimerDefaultSeconds: 90,
   showRir: false,
@@ -180,6 +184,7 @@ export const useSettingsStore = create<SettingsState>()(
         recentExercises: state.recentExercises,
         favoriteExercises: state.favoriteExercises,
         trainingPreferences: state.trainingPreferences,
+        coachMemory: state.coachMemory,
         showRir: state.showRir,
         restTimerEnabled: state.restTimerEnabled,
         restTimerDefaultSeconds: state.restTimerDefaultSeconds,

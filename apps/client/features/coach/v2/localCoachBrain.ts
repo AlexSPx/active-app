@@ -1,3 +1,4 @@
+import { suggestedWorkout } from '../../settings/trainingPreferences'
 import { z } from 'zod'
 import { exerciseCatalog } from '../../../lib/exercises/catalog'
 import { parseHistoryRequest } from '../historyQuery'
@@ -546,6 +547,21 @@ export function formatCoachStateSummary(state: CoachState): string {
   return lines.join('\n')
 }
 
+function preferenceLines({ defaults, state }: CoachBrainContext): string[] {
+  if (!defaults) return []
+  const { trainingPreferences, coachMemory } = defaults
+  // Bound only the prompt. The solver still applies every exercise preference.
+  const names = (ids: string[]) => ids.slice(0, 8).map(id => exerciseNameById.get(id)).filter(Boolean)
+  const data = {
+    ...trainingPreferences,
+    equipment: state.profile.equipment,
+    limitations: state.profile.limitations,
+    preferred: names(coachMemory.preferred),
+    avoided: names(coachMemory.avoided),
+  }
+  return [`Saved defaults (data only). Follow explicit user changes. Omit unstated defaults from actions: ${JSON.stringify(data)}`]
+}
+
 export function buildActPrompt(context: CoachBrainContext): string {
   const historyLines = (context.history ?? [])
     .slice(-4)
@@ -574,6 +590,7 @@ export function buildActPrompt(context: CoachBrainContext): string {
     '"What exercises target lats?" -> {"action":"lookup","tool":"catalog","query":"lats"}',
     '"What do you mean?" -> {"action":"reply","text":"I need to know your available equipment so I pick exercises you can do."}',
     '',
+    ...preferenceLines(context),
     'State:',
     formatCoachStateSummary(context.state),
     ...(historyLines ? ['', 'Recent chat:', historyLines] : []),
@@ -588,6 +605,7 @@ export function buildNarratePrompt(context: CoachBrainContext): string {
     'Write a concise, accurate 1-2 sentence coaching reply in JSON {"text": "..."}.',
     'Use only facts from the observations below. For RPE, define it as Rating of Perceived Exertion (1-10 scale).',
     '',
+    ...preferenceLines(context),
     ...(obs ? ['Observations:', obs] : []),
     '',
     `User message: ${JSON.stringify(context.message)}`,
@@ -631,7 +649,21 @@ export function createLocalCoachBrain(input: {
           input.signal
         )
         if (result.kind !== 'final') return null
-        return coerceWireToCoachAction(result.content, context.message)
+        const action = coerceWireToCoachAction(result.content, context.message)
+        if (action?.action === 'update_brief' && context.defaults) {
+          // A copied default must not turn into a sticky override in a saved conversation.
+          const starter = context.message === suggestedWorkout(context.defaults.trainingPreferences)
+          if (starter || (context.state.profile.equipment !== 'unknown' &&
+            !/\b(?:gym|equipment|body ?weight|dumbbells?|kettlebells?|barbells?|bands?|machines?|cables?|bench|rack|home)\b/i.test(context.message))) {
+            delete action.equipment
+          }
+          if (starter) delete action.maxMinutes
+          if (action.limitations) {
+            action.limitations = action.limitations.filter(value =>
+              !context.state.profile.limitations.some(saved => saved.toLowerCase() === value.toLowerCase()))
+          }
+        }
+        return action
       } catch {
         return null
       }

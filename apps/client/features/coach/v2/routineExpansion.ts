@@ -1,3 +1,4 @@
+import { withCoachMemory, type MemorySource } from '../memory'
 import type { CoachLibraryRepository } from '../../../lib/repositories/CoachLibraryRepository'
 import type { CoachResponse } from '../contracts'
 import { createInitialCoachState } from './stateReducer'
@@ -81,7 +82,8 @@ export async function expandSavedRoutine(
   message: string,
   prior: CoachState,
   readLibrary?: ReadLibrary,
-  source?: SolverExercise[] | ((equipment: CoachState['profile']['equipment']) => SolverExercise[])
+  source?: SolverExercise[] | ((equipment: CoachState['profile']['equipment']) => SolverExercise[]),
+  memory?: MemorySource
 ): Promise<Turn | undefined> {
   if (!isExpansionRequest(message, prior)) return
   const text = normalize(message)
@@ -234,9 +236,6 @@ export async function expandSavedRoutine(
       `Which one or two days should I add to “${target.name}”? For example, Push or Upper and Lower.`
     )
   }
-  if (state.profile.equipment === 'unknown')
-    return ask('What equipment is available for the new workouts?')
-  const pool = typeof source === 'function' ? source(state.profile.equipment) : source
   state.brief.split = 'custom'
   state.brief.weekdays = focuses.map((focus, day) => ({ day, focus }))
   const pushIndex = focuses.indexOf('push')
@@ -274,8 +273,12 @@ export async function expandSavedRoutine(
         target: 'chest',
       }
     )
-  const { draft } = solveWorkoutBrief(state, pool)
-  if (draft?.kind !== 'routine_draft' || validateDraftAgainstState(state, draft, pool).length)
+  const effective = withCoachMemory(state, memory)
+  if (effective.profile.equipment === 'unknown')
+    return ask('What equipment is available for the new workouts?')
+  const pool = typeof source === 'function' ? source(effective.profile.equipment) : source
+  const { draft } = solveWorkoutBrief(effective, pool)
+  if (draft?.kind !== 'routine_draft' || validateDraftAgainstState(effective, draft, pool).length)
     return ask(
       'I cannot place the requested exercises with those constraints and equipment. What would you like to change?'
     )

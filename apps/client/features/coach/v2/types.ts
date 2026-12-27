@@ -1,3 +1,4 @@
+import type { MemorySource } from '../memory'
 import { z } from 'zod'
 import type { CoachResponse } from '../contracts'
 
@@ -57,6 +58,7 @@ export type CoachProfile = {
   equipment: 'unknown' | 'full_gym' | 'bodyweight' | string[]
   limitations: string[]
   experience?: Experience
+  preferred?: string[]
 }
 
 export type Draft = Extract<CoachResponse, { kind: 'workout_draft' | 'routine_draft' }>
@@ -168,6 +170,7 @@ export function coachActionJsonSchema() {
 }
 
 export type CoachBrainContext = {
+  defaults?: MemorySource
   state: CoachState
   message: string
   history?: { role: 'user' | 'coach'; text: string }[]

@@ -29,6 +29,7 @@ import {
   MessageCircle,
   Plus,
   Search,
+  SlidersHorizontal,
   Square,
   Trash2,
   X,
@@ -1449,7 +1450,7 @@ export function CoachScreen({ setupPrompt }: { setupPrompt?: string } = {}) {
 function CoachChatScreen({ setupPrompt }: { setupPrompt?: string }) {
   const coach = useCoachController(setupPrompt)
   const reports = useCoachReports()
-  const trainingPreferences = useSettingsStore((state) => state.trainingPreferences)
+  const trainingPreferences = useSettingsStore((state) => state.coachMemory.enabled ? state.trainingPreferences : null)
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const c = useCoachColors()
@@ -1553,6 +1554,15 @@ function CoachChatScreen({ setupPrompt }: { setupPrompt?: string }) {
             >
               Coach
             </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Coach memory"
+              onPress={() => router.push('/settings/coach-memory')}
+              className="focus:border focus:border-accent active:bg-raised"
+              style={chatStyles.iconButton}
+            >
+              <SlidersHorizontal color={c.ink} size={20} />
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -1946,7 +1956,7 @@ function CoachChatScreen({ setupPrompt }: { setupPrompt?: string }) {
                   coach.progressionOnly
                     ? ['Review exercise progression']
                     : [
-                        suggestedWorkout(trainingPreferences),
+                        trainingPreferences ? suggestedWorkout(trainingPreferences) : 'Build me a full-body workout',
                         'Build me a plan',
                         startingLoadPrompt,
                         'How long should I rest?',
