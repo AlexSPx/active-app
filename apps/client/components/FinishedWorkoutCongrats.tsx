@@ -1,4 +1,13 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { Animated, Pressable, ScrollView, StyleSheet, View, type ViewInstance } from 'react-native'
 import Reanimated, { FadeInDown, useReducedMotion } from 'react-native-reanimated'
 import { QueryClientContext } from '@tanstack/react-query'
@@ -28,6 +37,8 @@ import {
 } from '../features/workout-session/shareCardExport'
 import { haptics } from '../utils/haptics'
 import type { WorkoutRecord } from '../types/api'
+
+const NextSessionReview = lazy(() => import('../features/coach/components/NextSessionReview'))
 
 export type FinishedWorkoutCongratsProps = {
   data: WorkoutRecord
@@ -337,13 +348,26 @@ export function FinishedWorkoutCongrats({
           }
           className="flex-1"
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           <Reanimated.View
             className="gap-field"
             entering={reducedMotion ? undefined : FadeInDown.duration(180)}
           >
             {!editing ? (
-              <WorkoutRecap model={model} exercises={data.exerciseRecords} />
+              <>
+                <WorkoutRecap model={model} exercises={data.exerciseRecords} />
+                {queryClient && visible && data.id && data.workoutId && (
+                  <Suspense fallback={null}>
+                    <NextSessionReview
+                      key={data.id}
+                      recordId={data.id}
+                      workoutId={data.workoutId}
+                      unit={unit}
+                    />
+                  </Suspense>
+                )}
+              </>
             ) : (
               <>
                 <SessionShareCard

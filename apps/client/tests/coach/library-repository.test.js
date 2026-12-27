@@ -388,3 +388,64 @@ test('remote mode rejects saves before the first write', async () => {
   )
   expect(savedWorkout().title).toBe('Upper Day')
 })
+
+describe('post-workout progression', () => {
+  const lift = {
+    exerciseId: 'press',
+    exerciseTitle: 'Press',
+    category: 'STRENGTH',
+    reps: [8, 8],
+    weight: [50, 50],
+    notes: 'Keep elbows tucked',
+  }
+  const log = { ...lift, occurrence: 0, warmupSetIndices: [], rir: [3, 2] }
+  const inputs = { 0: { nextKg: 52.5 } }
+  const readReview = () => repo.sessionReview('history', 'a', getProfileScope())
+  beforeEach(() => {
+    sql.exec(`ALTER TABLE workout_records ADD COLUMN created_at TEXT;
+      ALTER TABLE workout_records ADD COLUMN start_time TEXT;
+      ALTER TABLE workout_records ADD COLUMN exercise_records TEXT;
+      ALTER TABLE workout_records ADD COLUMN is_deleted INTEGER DEFAULT 0;`)
+    sql
+      .prepare('UPDATE workout_records SET created_at = ?, start_time = ?, exercise_records = ?')
+      .run('2026-11-17T11:00:00Z', '2026-11-17T10:00:00Z', JSON.stringify([log]))
+    sql
+      .prepare("UPDATE workouts SET workout_template = ? WHERE id = 'a'")
+      .run(JSON.stringify({ ...template, exercises: [lift, cardio] }))
+  })
+
+  it('updates the saved workout only once and leaves the completed log and other targets intact', async () => {
+    const review = await readReview()
+    const history = () => sql.prepare('SELECT * FROM workout_records').all()
+    const before = history()
+    await repo.applyProgression(review, inputs)
+    const saved = await new WorkoutRepository(db).getById('a')
+    expect(saved.workoutTemplate.exercises[0]).toMatchObject({ ...lift, weight: [52.5, 52.5] })
+    expect(saved.workoutTemplate.exercises[1]).toMatchObject(cardio)
+    expect(saved.workoutTemplate.source).toBe('legacy-import')
+    expect(history()).toEqual(before)
+    await expect(repo.applyProgression(review, inputs)).rejects.toThrow()
+    expect(await readReview()).toBeNull()
+  })
+
+  it.each([
+    "UPDATE workouts SET workout_template = '{}' WHERE id = 'a'",
+    "UPDATE workout_records SET exercise_records = '[]'",
+    'UPDATE workout_records SET is_deleted = 1',
+    "INSERT INTO workout_records (id, workout_id, created_at) VALUES ('new', 'a', '2026-11-18T10:00:00Z')",
+  ])('rejects stale approvals after %s', async (mutation) => {
+    const review = await readReview()
+    sql.exec(mutation)
+    await expect(repo.applyProgression(review, inputs)).rejects.toThrow()
+  })
+
+  it('rejects a stale profile generation and remote mode', async () => {
+    const review = await readReview()
+    await expect(
+      repo.applyProgression({ ...review, scope: { ...review.scope, generation: -1 } }, inputs)
+    ).rejects.toThrow()
+    launchFacade.api.backendMode.mockReturnValue('remote')
+    expect(await readReview()).toBeNull()
+    await expect(repo.applyProgression(review, inputs)).rejects.toThrow()
+  })
+})
