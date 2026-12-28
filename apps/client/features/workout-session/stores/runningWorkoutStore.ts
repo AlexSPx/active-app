@@ -10,7 +10,7 @@ import type {
 } from '../../../types/api'
 import { WorkoutRepository } from '../../../lib/repositories/WorkoutRepository'
 import { getDatabase } from '../../../lib/db/connection'
-import { getProfileScope, isCurrentProfile } from '../../../lib/profileScope'
+import { getProfileScope, isCurrentProfile, type ProfileScope } from '../../../lib/profileScope'
 import type { FinishedCongratsPayload } from '../../../types/congrats'
 import { haptics } from '../../../utils/haptics'
 
@@ -162,6 +162,11 @@ interface RunningWorkoutStore {
   ) => void
   completeSet: (exerciseId: string, setId: string) => void
   removeExerciseSet: (exerciseId: string, setIndex: number) => void
+  applyCoachSuggestion: (
+    owner: ProfileScope,
+    expected: RunningWorkoutExercise[],
+    updated: RunningWorkoutExercise[]
+  ) => boolean
   appendExercises: (start: string, exercises: ApiExercise[]) => boolean
   addExerciseSet: (exerciseId: string, kind?: NewSessionSetKind) => void
   addSupersetRound: (supersetGroup: string) => void
@@ -537,6 +542,31 @@ export const useRunningWorkoutStore = create<RunningWorkoutStore>()(
             },
           })
         }
+      },
+
+      applyCoachSuggestion: (owner, expected, updated) => {
+        const { runningWorkout, isRecording } = get()
+        // Timer changes can coexist with a preview. Any edit to the exercise list invalidates it.
+        if (!isCurrentProfile(owner) || isRecording || runningWorkout?.exercises !== expected)
+          return false
+        // Preserve the occurrence and identity of checked work, including warm-ups and drops.
+        if (
+          updated.length !== expected.length ||
+          expected.some((exercise, index) => {
+            const next = updated[index]
+            return (
+              next?.sessionId !== exercise.sessionId ||
+              exercise.sessionSets.some(
+                (row, i) =>
+                  row.completed && (next.id !== exercise.id || next.sessionSets[i] !== row)
+              )
+            )
+          })
+        )
+          return false
+        set({ runningWorkout: { ...runningWorkout, exercises: updated } })
+        void flushRunningWorkoutPersistence()
+        return true
       },
 
       appendExercises: (start, exercises) => {

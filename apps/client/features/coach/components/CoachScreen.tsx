@@ -49,6 +49,8 @@ import {
   reasonLabel,
   type CoachReportDraft,
 } from '../reporting'
+import { useRunningWorkoutStore } from '../../workout-session/stores/runningWorkoutStore'
+import LiveWorkoutCoach from './LiveWorkoutCoach'
 import { CoachAcceptGate } from './CoachAcceptGate'
 import { CoachModelStatusCard } from './CoachModelStatusCard'
 import { CoachReportModal } from './CoachReportModal'
@@ -1447,8 +1449,43 @@ export function CoachScreen({ setupPrompt }: { setupPrompt?: string } = {}) {
   return <CoachChatScreen setupPrompt={setupPrompt} />
 }
 
+function LiveApproval({ preview }: {
+  preview: NonNullable<ReturnType<typeof useCoachController>['livePreview']>
+}) {
+  const [status, setStatus] = useState<'pending' | 'applied' | 'stale'>('pending')
+  if (status !== 'pending') {
+    return (
+      <UiText accessibilityLiveRegion="polite">
+        {status === 'applied'
+          ? 'Applied to this workout only. Resume to see the change.'
+          : 'Your workout changed. Ask again for an updated suggestion.'}
+      </UiText>
+    )
+  }
+  return (
+    <View className="gap-field">
+      {preview.changes.map(({ label, updated }, index) => (
+        <Button
+          key={index}
+          accessibilityLabel={label}
+          onPress={() => {
+            const applied = useRunningWorkoutStore.getState().applyCoachSuggestion(
+              preview.owner, preview.exercises, updated
+            )
+            setStatus(applied ? 'applied' : 'stale')
+          }}
+        >
+          {label}
+        </Button>
+      ))}
+    </View>
+  )
+}
+
 function CoachChatScreen({ setupPrompt }: { setupPrompt?: string }) {
   const coach = useCoachController(setupPrompt)
+  const inWorkout = useRunningWorkoutStore((state) => !!state.runningWorkout?.exercises.length)
+  const [hideOfflineCoach, setHideOfflineCoach] = useState(false)
   const reports = useCoachReports()
   const trainingPreferences = useSettingsStore((state) => state.coachMemory.enabled ? state.trainingPreferences : null)
   const router = useRouter()
@@ -1934,6 +1971,9 @@ function CoachChatScreen({ setupPrompt }: { setupPrompt?: string }) {
             },
           ]}
         >
+          {inWorkout && !hideOfflineCoach && ['download', 'unavailable', 'error'].includes(coach.status) && (
+            <LiveWorkoutCoach onClose={() => setHideOfflineCoach(true)} />
+          )}
           {!hasMessages && isReady && (
             <View style={{ gap: 16 }}>
               <Text
@@ -1949,13 +1989,15 @@ function CoachChatScreen({ setupPrompt }: { setupPrompt?: string }) {
               >
                 {coach.progressionOnly
                   ? 'What exercise would you like to review?'
-                  : 'What would you like to work on?'}
+                  : inWorkout ? 'How’s your workout going?' : 'What would you like to work on?'}
               </Text>
               <PromptChips
                 choices={
                   coach.progressionOnly
                     ? ['Review exercise progression']
-                    : [
+                    : inWorkout
+                      ? ['Last set felt easy', 'I missed my target', 'Show technique', 'Swap exercise', 'Shorten workout']
+                      : [
                         trainingPreferences ? suggestedWorkout(trainingPreferences) : 'Build me a full-body workout',
                         'Build me a plan',
                         startingLoadPrompt,
@@ -2051,6 +2093,9 @@ function CoachChatScreen({ setupPrompt }: { setupPrompt?: string }) {
                     request={item.request}
                   />
                 </View>
+                {i === coach.items.length - 1 && coach.livePreview?.reviewId === item.reviewId && (
+                  <LiveApproval preview={coach.livePreview} />
+                )}
                 {reports.enabled && (
                   <Pressable
                     accessibilityRole="button"
