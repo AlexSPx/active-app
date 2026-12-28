@@ -409,10 +409,12 @@ jest.mock('../../features/settings/stores/settingsStore', () => ({
   useSettingsStore: (selector) => require('../../features/settings').useSettingsStore(selector),
   saveSettingsProfile: jest.fn(),
 }))
-test('location and equipment can be edited without losing the rest of the profile', async () => {
-  const Screen = require('../../app/settings/training-location').default
+test('Coach memory saves location and equipment while preserving other preferences', async () => {
+  const Screen = require('../../app/settings/coach-memory').default
   const { saveSettingsProfile } = require('../../features/settings/stores/settingsStore')
+  settings.coachMemory = require('../../../../coach/src/memory').emptyCoachMemory()
   settings.trainingPreferences = {
+    ...require('../../features/settings/trainingPreferences').emptyTrainingPreferences(),
     place: 'Gym',
     equipment: ['Barbells'],
     days: ['Tuesday'],
@@ -427,11 +429,14 @@ test('location and equipment can be edited without losing the rest of the profil
   await select('Home')
   await select('Barbells')
   await select('Bands')
-  const save = () => view.root.findByType(UiButton)
+  const save = () =>
+    view.root.findAllByType(UiButton).find((button) => button.props.children === 'Save changes')
   expect(saveSettingsProfile).not.toHaveBeenCalled()
   await act(async () => save().props.onPress())
   expect(saveSettingsProfile).toHaveBeenCalledWith(expect.anything(), {
+    coachMemory: settings.coachMemory,
     trainingPreferences: {
+      ...settings.trainingPreferences,
       place: 'Home',
       equipment: ['Bands'],
       days: ['Tuesday'],
