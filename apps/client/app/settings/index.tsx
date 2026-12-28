@@ -47,7 +47,6 @@ export default function SettingsMenuScreen() {
   const localProfile = launchFacade.auth.getStartupPlan().kind === 'local-profile'
   const { logout, user } = useAuth()
   const colors = useCadenceColors()
-  const place = useSettingsStore((state) => state.trainingPreferences.place)
   const zone = useSettingsStore((state) => state.timeZone)
   const timer = useSettingsStore((state) =>
     state.restTimerEnabled ? `${state.restTimerDefaultSeconds}s` : 'Off'
@@ -96,15 +95,6 @@ export default function SettingsMenuScreen() {
           </Link>
 
           <SettingsGroup title="Training">
-            {localProfile && (
-              <Link href="/settings/training-location" asChild>
-                <SettingsRow
-                  title="Location and equipment"
-                  icon={<Library size={18} color={colors.foreground} />}
-                  trailing={<SettingValue value={place} />}
-                />
-              </Link>
-            )}
             <Link href="/settings/coach-memory" asChild>
               <SettingsRow
                 title="Coach memory"
