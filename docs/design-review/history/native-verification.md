@@ -24,7 +24,3 @@ The checker requires Python and Pillow. It checks actual Android column alignmen
 Restart the launcher with `EXPO_PUBLIC_HISTORY_PREVIEW_CASE=single` to inspect the reported `Bb` record and long bench-press name, or `EXPO_PUBLIC_HISTORY_PREVIEW_CASE=cardio` for interval durations. Inspect those cases visually; the automated check uses the default mock record.
 
 Stop the launcher when finished. It restores the original package entry.
-
-![Corrected Android record layout](record-native.png)
-
-![Corrected single-set record on Android](record-native-single.png)

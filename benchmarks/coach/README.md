@@ -106,7 +106,7 @@ The [original design](coach-benchmark-v1.md) and [Anthropic article](https://cla
 
 ## Reproduce the first baseline
 
-The [development summary](qwen-q4-dev-42.json) and compressed synthetic capture use the production Q4_K_M model, llama.cpp build 12651, six CPU threads on a Ryzen 7 5800H, one server slot and seed 42. The server started cold and was allowed to reuse prefixes. The commit in the capture identifies the app code. The benchmark was added in the working tree. This run informed grader development and has no independent test status. No expert or external model has graded these outputs.
+The [compressed synthetic capture](qwen-q4-dev-42.jsonl.gz) uses the production Q4_K_M model, llama.cpp build 12651, six CPU threads on a Ryzen 7 5800H, one server slot and seed 42. The server started cold and was allowed to reuse prefixes. The commit in the capture identifies the app code. The benchmark was added in the working tree. This run informed grader development and has no independent test status. No expert or external model has graded these outputs.
 
 From the client directory, after defining the Bash function above, run the following to inspect the full evidence and compare a candidate captured with the same development split and seed.
 
@@ -116,4 +116,4 @@ bench score "$baseline" --detail > /tmp/coach-audit.json
 bench score /tmp/candidate-dev-42.jsonl "$baseline"
 ```
 
-The [solver reference](solver-dev.json) supplies intended actions for the same development cases. Its heuristic score is useful for isolating the cost of interpretation mistakes. It is not a human quality rating or a theoretical ceiling.
+The solver run in the quick start supplies intended actions for the same development cases. Its heuristic score is useful for isolating the cost of interpretation mistakes. It is not a human quality rating or a theoretical ceiling.
