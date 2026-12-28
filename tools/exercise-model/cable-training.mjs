@@ -240,8 +240,9 @@ export function createEntries(asset, helpers) {
     const behindHead = end === 'neck';
     const feed = arc ? dual(2.26, .42) : [[0, kind === 'stand' && straightArm ? 2.12 : 1.99, straightArm ? 1.00 : .75]];
     const support = behindHead ? 'knees-behind' : kind === 'seat' ? 'knees' : undefined;
+    const overhead = behindHead || end === 'chest' ? [[0, feed[0][1], behindHead ? -.24 : .045]] : undefined;
     exercise(id, kind === 'seat' ? seated : {}, resistance(attachment, feed, hands,
-      arc ? [...feed].reverse() : behindHead ? [[0, 1.99, -.24]] : undefined, support),
+      arc ? [...feed].reverse() : overhead, support),
     straightArm ? 'Reach forward from a small hip hinge' : 'Reach up to the attachment',
     straightArm ? 'Sweep the attachment toward your hips' : end === 'neck' ? 'Pull the bar behind the head' : 'Draw your elbows down',
     arc ? 'Open the crossed handles into a wide arc, then rotate into a neutral grip.' :

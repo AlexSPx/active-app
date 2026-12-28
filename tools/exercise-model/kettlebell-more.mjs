@@ -61,7 +61,7 @@ export function createEntries(asset, helpers) {
     return [point('HandR').add(seat.offset), seat.frame];
   }
 
-  function two(center, axis, bellDown, direction, pole, followWrist = false, armGuide) {
+  function two(center, axis, bellDown, direction, pole, followWrist = false) {
     const frame = frameFromDown(axis, bellDown);
     const targets = horns.map(({ side, location, tangent }) => {
       const { hand, offset } = grip(side, tangent.clone().applyQuaternion(frame), direction);
@@ -76,7 +76,7 @@ export function createEntries(asset, helpers) {
       }
     }
     for (const { side, sign, delta, hand } of targets) {
-      arm(side, fitted.clone().add(delta), pole(sign), hand, followWrist, armGuide);
+      arm(side, fitted.clone().add(delta), pole(sign), hand, followWrist);
     }
     return [fitted, frame];
   }
@@ -227,15 +227,15 @@ export function createEntries(asset, helpers) {
       const foreAft = Math.cos(theta);
       const behind = (1 - foreAft) * .5;
       // Keep the bell inverted in front of the chest and orbiting cleanly outside the head.
-      const inversion = .15 + .86 * (1 - foreAft);
-      const angle = .58 * Math.sin(theta);
+      const inversion = .30 + 1.34 * (1 - foreAft);
+      const angle = .32 * Math.sin(theta);
       const axis = X.clone().applyQuaternion(yaw(angle));
       const bellDown = v(0, Math.cos(inversion), -Math.sin(inversion)).applyQuaternion(yaw(angle));
       const center = v(.37 * Math.sin(theta), 1.44 + .19 * behind + .38 * lift,
         .03 + .37 * foreAft + .03 * Math.max(0, foreAft) + .22 * lift);
-      // Guide upper-arm roll across vertical as the elbows pass the ears.
-      return two(center, axis, bellDown, v(.12 * Math.sin(theta), 1, .40 * foreAft - .38 * behind * (1 - lift)),
-        (sign) => v(sign * .34, lerp(-.52, .42, behind), lerp(-.04, .40, behind)), true, X);
+      // Turn the wrists with the horns and lead with the elbows as the bell passes each ear.
+      return two(center, axis, bellDown, v(1.16 * Math.sin(theta), 1, 1.23 * foreAft - .69 * behind * (1 - lift)),
+        (sign) => v(sign * .14, lerp(-.52, -.05, behind), lerp(-.04, 1.28, behind)), true);
     }, { equipment: 'kettlebell', duration });
   }
 

@@ -470,7 +470,7 @@ export function createEntries(asset, helpers) {
     const hip = [0, preacher ? .55 : .565, -.12];
     const tilt = preacher ? .26 : .125;
     const upper = v(0, preacher ? -.59 : -.76, preacher ? .81 : .65).setLength(upperArmLength);
-    const [start, finish] = preacher ? [1.00, 2.65] : [.80, 2.37];
+    const [start, finish] = preacher ? [1.17, 2.65] : [.80, 2.37];
     sit(hip, tilt, .18, .39);
     const elbowL = point('ArmL').add(upper.clone().add(v(.024, 0, 0)).setLength(upperArmLength));
     const pivotY = elbowL.y;
@@ -484,8 +484,8 @@ export function createEntries(asset, helpers) {
         drop: between(leftPivot, leftMount, .38),
       }),
       pad('Upper arm pad', [preacher ? .49 : .42, .057, preacher ? .285 : .226],
-        [0, preacher ? .899 : .874, preacher ? .165 : .114], preacher ? .61 : .78),
-      pedestal(0, .23, .829, 'Arm pad support')];
+        [0, preacher ? .830 : .874, preacher ? .120 : .114], preacher ? .425 : .78),
+      pedestal(0, preacher ? .12 : .23, preacher ? .801 : .829, 'Arm pad support')];
     for (const [side, s] of sides) {
       const pivot = [s * .33, pivotY, pivotZ];
       const mount = translated(handleAt(side), [s * outboard, 0, 0]);

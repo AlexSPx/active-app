@@ -105,12 +105,13 @@ export function createEntries(asset, helpers) {
       const a = flutter ? motion([0, .85, 1.62, 2.45, 3.35], [0, 1, 0, -1, 0], t) : rep(up, t);
       const tilt = prone ? 1.57 : -1.57;
       const overEdge = mode === 'quad';
-      torso(v(0, flutter || overEdge ? .561 : prone ? .205 : .180, 0), pitch(tilt).multiply(roll(mode === 'cross' ? .60 + .23 * a : 0)), pitch(tilt));
+      const height = flutter || overEdge ? .561 : prone ? .165 : strapped ? .132 : .180;
+      torso(v(0, height, 0), pitch(tilt).multiply(roll(mode === 'cross' ? .60 + .23 * a : 0)), pitch(tilt));
       if (mode === 'cross') world('Lumbar', pitch(tilt));
       for (const [side, s] of sides) {
         const working = s > 0;
         if (mode === 'prone') {
-          world('Thigh' + side, pitch(1.47));
+          world('Thigh' + side, pitch(1.52));
           world('Shin' + side, pitch(1.56 + (working ? 1.82 + .58 * a : 0)));
           world('Foot' + side, pitch(.41 + (working ? 1.57 + .58 * a : 0)));
           continue;
@@ -155,18 +156,20 @@ export function createEntries(asset, helpers) {
           continue;
         }
         const target = flutter ? v(s * .153, .446, .88)
-          : prone ? v(s * .25, .095, .36)
+          : prone ? v(s * .27, palmHeight, .68)
             : overEdge ? (s > 0 ? point('FootL').add(v(.047, .053, -.109)) : v(-.26, .458, -.035))
               : mode === 'cross' ? v(s * .65, .085, -.443)
                 : v(s * .248, .085, -.005);
         const along = target.clone().sub(point('Arm' + side));
         if (overEdge) arm(side, target, v(s, -.28, -.15), (forearm) =>
           openHand(s, s > 0 ? forearm.lerp(v(-.20, -.76, .68).normalize(), .5) : forearm, v(s, .17, 0)));
-        else if (mode === 'cross' || prone) arm(side, target, v(s * .43, .55, -.1), openHand(s, along, v(0, 1, 0)));
+        else if (prone) arm(side, target, v(s, -.32, -.18), support.pose(s, v(-s * .5, 0, 1), v(0, 1, 0)));
+        else if (mode === 'cross') arm(side, target, v(s * .43, .55, -.1), openHand(s, along, v(0, 1, 0)));
         else arm(side, target, v(s, .20, -.3), openHand(s, v(s * .16, 0, 1), v(0, 1, 0)));
       }
     }, flutter || mode === 'quad' ? { ...bench, benchTransform: { position: [0, 0, flutter ? .366 : -.42] } }
       : strapped ? strap(floor, mode === 'strap-groin' ? 'L' : 'LR') : assisted(mode));
+    if (mode === 'prone') handAdd(id, (s) => v(-s * .5, 0, 1));
   }
 
   for (const [id, mode] of [

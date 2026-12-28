@@ -350,7 +350,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
   add('Hug_Knees_To_Chest', 'Hug Knees To Chest', back, ['Glutes'],
     stretch('Lie back with knees raised', 'Pull knees toward shoulders'),
     (a) => {
-      torso(v(0, .178, 0), pitch(-flat - .07 * a), pitch(-flat), pitch(-flat), pitch(-flat + .09));
+      torso(v(0, .124 + .008 * a, 0), pitch(-flat - .07 * a), pitch(-flat), pitch(-flat), pitch(-flat + .09));
       for (const [side, s] of sides) {
         world('Thigh' + side, pitch(-2.91 - .69 * a));
         world('Shin' + side, pitch(-.98 - .16 * a));

@@ -6,7 +6,7 @@ const out = (s) => v(s, -.70, -.2);
 const pullPole = (s) => v(s * .3, 0, -1);
 
 export function createEntries(asset, helpers) {
-  const { add, entries, torso, stance, leg, bar, backRack, crossedFrontRack, point, hangY, pressTop, pelvis, grip, armLength, bone } =
+  const { add, entries, torso, stance, leg, bar, backRack, crossedFrontRack, point, hangY, pressTop, grip, armLength, bone } =
     createAuthor(asset, helpers, metadata);
   const feet = (width = .16, raise = 0) => stance(width, 0, .16, raise);
   const key = (times, values, t) => motion(times, values, t);
@@ -30,14 +30,29 @@ export function createEntries(asset, helpers) {
     ['Hang_Snatch', 'snatch', 'high', 'squat'], ['Hang_Snatch_-_Below_Knees', 'snatch', 'low', 'squat'],
     ['Split_Snatch', 'snatch', 'floor', 'split'],
   ];
-  const catchHeight = { squat: .49, power: .70, split: .66, tall: .865 };
-  const setHeight = { floor: .467, high: .819, low: .708 };
+  // Leave a small knee bend at full extension to keep the leg solver off its reach limit.
+  const legLength = bone('ShinL').position.length() + bone('FootL').position.length();
+  const standing = .074 + Math.sqrt(legLength ** 2 - (.156 - bone('ThighL').position.x) ** 2) - .001;
+  const catchHeight = { squat: .49, power: .70, split: .66, tall: standing };
+  // Rotating the rear foot onto the toes raises the ankle around the ball of the foot.
+  const heelRise = (angle) => .185 * Math.sin(angle) + .074 * (Math.cos(angle) - 1);
+  // Lift before moving horizontally. Recover one foot at a time after the catch.
+  function step(t, takeoff, landing, [recover, planted]) {
+    const travel = (start, end) => smoothstep(t, lerp(start, end, .12), lerp(start, end, .88));
+    const lift = (start, end) => Math.sin(Math.PI * smoothstep(t, start, end));
+    return {
+      spread: travel(takeoff, landing) - travel(recover, planted),
+      lift: .066 * lift(takeoff, landing) + .048 * lift(recover, planted),
+    };
+  }
+
   const shaftHeight = { floor: .226, high: .755, low: .49 };
   for (const [id, finish, start, receive] of olympic) {
     const overhead = finish === 'snatch';
     const combo = finish === 'press' || finish === 'jerk';
     const jerk = finish === 'jerk';
     const width = overhead ? .445 : .23;
+    const setHeight = { floor: overhead ? .467 : .558, high: overhead ? .793 : .881, low: .708 }[start];
     const times = [0, .23, .68, .94, 1.23, 1.81, 2.06, 2.28, 2.60, 3.15, 3.40, 4.15, 4.5];
     const phases = [[0, start === 'floor' ? 'Set on the floor' : 'Set the hang'], [.23, 'Pull'], [.68, 'Extend'],
       [.94, receive === 'tall' ? 'Turn over' : 'Move under the bar'], [1.23, overhead ? 'Receive overhead' : 'Receive at shoulders'],
@@ -49,27 +64,36 @@ export function createEntries(asset, helpers) {
     [1.23, receive === 'split' ? 'Land in a split stance' : receive === 'tall' ? 'Stay tall through turnover' : 'Receive with bent knees',
       overhead ? 'Fix the bar overhead with straight elbows.' : 'Turn your elbows through and support the bar at the shoulders.'],
     [3.40, 'Guide the bar back down', 'Bend your knees and hips as the bar returns.']], (t) => {
-      const hip = key(times, [setHeight[start], setHeight[start], .873, .745, catchHeight[receive], .865,
-        jerk ? .741 : .865, jerk ? .67 : .865, .865, .865, .865, setHeight[start], setHeight[start]], t);
+      const hip = key(times, [setHeight, setHeight, standing, receive === 'tall' ? standing : .745, catchHeight[receive], standing,
+        jerk ? .741 : standing, jerk ? .67 : standing, standing, standing, standing, setHeight, setHeight], t);
       const lean = key(times, [start === 'floor' ? 1.04 : start === 'low' ? .68 : .28,
         start === 'floor' ? 1.04 : start === 'low' ? .68 : .28, .03, .05, .12, .02, .04, .02, .02, .02, .04,
         start === 'floor' ? 1.04 : start === 'low' ? .68 : .28, start === 'floor' ? 1.04 : start === 'low' ? .68 : .28], t);
-      const split = receive === 'split' ? key(times, [0, 0, 0, .40, 1, 0, 0, 0, 0, 0, 0, 0, 0], t)
-        : jerk ? key(times, [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], t) : 0;
       torso(v(0, hip, -.32 * lean), pitch(lean), pitch(lean * .38));
-      const shoulderY = point('ArmL').y;
-      const rack = shoulderY + .07;
-      const press = overhead ? 1 : combo ? key(times, [0, 0, 0, 0, 0, 0, 0, jerk ? 1 : .5, 1, 1, 0, 0, 0], t) : 0;
-      const rackY = lerp(rack, shoulderY + (overhead ? .51 : .59), press);
-      const rise = key(times, [0, 0, .46, .87, 1, 1, 1, 1, 1, 1, .96, 0, 0], t);
-      const height = lerp(shaftHeight[start], rackY, rise);
-      const z = lerp(start === 'floor' ? .225 : .115, lerp(.205, .025, press), rise) + .065 * Math.sin(Math.PI * rise);
-      const direction = v(0, lerp(-1, .89, rise), .25);
-      pelvis.position.y -= Math.max(0, hangY(z, width, direction) - height) * (1 - smoothstep(rise, 0, .45));
-      for (const [side, s] of sides) leg(side, v(s * (.155 + .025 * split), .074 + (s < 0 ? .078 * split : 0),
-        (s > 0 ? .39 : -.46) * split), s < 0 ? pitch(.62 * split) : yaw(.13));
-      return bar(v(0, height, z), width, direction,
-        (s) => v(s * (overhead ? .36 : .68), lerp(-.2, -.9, rise), lerp(-1, .2, rise)));
+      const shoulder = point('ArmL');
+      const press = overhead ? 1 : combo ? key([1.92, jerk ? 2.30 : 2.60, 2.93, 3.40], [0, 1, 1, 0], t) : 0;
+      const rackY = shoulder.y + lerp(.066, overhead ? .51 : .59, press);
+      const drive = .46;
+      const rise = key([.23, .68, 1.04, 1.23, 3.40, 4.34], [0, drive, .87, 1, 1, 0], t);
+      const height = rise < drive ? lerp(shaftHeight[start], .88, rise / drive)
+        : lerp(.88, rackY, overhead ? (rise - drive) / (1 - drive) : smoothstep(rise, drive, .85));
+      // Track the face as the torso hinges. Only sweep inward above the crown.
+      const clear = smoothstep(height - shoulder.y, .29, .50);
+      const rack = overhead ? 0 : smoothstep(rise, .55, 1) * (1 - smoothstep(press, 0, .55));
+      const z = lerp(start === 'floor' ? .225 : .115, shoulder.z + lerp(.255, .025, clear),
+        smoothstep(rise, 0, .60)) - .117 * rack;
+      const direction = v(0, lerp(-1, .89, rise) - .89 * rack, .25 + .75 * rack);
+      const barY = Math.max(height, hangY(z, width, direction));
+      for (const [side, s] of sides) {
+        const { spread, lift } = receive === 'split' ? step(t, .72, 1.15, s > 0 ? [1.24, 1.50] : [1.46, 1.76])
+          : jerk ? step(t, 2.06, 2.28, s > 0 ? [2.30, 2.44] : [2.42, 2.59]) : { spread: 0, lift: 0 };
+        leg(side, v(s * (.155 + .025 * spread), .074 + lift + (s < 0 ? heelRise(.62 * spread) : 0),
+          (s > 0 ? .39 : -.46) * spread), s < 0 ? pitch(.62 * spread) : yaw(.13));
+      }
+      // Bring the elbows through once the bar has reached shoulder height.
+      const pole = (s) => v(s * (overhead ? .36 : .68), lerp(-.2, -.9, rise), lerp(-1, .2, rise))
+        .lerp(v(s * .2, 0, 1), smoothstep(rack, .32, 1));
+      return bar(v(0, barY, z), width, direction, pole);
     }, { duration: 4.5 });
   }
 
@@ -92,23 +116,25 @@ export function createEntries(asset, helpers) {
     [1.12, mode === 'dip' ? 'Stand without pressing' : split ? 'Receive with a split stance'
       : mode === 'squat' ? 'Receive in a full squat with the bar overhead' : 'Finish with the bar overhead',
       mode === 'dip' ? 'Keep the bar on your shoulders throughout.' : 'Recover to standing before lowering the bar.']], (t) => {
-      const initialSplit = mode === 'balance' ? .42 : 0;
-      const spread = split ? key(times, [initialSplit, initialSplit, initialSplit, 1, 0, 0, initialSplit], t) : 0;
-      const rearSpread = mode === 'balance' ? key(times, [.42, .42, .42, .42, 0, 0, .42], t) : spread;
       const catchDepth = mode === 'squat' ? key(times, [0, 0, 0, 1, 0, 0, 0], t) : 0;
-      const widen = mode === 'squat' ? key(times, [0, 0, 0, 1, 1, 1, 0], t) : 0;
-      torso(v(0, key(times, [.864, .748, .87, depth, .865, .865, .864], t), -.020 * spread - .168 * catchDepth),
+      const base = mode === 'balance' ? .42 : 0;
+      const upright = base ? .864 : standing;
+      torso(v(0, key(times, [upright, .748, upright, depth, upright, upright, upright], t), -.168 * catchDepth),
         pitch(.04 + .25 * catchDepth), pitch(.04));
       for (const [side, s] of sides) {
-        const ankle = v(s * (.156 + .074 * widen), .074 + (s < 0 ? .08 * rearSpread : 0),
-          s > 0 ? .43 * spread : -.43 * rearSpread);
+        const moving = mode === 'squat' || (split && (s > 0 || !base));
+        const { spread, lift } = moving ? step(t, .72, 1.08, s > 0 ? [1.17, 1.46] : [1.43, 1.76])
+          : { spread: 0, lift: 0 };
+        const widen = mode === 'squat' ? spread : 0;
+        const stride = split ? lerp(base, 1, spread) : 0;
+        const ankle = v(s * (.156 + .074 * widen), .074 + lift + (s < 0 ? heelRise(.68 * stride) : 0), s * .43 * stride);
         if (mode === 'squat') leg(side, ankle, yaw(s * (.16 + .26 * widen)), v(s * (.15 + .47 * catchDepth), 0, 1));
-        else leg(side, ankle, s < 0 ? pitch(.68 * rearSpread) : yaw(.16));
+        else leg(side, ankle, s < 0 ? pitch(.68 * stride) : yaw(.16));
       }
       const a = mode === 'dip' ? 0 : key(times, [0, 0, .38, 1, 1, 1, 0], t);
       const shoulder = point('ArmL');
       return bar(v(0, shoulder.y + lerp(rear ? .066 : .082, wide ? .51 : .59, a),
-        lerp(rear ? -.111 : .225, .027, a)), wide ? .511 : .244,
+        lerp(rear ? -.155 : .235, .027, smoothstep(a, .46, 1))), wide ? .511 : .244,
       v(0, 1, lerp(rear ? -.38 : .31, 0, a)), out);
     }, { duration: 3.55 });
   }
@@ -207,8 +233,8 @@ export function createEntries(asset, helpers) {
         const { offset } = grip('L', v(-1, 0, 0), dir);
         return bar(v(0, wrist.y + offset.y, wrist.z + offset.z), .145, dir, (s) => v(s * upper.x, upper.y, upper.z));
       }
-      const z = alternates ? key([0, .75, 1.48, 2.36, 3.35, 3.6], [.23, .04, -.19, .04, .23, .23], t)
-        : lerp(-.22, .018, a);
+      const behind = !alternates || (t > .75 && t < 2.36);
+      const z = lerp(behind ? -.19 : .23, alternates ? .04 : .018, smoothstep(a, .61, 1));
       return bar(v(0, shoulder.y + lerp(.095, alternates ? .43 : .58, a), z), .282, v(0, 1, z), out);
     }, type === 'seated' ? { ...bench, framing: 'standing', benchTransform: { position: [0, 0, -.30] } } : {});
   }
@@ -232,7 +258,7 @@ export function createEntries(asset, helpers) {
       if (incline) {
         torso(v(0, .700, .020), pitch(Math.PI / 4), pitch(.30));
         for (const [side, s] of sides) {
-          leg(side, v(s * .30, .095, -.36), pitch(.45).multiply(yaw(s * .14)), v(s * .45, -.35, -.80));
+          leg(side, v(s * .30, .142, -.36), pitch(.45).multiply(yaw(s * .14)), v(s * .45, -.35, -.80));
         }
         const shoulder = point('ArmL');
         if (type === 'row') {

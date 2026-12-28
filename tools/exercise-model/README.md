@@ -54,11 +54,13 @@ npm ci
 python3 build-offline.py --app
 node verify-clip-selection.mjs
 node verify-visual-quality.mjs
+node inspect-contacts.mjs
+node verify-arm-camera.mjs
 node verify-app-demo.mjs
 node verify-navigation.mjs
 ```
 
-The clip check compares the animation selected for each app exercise with the full catalog. The geometry check samples major joints at 40 Hz across the catalog to catch abrupt turns, floor penetration, shoulder separation, and gaps in stationary loops. It also checks for invalid track values and missing muscle mappings. It checks selected reps for joint range, contact drift, and jump speed. The app check verifies offline autoplay and Reduce Motion. The navigation check covers exercise switching, playback, scrubbing, and camera controls at a phone width. To check the published site build, set `VIEWER_URL` to its `exercises.html` URL when running `verify-navigation.mjs`.
+The clip check compares the animation selected for each app exercise with the full catalog. The geometry check samples major joints at 40 Hz across the catalog to catch abrupt turns, floor penetration, shoulder separation, and gaps in stationary loops. It also checks for invalid track values and missing muscle mappings. It checks selected reps for joint range, contact drift, and jump speed. The contact check samples the posed mesh in selected floor exercises and checks head clearance against straight bar paths. The app check verifies offline autoplay and Reduce Motion. The navigation check covers exercise switching, playback, scrubbing, and camera controls at a phone width. To check the published site build, set `VIEWER_URL` to its `exercises.html` URL when running `verify-navigation.mjs`.
 
 Commit the regenerated `apps/client/assets/exercise-animations.html` and its TypeScript asset reference. Android's incremental build uses the HTML hash in that reference to pick up viewer changes. CI runs `python3 build-offline.py --check` to check both files.
 

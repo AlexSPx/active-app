@@ -178,13 +178,18 @@ export function createEntries({ scene, onlyExercises }) {
       for (const [side, s] of sides) {
         const lift = Math.max(0, -s * twist);
         const shoulder = point('Arm' + side);
-        const raised = shoulder.clone().add(v(-s * .02, .495, .01));
-        const wrist = v(s * .26, palmHeight, .45).lerp(raised, lift);
-        wrist.x += s * .14 * 4 * lift * (1 - lift);
+        const wrist = v(s * .26, palmHeight, .45);
+        if (lift > 0) {
+          // Sweep the free arm from the planted wrist to the overhead reach.
+          const sweep = lerp(.146, Math.PI, lift);
+          const reach = lerp(.476, .512, THREE.MathUtils.smoothstep(lift, 0, .35));
+          const arc = v(s * reach * Math.sin(sweep), -reach * Math.cos(sweep), .01);
+          wrist.lerp(shoulder.add(arc), THREE.MathUtils.smoothstep(lift, 0, .05));
+        }
         const planted = palm(s, 1 - lift);
         const elbowPole = v(s * .55, .24, -.9).lerp(v(-s * .20, .20, -.95), lift);
         const dorsal = v(0, 1, 0).lerp(v(-s * .35, .20, -.92), lift).normalize();
-        const armFacing = v(0, 0, 1).lerp(v(-s * .5, .5, .7), lift).normalize();
+        const armFacing = v(0, 0, 1);
         arm(side, wrist, elbowPole, (forearm) => {
           const release = THREE.MathUtils.smoothstep(lift, 0, .55);
           return planted.clone().slerp(openHand(s, forearm, dorsal), release);
@@ -202,10 +207,11 @@ export function createEntries({ scene, onlyExercises }) {
   add('Jackknife_Sit-Up', 'Jackknife Sit-Up', ['Core'], ['Quadriceps'], 'floor',
     [[0, 'Extend', [0]], [1.1, 'Fold into a V', [1]], [1.6, 'Hold', [1]], [2.8, 'Extend', [0]]],
     (a) => {
-      torso(v(0, .178, 0), -flat - .10 * a, -flat + .79 * a, -flat + 1.04 * a, -1.88 + 1.28 * a);
+      const height = .134 - .007 * a;
+      torso(v(0, height, 0), -flat - .10 * a, -flat + .79 * a, -flat + 1.04 * a, -1.88 + 1.28 * a);
       for (const [side, s] of sides) {
         const angle = -.095 + .85 * a;
-        leg(side, v(s * .093, .178 + .819 * Math.sin(angle), .819 * Math.cos(angle)),
+        leg(side, v(s * .093, height + .819 * Math.sin(angle), .819 * Math.cos(angle)),
           v(0, 1, -.15), pitch(-flat + .75 * a));
         const armAngle = lerp(-Math.PI + .16, -.755, a);
         const direction = v(0, -Math.sin(armAngle), Math.cos(armAngle));

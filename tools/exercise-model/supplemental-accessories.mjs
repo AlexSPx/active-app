@@ -159,7 +159,7 @@ export function createEntries(asset, helpers) {
     'Balance over the balls of both feet.'],
   ['Let your knees travel forward as you lean back', 'Keep the hips extended and use the support for balance.'], (t) => {
     const a = rep(down, t);
-    torso(v(0, lerp(.885, .635, a), lerp(.026, .166, a)), pitch(-.55 * a));
+    torso(v(0, lerp(.972, .635, a), lerp(.026, .166, a)), pitch(-.55 * a));
     const foot = pitch(.52 + .51 * a);
     const toe = v(0, -.062, .199).applyQuaternion(foot);
     for (const [side, s] of sides) leg(side, v(s * .162, .002 - toe.y, .095 - toe.z), foot, v(s * .13, .06, 1));

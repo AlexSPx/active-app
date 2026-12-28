@@ -151,9 +151,9 @@ export function createEntries(asset, helpers) {
     ['Draw your chest toward the V handle', 'Drive your elbows down and lean back enough to clear the shaft.'], (t) => {
       const a = rep(up, t);
       // Keep head and neck cleanly clear of both the pull-up shaft (y=2.30, z=0) and V-handle hanger.
-      torso(v(.075 * a, lerp(1.183, 1.655, a), lerp(-.115, -.205, a)), pitch(lerp(-.08, -.32, a)));
+      torso(v(0, lerp(1.09, 1.655, a), lerp(-.115, -.15, a)), pitch(lerp(-.08, -.32, a)));
       for (const [side, s] of sides) {
-        leg(side, v(s * .101 + .05 * a, lerp(.506, .92, a), lerp(-.41, -.56, a)),
+        leg(side, v(s * .101, lerp(.506, .92, a), lerp(-.41, -.56, a)),
           pitch(1.12), v(s * .13, -.25, 1));
         const axis = v(s * .61, 0, .792).normalize().multiplyScalar(s);
         const center = v(s * .098, 2.171, -.012);
@@ -188,12 +188,12 @@ export function createEntries(asset, helpers) {
   exercise('Extended_Range_One-Arm_Kettlebell_Floor_Press', ['Lie back with the working-side knee crossed over', 'Start with the bell at the working shoulder.'],
     ['Press up and inward', 'Allow the torso to rotate slightly with the press.'], (t) => {
       const a = rep(up, t);
-      torso(v(0, .185, -.102), pitch(-1.57).multiply(yaw(-.26 + .35 * a)));
+      torso(v(0, .140, -.102), pitch(-1.57).multiply(yaw(-.26 + .35 * a)));
       leg('L', v(.16, .075, .66), pitch(-.19), v(0, 1, .14));
-      leg('R', v(.112, .074, .358), roll(.46), v(.68, 1, .03), v(0, 1, 0));
+      leg('R', v(.112, .106, .358), roll(.46), v(.68, 1, .03), v(0, 1, 0));
       arm('L', v(.445, .095, -.11), v(.64, .20, -.7), openHand(1, v(.71, .04, -.58), v(0, 1, 0)));
       const shoulder = point('ArmR');
-      return bell('R', shoulder.add(v(lerp(-.199, .107, a), lerp(.235, .576, a), .032)),
+      return bell('R', shoulder.add(v(lerp(-.199, .107, a), lerp(.316, .576, a), .032)),
         xNegative, v(-.47, -.46, -.72), v(0, 1, .02), out(-1));
     }, { equipment: 'kettlebell', fingers: 'R', framing: 'floor' });
 
