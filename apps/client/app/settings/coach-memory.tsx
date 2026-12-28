@@ -11,8 +11,8 @@ import {
   extraEquipment,
   movementLimits,
   type CoachMemory,
-} from '../../features/coach/memory'
-import { getCoachCatalog } from '../../features/coach/v2/catalogPool'
+} from '../../../../coach/src/memory'
+import { getCoachCatalog } from '../../../../coach/src/v2/catalogPool'
 import { saveSettingsProfile, useSettingsStore } from '../../features/settings/stores/settingsStore'
 import {
   durations,

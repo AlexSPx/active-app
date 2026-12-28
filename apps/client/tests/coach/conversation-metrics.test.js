@@ -1,6 +1,6 @@
 jest.mock('../../lib/sync', () => ({ syncEngine: {} }))
 const { DatabaseSync } = require('node:sqlite')
-const { CoachConversationRepository, formatCoachMetric } = require('../../features/coach/conversations')
+const { CoachConversationRepository, formatCoachMetric } = require('../../../../coach/src/conversations')
 
 test('valid latest-set metrics survive conversation persistence and malformed values are rejected', async () => {
   const sql = new DatabaseSync(':memory:')
@@ -37,8 +37,8 @@ test('two responses preserve their own formatted values across SQLite reload', a
 })
 
 test('coachState survives SQLite reload and acute chest pain stops before calling the model', async () => {
-  const { runCoachV2Turn } = require('../../features/coach/v2/coachLoop')
-  const { createInitialCoachState, applyBriefUpdate } = require('../../features/coach/v2/stateReducer')
+  const { runCoachV2Turn } = require('../../../../coach/src/v2/coachLoop')
+  const { createInitialCoachState, applyBriefUpdate } = require('../../../../coach/src/v2/stateReducer')
   const sql = new DatabaseSync(':memory:')
   sql.exec('CREATE TABLE coach_conversations (id TEXT PRIMARY KEY, updated_at TEXT, items_json TEXT)')
   const db = { runAsync: async (query, ...args) => sql.prepare(query).run(...args), getFirstAsync: async (query, ...args) => sql.prepare(query).get(...args) ?? null }

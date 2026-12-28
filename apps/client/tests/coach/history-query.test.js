@@ -1,10 +1,10 @@
-const { runCoachV2Turn } = require('../../features/coach/v2/coachLoop')
-const { createInitialCoachState } = require('../../features/coach/v2/stateReducer')
+const { runCoachV2Turn } = require('../../../../coach/src/v2/coachLoop')
+const { createInitialCoachState } = require('../../../../coach/src/v2/stateReducer')
 const {
   resolveHistoryExercise,
   parseHistoryRequest,
   historyExerciseFilter,
-} = require('../../features/coach/historyQuery')
+} = require('../../../../coach/src/historyQuery')
 
 const record = (id, date, exercises = []) => ({ id, timestamp: Date.parse(date), exercises })
 const splitSquat = { exerciseId: 'split', name: 'Split Squat', repetitions: [8], weightsKg: [20], durationSeconds: null }

@@ -3,8 +3,8 @@ const {
   nextSetAdvice,
   shortenWorkout,
   swapChoices,
-} = require('../../features/coach/liveWorkout')
-const { emptyCoachMemory } = require('../../features/coach/memory')
+} = require('../../../../coach/src/liveWorkout')
+const { emptyCoachMemory } = require('../../../../coach/src/memory')
 const { emptyTrainingPreferences } = require('../../features/settings/trainingPreferences')
 
 const done = { id: 'one', weight: 40, reps: 8, completed: true }
@@ -131,8 +131,8 @@ it.each([
   expect(liveWorkoutIntent(message)).toBe(intent)
 })
 
-const { interpretLiveMessage, exercisePosition } = require('../../features/coach/liveIntent')
-const { liveReply } = require('../../features/coach/liveChat')
+const { interpretLiveMessage, exercisePosition } = require('../../../../coach/src/liveIntent')
+const { liveReply } = require('../../../../coach/src/liveChat')
 const leg = {
   ...idle,
   id: 'custom:leg',

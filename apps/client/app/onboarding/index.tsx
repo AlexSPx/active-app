@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button, UiText } from '../../components/ui/Controls'
 import { CalendarCheck, Dumbbell } from '../../components/ui/icons'
 import { useCadenceColors } from '../../components/ui/useCadenceColors'
-import { progressionOnly } from '../../features/coach/runtime/modelManifest'
+import { progressionOnly } from '../../../../coach/src/runtime/modelManifest'
 import { SelectionMark } from '../../features/onboarding/components/SelectionMark'
 import { SetupArt } from '../../features/onboarding/components/SetupArt'
 

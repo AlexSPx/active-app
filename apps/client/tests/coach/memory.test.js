@@ -1,9 +1,9 @@
 import { emptyTrainingPreferences } from '../../features/settings/trainingPreferences'
-import { emptyCoachMemory, withCoachMemory } from '../../features/coach/memory'
-import { runCoachV2Turn } from '../../features/coach/v2/coachLoop'
-import { buildActPrompt } from '../../features/coach/v2/localCoachBrain'
-import { filteredPool } from '../../features/coach/v2/workoutSolver'
-import { createInitialCoachState } from '../../features/coach/v2/stateReducer'
+import { emptyCoachMemory, withCoachMemory } from '../../../../coach/src/memory'
+import { runCoachV2Turn } from '../../../../coach/src/v2/coachLoop'
+import { buildActPrompt } from '../../../../coach/src/v2/localCoachBrain'
+import { filteredPool } from '../../../../coach/src/v2/workoutSolver'
+import { createInitialCoachState } from '../../../../coach/src/v2/stateReducer'
 import { exerciseCatalog } from '../../lib/exercises/catalog'
 
 const defaults = () => ({
@@ -118,7 +118,7 @@ test('limitation filters take precedence over preferred exercises', () => {
 })
 
 test('model echoes cannot replace saved gear and stale limitations in a resumed chat', async () => {
-  const { createLocalCoachBrain } = require('../../features/coach/v2/localCoachBrain')
+  const { createLocalCoachBrain } = require('../../../../coach/src/v2/localCoachBrain')
   const memory = defaults()
   memory.trainingPreferences.equipment = ['Dumbbells']
   memory.coachMemory.limitations = ['High impact']

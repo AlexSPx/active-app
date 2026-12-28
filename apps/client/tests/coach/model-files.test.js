@@ -102,7 +102,7 @@ const {
   getVerifiedModel,
   deleteCoachModel,
   pruneUnusedCoachModels,
-} = require('../../features/coach/runtime/modelFiles.native')
+} = require('../../../../coach/src/runtime/modelFiles.native')
 const model = {
   id: 'test',
   url: 'https://example.com/model',
@@ -151,7 +151,7 @@ test('reuses verification after restart and rechecks a same-size replacement', a
   expect(result.kind).toBe('ready')
 
   await jest.isolateModulesAsync(async () => {
-    const { getVerifiedModel: reopen } = require('../../features/coach/runtime/modelFiles.native')
+    const { getVerifiedModel: reopen } = require('../../../../coach/src/runtime/modelFiles.native')
     expect(await reopen(model)).toEqual(result)
     expect(mockDigestCount).toBe(1)
 

@@ -18,7 +18,7 @@ import {
   COACH_REPORT_REASONS,
   type CoachReportDraft,
   type CoachReportReason,
-} from '../reporting'
+} from '../../../../../coach/src/reporting'
 import type {
   CoachReportSubmissionInput,
   CoachReportSubmissionOutcome,

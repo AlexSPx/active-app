@@ -53,6 +53,7 @@ You can run the native app without a server. The [native launch policy](apps/cli
 | Path                                        | What's inside                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------------- |
 | [apps/client](apps/client/)                 | Expo SDK 58 and React Native 0.88 app with Expo Router and local SQLite storage |
+| [coach](coach/README.md)                    | On-device AI coach, [benchmarks](coach/benchmarks/README.md), and training data |
 | [apps/site](apps/site/README.md)            | Static website, exercise viewer, and legal documents                            |
 | [services/api](services/api/README.md)      | Self-hosted Rust API, SQLite storage, and server setup                          |
 | [contracts/v1](contracts/v1/)               | Versioned API contract                                                          |

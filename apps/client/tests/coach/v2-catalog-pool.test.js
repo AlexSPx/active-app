@@ -2,7 +2,7 @@ import {
   filterCoachCatalog,
   getCoachCatalog,
   resolveCatalogExercise,
-} from '../../features/coach/v2/catalogPool'
+} from '../../../../coach/src/v2/catalogPool'
 import { exerciseCatalog } from '../../lib/exercises/catalog'
 
 const fullGym = (focus) => filterCoachCatalog({ equipment: 'full_gym', focus })

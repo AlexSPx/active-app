@@ -25,13 +25,13 @@ jest.mock('../../lib/db/ProfileSQLiteProvider', () => ({
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: async () => {} }),
 }))
-jest.mock('../../features/coach/runtime/modelFiles', () => ({
+jest.mock('../../../../coach/src/runtime/modelFiles', () => ({
   getVerifiedModel: async ({ sha256 }) => ({ kind: 'ready', artifact: { sha256, path: `file:///${sha256}.gguf`, byteSize: 1, verified: true } }),
   downloadCoachModel: async ({ sha256 }) => mockDownloadFailure ?? ({ kind: 'ready', artifact: { sha256, path: `file:///${sha256}.gguf`, byteSize: 1, verified: true } }),
   deleteCoachModel: () => {},
   pruneUnusedCoachModels: (...args) => mockPrune(...args),
 }))
-jest.mock('../../features/coach/runtime/llamaRuntime', () => ({
+jest.mock('../../../../coach/src/runtime/llamaRuntime', () => ({
   llamaCoachRuntime: {
     load: async (artifact, options) => {
       mockEvents.push(['load', artifact.sha256, Boolean(options?.signal)])
@@ -61,7 +61,7 @@ const React = require('react')
 const { AppState, DeviceEventEmitter } = require('react-native')
 const { act, create } = require('react-test-renderer')
 const { useCoachController } = require('../../features/coach/hooks/useCoachController')
-const { activeCoachModel } = require('../../features/coach/runtime/modelManifest')
+const { activeCoachModel } = require('../../../../coach/src/runtime/modelManifest')
 
 AppState.addEventListener.mockImplementation((event, listener) =>
   DeviceEventEmitter.addListener(event, listener)
@@ -222,7 +222,7 @@ test('saved PPL expansion stays on the saved routine through conflicting counts 
     messages,
     fallbacks,
     savedPpl,
-  } = require('../../scripts/coach/benchmark/savedRoutineReplay')
+  } = require('../../../../coach/benchmarks/savedRoutineReplay')
   const { CoachLibraryRepository } = require('../../lib/repositories/CoachLibraryRepository')
   const { CoachDraftRepository } = require('../../lib/repositories/CoachDraftRepository')
   const library = savedPpl()
@@ -290,9 +290,9 @@ test('saved PPL expansion stays on the saved routine through conflicting counts 
 })
 
 test('both extra days resolves the conflict without requiring the user to repeat the exercises', async () => {
-  const { messages, savedPpl } = require('../../scripts/coach/benchmark/savedRoutineReplay')
-  const { expandSavedRoutine } = require('../../features/coach/v2/routineExpansion')
-  const { createInitialCoachState } = require('../../features/coach/v2/stateReducer')
+  const { messages, savedPpl } = require('../../../../coach/benchmarks/savedRoutineReplay')
+  const { expandSavedRoutine } = require('../../../../coach/src/v2/routineExpansion')
+  const { createInitialCoachState } = require('../../../../coach/src/v2/stateReducer')
   const turn = (message, state) => expandSavedRoutine(message, state, async () => savedPpl())
   const conflict = await turn(messages[1], createInitialCoachState())
   const gym = await turn(messages[2], conflict.state)

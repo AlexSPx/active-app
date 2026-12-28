@@ -1,5 +1,5 @@
-const { runProgressionReview } = require('../../features/coach/progressionReview')
-const { coachResponseSchema } = require('../../features/coach/contracts')
+const { runProgressionReview } = require('../../../../coach/src/progressionReview')
+const { coachResponseSchema } = require('../../../../coach/src/contracts')
 const { CoachHistoryRepository } = require('../../lib/repositories/CoachHistoryRepository')
 
 function progressionTurns({

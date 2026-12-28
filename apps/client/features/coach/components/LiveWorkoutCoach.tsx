@@ -5,7 +5,7 @@ import { exerciseCatalogById } from '../../../lib/data/exercises'
 import { getProfileScope, isCurrentProfile } from '../../../lib/profileScope'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
 import { useRunningWorkoutStore } from '../../workout-session/stores/runningWorkoutStore'
-import { nextSetAdvice, shortenWorkout, swapChoices, type LiveSuggestion } from '../liveWorkout'
+import { nextSetAdvice, shortenWorkout, swapChoices, type LiveSuggestion } from '../../../../../coach/src/liveWorkout'
 
 type Page = 'menu' | 'choose' | 'technique' | 'swap' | LiveSuggestion
 

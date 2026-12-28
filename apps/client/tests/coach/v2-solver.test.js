@@ -1,17 +1,17 @@
-import { coachResponseSchema } from '../../features/coach/contracts'
+import { coachResponseSchema } from '../../../../coach/src/contracts'
 import { exerciseCatalog } from '../../lib/exercises/catalog'
 import {
   applyAsk,
   applyBriefUpdate,
   applySolverResult,
   createInitialCoachState,
-} from '../../features/coach/v2/stateReducer'
+} from '../../../../coach/src/v2/stateReducer'
 import {
   FOCUS_SPECS,
   solveWorkoutBrief,
   validateDraftAgainstState,
-} from '../../features/coach/v2/workoutSolver'
-import { mutateDraft } from '../../features/coach/v2/draftMutator'
+} from '../../../../coach/src/v2/workoutSolver'
+import { mutateDraft } from '../../../../coach/src/v2/draftMutator'
 
 const catalogById = new Map(exerciseCatalog.map((exercise) => [exercise.id, exercise]))
 

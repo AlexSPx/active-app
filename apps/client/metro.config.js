@@ -6,6 +6,8 @@ const config = getDefaultConfig(__dirname, {
   isCSSEnabled: true,
 })
 
+config.watchFolders.push(path.resolve(__dirname, '../../coach/src'), path.resolve(__dirname, '../../coach/data'))
+
 config.resolver.extraNodeModules = {
   ...(config.resolver.extraNodeModules || {}),
   app: path.resolve(__dirname, 'app'),

@@ -1,4 +1,4 @@
-const { reviewNextSession } = require('../../features/coach/nextSession')
+const { reviewNextSession } = require('../../../../coach/src/nextSession')
 
 const exercise = {
   exerciseId: 'press',

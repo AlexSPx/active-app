@@ -1,4 +1,4 @@
-const { postWorkoutAnalysis } = require('../../features/coach/postWorkoutAnalysis')
+const { postWorkoutAnalysis } = require('../../../../coach/src/postWorkoutAnalysis')
 
 const bench = {
   exerciseId: 'bench',

@@ -1,7 +1,7 @@
 import { suggestedWorkout } from '../../settings/trainingPreferences'
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { cancelStartingLoad, confirmStartingLoad, startingLoadPrompt } from '../startingLoad'
-import { progressionReviewLines } from '../progressionReview'
+import { cancelStartingLoad, confirmStartingLoad, startingLoadPrompt } from '../../../../../coach/src/startingLoad'
+import { progressionReviewLines } from '../../../../../coach/src/progressionReview'
 import {
   Alert,
   KeyboardAvoidingView,
@@ -42,21 +42,21 @@ import { useCSSVariable } from 'uniwind'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { useCoachController } from '../hooks/useCoachController'
 import { useCoachReports } from '../hooks/useCoachReports'
-import { markCoachNoticeAccepted, readCoachNoticeAccepted } from '../noticeAcceptance'
+import { markCoachNoticeAccepted, readCoachNoticeAccepted } from '../../../../../coach/src/noticeAcceptance'
 import {
   formatCoachConversationForReport,
   formatCoachResponseForReport,
   reasonLabel,
   type CoachReportDraft,
-} from '../reporting'
+} from '../../../../../coach/src/reporting'
 import { useRunningWorkoutStore } from '../../workout-session/stores/runningWorkoutStore'
 import LiveWorkoutCoach from './LiveWorkoutCoach'
 import { CoachAcceptGate } from './CoachAcceptGate'
 import { CoachModelStatusCard } from './CoachModelStatusCard'
 import { CoachReportModal } from './CoachReportModal'
 import { exerciseCatalog } from '../../../lib/exercises/catalog'
-import { weekdayLabels } from '../v2/types'
-import type { CoachResponse, CoachReview, CoachWorkout } from '../contracts'
+import { weekdayLabels } from '../../../../../coach/src/v2/types'
+import type { CoachResponse, CoachReview, CoachWorkout } from '../../../../../coach/src/contracts'
 import { shouldFollowCoachMessages } from '../scrollBehavior'
 
 type Details = {

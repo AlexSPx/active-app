@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { ScrollView, View } from 'react-native'
 import { Button, UiText } from '../../components/ui/Controls'
 import { ChoiceChips } from '../../components/settings/TrainingLocationFields'
-import { coachDownloadGB } from '../../features/coach/runtime/coachDownloads'
+import { coachDownloadGB } from '../../../../coach/src/runtime/coachDownloads'
 
 export default function CoachBrief() {
   const { kind } = useLocalSearchParams<{ kind: string }>()

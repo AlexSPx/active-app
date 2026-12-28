@@ -9,7 +9,7 @@ import {
   submitCoachReport,
   type CoachReportDraft,
   type CoachReportReason,
-} from '../reporting'
+} from '../../../../../coach/src/reporting'
 
 export interface CoachReportSubmissionInput {
   draftId?: string

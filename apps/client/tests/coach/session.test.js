@@ -1,4 +1,4 @@
-const { boundedCoachSession } = require('../../features/coach/session')
+const { boundedCoachSession } = require('../../../../coach/src/session')
 
 test('bounds the transcript using user messages and JSON replies', async () => {
   const reply = { kind: 'final', content: { text: 'ok' } }

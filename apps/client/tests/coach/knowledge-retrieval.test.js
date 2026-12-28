@@ -1,6 +1,6 @@
-const { retrieveKnowledgeCards, formatKnowledgeCardsForPrompt } = require('../../features/coach/knowledgeRetrieval')
-const { runCoachV2Turn } = require('../../features/coach/v2/coachLoop')
-const { createInitialCoachState } = require('../../features/coach/v2/stateReducer')
+const { retrieveKnowledgeCards, formatKnowledgeCardsForPrompt } = require('../../../../coach/src/knowledgeRetrieval')
+const { runCoachV2Turn } = require('../../../../coach/src/v2/coachLoop')
+const { createInitialCoachState } = require('../../../../coach/src/v2/stateReducer')
 
 describe('retrieveKnowledgeCards', () => {
   test.each([

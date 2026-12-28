@@ -1,7 +1,7 @@
 jest.mock('../../lib/sync', () => ({ syncEngine: {} }))
 
-const { CoachConversationRepository } = require('../../features/coach/conversations')
-const { runStartingLoad, startingLoadPrompt, confirmStartingLoad, cancelStartingLoad } = require('../../features/coach/startingLoad')
+const { CoachConversationRepository } = require('../../../../coach/src/conversations')
+const { runStartingLoad, startingLoadPrompt, confirmStartingLoad, cancelStartingLoad } = require('../../../../coach/src/startingLoad')
 const { CoachHistoryRepository } = require('../../lib/repositories/CoachHistoryRepository')
 
 const exercise = { exerciseId: 'local:exercise:Leg_Press', exerciseName: 'Leg Press', reps: [8, 7], weight: [35, 35] }

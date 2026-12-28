@@ -23,7 +23,7 @@ test.each([
       getProgressionModelFiles,
       isCoachArtifactUrlAllowed,
       progressionExtractionModel,
-    } = require('../../features/coach/runtime/modelManifest')
+    } = require('../../../../coach/src/runtime/modelManifest')
     const files = getProgressionModelFiles(baseUrl, adapterUrl)
     expect(files).toEqual(allowed ? {
       base: { ...progressionExtractionModel.base, url: baseUrl },
@@ -40,7 +40,7 @@ test('progression-only mode accepts the pinned hosted pair and rejects swapped a
   global.__DEV__ = true
   process.env[flag] = '1'
   jest.isolateModules(() => {
-    const { getProgressionModelFiles } = require('../../features/coach/runtime/modelManifest')
+    const { getProgressionModelFiles } = require('../../../../coach/src/runtime/modelManifest')
     const hostedBase = 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBqkIykuelrXJ6vO3xUoAY50tMZmj4eBcLRhlTn'
     const hostedAdapter = 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBq7spqXj8pvR4QfnzV5WXokae3A16rHOLqb0jw'
     expect(getProgressionModelFiles(hostedBase, hostedAdapter)).toMatchObject({
@@ -55,7 +55,7 @@ test.each([true, false])('general 0.5B adapter is available only in dev=%s', (de
   global.__DEV__ = dev
   jest.isolateModules(() => {
     const { getGeneralDevModelFiles, isCoachArtifactUrlAllowed, progressionExtractionModel } =
-      require('../../features/coach/runtime/modelManifest')
+      require('../../../../coach/src/runtime/modelManifest')
     const url = 'https://gbpgvjxjnr.ufs.sh/f/CYkAIDPhkDBqVLt6vkhrQuKozHDfSR4m7p93snN1kxFUPVv5'
     expect(getGeneralDevModelFiles()).toBeUndefined()
     expect(getGeneralDevModelFiles(url.replace('gbpgvjxjnr.ufs.sh', 'example.com'))).toBeUndefined()

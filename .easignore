@@ -73,12 +73,12 @@ Thumbs.db
 /build/
 /_site/
 /promo/
-/benchmarks/
+/coach/benchmarks/
 /services/
 /docs/
 tools/promo/.venv/
 tools/promo/out/
-tools/coach-sft/
+/coach/training/
 .agents/
 .antigravitycli/
 .codex

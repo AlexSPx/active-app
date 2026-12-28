@@ -1,7 +1,7 @@
-import { coachResponseSchema } from '../../features/coach/contracts'
-import { runCoachV2Turn } from '../../features/coach/v2/coachLoop'
-import { buildActPrompt, createLocalCoachBrain } from '../../features/coach/v2/localCoachBrain'
-import { validateDraftAgainstState } from '../../features/coach/v2/workoutSolver'
+import { coachResponseSchema } from '../../../../coach/src/contracts'
+import { runCoachV2Turn } from '../../../../coach/src/v2/coachLoop'
+import { buildActPrompt, createLocalCoachBrain } from '../../../../coach/src/v2/localCoachBrain'
+import { validateDraftAgainstState } from '../../../../coach/src/v2/workoutSolver'
 import { exerciseCatalog } from '../../lib/exercises/catalog'
 
 const byId = new Map(exerciseCatalog.map((e) => [e.id, e]))
@@ -318,7 +318,7 @@ describe('saved routine expansion', () => {
   })
 
   test('keeps library lookups separate and cancels without generating a draft', async () => {
-    const { isExpansionRequest } = require('../../features/coach/v2/routineExpansion')
+    const { isExpansionRequest } = require('../../../../coach/src/v2/routineExpansion')
     const first = await turn(request)
     expect(isExpansionRequest('Show my current routine', first.state)).toBe(false)
     const cancelled = await turn('cancel', first.state)
@@ -464,8 +464,8 @@ describe('history grounding and local brain constraint guards', () => {
   })
 
   test('guards history lookups, spelled-out day counts, schemes, remove ops, and day-scoped counts', async () => {
-    const { createLocalCoachBrain } = require('../../features/coach/v2/localCoachBrain')
-    const { createInitialCoachState } = require('../../features/coach/v2/stateReducer')
+    const { createLocalCoachBrain } = require('../../../../coach/src/v2/localCoachBrain')
+    const { createInitialCoachState } = require('../../../../coach/src/v2/stateReducer')
     const runAct = async (rawContent, message) => {
       const brain = createLocalCoachBrain({
         getSession: async () => ({
