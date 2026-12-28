@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Alert, View } from 'react-native'
+import { router } from 'expo-router'
+import { Alert, Keyboard, View } from 'react-native'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { ActionMenu } from '../../../components/ui/ActionMenu'
 
@@ -86,6 +87,20 @@ export function WorkoutActions({
 
   return (
     <View className="flex-row items-center gap-[10px] py-compact">
+      {total > completed && (
+        <Button
+          variant="secondary"
+          className="min-h-action flex-1"
+          disabled={isFinishing}
+          accessibilityLabel="Open workout Coach"
+          onPress={() => {
+            Keyboard.dismiss()
+            router.push('/coach')
+          }}
+        >
+          <UiText textRole="captionOnSecondary">Coach</UiText>
+        </Button>
+      )}
       <Button
         className="min-h-action flex-1"
         onPress={review}

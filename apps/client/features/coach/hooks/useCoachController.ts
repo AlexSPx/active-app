@@ -21,7 +21,11 @@ import { useAuthStore } from '../../../stores/authStore'
 import { runLibraryTurn } from '../libraryTurn'
 import { runProgressionReview } from '../progressionReview'
 import { runStartingLoad } from '../startingLoad'
-import { runCoachV2Turn } from '../v2/coachLoop'
+import { useRunningWorkoutStore, type RunningWorkoutExercise } from '../../workout-session/stores/runningWorkoutStore'
+import { liveWorkoutIntent } from '../liveWorkout'
+import { interpretLiveMessage, type LiveRoute } from '../liveIntent'
+import { liveReply, type LiveChange } from '../liveChat'
+import { checkAcuteSafety, runCoachV2Turn } from '../v2/coachLoop'
 import { createLocalCoachBrain } from '../v2/localCoachBrain'
 import type { CoachState } from '../v2/types'
 import { coachInstructions } from '../prompts'
@@ -416,6 +420,12 @@ export function useCoachController(initialDraft = '') {
     persist,
   ])
 
+  const [livePreview, setLivePreview] = useState<{
+    reviewId: string
+    exercises: RunningWorkoutExercise[]
+    owner: ReturnType<typeof getProfileScope>
+    changes: LiveChange[]
+  } | null>(null)
   const send = useCallback(
     async (choice?: string) => {
       const message = (choice ?? draft).trim()
@@ -435,6 +445,10 @@ export function useCoachController(initialDraft = '') {
       const conversation = conversationId.current ?? newReviewId()
       setActiveConversationId(conversation)
       generatingConversation.current = conversation
+      setLivePreview(null)
+      const live = useRunningWorkoutStore.getState()
+      const exercises = !live.isRecording && live.runningWorkout?.exercises
+      let changes: LiveChange[] | undefined
       const withUser: Item[] = [...items, { kind: 'user', text: message }]
       itemsRef.current = withUser
       setItems(withUser)
@@ -557,7 +571,11 @@ export function useCoachController(initialDraft = '') {
           | { kind: 'failure'; code: 'cancelled' | 'stale_profile' | 'runtime_error'; message: string }
           | undefined
 
-        if (canReviewProgression) {
+        const emergency = checkAcuteSafety(message)
+        if (emergency) {
+          result = { kind: 'response', response: { version: 1, kind: 'cannot_fulfill', reason: emergency } }
+        }
+        if (!result && canReviewProgression) {
           const prog = await track(
             runProgressionReview({
               message,
@@ -610,6 +628,27 @@ export function useCoachController(initialDraft = '') {
             })
           )
           if (lib) result = { kind: 'response', response: lib }
+        }
+        const shortcut = liveWorkoutIntent(message)
+        if (!result && exercises && exercises.length && verified.general && (!choice || shortcut) && !hasPendingAppend) {
+          const route: LiveRoute | null = shortcut
+            ? { intent: shortcut, exercise: 0 }
+            : await track(interpretLiveMessage(message, exercises, getGeneralSession, controller.signal))
+          if (!current()) return
+          const settings = useSettingsStore.getState()
+          const answer = route && route.intent !== 'other' && useRunningWorkoutStore.getState().runningWorkout?.exercises !== exercises
+            ? { text: 'Your workout changed while I was checking it. Ask again for an updated suggestion.', changes: undefined }
+            : route && liveReply(route, exercises, settings.bodyWeightUnit, settings)
+          if (answer) {
+            changes = answer.changes
+            result = {
+              kind: 'response',
+              response: {
+                version: 1, kind: 'answer', limitations: [],
+                blocks: [{ kind: 'text', text: answer.text, evidence: [] }],
+              },
+            }
+          }
         }
         if (!result) {
           const { trainingPreferences, coachMemory } = useSettingsStore.getState()
@@ -692,6 +731,9 @@ export function useCoachController(initialDraft = '') {
           if (conversationId.current === conversation) {
             itemsRef.current = next
             setItems(next)
+            if (changes?.length && exercises) {
+              setLivePreview({ reviewId: reply.reviewId, exercises, owner, changes })
+            }
             if (usedGeneralSession) sessionSyncedCount.current = next.length
           }
           persist(
@@ -978,6 +1020,7 @@ export function useCoachController(initialDraft = '') {
         }, 300)
     },
     send,
+    livePreview,
     cancel,
     prepare,
     newConversation,

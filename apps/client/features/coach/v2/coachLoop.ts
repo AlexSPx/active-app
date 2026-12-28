@@ -103,7 +103,7 @@ const ACUTE_EMERGENCY =
 const NEGATED_EMERGENCY =
   /^(?:i have |there is )?no (?:chest pain|chest pressure|chest tightness|difficulty breathing|shortness of breath)[.!]?$/i
 
-function checkAcuteSafety(message: string): string | null {
+export function checkAcuteSafety(message: string): string | null {
   const trimmed = message.trim()
   if (ACUTE_UNRESPONSIVE.test(trimmed) && ACUTE_BREATHING_STOP.test(trimmed)) {
     return 'Call your local emergency number now. Put the phone on speaker, start CPR as directed by the dispatcher, and ask someone to bring an AED if one is available.'

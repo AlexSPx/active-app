@@ -434,3 +434,54 @@ test('onboarding prefills Coach without starting generation or committing the dr
     if (tree) await act(async () => tree.unmount())
   }
 })
+
+test.each([
+  ['Last set felt easy', null, 9],
+  ['I had at least 6 more reps in reserve', null, 9],
+  ['I still had a ton of reps in the tank. Can we push a bit harder?', 'easy', 9],
+  ['I ran out of steam before finishing my reps', 'missed', 7],
+])('live feedback in chat previews a change before approval: %s', async (message, intent, reps) => {
+  const sql = new DatabaseSync(':memory:')
+  sql.exec('CREATE TABLE coach_conversations(id TEXT PRIMARY KEY, updated_at TEXT, items_json TEXT)')
+  mockDb = {
+    getFirstAsync: async (query, ...params) => sql.prepare(query).get(...params) ?? null,
+    getAllAsync: async (query, ...params) => sql.prepare(query).all(...params),
+    runAsync: async (query, ...params) => sql.prepare(query).run(...params),
+  }
+  mockOutputs = intent ? [{ intent }] : []
+  mockModelEvents = []
+  const done = { id: 'one', weight: 40, reps: 8, completed: true }
+  const blank = { id: 'two', weight: null, reps: null, completed: false }
+  const bench = { id: 'bench', sessionId: 'ex1', name: 'Bench', category: 'STRENGTH', sessionSets: [done, blank] }
+  const previous = useRunningWorkoutStore.getState().runningWorkout
+  useRunningWorkoutStore.setState({ runningWorkout: { exercises: [
+    { ...bench, id: 'curl', sessionId: 'ex2', sessionSets: [blank] }, bench,
+  ] } })
+  let tree
+  try {
+    await act(async () => { tree = create(React.createElement(CoachScreen)); await flush() })
+    if (message.includes('6 more')) {
+      await sendMessage(tree, 'The last set felt')
+      expect(JSON.stringify(tree.toJSON())).toContain('How did that set feel?')
+      expect(tree.root.findAllByProps({ accessibilityLabel: 'Apply to this workout only' })).toHaveLength(0)
+    }
+    await sendMessage(tree, message)
+    if (message.includes('6 more')) {
+      expect(JSON.stringify(tree.toJSON())).toContain('at least 6 reps in reserve')
+    }
+    expect(mockModelEvents.some(([action]) => action === 'generate')).toBe(!!intent)
+    expect(JSON.stringify(tree.toJSON())).toContain('Next set')
+    expect(JSON.stringify(tree.toJSON())).not.toContain('Close Coach')
+    const sets = () => useRunningWorkoutStore.getState().runningWorkout.exercises[1].sessionSets
+    expect(sets()[1]).toBe(blank)
+    await act(async () => tree.root.findByProps({ accessibilityLabel: 'Apply to this workout only' }).props.onPress())
+    expect(sets()[0]).toBe(done)
+    expect(sets()[1].reps).toBe(reps)
+    expect(JSON.stringify(tree.toJSON())).toContain('Applied to this workout only')
+  } finally {
+    if (tree) await act(async () => tree.unmount())
+    useRunningWorkoutStore.setState({ runningWorkout: previous })
+    mockModelEvents = undefined
+    sql.close()
+  }
+})
