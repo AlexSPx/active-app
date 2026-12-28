@@ -129,9 +129,9 @@ test('does not write after the captured profile changes', async () => {
 })
 
 test('saves V2 solved explicit rest and rejects changing it before any write', async () => {
-  const { createInitialCoachState, applyBriefUpdate } = require('../../features/coach/v2/stateReducer')
-  const { solveWorkoutBrief } = require('../../features/coach/v2/workoutSolver')
-  const { getCoachCatalog } = require('../../features/coach/v2/catalogPool')
+  const { createInitialCoachState, applyBriefUpdate } = require('../../../../coach/src/v2/stateReducer')
+  const { solveWorkoutBrief } = require('../../../../coach/src/v2/workoutSolver')
+  const { getCoachCatalog } = require('../../../../coach/src/v2/catalogPool')
   const reqText = 'Create 2 chest exercises, full gym, 2 sets of 8 reps, rest 90 seconds.'
   const state = applyBriefUpdate(createInitialCoachState(), {
     action: 'update_brief',
@@ -184,10 +184,10 @@ test('saves V2 solved explicit rest and rejects changing it before any write', a
 })
 
 test('review saver rejects an edited workout outside the V2 coachState exercise count before any persistence', async () => {
-  const { createInitialCoachState, applyBriefUpdate } = require('../../features/coach/v2/stateReducer')
-  const { solveWorkoutBrief } = require('../../features/coach/v2/workoutSolver')
-  const { getCoachCatalog } = require('../../features/coach/v2/catalogPool')
-  const { createReviewSaver } = require('../../features/coach/reviewSave')
+  const { createInitialCoachState, applyBriefUpdate } = require('../../../../coach/src/v2/stateReducer')
+  const { solveWorkoutBrief } = require('../../../../coach/src/v2/workoutSolver')
+  const { getCoachCatalog } = require('../../../../coach/src/v2/catalogPool')
+  const { createReviewSaver } = require('../../../../coach/src/reviewSave')
   const reqText = 'Create at least 3 and at most 4 exercises, full gym.'
   const state = applyBriefUpdate(createInitialCoachState(), {
     action: 'update_brief',
@@ -226,10 +226,10 @@ test('review saver rejects an edited workout outside the V2 coachState exercise 
 })
 
 test('saves a V2 PPL routine draft and persists all three workouts', async () => {
-  const { createInitialCoachState, applyBriefUpdate } = require('../../features/coach/v2/stateReducer')
-  const { solveWorkoutBrief } = require('../../features/coach/v2/workoutSolver')
-  const { getCoachCatalog } = require('../../features/coach/v2/catalogPool')
-  const { createReviewSaver } = require('../../features/coach/reviewSave')
+  const { createInitialCoachState, applyBriefUpdate } = require('../../../../coach/src/v2/stateReducer')
+  const { solveWorkoutBrief } = require('../../../../coach/src/v2/workoutSolver')
+  const { getCoachCatalog } = require('../../../../coach/src/v2/catalogPool')
+  const { createReviewSaver } = require('../../../../coach/src/reviewSave')
   const state = applyBriefUpdate(createInitialCoachState(), {
     action: 'update_brief',
     split: 'ppl',
@@ -279,7 +279,7 @@ test('saves a V2 PPL routine draft and persists all three workouts', async () =>
 })
 
 test('draftAdapter persists preparation without schedule and rejects duplicate exercises', () => {
-  const { adaptCoachDraft } = require('../../features/coach/draftAdapter')
+  const { adaptCoachDraft } = require('../../../../coach/src/draftAdapter')
   const withPrepOnly = {
     version: 1,
     kind: 'workout_draft',
@@ -309,7 +309,7 @@ test('draftAdapter persists preparation without schedule and rejects duplicate e
 })
 
 test('reviewSave rejects empty reviewId and non-review CoachResponse kinds', async () => {
-  const { createReviewSaver } = require('../../features/coach/reviewSave')
+  const { createReviewSaver } = require('../../../../coach/src/reviewSave')
   const db = createDb()
   try {
     const save = createReviewSaver(db, getProfileScope(), () => true)
@@ -385,9 +385,9 @@ test.each([
   ['SEQUENTIAL', ['4 total', 'Push'], ['Push']],
   ['WEEKLY_COMPLETION', ['both extra days'], ['Push', 'Pull']],
 ])('appends only the confirmed additions to a real %s PPL review', async (type, choice, titles) => {
-  const { messages, savedPpl } = require('../../scripts/coach/benchmark/savedRoutineReplay')
-  const { runCoachV2Turn } = require('../../features/coach/v2/coachLoop')
-  const { createReviewSaver } = require('../../features/coach/reviewSave')
+  const { messages, savedPpl } = require('../../../../coach/benchmarks/savedRoutineReplay')
+  const { runCoachV2Turn } = require('../../../../coach/src/v2/coachLoop')
+  const { createReviewSaver } = require('../../../../coach/src/reviewSave')
   const db = createDb()
   try {
     const library = savedPpl()

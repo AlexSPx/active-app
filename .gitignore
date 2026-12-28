@@ -69,8 +69,8 @@ build-*.apk
 /build/maestro-artifacts/
 
 # Local benchmark outputs and review captures
-/benchmarks/coach/runs/
-/benchmarks/coach/results/
+/coach/benchmarks/runs/
+/coach/benchmarks/results/
 /docs/design-review/**/*.png
 /docs/ux-audit/evidence/
 

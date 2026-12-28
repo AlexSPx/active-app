@@ -1,4 +1,4 @@
-import { emptyCoachMemory, type CoachMemory } from '../../coach/memory'
+import { emptyCoachMemory, type CoachMemory } from '../../../../../coach/src/memory'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'

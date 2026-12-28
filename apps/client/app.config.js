@@ -4,7 +4,7 @@ const { execFileSync } = require('node:child_process')
 const coachReportFirebaseProjectId = (
   process.env.EXPO_PUBLIC_COACH_REPORT_FIREBASE_PROJECT_ID ?? 'activeaicoach-61fbf'
 ).trim()
-execFileSync(process.execPath, [require.resolve('./scripts/coach/gate.mjs'), 'local'], {
+execFileSync(process.execPath, [require.resolve('../../coach/scripts/gate.mjs'), 'local'], {
   stdio: ['ignore', 2, 2],
 })
 

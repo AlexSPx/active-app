@@ -10,7 +10,7 @@ import {
   type SessionReview,
 } from '../../../lib/repositories/CoachLibraryRepository'
 import { canonicalLoad, displayLoad, type LoadUnit } from '../../../utils/load'
-import { reviewNextSession, type ProgressionInputs } from '../nextSession'
+import { reviewNextSession, type ProgressionInputs } from '../../../../../coach/src/nextSession'
 
 type Props = { recordId: string; workoutId: string; unit: LoadUnit }
 

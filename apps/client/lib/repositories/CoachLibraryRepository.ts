@@ -1,12 +1,12 @@
-import { reviewNextSession, type ProgressionInputs } from '../../features/coach/nextSession'
+import { reviewNextSession, type ProgressionInputs } from '../../../../coach/src/nextSession'
 import type { SQLiteDatabase } from 'expo-sqlite'
 import {
   coachLibraryChangeSchema,
   coachLibraryEditSchema,
   type CoachLibraryChange,
   type CoachLibraryEdit,
-} from '../../features/coach/libraryContracts'
-import { estimateWorkoutSeconds } from '../../features/coach/v2/workoutSolver'
+} from '../../../../coach/src/libraryContracts'
+import { estimateWorkoutSeconds } from '../../../../coach/src/v2/workoutSolver'
 import { launchFacade } from '../../features/launch/launchFacade'
 import { reindexPattern } from '../../features/routines/routineDraft'
 import type {

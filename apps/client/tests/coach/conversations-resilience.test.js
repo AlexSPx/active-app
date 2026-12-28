@@ -5,7 +5,7 @@ jest.mock('../../lib/sync', () => ({
 }))
 
 const { DatabaseSync } = require('node:sqlite')
-const { CoachConversationRepository } = require('../../features/coach/conversations')
+const { CoachConversationRepository } = require('../../../../coach/src/conversations')
 
 function createTestDb() {
   const sql = new DatabaseSync(':memory:')

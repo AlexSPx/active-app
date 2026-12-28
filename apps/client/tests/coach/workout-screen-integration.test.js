@@ -12,10 +12,10 @@ jest.mock('../../lib/db/connection', () => ({ getDatabase: async () => mockDb })
 jest.mock('../../lib/db/ProfileSQLiteProvider', () => ({ useProfileDatabase: () => mockDb, useProfileDatabaseCleanup: () => {} }))
 jest.mock('../../utils/haptics', () => ({ haptics: { success: () => {} } }))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
-jest.mock('../../features/coach/runtime/modelFiles', () => ({
+jest.mock('../../../../coach/src/runtime/modelFiles', () => ({
   getVerifiedModel: async ({ sha256 }) => ({ kind: 'ready', artifact: { sha256 } }),
 }))
-jest.mock('../../features/coach/runtime/llamaRuntime', () => ({
+jest.mock('../../../../coach/src/runtime/llamaRuntime', () => ({
   llamaCoachRuntime: {
     load: async (artifact, options) => {
       const purpose = options?.adapter ? 'extraction' : 'general'
@@ -45,14 +45,14 @@ const { act, create } = require('react-test-renderer')
 const { DatabaseSync } = require('node:sqlite')
 const { useRunningWorkoutStore } = require('../../features/workout-session/stores/runningWorkoutStore')
 const { WorkoutRepository } = require('../../lib/repositories/WorkoutRepository')
-const { CoachConversationRepository } = require('../../features/coach/conversations')
-const { activeCoachModel, progressionExtractionModel } = require('../../features/coach/runtime/modelManifest')
+const { CoachConversationRepository } = require('../../../../coach/src/conversations')
+const { activeCoachModel, progressionExtractionModel } = require('../../../../coach/src/runtime/modelManifest')
 const priorBaseUrl = process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL
 const priorAdapterUrl = process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL
 process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL = 'https://example.test/base.gguf'
 process.env.EXPO_PUBLIC_COACH_PROGRESSION_ADAPTER_URL = 'https://example.test/adapter.gguf'
 const AsyncStorage = require('@react-native-async-storage/async-storage')
-const { COACH_NOTICE_ACCEPTED_KEY } = require('../../features/coach/noticeAcceptance')
+const { COACH_NOTICE_ACCEPTED_KEY } = require('../../../../coach/src/noticeAcceptance')
 const { CoachScreen } = require('../../features/coach/components/CoachScreen')
 if (priorBaseUrl === undefined) delete process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL
 else process.env.EXPO_PUBLIC_COACH_PROGRESSION_BASE_URL = priorBaseUrl

@@ -1,5 +1,5 @@
 jest.mock('llama.rn', () => ({ initLlama: jest.fn(), releaseAllLlama: jest.fn().mockResolvedValue(undefined) }))
-const { createLlamaSession } = require('../../features/coach/runtime/llamaRuntime.native')
+const { createLlamaSession } = require('../../../../coach/src/runtime/llamaRuntime.native')
 const request = () => ({
   finalResponseSchema: { type: 'object' },
   maxOutputTokens: 100,
@@ -40,7 +40,7 @@ test('keeps JSON replies in the native conversation transcript', async () => {
     content: { type: 'sessions' },
   })
   expect(native.getFormattedChat.mock.calls[1][0]).toEqual([
-    { role: 'system', content: require('../../features/coach/prompts').coachInstructions },
+    { role: 'system', content: require('../../../../coach/src/prompts').coachInstructions },
     { role: 'user', content: 'Classify the request' },
     { role: 'assistant', content: '{"intent":"history_question"}' },
     { role: 'user', content: 'Extract the history query' },
@@ -171,7 +171,7 @@ test('cancellation during formatting never starts native completion', async () =
 
 test('initializes llama contexts with single-sequence memory settings and skips aborted loads', async () => {
   let runtime
-  jest.isolateModules(() => { runtime = require('../../features/coach/runtime/llamaRuntime.native') })
+  jest.isolateModules(() => { runtime = require('../../../../coach/src/runtime/llamaRuntime.native') })
   const { initLlama } = require('llama.rn')
   let finishRelease
   const release = jest.fn(() => new Promise((resolve) => { finishRelease = resolve }))
@@ -229,7 +229,7 @@ test('session reset clears transcript and native KV cache while keeping prompt t
     await session.appendUserMessage('Fresh turn')
     expect(await session.generate(request())).toEqual({ kind: 'final', content: { ok: true } })
     expect(native.getFormattedChat.mock.calls[2][0]).toEqual([
-      { role: 'system', content: require('../../features/coach/prompts').coachInstructions },
+      { role: 'system', content: require('../../../../coach/src/prompts').coachInstructions },
       { role: 'user', content: 'Fresh turn' },
     ])
     expect(native.getFormattedChat.mock.calls[2][2].now).toBe(2000)
@@ -270,7 +270,7 @@ test('applies the JSON schema to output after the rendered assistant prefix', as
 
 test('invalid artifact does not claim a native context', async () => {
   let runtime
-  jest.isolateModules(() => { runtime = require('../../features/coach/runtime/llamaRuntime.native') })
+  jest.isolateModules(() => { runtime = require('../../../../coach/src/runtime/llamaRuntime.native') })
   const { initLlama } = require('llama.rn')
   initLlama.mockReset()
   expect(await runtime.llamaCoachRuntime.load({ verified: false, path: '', sha256: '', byteSize: 0 }))
@@ -281,7 +281,7 @@ test('invalid artifact does not claim a native context', async () => {
 test('loads the verified adapter only for the dedicated model and checks it attached', async () => {
   const { initLlama, releaseAllLlama } = require('llama.rn')
   let runtime
-  jest.isolateModules(() => { runtime = require('../../features/coach/runtime/llamaRuntime.native') })
+  jest.isolateModules(() => { runtime = require('../../../../coach/src/runtime/llamaRuntime.native') })
   const artifact = { verified: true, path: 'file:///model.gguf', sha256: 'a'.repeat(64), byteSize: 1 }
   const adapter = { ...artifact, path: 'file:///adapter.gguf', sha256: 'b'.repeat(64) }
   const settings = { contextTokens: 4096, temperature: 0.2 }
@@ -315,7 +315,7 @@ test('loads the verified adapter only for the dedicated model and checks it atta
 
 test('waits for release before starting another context', async () => {
   const { initLlama } = require('llama.rn')
-  const { llamaCoachRuntime } = require('../../features/coach/runtime/llamaRuntime.native')
+  const { llamaCoachRuntime } = require('../../../../coach/src/runtime/llamaRuntime.native')
   let finishRelease
   const release = jest.fn(
     () =>
@@ -342,7 +342,7 @@ test('waits for release before starting another context', async () => {
 
 test('repeated production disposal releases only its own claim', async () => {
   const { initLlama } = require('llama.rn')
-  const { llamaCoachRuntime } = require('../../features/coach/runtime/llamaRuntime.native')
+  const { llamaCoachRuntime } = require('../../../../coach/src/runtime/llamaRuntime.native')
   let finishRelease
   const releaseA = jest.fn(() => new Promise((resolve) => { finishRelease = resolve }))
   const releaseB = jest.fn().mockResolvedValue(undefined)
@@ -363,7 +363,7 @@ test('repeated production disposal releases only its own claim', async () => {
 
 test('repeated failed production disposal keeps its claim', async () => {
   let runtime
-  jest.isolateModules(() => { runtime = require('../../features/coach/runtime/llamaRuntime.native') })
+  jest.isolateModules(() => { runtime = require('../../../../coach/src/runtime/llamaRuntime.native') })
   const { initLlama } = require('llama.rn')
   const release = jest.fn().mockRejectedValue(new Error('release failed'))
   initLlama.mockReset().mockResolvedValue(context({ release }))
@@ -380,7 +380,7 @@ test('repeated failed production disposal keeps its claim', async () => {
 
 test('queued loads fail after native release rejects without starting another context', async () => {
   let runtime
-  jest.isolateModules(() => { runtime = require('../../features/coach/runtime/llamaRuntime.native') })
+  jest.isolateModules(() => { runtime = require('../../../../coach/src/runtime/llamaRuntime.native') })
   const { initLlama } = require('llama.rn')
   let rejectRelease
   initLlama.mockReset().mockResolvedValue(context({ release: () => new Promise((_, reject) => { rejectRelease = reject }) }))
@@ -396,7 +396,7 @@ test('queued loads fail after native release rejects without starting another co
 
 test('failed initialization cleanup blocks queued contexts and fails closed if cleanup rejects', async () => {
   let runtime
-  jest.isolateModules(() => { runtime = require('../../features/coach/runtime/llamaRuntime.native') })
+  jest.isolateModules(() => { runtime = require('../../../../coach/src/runtime/llamaRuntime.native') })
   const { initLlama, releaseAllLlama } = require('llama.rn')
   let rejectCleanup
   initLlama.mockReset().mockRejectedValue(new Error('load failed'))
@@ -417,7 +417,7 @@ test('failed initialization cleanup blocks queued contexts and fails closed if c
 test('production cancellation followed by initialization failure permits retry', async () => {
   const { initLlama } = require('llama.rn')
   let runtime
-  jest.isolateModules(() => { runtime = require('../../features/coach/runtime/llamaRuntime.native') })
+  jest.isolateModules(() => { runtime = require('../../../../coach/src/runtime/llamaRuntime.native') })
   const { llamaCoachRuntime } = runtime
   let finish, started
   const entered = new Promise((resolve) => { started = resolve })
@@ -447,7 +447,7 @@ test('production cancellation followed by initialization failure permits retry',
 })
 
 test('passes the actual final response union to the native formatter', async () => {
-  const schema = require('../../features/coach/contracts').coachResponseJsonSchema()
+  const schema = require('../../../../coach/src/contracts').coachResponseJsonSchema()
   const native = context({
     completion: jest.fn().mockResolvedValue(result({ content: '{"version":1,"kind":"cannot_fulfill","reason":"Unavailable"}' })),
     stopCompletion: jest.fn(),
@@ -470,7 +470,7 @@ describe('native operation deadlines', () => {
   }
   const fresh = () => {
     let runtime
-    jest.isolateModules(() => { runtime = require('../../features/coach/runtime/llamaRuntime.native') })
+    jest.isolateModules(() => { runtime = require('../../../../coach/src/runtime/llamaRuntime.native') })
     return runtime
   }
   const advance = async () => { await jest.advanceTimersByTimeAsync(120_000) }

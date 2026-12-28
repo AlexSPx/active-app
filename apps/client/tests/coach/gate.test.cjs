@@ -7,10 +7,10 @@ const { mkdtempSync, mkdirSync, rmSync, cpSync, appendFileSync } = require('node
 const { tmpdir } = require('node:os')
 
 const hash = (value) => createHash('sha256').update(value).digest('hex')
-const root = path.resolve(__dirname, '../..')
+const root = path.resolve(__dirname, '../../../..')
 
 test('review archive verifies pinned manifest and every output', async () => {
-  const { verifyReviewArchive } = await import('../../features/coach/knowledge/validate-data.mjs')
+  const { verifyReviewArchive } = await import('../../../../coach/src/knowledge/validate-data.mjs')
   const output = 'synthetic review output'
   const manifest = JSON.stringify({ outputs: { 'rows.jsonl': hash(output) } })
   const files = { 'manifest.json': manifest, 'rows.jsonl': output }
@@ -30,7 +30,7 @@ test('review archive verifies pinned manifest and every output', async () => {
 })
 
 test('development and release gates fail closed without evidence', () => {
-  const run = (purpose) => spawnSync(process.execPath, ['scripts/coach/gate.mjs', purpose], {
+  const run = (purpose) => spawnSync(process.execPath, ['coach/scripts/gate.mjs', purpose], {
     cwd: root, encoding: 'utf8', env: { ...process.env, COACH_EVIDENCE_ROOT: path.join(root, 'missing-evidence') },
   })
   assert.notEqual(run('development').status, 0)
@@ -40,7 +40,7 @@ test('development and release gates fail closed without evidence', () => {
 
 test('Expo config works without external evidence', () => {
   const result = spawnSync(process.execPath, [require.resolve('expo/bin/cli'), 'config', '--json'], {
-    cwd: root,
+    cwd: path.join(root, 'apps/client'),
     encoding: 'utf8',
     env: { ...process.env, EAS_BUILD: '1', COACH_EVIDENCE_ROOT: path.join(root, 'missing-evidence') },
   })
@@ -50,12 +50,12 @@ test('Expo config works without external evidence', () => {
 test('local gate rejects tampered shipped data without external evidence', () => {
   const copy = mkdtempSync(path.join(tmpdir(), 'coach-local-'))
   try {
-    for (const dir of ['features/coach', 'lib/data', 'scripts/coach']) {
+    for (const dir of ['coach/src', 'coach/data', 'apps/client/lib/data', 'coach/scripts']) {
       mkdirSync(path.dirname(path.join(copy, dir)), { recursive: true })
       cpSync(path.join(root, dir), path.join(copy, dir), { recursive: true })
     }
-    appendFileSync(path.join(copy, 'lib/data/coach/authoring-manifest.json'), ' ')
-    const result = spawnSync(process.execPath, ['scripts/coach/gate.mjs', 'local'], {
+    appendFileSync(path.join(copy, 'coach/data/authoring-manifest.json'), ' ')
+    const result = spawnSync(process.execPath, ['coach/scripts/gate.mjs', 'local'], {
       cwd: copy, encoding: 'utf8', env: { ...process.env, COACH_EVIDENCE_ROOT: path.join(copy, 'missing') },
     })
     assert.notEqual(result.status, 0)
@@ -68,16 +68,16 @@ test('local gate rejects tampered shipped data without external evidence', () =>
 test('local gate rejects development metadata reachable from the history repository', () => {
   const copy = mkdtempSync(path.join(tmpdir(), 'coach-graph-'))
   try {
-    for (const dir of ['features/coach', 'lib', 'scripts/coach']) {
+    for (const dir of ['coach/src', 'coach/data', 'apps/client/lib', 'coach/scripts']) {
       mkdirSync(path.dirname(path.join(copy, dir)), { recursive: true })
       cpSync(path.join(root, dir), path.join(copy, dir), { recursive: true })
     }
-    appendFileSync(path.join(copy, 'lib/repositories/CoachHistoryRepository.ts'), "\nimport '../../features/coach/historyQuery'\n")
-    const result = spawnSync(process.execPath, ['scripts/coach/gate.mjs', 'local'], {
+    appendFileSync(path.join(copy, 'apps/client/lib/repositories/CoachHistoryRepository.ts'), "\nimport '../../../../coach/src/historyQuery'\n")
+    const result = spawnSync(process.execPath, ['coach/scripts/gate.mjs', 'local'], {
       cwd: copy, encoding: 'utf8', env: { ...process.env, COACH_EVIDENCE_ROOT: path.join(copy, 'missing') },
     })
     assert.notEqual(result.status, 0)
-    assert.match(result.stderr, /Quarantined coach data reachable from the history repository: lib\/data\/coach\/exercise-planning-metadata\.json/)
+    assert.match(result.stderr, /Quarantined coach data reachable from the history repository: coach\/data\/exercise-planning-metadata\.json/)
   } finally {
     rmSync(copy, { recursive: true, force: true })
   }

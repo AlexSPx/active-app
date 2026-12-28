@@ -1,12 +1,12 @@
 import { useSettingsStore } from '../../settings/stores/settingsStore'
-import { isExpansionRequest } from '../v2/routineExpansion'
-import { coachDownloadGB, generalFiles, manifests, overallBytes, progressionFiles } from '../runtime/coachDownloads'
+import { isExpansionRequest } from '../../../../../coach/src/v2/routineExpansion'
+import { coachDownloadGB, generalFiles, manifests, overallBytes, progressionFiles } from '../../../../../coach/src/runtime/coachDownloads'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../../../lib/queryKeys'
 import { launchFacade } from '../../launch/launchFacade'
-import { createReviewSaver, newReviewId, reviewOwnerIsCurrent } from '../reviewSave'
+import { createReviewSaver, newReviewId, reviewOwnerIsCurrent } from '../../../../../coach/src/reviewSave'
 import {
   useProfileDatabase,
   useProfileDatabaseCleanup,
@@ -18,40 +18,40 @@ import {
   previewCoachLibraryEdit,
 } from '../../../lib/repositories/CoachLibraryRepository'
 import { useAuthStore } from '../../../stores/authStore'
-import { runLibraryTurn } from '../libraryTurn'
-import { runProgressionReview } from '../progressionReview'
-import { runStartingLoad } from '../startingLoad'
+import { runLibraryTurn } from '../../../../../coach/src/libraryTurn'
+import { runProgressionReview } from '../../../../../coach/src/progressionReview'
+import { runStartingLoad } from '../../../../../coach/src/startingLoad'
 import { useRunningWorkoutStore, type RunningWorkoutExercise } from '../../workout-session/stores/runningWorkoutStore'
-import { liveWorkoutIntent } from '../liveWorkout'
-import { interpretLiveMessage, type LiveRoute } from '../liveIntent'
-import { liveReply, type LiveChange } from '../liveChat'
-import { checkAcuteSafety, runCoachV2Turn } from '../v2/coachLoop'
-import { createLocalCoachBrain } from '../v2/localCoachBrain'
-import type { CoachState } from '../v2/types'
-import { coachInstructions } from '../prompts'
-import { boundedCoachSession, coachMaxOutputTokens, coachTurnTimeoutMs } from '../session'
-import { llamaCoachRuntime } from '../runtime/llamaRuntime'
+import { liveWorkoutIntent } from '../../../../../coach/src/liveWorkout'
+import { interpretLiveMessage, type LiveRoute } from '../../../../../coach/src/liveIntent'
+import { liveReply, type LiveChange } from '../../../../../coach/src/liveChat'
+import { checkAcuteSafety, runCoachV2Turn } from '../../../../../coach/src/v2/coachLoop'
+import { createLocalCoachBrain } from '../../../../../coach/src/v2/localCoachBrain'
+import type { CoachState } from '../../../../../coach/src/v2/types'
+import { coachInstructions } from '../../../../../coach/src/prompts'
+import { boundedCoachSession, coachMaxOutputTokens, coachTurnTimeoutMs } from '../../../../../coach/src/session'
+import { llamaCoachRuntime } from '../../../../../coach/src/runtime/llamaRuntime'
 import {
   deleteCoachModel,
   downloadCoachModel,
   getVerifiedModel,
   pruneUnusedCoachModels,
-} from '../runtime/modelFiles'
-import type { ModelFileResult } from '../runtime/modelFiles.native'
+} from '../../../../../coach/src/runtime/modelFiles'
+import type { ModelFileResult } from '../../../../../coach/src/runtime/modelFiles.native'
 import {
   activeCoachModel as model,
   progressionExtractionModel,
   progressionOnly,
   type CoachArtifactManifest,
-} from '../runtime/modelManifest'
-import type { CoachProgressionExtractor, CoachRuntimeSession, VerifiedCoachArtifact } from '../runtime/types'
-import { coachResponseSchema, type CoachResponse, type CoachReview } from '../contracts'
+} from '../../../../../coach/src/runtime/modelManifest'
+import type { CoachProgressionExtractor, CoachRuntimeSession, VerifiedCoachArtifact } from '../../../../../coach/src/runtime/types'
+import { coachResponseSchema, type CoachResponse, type CoachReview } from '../../../../../coach/src/contracts'
 import {
   CoachConversationRepository,
   formatCoachMetric,
   type ConversationItem,
   type ConversationSummary,
-} from '../conversations'
+} from '../../../../../coach/src/conversations'
 import { exerciseCatalog } from '../../../lib/exercises/catalog'
 
 type Item = ConversationItem

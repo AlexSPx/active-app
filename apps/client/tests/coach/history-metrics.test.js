@@ -1,4 +1,4 @@
-const { calculateHistoryMetrics } = require('../../features/coach/historyMetrics')
+const { calculateHistoryMetrics } = require('../../../../coach/src/historyMetrics')
 
 test('calculates only recorded sets and reports unknown or malformed weights', () => {
   const actual = calculateHistoryMetrics([

@@ -3,8 +3,8 @@ jest.mock('../../features/launch/launchFacade', () => ({
 }))
 jest.mock('../../lib/sync', () => ({ syncEngine: {} }))
 
-const { runLibraryTurn } = require('../../features/coach/libraryTurn')
-const { coachResponseSchema } = require('../../features/coach/contracts')
+const { runLibraryTurn } = require('../../../../coach/src/libraryTurn')
+const { coachResponseSchema } = require('../../../../coach/src/contracts')
 const { previewCoachLibraryEdit } = require('../../lib/repositories/CoachLibraryRepository')
 
 const updatedAt = '2026-11-23T12:00:00.000Z'
@@ -246,7 +246,7 @@ test('respects alive guard and yields workout creation, advice, and history prom
 })
 
 test('handles fractional minute durations and appended user-supplied context directly in runLibraryTurn', async () => {
-  const { runLibraryTurn } = require('../../features/coach/libraryTurn')
+  const { runLibraryTurn } = require('../../../../coach/src/libraryTurn')
   const fractional = await runLibraryTurn({
     message: 'Set Bike to 1.15 minutes in workout Upper Day\nUser-supplied context: {"equipment":["full gym"]}',
     readLibrary: async () => library,

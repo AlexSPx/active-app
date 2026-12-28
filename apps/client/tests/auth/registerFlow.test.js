@@ -1,8 +1,8 @@
 const mockUser = { id: 'local:device', registrationCompleted: false }
 const mockReplace = jest.fn()
 const mockPush = jest.fn()
-jest.mock('../../features/coach/runtime/modelManifest', () => ({
-  ...jest.requireActual('../../features/coach/runtime/modelManifest'),
+jest.mock('../../../../coach/src/runtime/modelManifest', () => ({
+  ...jest.requireActual('../../../../coach/src/runtime/modelManifest'),
   progressionOnly: false,
 }))
 const mockBack = jest.fn()

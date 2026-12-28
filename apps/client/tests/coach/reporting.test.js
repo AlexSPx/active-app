@@ -17,7 +17,7 @@ const {
   COACH_NOTICE_ACCEPTED_KEY,
   markCoachNoticeAccepted,
   readCoachNoticeAccepted,
-} = require('../../features/coach/noticeAcceptance')
+} = require('../../../../coach/src/noticeAcceptance')
 const {
   COACH_REPORT_LIMITS,
   CoachReportDraftRepository,
@@ -29,7 +29,7 @@ const {
   getCoachReportProjectId,
   isCoachReportingEnabled,
   submitCoachReport,
-} = require('../../features/coach/reporting')
+} = require('../../../../coach/src/reporting')
 
 function createDraftDb() {
   const sql = new DatabaseSync(':memory:')

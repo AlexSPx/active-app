@@ -36,7 +36,7 @@ Read this file and inspect git status before each session. Preserve unrelated ed
 
 - [ ] **4.1 Device matrix.** Use production-like builds on representative physical Android devices. Record build, device, OS, data size, repeat count, median and p95. Test airplane-mode cold launch, full workout, process kill, restore, history and backup. Cover large fonts, TalkBack, dark mode and reduced motion.
 - [ ] **4.2 Model lifecycle.** In an authorized development build test insufficient space, interrupted download, checksum failure, offline restart, lock, cancellation, memory pressure and deletion. Verify no remote inference, stale answers or unintended saves. Keep ordinary builds gated.
-- [ ] **4.3 Evidence.** From apps/client run ../../node_modules/.bin/jest --runInBand and node --test tests/coach/gate.test.cjs. Run node scripts/coach/gate.mjs development and record release gate status separately. Document unavailable independent reviews, rights and device evidence. Never fabricate passing evidence or relax gates.
+- [ ] **4.3 Evidence.** From apps/client run ../../node_modules/.bin/jest --runInBand and node --test tests/coach/gate.test.cjs. Run node ../../coach/scripts/gate.mjs development and record release gate status separately. Document unavailable independent reviews, rights and device evidence. Never fabricate passing evidence or relax gates.
 
 Proposed targets for validation, pending hardware baselines — cold home under 2 s, search and local history under 100 and 150 ms respectively, set feedback under 50 ms, restoration and demo first frame under 500 ms each, warm first token under 2 s, valid structured responses at least 99%, zero lost completed workouts. Report safety failures individually.
 
