@@ -24,6 +24,26 @@ The same clearance problem appears in four more demos. The middle frame in each 
 
 Prioritize the curl and both Bradford presses. Check the curl arc with the head in its supported position. For presses, give the shaft enough vertical clearance before it travels across the crown. The behind-the-neck push press has a smaller overlap of about 1.6 mm.
 
+## Upper-body motion and camera
+
+The upper-body review screened 415 lifting and pulling clips and inspected 420 rendered frames across 84 exercises. The first three rows below show poses to review. The last two show how framing can hide the movement.
+
+![Overhead raise, ring muscle-up, renegade row, kettlebell row and triceps pushdown](upper-body.jpg)
+
+### High priority
+
+- **Upper-arm twist.** Standing Front Barbell Raise Over Head rolls the left upper arm about 35° in 50 ms ending at 1.25 s. Cable Incline Pushdown rolls it about 48° in 50 ms ending at 1.05 s. Inspect the shoulder contour in slow motion. The [arm solver](../../../tools/exercise-model/barbell-standing-more.mjs#L78) can choose an unstable rotation axis when the arm points nearly opposite its resting direction and no roll guide is supplied. Test an elbow-based guide through the full lift and return.
+- **Grip and elbow posture.** In Muscle Up the elbows flare sideways during turnover and remain bent at the top. Check the [ring grip axes](../../../tools/exercise-model/final-apparatus.mjs#L509) on both sides. Ring Dips explicitly mirrors the axis and the standard Muscle Up passes the same direction to both grips. Also check the wrist during Kettlebell Halo and Rack Delivery before changing the shared wrist solver.
+- **Support and range.** In [Alternating Renegade Row](../../../tools/exercise-model/kettlebell-catalog-more.mjs#L173), the supporting elbow stays bent about 70° while the toes sink below the floor. Solve the plank and kettlebell contacts together. [V-Bar Pullup](../../../tools/exercise-model/supplemental-bench.mjs#L150) starts with about 62° of elbow bend, cutting out the extended hang. [Elevated Cable Rows](../../../tools/exercise-model/supplemental-cable.mjs#L93) moves from about 53° to 89° of elbow bend.
+
+The rotation screen divided each rep into 72 intervals and measured the change in world rotation about the upper arm’s long axis. **29 clips exceeded 20° in one interval.** Interval duration varies by clip. A broader screen flagged 135 clips for rapid rotation or proximity to the opposite of the resting direction. Treat these as review candidates. Proximity alone does not demonstrate a flip.
+
+### Camera and equipment
+
+- **Hidden working hand.** At 1.44 s in One-Arm Kettlebell Row the torso hides the bell. At 1.62 s in Triceps Pushdown the hips hide the handle. [Camera scoring](../../../tools/exercise-model/viewer.mjs#L678) checks the chest, head, pelvis and shins and infers the working hand from dumbbell visibility. Score the active grip and implement at peak contraction, including kettlebells and cables. Check Preacher Curl and Leverage Shoulder Press for rear views that obscure the arms.
+- **Cable routing.** Inspect Cable Incline Pushdown at setup and Cable Lying Triceps Extension at 1.62 s from the side. The cable appears to cross the face in the default view. Confirm clearance in 3D before changing the path. Compare the diagonal pull in Wide-Grip Lat Pulldown with the overhead pulley in the [behind-the-neck variant](../../../tools/exercise-model/cable-training.mjs#L242).
+- **Machine geometry.** The [fixture renderer](../../../tools/exercise-model/machine-strength-fixtures.mjs#L58) scales segments to match moving endpoints. In Reverse Machine Flyes the levers tilt outward as the arms open. Check rigid lever lengths and pivot axes through the rep, and inspect Machine Preacher Curls for elbow contact with the pad.
+
 ## Floor contact
 
 These side views plot the posed body vertices. The line marks floor height, orange marks penetration, and the number gives the lowest vertex at the indicated percentage of the rep. Equipment is omitted. Air Bike provides a near-contact comparison.
