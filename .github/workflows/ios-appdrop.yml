@@ -1,0 +1,80 @@
+name: iOS AppDrop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Update the existing AppDrop link after building
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-appdrop
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event.repository.visibility == 'public'
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      APPDROP_BUILD_NUMBER: ${{ github.run_number }}
+      EXPO_NO_DOTENV: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.6.0
+      - name: Install dependencies
+        run: |
+          corepack enable
+          corepack prepare yarn@1.22.22 --activate
+          yarn install --frozen-lockfile
+      - name: Generate the iOS workspace
+        working-directory: apps/client
+        run: |
+          yarn expo prebuild --platform ios --no-install
+          pod install --project-directory=ios
+      - name: Build an unsigned device IPA
+        working-directory: apps/client/ios
+        run: |
+          xcodebuild -quiet -workspace ActiveNext.xcworkspace -scheme ActiveNext \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO build
+          cd "$RUNNER_TEMP"
+          mkdir Payload
+          mv DerivedData/Build/Products/Release-iphoneos/ActiveNext.app Payload/
+          test -s Payload/ActiveNext.app/main.jsbundle
+          ditto -c -k --keepParent --norsrc Payload ActiveNext.ipa
+          test "$(stat -f %z ActiveNext.ipa)" -le 500000000
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ActiveNext-iOS
+          path: ${{ runner.temp }}/ActiveNext.ipa
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: github.event.repository.visibility == 'public' && inputs.publish && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ActiveNext-iOS
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.6.0
+      - name: Update the existing install link
+        env:
+          APPDROP_UPDATE_URL: ${{ secrets.APPDROP_UPDATE_URL }}
+        run: |
+          : "${APPDROP_UPDATE_URL:?Set APPDROP_UPDATE_URL after the first local upload}"
+          url=$(npx --yes appdrop@0.14.1 ActiveNext.ipa --update "$APPDROP_UPDATE_URL")
+          echo "[Install Active Next]($url)" >> "$GITHUB_STEP_SUMMARY"

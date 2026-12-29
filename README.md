@@ -48,6 +48,8 @@ Once the development build is installed, run `yarn start` to restart Metro. Use 
 
 You can run the native app without a server. The [native launch policy](apps/client/config/launchPolicy.ts) disables accounts, backend access, and sync.
 
+For iPhone testing, see [AppDrop builds and updates](docs/testing/ios-appdrop.md).
+
 ## Project layout
 
 | Path                                        | What's inside                                                                   |

@@ -1,3 +1,4 @@
+const appDropBuildNumber = process.env.APPDROP_BUILD_NUMBER
 const maestroTestBuild = process.env.MAESTRO_TEST_BUILD === '1'
 const { execFileSync } = require('node:child_process')
 
@@ -23,6 +24,7 @@ export default {
     },
     assetBundlePatterns: ['**/*'],
     ios: {
+      ...(appDropBuildNumber ? { buildNumber: appDropBuildNumber } : {}),
       bundleIdentifier: 'com.alexspx.activenext',
       supportsTablet: true,
       icon: {
@@ -177,7 +179,7 @@ export default {
       },
     },
     updates: {
-      ...(maestroTestBuild ? { enabled: false } : {}),
+      ...(maestroTestBuild || appDropBuildNumber ? { enabled: false } : {}),
       url: 'https://u.expo.dev/8dee9569-7b46-47df-b72f-21833f59e85c',
     },
     runtimeVersion: {
