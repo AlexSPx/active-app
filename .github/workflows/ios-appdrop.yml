@@ -39,7 +39,7 @@ jobs:
         working-directory: apps/client
         run: |
           yarn expo prebuild --platform ios --no-install
-          pod install --project-directory=ios
+          pod install --project-directory=ios || pod install --project-directory=ios
       - name: Build an unsigned device IPA
         working-directory: apps/client/ios
         run: |
