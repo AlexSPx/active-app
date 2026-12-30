@@ -1,0 +1,56 @@
+name: iOS Appetize simulator
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-appetize
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event.repository.visibility == 'public'
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      APPDROP_BUILD_NUMBER: ${{ github.run_number }}
+      EXPO_NO_DOTENV: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.6.0
+      - name: Install dependencies
+        run: |
+          corepack enable
+          corepack prepare yarn@1.22.22 --activate
+          yarn install --frozen-lockfile
+      - name: Generate the iOS workspace
+        working-directory: apps/client
+        run: |
+          yarn expo prebuild --platform ios --no-install
+          pod install --project-directory=ios || pod install --project-directory=ios
+      - name: Build the release app for Apple silicon simulators
+        working-directory: apps/client/ios
+        run: |
+          xcodebuild -quiet -workspace ActiveNext.xcworkspace -scheme ActiveNext \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+      - name: Verify and package the simulator app
+        run: |
+          cd "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator"
+          test "$(plutil -extract DTPlatformName raw ActiveNext.app/Info.plist)" = iphonesimulator
+          test -s ActiveNext.app/main.jsbundle
+          zip -qry "$RUNNER_TEMP/ActiveNext-Simulator.zip" ActiveNext.app
+          unzip -tq "$RUNNER_TEMP/ActiveNext-Simulator.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/ActiveNext-Simulator.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 1

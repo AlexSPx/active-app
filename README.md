@@ -50,6 +50,8 @@ You can run the native app without a server. The [native launch policy](apps/cli
 
 For iPhone testing, see [AppDrop builds and updates](docs/testing/ios-appdrop.md).
 
+For browser testing, run **iOS Appetize simulator** in GitHub Actions on a public repository. Download **ActiveNext-Simulator.zip** within one day and [upload it to Appetize](https://appetize.io/upload) without extracting it. The release build includes the JavaScript bundle and runs without Metro.
+
 ## Project layout
 
 | Path                                        | What's inside                                                                   |
