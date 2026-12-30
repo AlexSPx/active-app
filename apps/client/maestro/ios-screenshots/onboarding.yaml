@@ -1,0 +1,15 @@
+appId: com.alexspx.activenext
+---
+- launchApp
+- assertVisible: 'Welcome to Active'
+- takeScreenshot: welcome
+- tapOn: 'I agree to the Terms of Service and Privacy Policy.'
+- tapOn: 'Continue'
+- assertVisible: 'What will you build\?'
+- takeScreenshot: onboarding-plan
+- tapOn: 'Skip'
+- assertVisible: 'Stay on track'
+- takeScreenshot: onboarding-notifications
+- tapOn: 'Not now|Finish setup'
+- assertVisible: 'Today'
+- takeScreenshot: home

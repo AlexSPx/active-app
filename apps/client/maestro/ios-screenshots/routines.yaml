@@ -1,0 +1,45 @@
+appId: com.alexspx.activenext
+---
+- openLink: 'activenext:///routines'
+- runFlow:
+    when:
+      visible: 'Open in.*Active Next.*'
+    commands:
+      - tapOn: 'Open'
+- tapOn: 'Create routine'
+- assertVisible: 'Routine name'
+- takeScreenshot: routine-create
+- tapOn: 'Routine name'
+- inputText: 'Strength and Recovery'
+- hideKeyboard
+- tapOn: 'Next: Training plan'
+- scrollUntilVisible:
+    element:
+      text: 'Add first day'
+    direction: DOWN
+- takeScreenshot: routine-create-training-plan
+- tapOn: 'Add first day'
+- tapOn: 'Choose workout'
+- assertVisible: 'Choose workouts'
+- takeScreenshot: routine-workout-picker
+- tapOn: 'Upper Body Strength'
+- tapOn: 'Done'
+- tapOn: 'Add day'
+- tapOn: 'Rest day'
+- scrollUntilVisible:
+    element:
+      text: 'Set as active routine'
+    direction: DOWN
+- tapOn: 'Set as active routine'
+- tapOn: 'Save & set active'
+- assertVisible: 'View routine Strength and Recovery'
+- takeScreenshot: routines
+- tapOn: 'View routine Strength and Recovery'
+- scrollUntilVisible:
+    element:
+      text: 'Edit routine'
+    direction: DOWN
+- takeScreenshot: routine-detail
+- tapOn: 'Edit routine'
+- assertVisible: 'Routine name'
+- takeScreenshot: routine-edit

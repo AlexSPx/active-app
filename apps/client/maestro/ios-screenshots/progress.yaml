@@ -1,0 +1,33 @@
+appId: com.alexspx.activenext
+---
+- openLink: 'activenext:///'
+- runFlow:
+    when:
+      visible: 'Open in.*Active Next.*'
+    commands:
+      - tapOn: 'Open'
+- scrollUntilVisible:
+    element:
+      text: 'Add progress widget'
+    direction: DOWN
+- tapOn: 'Add progress widget'
+- assertVisible: 'Search exercises'
+- takeScreenshot: progress-widget-picker
+- tapOn: 'Search exercises'
+- inputText: 'Dumbbell Bench Press'
+- tapOn: 'Dumbbell Bench Press'
+- scrollUntilVisible:
+    element:
+      text: 'Add widget'
+      enabled: true
+    direction: DOWN
+- tapOn:
+    text: 'Add widget'
+    enabled: true
+- scrollUntilVisible:
+    element:
+      text: 'Open.*Dumbbell Bench Press.*'
+    direction: DOWN
+- tapOn: 'Open.*Dumbbell Bench Press.*'
+- assertVisible: 'Progress period'
+- takeScreenshot: progress-detail

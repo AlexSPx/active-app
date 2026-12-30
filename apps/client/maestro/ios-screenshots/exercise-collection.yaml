@@ -1,0 +1,19 @@
+appId: com.alexspx.activenext
+---
+- openLink: 'activenext:///exercises'
+- runFlow:
+    when:
+      visible: 'Open in.*Active Next.*'
+    commands:
+      - tapOn: 'Open'
+- assertVisible: 'Filter equipment:.*'
+- takeScreenshot: exercises
+- tapOn: 'Filter equipment:.*'
+- assertVisible: 'Equipment'
+- takeScreenshot: exercises-equipment-filter
+- tapOn: 'All equipment'
+- tapOn: 'Search|Name, muscle or equipment'
+- inputText: 'Dumbbell Bench Press'
+- tapOn: 'View Dumbbell Bench Press,.*'
+- assertVisible: 'Close exercise details'
+- takeScreenshot: exercise-detail

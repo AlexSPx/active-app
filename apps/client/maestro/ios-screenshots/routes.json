@@ -1,0 +1,21 @@
+[
+  ["coach", "coach", "Coach|On-device Coach"],
+  ["onboarding-coach-brief", "onboarding/coach?kind=routine", "Body focus"],
+  ["settings", "settings", "Settings"],
+  ["settings-training-profile", "settings/profile", "Training profile first name"],
+  ["settings-body-measurements", "settings/body", "Body measurements"],
+  ["settings-time-zone", "settings/time-zone", "Time zone"],
+  ["settings-appearance", "settings/theme", "Appearance mode"],
+  ["settings-workout-logging", "settings/workout-logging", "Workout logging"],
+  ["settings-rest-timer", "settings/rest-timer", "Default duration"],
+  ["settings-permissions", "settings/permissions", "Manage notification access and rest timer alerts."],
+  ["settings-coach-memory", "settings/coach-memory", "Use memory across chats"],
+  ["settings-data", "settings/data", "Data on this device"],
+  ["settings-backup", "settings/backup", "Backup and restore"],
+  ["settings-self-hosted-account", "settings/server", "Self-hosted account"],
+  ["settings-about", "settings/about", "About"],
+  ["settings-dependencies", "settings/dependencies", "Dependencies"],
+  ["legal-terms-of-service", "legal/terms-of-service", "Terms of Service"],
+  ["legal-privacy-policy", "legal/privacy-policy", "Privacy Policy"],
+  ["page-not-found", "screenshot-missing-page", "Go to home screen!"]
+]

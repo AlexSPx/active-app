@@ -2,6 +2,11 @@ name: iOS Appetize simulator
 
 on:
   workflow_dispatch:
+    inputs:
+      screenshots:
+        description: Capture the iPhone screenshot suite
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,6 +23,7 @@ jobs:
     env:
       APPDROP_BUILD_NUMBER: ${{ github.run_number }}
       EXPO_NO_DOTENV: '1'
+      MAESTRO_TEST_BUILD: ${{ inputs.screenshots && '1' || '0' }}
       # Compile Expo modules together to avoid Swift ABI mismatches in prebuilt frameworks.
       EXPO_USE_PRECOMPILED_MODULES: '0'
     steps:
@@ -54,13 +60,24 @@ jobs:
           zip -qry "$RUNNER_TEMP/ActiveNext-Simulator.zip" ActiveNext.app
           unzip -tq "$RUNNER_TEMP/ActiveNext-Simulator.zip"
       - name: Check that Active Next launches on an iPhone simulator
+        id: simulator
         timeout-minutes: 10
+        env:
+          CAPTURE_SCREENSHOTS: ${{ inputs.screenshots }}
         run: |
-          device=$(xcrun simctl list devices available -j | jq -er '
-            [.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          device=$(xcrun simctl list devices available -j | jq -er --arg capture "$CAPTURE_SCREENSHOTS" '
+            [.devices | to_entries | map(select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-")))
+              | sort_by(.key | split("iOS-")[1] | split("-") | map(tonumber)) | reverse | .[].value[]
+              | select(if $capture == "true" then .name == "iPhone 17 Pro" else (.name | startswith("iPhone")) end)][0].udid')
           xcrun simctl bootstatus "$device" -b
           app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator/ActiveNext.app"
           xcrun simctl install "$device" "$app"
+          if [[ "$CAPTURE_SCREENSHOTS" == true ]]; then
+            xcrun simctl ui "$device" appearance light
+            xcrun simctl status_bar "$device" override --time "9:41" --dataNetwork wifi \
+              --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 \
+              --batteryState unplugged --batteryLevel 100
+          fi
           bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
           launch=$(xcrun simctl launch --stderr="$RUNNER_TEMP/launch.log" "$device" "$bundle")
           echo "$launch"
@@ -73,9 +90,45 @@ jobs:
             cat "$RUNNER_TEMP/launch.log"
             exit 1
           fi
+          echo "udid=$device" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
           path: ${{ runner.temp }}/ActiveNext-Simulator.zip
           archive: false
           if-no-files-found: error
           retention-days: 1
+      - name: Install pinned Maestro CLI
+        if: inputs.screenshots
+        run: |
+          maestro_version="$(cat apps/client/.maestro-version)"
+          curl -fsSL "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-${maestro_version}/maestro.zip" \
+            -o "$RUNNER_TEMP/maestro.zip"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Capture the iPhone screens
+        if: inputs.screenshots
+        timeout-minutes: 35
+        env:
+          SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
+          MAESTRO_CLI_NO_ANALYTICS: '1'
+        run: |
+          node apps/client/scripts/capture-ios-screenshots.mjs "$SIMULATOR_UDID" "$RUNNER_TEMP/ios-review"
+      - name: Upload iPhone screenshots
+        if: ${{ !cancelled() && inputs.screenshots }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: iphone-screenshots
+          path: ${{ runner.temp }}/ios-review/screenshots/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload iPhone screenshot diagnostics
+        if: ${{ !cancelled() && inputs.screenshots }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: iphone-screenshot-diagnostics
+          path: |
+            ${{ runner.temp }}/ios-review/diagnostics/
+            ${{ runner.temp }}/simulator.log
+            ${{ runner.temp }}/launch.log
+          if-no-files-found: warn
+          retention-days: 14

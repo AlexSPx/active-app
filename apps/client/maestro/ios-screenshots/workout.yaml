@@ -1,0 +1,78 @@
+appId: com.alexspx.activenext
+---
+- launchApp
+- tapOn: 'Workouts'
+- tapOn: 'Create workout'
+- assertVisible: 'Workout name, required'
+- takeScreenshot: workout-create
+- tapOn: 'Workout name, required'
+- inputText: 'Upper Body Strength'
+- hideKeyboard
+- tapOn: 'Next: Exercises'
+- assertVisible: 'Add exercises'
+- takeScreenshot: workout-create-exercises
+- tapOn: 'Add exercises'
+- tapOn: 'Search exercises'
+- inputText: 'Dumbbell Bench Press'
+- hideKeyboard
+- assertVisible: 'Dumbbell Bench Press, chest, equipment: DUMBBELL'
+- takeScreenshot: workout-exercise-search
+- tapOn: 'Dumbbell Bench Press, chest, equipment: DUMBBELL'
+- tapOn: 'Done, 1 selected'
+- scrollUntilVisible:
+    element:
+      text: 'Set 1 weight in kilograms'
+    direction: DOWN
+- tapOn: 'Set 1 weight in kilograms'
+- inputText: '24'
+- tapOn: 'Set 1 reps'
+- inputText: '8'
+- tapOn: 'Exercises'
+- tapOn: 'Save workout'
+- assertVisible: 'View workout Upper Body Strength'
+- takeScreenshot: workouts
+- tapOn: 'View workout Upper Body Strength'
+- assertVisible: 'Edit workout'
+- takeScreenshot: workout-detail
+- tapOn: 'Edit workout'
+- assertVisible: 'Workout name, required'
+- takeScreenshot: workout-edit
+- tapOn: 'Cancel'
+- assertVisible: 'Edit workout'
+- tapOn: 'Back'
+- tapOn: 'Start workout(: Upper Body Strength)?'
+- scrollUntilVisible:
+    element:
+      text: 'Working set 1 weight in kilograms'
+    direction: DOWN
+- takeScreenshot: workout-session
+- tapOn: 'Working set 1 weight in kilograms'
+- inputText: '24'
+- tapOn: 'Working set 1 reps'
+- inputText: '8'
+- hideKeyboard
+- tapOn: 'Working set 1 completed'
+- assertVisible: 'Skip rest timer'
+- takeScreenshot: workout-rest-timer
+- tapOn: 'Skip rest timer'
+- tapOn: 'Finish workout'
+- assertVisible:
+    id: 'finish-done-button'
+- takeScreenshot: workout-completion
+- tapOn:
+    id: 'finish-open-editor'
+- assertVisible:
+    id: 'session-share-card-frame'
+- takeScreenshot: workout-share-card
+- tapOn: 'Back to recap'
+- tapOn:
+    id: 'finish-done-button'
+- tapOn: 'History'
+- scrollUntilVisible:
+    element:
+      text: 'View Upper Body Strength.*'
+    direction: DOWN
+- takeScreenshot: history
+- tapOn: 'View Upper Body Strength.*'
+- assertVisible: 'Session record'
+- takeScreenshot: history-session-record

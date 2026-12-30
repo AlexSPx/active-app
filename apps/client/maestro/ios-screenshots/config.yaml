@@ -1,0 +1,8 @@
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - onboarding
+    - workout
+    - routines
+    - exercise-collection
+    - progress
