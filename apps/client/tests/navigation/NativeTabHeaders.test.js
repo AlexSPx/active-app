@@ -60,12 +60,17 @@ function render(component) {
 }
 afterEach(() => act(() => view.unmount()))
 
-test('Today and the Router stack share a native Settings button and large titles', () => {
+test('Only Today uses a large title and both headers keep native Settings', () => {
   const header = render(TodayNavigation).findByType('ScreenStackItem').props.headerConfig
-  expect(header.largeTitle).toBe(true)
+  expect(header).toMatchObject({
+    largeTitle: true,
+    backgroundColor: 'transparent',
+    largeTitleBackgroundColor: 'transparent',
+    hideShadow: true,
+  })
   act(() => view.update(React.createElement(ExercisesLayout)))
   const options = view.root.findByType('Stack').props.screenOptions
-  expect(options.headerLargeTitleEnabled).toBe(true)
+  expect(options.headerLargeTitleEnabled).toBe(false)
   for (const button of [
     header.headerRightBarButtonItems[0],
     options.unstable_headerRightItems()[0],
