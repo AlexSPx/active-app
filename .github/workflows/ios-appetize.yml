@@ -18,6 +18,8 @@ jobs:
     env:
       APPDROP_BUILD_NUMBER: ${{ github.run_number }}
       EXPO_NO_DOTENV: '1'
+      # Compile Expo modules together to avoid Swift ABI mismatches in prebuilt frameworks.
+      EXPO_USE_PRECOMPILED_MODULES: '0'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -48,6 +50,22 @@ jobs:
           test -s ActiveNext.app/main.jsbundle
           zip -qry "$RUNNER_TEMP/ActiveNext-Simulator.zip" ActiveNext.app
           unzip -tq "$RUNNER_TEMP/ActiveNext-Simulator.zip"
+      - name: Check that Active Next launches on an iPhone simulator
+        timeout-minutes: 10
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -er '
+            [.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$device" -b
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator/ActiveNext.app"
+          xcrun simctl install "$device" "$app"
+          bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+          launch=$(xcrun simctl launch --stderr="$RUNNER_TEMP/launch.log" "$device" "$bundle")
+          echo "$launch"
+          sleep 10
+          if ! kill -0 "${launch##*: }"; then
+            cat "$RUNNER_TEMP/launch.log"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v7
         with:
           path: ${{ runner.temp }}/ActiveNext-Simulator.zip
