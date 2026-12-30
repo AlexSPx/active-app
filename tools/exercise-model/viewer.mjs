@@ -171,15 +171,22 @@ function fitPerspectiveDistance(box, target, viewDir, aspect) {
   return distance;
 }
 
-function collectOccluders(figureRoot) {
+const activeEquipmentPattern = /^(Hand grip|Cable|Elastic band|Straight bar|Rope|Stirrup|V-bar|Handle)/i;
+const frontSupportPadPattern = /preacher|arm pad/i;
+
+function collectOccluders(figureRoot, excludeActiveEquipment = false) {
   const meshes = [];
+  const handheld = excludeActiveEquipment
+    ? new Set([left, right, barbell, kettlebell, secondKettlebell, ezCurlBar, cradleDumbbell])
+    : null;
   scene.traverseVisible((obj) => {
     if (!obj.isMesh || obj.userData.isStudioFloor) return;
     let ancestor = obj;
     while (ancestor) {
-      if (ancestor === figureRoot) return;
+      if (ancestor === figureRoot || (handheld && handheld.has(ancestor))) return;
       ancestor = ancestor.parent;
     }
+    if (excludeActiveEquipment && activeEquipmentPattern.test(obj.name)) return;
     meshes.push(obj);
   });
   return meshes;
@@ -657,6 +664,34 @@ function enableFixtureShadows(root) {
   });
 }
 
+const gripSeats = {
+  L: dumbbellGripTransform(1).position,
+  R: dumbbellGripTransform(-1).position,
+};
+const bodyOcclusionBoxes = [
+  ['Pelvis', new THREE.Box3(new THREE.Vector3(-0.14, -0.10, -0.10), new THREE.Vector3(0.14, 0.12, 0.05))],
+  ['Lumbar', new THREE.Box3(new THREE.Vector3(-0.13, 0.0, -0.08), new THREE.Vector3(0.13, 0.16, 0.09))],
+  ['Chest', new THREE.Box3(new THREE.Vector3(-0.17, 0.0, -0.09), new THREE.Vector3(0.17, 0.23, 0.11))],
+  ['ThighL', new THREE.Box3(new THREE.Vector3(-0.065, -0.40, -0.07), new THREE.Vector3(0.065, -0.02, 0.06))],
+  ['ThighR', new THREE.Box3(new THREE.Vector3(-0.065, -0.40, -0.07), new THREE.Vector3(0.065, -0.02, 0.06))],
+].map(([name, box]) => [asset.scene.getObjectByName(name), box]).filter(([bone]) => Boolean(bone));
+const bodyOcclusionInv = new THREE.Matrix4();
+const bodyOcclusionRay = new THREE.Ray();
+const bodyOcclusionHit = new THREE.Vector3();
+
+function isOccludedByBody(point, viewDir) {
+  for (const [bone, box] of bodyOcclusionBoxes) {
+    bodyOcclusionInv.copy(bone.matrixWorld).invert();
+    bodyOcclusionRay.origin.copy(point).applyMatrix4(bodyOcclusionInv);
+    if (box.containsPoint(bodyOcclusionRay.origin)) continue;
+    bodyOcclusionRay.direction.copy(viewDir).transformDirection(bodyOcclusionInv);
+    if (bodyOcclusionRay.intersectBox(box, bodyOcclusionHit)) {
+      if (bodyOcclusionHit.sub(bodyOcclusionRay.origin).dot(bodyOcclusionRay.direction) > 0.05) return true;
+    }
+  }
+  return false;
+}
+
 function selectBestAngle(id) {
   // Some implements hide the working arm from the default muscle-facing view.
   if (exercise.viewAngle !== undefined) return THREE.MathUtils.degToRad(exercise.viewAngle);
@@ -667,7 +702,7 @@ function selectBestAngle(id) {
   const isPosterior = exercise.primary.length > 0 &&
     exercise.primary.every((m) => posteriorMuscles.has(m)) &&
     !exercise.primary.some((m) => anteriorMuscles.has(m));
-  const occluders = collectOccluders(asset.scene);
+  const occluders = collectOccluders(asset.scene, true);
   const chestBone = asset.scene.getObjectByName('Chest');
   const pelvisBone = asset.scene.getObjectByName('Pelvis');
   const headBone = asset.scene.getObjectByName('Head');
@@ -675,10 +710,10 @@ function selectBestAngle(id) {
   const shinRBone = asset.scene.getObjectByName('ShinR');
   const footLBone = asset.scene.getObjectByName('FootL');
   const footRBone = asset.scene.getObjectByName('FootR');
-  const workingHandBone = left.visible !== right.visible
-    ? asset.scene.getObjectByName(left.visible ? 'HandL' : 'HandR')
-    : null;
-  const handPos = new THREE.Vector3();
+  const handBones = {
+    L: asset.scene.getObjectByName('HandL'),
+    R: asset.scene.getObjectByName('HandR'),
+  };
   const keyTargets = [
     [chestBone, 1.8],
     [headBone, 1.5],
@@ -686,7 +721,65 @@ function selectBestAngle(id) {
     [shinLBone, 0.8],
     [shinRBone, 0.8],
   ].filter(([bone]) => Boolean(bone));
-  const sampleTimes = [0, clip.duration * 0.5];
+  const peakTime = exercise.phases?.length >= 4
+    ? THREE.MathUtils.clamp((exercise.phases[2][0] + exercise.phases[3][0]) * 0.5, 0, clip.duration)
+    : clip.duration * 0.5;
+  const sampleTimes = [0, peakTime];
+
+  const gripWorld = (side, out = new THREE.Vector3()) =>
+    handBones[side].localToWorld(out.copy(gripSeats[side]));
+  const chestInv = new THREE.Matrix4();
+  const gripL0 = new THREE.Vector3();
+  const gripR0 = new THREE.Vector3();
+  const gripLP = new THREE.Vector3();
+  const gripRP = new THREE.Vector3();
+  let travelL = 0;
+  let travelR = 0;
+  if (chestBone && handBones.L && handBones.R) {
+    pose(0);
+    scene.updateMatrixWorld(true);
+    chestInv.copy(chestBone.matrixWorld).invert();
+    gripWorld('L', gripL0).applyMatrix4(chestInv);
+    gripWorld('R', gripR0).applyMatrix4(chestInv);
+    pose(peakTime);
+    scene.updateMatrixWorld(true);
+    chestInv.copy(chestBone.matrixWorld).invert();
+    gripWorld('L', gripLP).applyMatrix4(chestInv);
+    gripWorld('R', gripRP).applyMatrix4(chestInv);
+    travelL = gripLP.distanceTo(gripL0);
+    travelR = gripRP.distanceTo(gripR0);
+  }
+
+  const rawAttachmentHands = exercise.resistance?.attachment?.hands;
+  const attachmentHands = Array.isArray(rawAttachmentHands)
+    ? rawAttachmentHands
+    : typeof rawAttachmentHands === 'string' ? [...rawAttachmentHands] : [];
+  let singleHand = null;
+  if (left.visible !== right.visible) {
+    singleHand = left.visible ? 'L' : 'R';
+  } else if (attachmentHands.length === 1) {
+    singleHand = attachmentHands[0];
+  } else if (kettlebell.visible && !secondKettlebell.visible && handBones.L && handBones.R) {
+    const kbOrigin = kettlebell.getWorldPosition(new THREE.Vector3());
+    const distL = gripWorld('L').distanceTo(kbOrigin);
+    const distR = gripWorld('R').distanceTo(kbOrigin);
+    if (distL + 0.12 < distR) singleHand = 'L';
+    else if (distR + 0.12 < distL) singleHand = 'R';
+  } else if (travelL > 0.15 && travelL > travelR * 2.5 && travelR < 0.12) {
+    singleHand = 'L';
+  } else if (travelR > 0.15 && travelR > travelL * 2.5 && travelL < 0.12) {
+    singleHand = 'R';
+  }
+
+  const hasHandImplement = left.visible || right.visible || barbell.visible || ezCurlBar.visible ||
+    kettlebell.visible || secondKettlebell.visible || cradleDumbbell.visible ||
+    attachmentHands.length > 0 || Boolean(exercise.machineStrengthFixture);
+  const activeHands = singleHand
+    ? [singleHand]
+    : (hasHandImplement || Math.max(travelL, travelR) > 0.15) ? ['L', 'R'] : [];
+  const hasCentralImplement = !singleHand && (barbell.visible || ezCurlBar.visible || cradleDumbbell.visible ||
+    (kettlebell.visible && !secondKettlebell.visible) || attachmentHands.length === 2);
+
   const scores = candidateAngleOffsets.map((offset, index) => {
     const isRear = Math.abs(offset) > Math.PI / 2;
     let score = 0;
@@ -707,14 +800,19 @@ function selectBestAngle(id) {
   const pelvisPos = new THREE.Vector3();
   const footPos = new THREE.Vector3();
   const footRPos = new THREE.Vector3();
+  const handPos = new THREE.Vector3();
+  const focusCenter = new THREE.Vector3();
+  const kbBellLocal = new THREE.Vector3(0, -0.17, 0);
   const rayDistance = Math.max(5.5, sceneBounds.getSize(new THREE.Vector3()).length() * 1.5);
 
-  for (const t of sampleTimes) {
+  for (let sampleIndex = 0; sampleIndex < sampleTimes.length; sampleIndex++) {
+    const t = sampleTimes[sampleIndex];
+    const isPeak = sampleIndex === 1;
     pose(t);
     scene.updateMatrixWorld(true);
     let horizontalTorso = false;
+    if (chestBone) chestBone.getWorldPosition(chestPos);
     if (chestBone && pelvisBone && footLBone && footRBone) {
-      chestBone.getWorldPosition(chestPos);
       pelvisBone.getWorldPosition(pelvisPos);
       if (chestPos.y - pelvisPos.y < 0.25) {
         horizontalTorso = true;
@@ -723,19 +821,68 @@ function selectBestAngle(id) {
         footPos.add(footRPos).multiplyScalar(0.5);
       }
     }
+
+    const focusPoints = [];
+    focusCenter.set(0, 0, 0);
+    if (activeHands.length && handBones.L && handBones.R) {
+      const sampleWeight = isPeak ? 1.6 : 0.8;
+      for (const side of activeHands) {
+        const gp = gripWorld(side);
+        focusPoints.push([gp, singleHand ? sampleWeight * 1.5 : sampleWeight * 0.55]);
+        focusCenter.add(gp);
+      }
+      focusCenter.divideScalar(activeHands.length);
+      if (kettlebell.visible) {
+        focusPoints.push([kettlebell.localToWorld(kbBellLocal.clone()), singleHand ? sampleWeight * 1.5 : sampleWeight * 0.9]);
+      }
+      if (secondKettlebell.visible) {
+        focusPoints.push([secondKettlebell.localToWorld(kbBellLocal.clone()), sampleWeight * 0.8]);
+      }
+      if (hasCentralImplement) {
+        const gL = gripWorld('L');
+        const gR = gripWorld('R');
+        const mid = gL.clone().add(gR).multiplyScalar(0.5);
+        // Skip empty center gap on wide overhead bars (e.g. wide lat pulldown) so rear back views stay intact.
+        if (gL.distanceTo(gR) <= 0.58 || mid.y <= chestPos.y + 0.02) {
+          focusPoints.push([mid, sampleWeight * 1.3]);
+        }
+      }
+    }
+
     for (let i = 0; i < candidateDirs.length; i++) {
       const dir = candidateDirs[i];
       if (horizontalTorso && footPos.clone().sub(chestPos).dot(dir) > 0.15) {
         scores[i] -= 1.35; // -2.7 across both frames to avoid foot-end views on supine/bench demos
       }
-      if (workingHandBone && chestBone) {
-        workingHandBone.getWorldPosition(handPos);
-        if (handPos.sub(chestPos).dot(dir) > 0.02) {
-          scores[i] += 0.9; // +1.8 across both frames so single-arm dumbbells stay on camera side
+      if (singleHand && chestBone && handBones[singleHand]) {
+        const sideDot = gripWorld(singleHand, handPos).sub(chestPos).dot(dir);
+        if (sideDot > 0.02) {
+          scores[i] += (isPeak ? 1.4 : 0.9) * (0.6 + Math.min(1.0, sideDot * 2.0));
+        }
+      } else if (activeHands.length && chestBone && !horizontalTorso) {
+        const relDot = focusCenter.clone().sub(chestPos).dot(dir);
+        if (relDot > 0.22) {
+          scores[i] += isPeak ? 1.1 : 0.7;
+        }
+      }
+      origin.copy(controls.target).addScaledVector(dir, rayDistance);
+      for (const [pt, weight] of focusPoints) {
+        if (isOccludedByBody(pt, dir)) {
+          scores[i] -= weight * 1.45;
+        } else if (occluders.length) {
+          rayDir.subVectors(pt, origin);
+          const dist = rayDir.length();
+          rayDir.divideScalar(dist);
+          raycaster.set(origin, rayDir);
+          raycaster.near = 0.05;
+          raycaster.far = Math.max(0.1, dist - 0.10);
+          const hits = raycaster.intersectObjects(occluders, false);
+          if (hits.length > 0) {
+            scores[i] -= weight * (isStaticStructuralOccluder(hits[0].object) ? 0.45 : 1.0);
+          }
         }
       }
       if (!occluders.length) continue;
-      origin.copy(controls.target).addScaledVector(dir, rayDistance);
       for (const [bone, weight] of keyTargets) {
         bone.getWorldPosition(bonePos);
         rayDir.subVectors(bonePos, origin);
@@ -746,9 +893,12 @@ function selectBestAngle(id) {
         raycaster.far = Math.max(0.1, dist - 0.06);
         const hits = raycaster.intersectObjects(occluders, false);
         if (hits.length > 0) {
-          const firstMat = hits[0].object.material;
+          const hitObject = hits[0].object;
+          const firstMat = hitObject.material;
           const translucent = firstMat && !Array.isArray(firstMat) && firstMat.transparent && firstMat.opacity < 0.5;
-          scores[i] -= weight * (translucent ? 0.85 : 1.0);
+          const autoFade = (bone === chestBone || bone === headBone) && isStaticStructuralOccluder(hitObject);
+          const frontPad = (bone === chestBone || bone === pelvisBone) && frontSupportPadPattern.test(hitObject.name);
+          scores[i] -= weight * (translucent ? 0.85 : autoFade ? 0.45 : frontPad ? 0.25 : 1.0);
         }
       }
     }

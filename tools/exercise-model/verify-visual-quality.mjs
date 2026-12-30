@@ -162,6 +162,10 @@ for (const key of ['Bent_Over_One-Arm_Long_Bar_Row', 'One-Arm_Long_Bar_Row',
   'Bent_Over_Two-Arm_Long_Bar_Row', 'T-Bar_Row_with_Handle']) {
   checkRep(key, 110, { feet: true, sides: key.includes('One-Arm') ? ['R'] : ['L', 'R'] });
 }
+for (const key of ['V-Bar_Pullup', 'Elevated_Cable_Rows', 'Muscle_Up', 'Kipping_Muscle_Up', 'Alternating_Renegade_Row']) {
+  checkRep(key, 95);
+}
+checkRep('Weighted_Sissy_Squat', 105, { squat: true });
 checkRep('Pullups', 130, { bar: [2.30, 0] });
 checkRep('Inverted_Row', 120, { feet: true, bar: [1.043, .10] });
 for (const key of ['Gironda_Sternum_Chins', 'Bodyweight_Mid_Row']) {
@@ -184,6 +188,41 @@ for (const key of ['Ring_Dips', 'Suspended_Row', 'Inverted_Row_with_Straps', 'Su
 }
 for (const key of ['Bench_Dips', 'Weighted_Bench_Dip']) {
   checkRep(key, 90, { feet: true, palms: true });
+}
+
+// A smooth trajectory can still miss the rack, leave the knees bent or slide the lead foot.
+for (const key of ['Clean', 'Hang_Clean', 'Power_Clean', 'Split_Clean', 'Snatch', 'Split_Snatch', 'Squat_Jerk']) {
+  const { clip } = demos['local:exercise:' + key];
+  const action = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
+  action.play().paused = true;
+  const pose = (time) => {
+    action.time = time;
+    mixer.update(0);
+  };
+  const point = (name) => bones[name].getWorldPosition(new THREE.Vector3());
+  const jerk = key === 'Squat_Jerk';
+  for (const time of jerk ? [.72, 1.80] : [.68, 1.81]) {
+    pose(time);
+    for (const side of ['L', 'R']) {
+      const knee = point('Shin' + side);
+      const bend = point('Thigh' + side).sub(knee).angleTo(knee.sub(point('Foot' + side)));
+      assert(bend < THREE.MathUtils.degToRad(15), key + ' missing leg extension at ' + time);
+    }
+  }
+  if (key.endsWith('Clean')) {
+    pose(1.23);
+    for (const side of ['L', 'R']) {
+      const elbow = point('Forearm' + side).sub(point('Arm' + side));
+      assert(elbow.z > .18 && elbow.y > -.06, key + ' low elbows in front rack');
+    }
+  }
+  if (jerk || key.startsWith('Split_')) {
+    pose(0);
+    const start = point('FootL');
+    pose(jerk ? .90 : .935);
+    assert(point('FootL').y > start.y + .035, key + ' lead foot slid into the catch');
+  }
+  action.stop();
 }
 
 // A pause immediately before flight or after touchdown looks like a teleport.

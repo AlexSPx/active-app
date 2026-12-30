@@ -88,12 +88,13 @@ export function createResistanceFixture({ mode, anchors, links, attachment, supp
   const root = new THREE.Group();
   root.name = { cable: 'Cable station', band: 'Resistance band', towel: 'Assistance towel' }[mode];
   for (const anchor of anchors) (mode === 'cable' ? tower : bandAnchor)(root, anchor, support);
-  if (support === 'knees' || support === 'knees-behind') {
+  const seatedPulldown = support === 'knees' || support === 'knees-behind';
+  if (seatedPulldown) {
     const pad = cylinder(root, 'Thigh restraint', .048, rubber);
     span(pad, new THREE.Vector3(-.25, .67, .22), new THREE.Vector3(.25, .67, .22));
     box(root, 'Thigh restraint mount', [.037, .64, .037], [.265, .32, .22]);
   }
-  if (support === 'knees-behind') {
+  if (seatedPulldown && attachment.feeds[0][2] !== anchors[0][2]) {
     const [x, y, z] = anchors[0];
     const rear = attachment.feeds[0][2];
     box(root, 'Pulley crosshead', [.082, .088, z - rear], [x, y + .037, (z + rear) / 2]);

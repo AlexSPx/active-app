@@ -1,5 +1,6 @@
 import { createAuthor, lerp, motion, pitch, q, rep, roll, sides, smoothstep, up, v, X, Y, Z, yaw } from './barbell-standing-more.mjs';
-import { openHand, palmHeight } from './hand-frame.mjs';
+import { QuaternionKeyframeTrack } from 'three';
+import { createSupportHands, openHand, palmHeight, supportFingerNames } from './hand-frame.mjs';
 export { createMobilityBallFixture } from './mobility-ball-fixtures.mjs';
 
 export const groupLabel = 'Foam rolling, mobility and medicine ball';
@@ -89,15 +90,23 @@ export function createEntries(asset, helpers) {
   const { add, entries, bone, torso, world, point, arm, leg, free, stance, armLength } =
     createAuthor(asset, helpers, metadata);
 
+  const support = createSupportHands(bone);
   function exercise(id, phases, cues, pose, fixture, options = {}) {
+    support.reset();
     add(id, phases, cues.map(([step, ...cue]) => [phases[step][0], ...cue]), pose, {
       equipment: '', fingers: '', framing: 'floor', duration: phases.at(-1)[0],
       ...(fixture && { mobilityBallFixture: fixture }), ...options,
     });
+    const clip = entries['local:exercise:' + id]?.clip;
+    if (!clip) return;
+    for (const name of supportFingerNames) {
+      const values = bone(name).quaternion.toArray();
+      if (support.includeTrack(name, values)) clip.tracks.push(new QuaternionKeyframeTrack(name + '.quaternion', [0], values));
+    }
   }
 
   function palm(side, s, x, z, direction = Z) {
-    arm(side, v(x, palmHeight, z), v(s * .65, .2, -.65), openHand(s, direction, Y));
+    arm(side, v(x, palmHeight, z), v(s * .65, .2, -.65), support.pose(s, direction, Y));
   }
 
   function resting(side, s) {
@@ -135,8 +144,8 @@ export function createEntries(asset, helpers) {
     const a = rep(scan, t);
     torso(v(-.10 + .085 * a, .225 - .010 * a * a + .010 * Math.sin(Math.PI * a), -.29 - .050 * a), pitch(1.46));
     leg('L', v(.60, .171, -.50 - .035 * a), pitch(.64).multiply(yaw(-.48)), v(.93, .03, .48));
-    leg('R', v(-.22, .171, -1.087), pitch(.93), v(-.91, -.18, .21));
-    for (const [side, s] of sides) arm(side, v(s * .25, palmHeight, .408), v(s * .65, .32, -.65), openHand(s, Z, Y));
+    leg('R', v(-.22, .198, -1.087), pitch(.93), v(-.91, -.18, .21));
+    for (const [side, s] of sides) arm(side, v(s * .25, palmHeight, .408), v(s * .65, .32, -.65), support.pose(s, Z, Y));
     return rollerUnder('ThighL', 'ShinL', lerp(.31, .77, a), .095 * a);
   }, roller);
 
@@ -149,7 +158,7 @@ export function createEntries(asset, helpers) {
     const upper = v(.137, -.149 - .014 * a, -.98).setLength(.4467);
     const ankle = point('ThighL').add(upper).add(v(-.08, .16, -.98).setLength(.377));
     leg('L', ankle, pitch(.79), upper);
-    leg('R', v(-.38, .179, -.738), pitch(1.04), v(-.91, -.22, -.1));
+    leg('R', v(-.38, .202, -.738), pitch(1.04), v(-.91, -.22, -.1));
     for (const [side, s] of sides) palm(side, s, s * .263, .415);
     return rollerUnder('ThighL', 'ShinL', lerp(.23, .78, a), .09 * a);
   }, roller);
@@ -260,7 +269,7 @@ export function createEntries(asset, helpers) {
   ], (t) => {
     const widen = tracks([[0, 0], [2.4, 0], [3.55, 1], [4.75, 1], [5.45, 0]], t);
     const effort = tracks([[0, 0], [.65, 1], [2.32, 1], [2.4, 0]], t);
-    torso(v(0, .178, -.03), pitch(-flat), pitch(-1.65));
+    torso(v(0, .127, -.03), pitch(-flat), pitch(-1.65));
     for (const [side, s] of sides) {
       const angle = .39 + .40 * widen;
       leg(side, v(s * (.105 + .79 * Math.sin(angle)), .117 + .79 * Math.cos(angle), .031 - .018 * effort),
@@ -669,7 +678,7 @@ export function createEntries(asset, helpers) {
           [2.3, [1.55 * x, single ? 1.21 : 1.33, .35]]], at);
         const down = tracks([[0, 0], [.91, 0], [release, 1], [1.37, 1], [receive, .75], [2.3, 0]], at);
         return [center, undefined, hands, single ? .68 : 1,
-          v(0, single ? -.42 : -.11, -.22 * down), q(), X];
+          v(0, single ? -.42 : -.11, -.22 * down), q(), single ? undefined : X];
       }
       let projectile;
       if (t > release && t < receive) {
@@ -688,7 +697,7 @@ export function createEntries(asset, helpers) {
       for (const [side, sign] of sides) {
         if (!hands.includes(side)) continue;
         const wrist = point('Arm' + side).add(v(sign * .085, -.33, .30));
-        easeGrip(side, wrist, openHand(sign, v(0, -.65, .76), v(sign, 0, 0)), followThrough, slamElbow(sign), X);
+        easeGrip(side, wrist, openHand(sign, v(0, -.65, .76), v(sign, 0, 0)), followThrough, slamElbow(sign), single ? undefined : X);
       }
       return [projectile, pitch(2 * Math.PI * (t - release) / (receive - release))];
     }, ball, standing);
@@ -740,15 +749,15 @@ export function createEntries(asset, helpers) {
       function body(at) {
         const a = tracks([[0, 0], [.38, .09], [release, .76], [1.38, 1], [2.33, single ? .57 : .75]], at);
         const tilt = pitch(lerp(-1.53, -.15, a));
-        torso(v(0, .178 + .022 * a, .172), tilt, pitch(lerp(-1.62, -.03, a)));
+        torso(v(0, .129 - .008 * a - .019 * smoothstep(a, .50, .90), .172), tilt, pitch(lerp(-1.62, -.03, a)));
         if (single) world('Chest', tilt.clone().multiply(yaw(.19 * a)));
         for (const [side, s] of sides) planted(side, s, .696, s * .179);
         if (single) {
           const releaseSupport = smoothstep(a, .43, .85);
-          const support = v(-.245, palmHeight + .15 * releaseSupport, lerp(-.036, .107, releaseSupport));
+          const wrist = v(-.245, palmHeight + .15 * releaseSupport, lerp(-.036, .107, releaseSupport));
           const along = Z.clone().lerp(v(0, -.62, .78), releaseSupport);
           const elbow = v(-.65, .2, -.65).lerp(elbowOut(-1), releaseSupport);
-          arm('R', support, elbow, openHand(-1, along, Y));
+          arm('R', wrist, elbow, support.pose(-1, along, Y));
         }
         const x = single ? .22 : 0;
         const center = position([[0, [x, .189, -.852]], [.38, [x, .249, -.822]], [.58, [x, .785, -.550]], [.735, [x, 1.075, -.11]],

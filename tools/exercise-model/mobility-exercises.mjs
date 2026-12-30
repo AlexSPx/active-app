@@ -265,9 +265,9 @@ export function createEntries({ scene, onlyExercises }) {
 
   add('Lower_Back_Curl', 'Lower Back Curl', ['Upper back'], ['Core'], [[0, 0], [.2, 0], [1.35, 1], [1.7, 1], [2.85, 0]],
     (a) => {
-      torso(v(0, .195, 0), flat, flat - .10 - .19 * a, flat - .54 * a, flat - .72 * a);
+      torso(v(0, .146 - .005 * a, 0), flat, flat - .10 - .19 * a, flat - .54 * a, flat - .72 * a);
       eachSide((side, s) => {
-        legs(side, v(s * .10, .092, -.822), v(0, -1, 0), pitch(3.11), v(0, -1, 0));
+        legs(side, v(s * .10, .038, -.822), v(0, -1, 0), pitch(3.11), v(0, -1, 0));
         const direction = v(s, -.20 + .11 * a, 0).normalize();
         lateralArm(side, direction, hand(s, direction, up));
       });

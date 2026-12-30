@@ -70,9 +70,9 @@ export function createEntries(asset, helpers) {
     });
   }
 
-  function grasp(side, center, axis, direction, pole, followWrist) {
+  function grasp(side, center, axis, direction, pole, followWrist, armGuide) {
     const { hand, offset } = grip(side, axis, direction);
-    arm(side, center.clone().sub(offset), pole, hand, followWrist);
+    arm(side, center.clone().sub(offset), pole, hand, followWrist, armGuide);
   }
 
   function graspAligned(side, center, axis, direction, pole) {
@@ -82,7 +82,7 @@ export function createEntries(asset, helpers) {
     }
   }
 
-  function graspRope(side, center, axis, pole, armGuide) {
+  function graspRope(side, center, axis, pole, followWrist = false) {
     const shoulder = point('Arm' + side);
     const forward = Z.clone().projectOnPlane(axis).normalize();
     const direction = forward.clone();
@@ -96,7 +96,7 @@ export function createEntries(asset, helpers) {
       const limit = Math.sqrt(Math.max(0, (armLength - .002) ** 2 - across));
       wrist.addScaledVector(axis, Math.max(-limit, Math.min(limit, along)) - along);
       // A rotating rope needs a stable wrist frame as the arm passes vertical.
-      if (armGuide) return arm(side, wrist, pole, hand, true, armGuide);
+      if (followWrist) return arm(side, wrist, pole, hand, true);
       arm(side, wrist, pole, hand);
       const forearm = point('Hand' + side).sub(point('Forearm' + side)).normalize();
       direction.copy(forearm).projectOnPlane(axis);
@@ -471,7 +471,7 @@ export function createEntries(asset, helpers) {
     const anchorY = dip ? 2.52 : 3.05;
     const length = dip ? .884 : 1.12;
     const anchors = sides.map(([, s]) => [s * (kipping ? .35 : .298), anchorY, 0]);
-    const ringGripAxes = kipping ? sides.map(([, s]) =>
+    const ringGripAxes = !dip ? sides.map(([, s]) =>
       X.clone().applyQuaternion(helpers.dumbbellGripTransform(s).quaternion).toArray()) : undefined;
     exercise(id, phase,
       dip ? ['Start in ring support', 'Hold the rings by your sides with your elbows straight.']
@@ -485,28 +485,32 @@ export function createEntries(asset, helpers) {
         const turnover = dip ? a : motion([0, 1.00, 1.80, 2.74, 3.68, 4.45], [0, 0, 1, 1, .10, 0], t);
         const kick = kipping ? motion([0, .55, 1.1, 1.72, 2.33, 4.45], [0, -.34, .59, .27, 0, 0], t) : 0;
         // Open both rings smoothly for the pull and descent, then align alongside the forearms in support.
-        const swivel = kipping ? motion([0, .30, .95, 1.55, 2.30, 2.80, 3.35, 3.95, 4.45],
+        const swivel = !dip ? motion([0, .30, .95, 1.55, 2.30, 2.80, 3.35, 3.95, 4.45],
           [0, 0, 1.35, 1.35, 0, 0, 1.45, 1.45, 0], t) : 0;
         const handTurn = Math.PI * (kipping
           ? motion([0, .50, 1.15, 1.85, 2.74, 3.60, 4.45], [0, 0, .50, .92, .92, .48, 0], t) : turnover);
-        const support = kipping ? motion([0, 1.15, 2.30, 2.74, 3.50, 4.45], [0, 0, 1, 1, 0, 0], t) : 0;
-        const hang = kipping ? 1 - a : 0;
+        const support = !dip ? motion([0, 1.15, 2.30, 2.74, 3.50, 4.45], [0, 0, 1, 1, 0, 0], t) : 0;
+        // Match both ends of each grip path to the wrist reach while keeping the straps taut.
+        const hang = 1 - a;
+        const swing = Math.sin(Math.PI * a);
+        const tuck = dip || kipping ? 0 : .075 * hang;
         const tilt = dip ? .07 + .38 * a : -.09 + .46 * turnover - .24 * support;
-        torso(v(0, dip ? 1.729 - .379 * a : .88 + 1.06 * a + .045 * support + .025 * hang,
-          dip ? .058 - .12 * a : -.079 - .13 * Math.sin(Math.PI * a) + .16 * turnover),
-        pitch(tilt), pitch(tilt * .5));
+        const height = dip ? 1.729 - .379 * a
+          : lerp(kipping ? .905 : .841, 1.94, a) + (kipping ? .085 : .057) * support;
+        torso(v(0, height, dip ? .058 - .12 * a : -.079 - .13 * swing + .16 * turnover),
+          pitch(tilt), pitch(tilt * .5));
         for (const [index, [side, s]] of sides.entries()) {
           const hip = point('Thigh' + side);
-          leg(side, hip.add(v(s * .01, -.731 + .34 * Math.abs(kick), -.125 + kick)), pitch(.44 - .58 * kick),
+          leg(side, hip.add(v(s * .01, -.731 + tuck + .34 * Math.abs(kick), -.125 - 2 * tuck + kick)), pitch(.44 - .58 * kick),
             v(s * .10, 0, 1));
-          const handle = swingAt(anchors[index], length, dip ? -.078 * a : -.13 * Math.sin(Math.PI * a),
-            kipping ? s * .015 * turnover : 0);
+          const handle = swingAt(anchors[index], length, dip ? -.078 * a : (kipping ? -.13 : -.265) * swing,
+            kipping ? s * .015 * turnover : dip ? 0 : s * .075 * swing);
           const roll = -s * Math.sin(Math.PI * turnover);
           const pole = kipping ? v(s * lerp(.18, -.16, turnover), .34 - .48 * kick - .06 * turnover, -.90)
-            : dip ? v(s * .15, .74, -1) : v(s * .85, .12, -.90);
-          const ring = kipping ? q().setFromUnitVectors(Y, v(...anchors[index]).sub(handle).normalize())
+            : dip ? v(s * .15, .74, -1) : v(s * .1, .12, -1);
+          const ring = !dip ? q().setFromUnitVectors(Y, v(...anchors[index]).sub(handle).normalize())
             : pitch(Math.atan2(anchors[index][2] - handle.z, anchors[index][1] - handle.y));
-          const gripYaw = kipping ? (s === 1 ? Math.PI - swivel : swivel) : 0;
+          const gripYaw = kipping ? (s === 1 ? Math.PI - swivel : swivel) : s * swivel;
           const direction = kipping ? v(0, Math.cos(handTurn), Math.sin(handTurn))
             : dip ? v(0, -1, .40) : v(roll * .45, Math.cos(handTurn), Math.sin(handTurn) * .70 + .30);
           const axis = Z.clone().applyQuaternion(yaw(gripYaw)).applyQuaternion(ring);
@@ -514,7 +518,7 @@ export function createEntries(asset, helpers) {
           if (dip) {
             graspAligned(side, handle, axis.multiplyScalar(s), direction, pole);
           } else {
-            grasp(side, handle, axis, direction, pole, true);
+            grasp(side, handle, kipping ? axis : axis.multiplyScalar(s), direction, pole, true, X);
           }
         }
       }, { kind: 'suspension', anchors, endpoint: 'hands', axis: 'Z', rings: true, length,
@@ -562,7 +566,7 @@ export function createEntries(asset, helpers) {
         const distance = Math.min(clearance, motion([0, 1, 2, 3, 4], stations[side], step));
         const center = top.clone().addScaledVector(direction, distance);
         center.x += s * .072 * openings[side];
-        graspRope(side, center, direction, v(s * .25, -1, -1), X);
+        graspRope(side, center, direction, v(s * .25, -1, -1), true);
         const hand = bone('Hand' + side).localToWorld(v(...gripOffsets[side === 'L' ? 0 : 1]));
         tail = Math.max(tail, hand.sub(top).dot(direction) + .09);
       }

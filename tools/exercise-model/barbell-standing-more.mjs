@@ -46,12 +46,45 @@ export function createAuthor({ scene, onlyExercises }, { createDumbbellGripTrack
   const seats = new Map(sides.map(([side, sign]) => [side, dumbbellGripTransform(sign)]));
   const armLength = bone('ForearmL').position.length() + bone('HandL').position.length();
   const shoulders = sides.map(([side]) => bone('Arm' + side).position.clone());
+  const armRest = new Map(sides.map(([side, sign]) => {
+    const dir = bone('Forearm' + side).position.clone().normalize();
+    const safePole = v(sign * .85, 0, .52).normalize();
+    return [side, {
+      elbowInv: frameFromDown(dir, v(0, 0, -1)).invert(),
+      safePole,
+      safeBase: swing(dir, safePole),
+    }];
+  }));
   const joints = ['Pelvis', 'Lumbar', 'Chest', 'Head', ...sides.flatMap(([side]) =>
     ['Thigh', 'Shin', 'Foot', 'Arm', 'Forearm', 'Hand'].map((part) => part + side))];
+  let armSamples = null;
+  let sampleIndex = -1;
+  let writingUnguidedArm = false;
+
+  const safeArmOrientation = (side, upperDir, chestQ) => {
+    const { safePole, safeBase } = armRest.get(side);
+    const localUpper = upperDir.clone().applyQuaternion(chestQ.clone().invert());
+    return chestQ.clone().multiply(swing(safePole, localUpper).multiply(safeBase));
+  };
+
+  const elbowArmOrientation = (side, upperDir, elbowDir) =>
+    frameFromDown(upperDir, elbowDir).multiply(armRest.get(side).elbowInv);
+
+  const signedAxialTwist = (fromQ, toQ, axis) => {
+    const dq = toQ.clone().multiply(fromQ.clone().invert());
+    const proj = dq.x * axis.x + dq.y * axis.y + dq.z * axis.z;
+    let angle = 2 * Math.atan2(proj, dq.w);
+    if (angle > Math.PI) angle -= 2 * Math.PI;
+    if (angle < -Math.PI) angle += 2 * Math.PI;
+    return angle;
+  };
 
   function world(name, orientation) {
     const joint = bone(name);
     joint.quaternion.copy(joint.parent.getWorldQuaternion(q()).invert().multiply(orientation));
+    if (armSamples && !writingUnguidedArm && (name === 'ArmL' || name === 'ArmR')) {
+      armSamples[name === 'ArmL' ? 0 : 1][sampleIndex] = null;
+    }
   }
 
   function torso(position, orientation = q(), head = orientation) {
@@ -71,15 +104,34 @@ export function createAuthor({ scene, onlyExercises }, { createDumbbellGripTrack
     const distance = THREE.MathUtils.clamp(offset.length(), Math.abs(a - b) + .0001, a + b - .0001);
     const axis = offset.normalize();
     const along = (a * a - b * b + distance * distance) / (2 * distance);
+    const elbow = plane(pole, axis);
     const upper = axis.clone().multiplyScalar(along)
-      .addScaledVector(plane(pole, axis), Math.sqrt(Math.max(0, a * a - along * along)));
+      .addScaledVector(elbow, Math.sqrt(Math.max(0, a * a - along * along)));
     const lower = axis.multiplyScalar(distance).sub(upper);
     const endRotation = typeof end === 'function' ? end(lower.clone().normalize()) : end;
     // A lateral guide keeps the segment roll stable when the swing passes vertical.
     const guidedSwing = (rest, direction) => frameFromDown(direction.clone().normalize(), rollGuide)
       .multiply(frameFromDown(rest.clone().normalize(), X).invert());
-    const upperRotation = rollGuide ? guidedSwing(bone(middle).position, upper) : swing(bone(middle).position, upper);
+    const upperDir = upper.clone().normalize();
+    const unguidedArm = Boolean(side && !rollGuide);
+    const chestQ = unguidedArm ? bone(first).parent.getWorldQuaternion(q()) : null;
+    const upperRotation = rollGuide
+      ? guidedSwing(bone(middle).position, upper)
+      : unguidedArm
+        ? safeArmOrientation(side, upperDir, chestQ)
+        : swing(bone(middle).position, upper);
+    writingUnguidedArm = unguidedArm;
     world(first, upperRotation);
+    writingUnguidedArm = false;
+    if (unguidedArm && armSamples) {
+      armSamples[side === 'L' ? 0 : 1][sampleIndex] = {
+        upper: upperDir,
+        elbow,
+        bend: upperDir.angleTo(lower.clone().normalize()),
+        chestQ,
+        oldWorld: upperRotation.clone(),
+      };
+    }
     if (followWrist) {
       // Use the wrist frame where projecting its cross axis would flip at a deep bend.
       world(middle, swing(bone(last).position.clone().applyQuaternion(endRotation), lower).multiply(endRotation));
@@ -191,30 +243,110 @@ export function createAuthor({ scene, onlyExercises }, { createDumbbellGripTrack
       const flip = values.length && orientation.dot(q().fromArray(values, values.length - 4)) < 0;
       values.push(...orientation.toArray().map((value) => flip ? -value : value));
     }
-    for (const t of times) {
-      sides.forEach(([side], i) => bone('Arm' + side).position.copy(shoulders[i]));
-      try {
-        const [center, frame = q(), weights, second] = pose(t) ?? [];
-        if (center && ![...center, ...frame, ...(second ?? []).flatMap((value) => [...value])].every(Number.isFinite)) {
-          throw new Error('invalid prop transform');
+    armSamples = [Array(times.length).fill(null), Array(times.length).fill(null)];
+    try {
+      for (let frameIndex = 0; frameIndex < times.length; frameIndex++) {
+        const t = times[frameIndex];
+        sampleIndex = frameIndex;
+        sides.forEach(([side], i) => bone('Arm' + side).position.copy(shoulders[i]));
+        try {
+          const [center, frame = q(), weights, second] = pose(t) ?? [];
+          if (center && ![...center, ...frame, ...(second ?? []).flatMap((value) => [...value])].every(Number.isFinite)) {
+            throw new Error('invalid prop transform');
+          }
+          positions.push(...pelvis.position);
+          sides.forEach(([side], i) => sockets[i].push(...bone('Arm' + side).position));
+          joints.forEach((joint, i) => record(body[i], bone(joint).quaternion));
+          if (fingers === 'dynamic') digits.forEach(({ name, rest, closed }, i) =>
+            record(fingerValues[i], rest.clone().slerp(closed, weights[name.at(-1)])));
+          if (center) {
+            propPositions.push(...center);
+            record(propRotations, frame);
+          }
+          if (second) {
+            secondPositions.push(...second[0]);
+            record(secondRotations, second[1]);
+          }
+        } catch (error) {
+          throw new Error(name + ' at ' + t.toFixed(3) + ' s', { cause: error });
         }
-        positions.push(...pelvis.position);
-        sides.forEach(([side], i) => sockets[i].push(...bone('Arm' + side).position));
-        joints.forEach((joint, i) => record(body[i], bone(joint).quaternion));
-        if (fingers === 'dynamic') digits.forEach(({ name, rest, closed }, i) =>
-          record(fingerValues[i], rest.clone().slerp(closed, weights[name.at(-1)])));
-        if (center) {
-          propPositions.push(...center);
-          record(propRotations, frame);
-        }
-        if (second) {
-          secondPositions.push(...second[0]);
-          record(secondRotations, second[1]);
-        }
-      } catch (error) {
-        throw new Error(name + ' at ' + t.toFixed(3) + ' s', { cause: error });
       }
+    } finally {
+      sampleIndex = -1;
     }
+    // Stabilize unguided upper-arm roll along each clip via parallel transport,
+    // bounded elbow-plane tracking and holonomy loop closure without moving distal joints.
+    const pelvisDrift = Math.hypot(
+      positions[positions.length - 3] - positions[0],
+      positions[positions.length - 1] - positions[2],
+    );
+    const closedLoop = !fixture.oneShot && pelvisDrift <= .5;
+    sides.forEach(([side], sideIndex) => {
+      const samples = armSamples[sideIndex];
+      const armTrackIndex = joints.indexOf('Arm' + side);
+      const forearmTrackIndex = joints.indexOf('Forearm' + side);
+      const armValues = body[armTrackIndex];
+      const forearmValues = body[forearmTrackIndex];
+      const resolved = Array(times.length).fill(null);
+      let runStart = 0;
+      while (runStart < times.length) {
+        while (runStart < times.length && !samples[runStart]) runStart++;
+        if (runStart >= times.length) break;
+        let runEnd = runStart;
+        while (runEnd + 1 < times.length && samples[runEnd + 1]) runEnd++;
+        let anchor = runStart;
+        for (let i = runStart; i <= runEnd; i++) {
+          if (samples[i].bend > samples[anchor].bend) anchor = i;
+        }
+        resolved[anchor] = samples[anchor].bend >= .12
+          ? elbowArmOrientation(side, samples[anchor].upper, samples[anchor].elbow)
+          : safeArmOrientation(side, samples[anchor].upper, samples[anchor].chestQ);
+        const advance = (prevIdx, currIdx) => {
+          const prev = samples[prevIdx];
+          const curr = samples[currIdx];
+          const dt = Math.abs(times[currIdx] - times[prevIdx]);
+          let next = swing(prev.upper, curr.upper).multiply(resolved[prevIdx]);
+          const weight = Math.sin(Math.min(curr.bend, Math.PI / 2)) ** 2;
+          if (weight > .015) {
+            const target = elbowArmOrientation(side, curr.upper, curr.elbow);
+            const twist = signedAxialTwist(next, target, curr.upper);
+            const gain = 1 - Math.exp(-5 * dt * weight);
+            const maxStep = 2.1 * dt;
+            next = turn(curr.upper, THREE.MathUtils.clamp(twist * gain, -maxStep, maxStep)).multiply(next);
+          }
+          resolved[currIdx] = next;
+        };
+        for (let i = anchor + 1; i <= runEnd; i++) advance(i - 1, i);
+        for (let i = anchor - 1; i >= runStart; i--) advance(i + 1, i);
+        if (closedLoop && runStart === 0 && runEnd === last && samples[0].upper.angleTo(samples[last].upper) < .05) {
+          const closure = signedAxialTwist(resolved[last], resolved[0], samples[last].upper);
+          for (let i = 1; i <= last; i++) {
+            resolved[i] = turn(samples[i].upper, closure * (i / last)).multiply(resolved[i]);
+          }
+        }
+        runStart = runEnd + 1;
+      }
+      if (resolved.some(Boolean)) {
+        const nextArm = [];
+        const nextForearm = [];
+        for (let i = 0; i < times.length; i++) {
+          const existingArm = q().fromArray(armValues, i * 4);
+          const existingForearm = q().fromArray(forearmValues, i * 4);
+          if (!resolved[i]) {
+            record(nextArm, existingArm);
+            record(nextForearm, existingForearm);
+            continue;
+          }
+          const { chestQ, oldWorld } = samples[i];
+          const newWorld = resolved[i];
+          record(nextArm, chestQ.clone().invert().multiply(newWorld));
+          record(nextForearm, newWorld.clone().invert().multiply(oldWorld).multiply(existingForearm));
+        }
+        body[armTrackIndex] = nextArm;
+        body[forearmTrackIndex] = nextForearm;
+      }
+    });
+    armSamples = null;
     const prop = (label, locations, rotations) => new THREE.AnimationClip(name + label, duration, [
       new THREE.VectorKeyframeTrack('.position', times, locations),
       new THREE.QuaternionKeyframeTrack('.quaternion', times, rotations),

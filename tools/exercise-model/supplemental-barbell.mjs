@@ -1,5 +1,5 @@
 import { Matrix4 } from 'three';
-import { X, createAuthor, cues, down, lerp, motion, pitch, q, rep, sides, smoothstep, up, v, yaw } from './barbell-standing-more.mjs';
+import { X, createAuthor, cues, down, lerp, motion, pitch, q, rep, sides, up, v, yaw } from './barbell-standing-more.mjs';
 import { metadata } from './supplemental-catalog.mjs';
 
 export const groupLabel = 'Barbell overload and technique';
@@ -245,8 +245,8 @@ export function createEntries(asset, helpers) {
       const a = rep(up, t);
       if (prone || anti) {
         // Plant both feet/toes firmly on the floor instead of levitating legs in midair.
-        torso(v(0, prone ? .815 : .560, prone ? -.24 : .062), pitch(prone ? Math.PI / 2 : .96));
-        for (const [side, s] of sides) leg(side, v(s * .21, .178, prone ? -.78 : -.58),
+        torso(v(0, prone ? .826 : .560, prone ? -.24 : .062), pitch(prone ? Math.PI / 2 : .96));
+        for (const [side, s] of sides) leg(side, v(s * .21, .2062, prone ? -.768 : -.58),
           pitch(1.16), v(s * .20, -.65, .75));
       } else if (fingers) {
         torso(v(0, .552, .34), pitch(.55), pitch(.32));
@@ -257,19 +257,20 @@ export function createEntries(asset, helpers) {
       }
       const shoulder = point('ArmL');
       if (delivery) {
-        const turn = lerp(.33, -1.17, smoothstep(a, 0, .50));
-        const result = bar(v(0, shoulder.y + lerp(-.193, .045, a),
-          shoulder.z + lerp(.292, .123, a) - .06 * Math.sin(Math.PI * a)),
-        .286, v(0, -Math.cos(turn), Math.sin(turn)),
-        (s) => v(s * lerp(.35, -.48, a), lerp(.36, .024, a), lerp(-.33, -.047, a)));
+        // Let the elbows travel under the shaft while the wrists turn into the rack.
+        const turn = lerp(.52, 3.78, a);
+        const result = bar(v(0, shoulder.y + lerp(-.193, .035, a),
+          shoulder.z + lerp(.292, .104, a) + .08 * Math.sin(Math.PI * a)),
+        .285, v(0, -Math.cos(turn), Math.sin(turn)),
+        (s) => v(s * (1 - a), lerp(.65, -.42, a) - 1.3 * Math.sin(Math.PI * a), lerp(-.4, 1, a)));
         return [...result, { L: 1 - .42 * a, R: 1 - .42 * a }];
       }
       if (anti) return bar(v(0, shoulder.y - .117 + .152 * a, shoulder.z + .155 + .454 * a),
         .234, v(0, lerp(.65, .07, a), 1), elbows);
       if (prone) {
-        // True elbow-flexion biceps curl: upper arms stay hanging down while forearms curl from straight up to ~135°.
+        // Stop below the face with the upper arms hanging vertically.
         const upper = v(.06, -1, .03).setLength(bone('ForearmL').position.length());
-        const flex = lerp(.10, 2.30, a);
+        const flex = lerp(.10, 1.90, a);
         const direction = v(0, -Math.cos(flex), Math.sin(flex));
         const { offset } = grip('L', X, direction);
         const seat = shoulder.clone().add(upper).addScaledVector(direction, bone('HandL').position.length() - .002).add(offset);
@@ -304,20 +305,25 @@ export function createEntries(asset, helpers) {
       const thighAngle = lerp(-.66, 1.32, a);
       const knee = v(0, .487, -.32);
       const thigh = bone('ShinL').position.length();
-      const y = feet ? lerp(.545, .862, a) : knee.y + thigh * Math.cos(thighAngle);
-      const hipZ = feet ? lerp(-.43, -.688, a) : knee.z + thigh * Math.sin(thighAngle);
-      const lean = feet ? lerp(1.38, 2.23, a) : lerp(1.88, 1.79, a);
+      // Keep the toes planted as the straight legs pivot up into the pike.
+      const ankleY = .2065;
+      const legLength = thigh + bone('FootL').position.length() - .003;
+      const legAngle = lerp(.49, 1.16, a);
+      const y = feet ? ankleY + legLength * Math.sin(legAngle) : knee.y + thigh * Math.cos(thighAngle);
+      const hipZ = feet ? -1.12 + legLength * Math.cos(legAngle) : knee.z + thigh * Math.sin(thighAngle);
+      // Hold the shoulders at the height of the bar plus an extended arm.
+      const lean = feet ? Math.acos((.832 - y) / .493) : lerp(1.88, 1.79, a);
       torso(v(0, y, hipZ), pitch(lean), pitch(feet ? lean * .94 : 1.51));
       for (const [side, s] of sides) {
-        if (feet) leg(side, v(s * .13, .166, -1.12), pitch(1.17), v(s * .09, -.85, .44));
+        if (feet) leg(side, v(s * .13, ankleY, -1.12), pitch(1.17), v(s * .09, -.85, .44));
         else {
           const plantedKnee = knee.clone().add(v(s * .102, 0, 0));
           const ankle = plantedKnee.clone().add(v(0, 0, -bone('Foot' + side).position.length()));
           leg(side, ankle, pitch(1.58), plantedKnee.sub(point('Thigh' + side)));
         }
       }
-      const start = feet ? .113 : .226;
-      const z = lerp(start, feet ? -.315 : 1.138, a);
+      const start = feet ? .005 : .226;
+      const z = feet ? point('ArmL').z - .027 : lerp(start, 1.138, a);
       const direction = feet ? v(0, -1, .15) : v(0, lerp(-1, -.43, a), lerp(.48, 1, a));
       return bar(v(0, .225, z), .211, direction, elbows, { frame: pitch((z - start) / .225) });
     }, { ...(feet ? {} : { equipment: 'bench-barbell', benchTransform: { position: [0, 0, -.71] } }), framing: 'floor' });

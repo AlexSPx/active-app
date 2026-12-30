@@ -170,11 +170,11 @@ export function createEntries(asset, helpers) {
     [.80, onBack ? 'Press the right bell' : 'Row the right bell toward your ribs',
     plank ? 'Keep the other bell planted and your hips square.' : 'Keep the shoulder controlled as the elbow moves.'],
     [2.38, 'Repeat on the left', 'Bring both bells back under control.']], (t) => {
-      const hip = onBack ? v(0, .175, 0) : plank ? v(0, .54, -.06) : v(0, .716, -.28);
-      torso(hip, pitch(onBack ? -1.57 : plank ? 1.18 : 1.01), pitch(onBack ? -1.53 : plank ? .95 : .34));
+      const hip = onBack ? v(0, .175, 0) : plank ? v(0, .626, -.06) : v(0, .716, -.28);
+      torso(hip, pitch(onBack ? -1.57 : plank ? 1.075 : 1.01), pitch(onBack ? -1.53 : plank ? .95 : .34));
       for (const [side, s] of sides) {
-        leg(side, v(s * (plank ? .28 : .165), onBack ? .074 : plank ? .125 : .074,
-          onBack ? .48 : plank ? -.82 : .05), plank ? pitch(1.30) : yaw(s * .12),
+        leg(side, v(s * (plank ? .28 : .165), onBack ? .074 : plank ? .208 : .074,
+          onBack ? .48 : plank ? -.741 : .05), plank ? pitch(1.30) : yaw(s * .12),
         plank ? v(s * .08, -.35, 1) : undefined);
       }
       return two((side, s) => {
@@ -190,7 +190,7 @@ export function createEntries(asset, helpers) {
           arm(side, wrist, upper, hand, true);
           return [wrist.add(offset), frameFromDown(axis, v(s * .42 * Math.cos(turn), -.91, -.42 * Math.sin(turn)))];
         }
-        const center = plank ? v(s * lerp(.23, .37, a), lerp(.254, .64, a), lerp(.44, .06, a))
+        const center = plank ? v(s * lerp(.17, .335, a), lerp(.254, .64, a), lerp(.401, .141, a))
           : shoulder.add(v(s * lerp(.105, .204, a), lerp(-.55, -.19, a), lerp(.06, -.19, a)));
         return hold(side, center, X.clone().negate().applyQuaternion(yaw(s * 1.32)),
           below, v(0, -1, plank ? .12 : .27), plank ? v(s * .28, .85, -.60) : v(s * .3, .64, -1));

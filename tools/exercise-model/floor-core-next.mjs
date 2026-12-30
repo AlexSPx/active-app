@@ -140,7 +140,7 @@ export function createEntries({ scene, onlyExercises }) {
   }
 
   function sitUp(a, handStyle, top) {
-    torso(v(0, .185 + .012 * a, 0), pitch(-flat + .61 * a),
+    torso(v(0, .129 - .002 * a, 0), pitch(-flat + .61 * a),
       pitch(-flat + (top + .72) * a), pitch(lerp(-flat, top, a)),
       pitch(lerp(-flat - .31, top + .05, a)));
     for (const [side, s] of sides) {
@@ -185,14 +185,14 @@ export function createEntries({ scene, onlyExercises }) {
     (a) => {
       const tilt = -.63;
       const chest = pitch(tilt).multiply(yaw(.86 * a));
-      torso(v(0, .205, 0), pitch(-.65), pitch(-.69).multiply(yaw(.38 * a)), chest,
+      torso(v(0, .114, 0), pitch(-.65), pitch(-.69).multiply(yaw(.38 * a)), chest,
         pitch(tilt + .10).multiply(yaw(.69 * a)));
       for (const [side, s] of sides) {
         planted(side, s, .53);
-        const target = bone('Chest').localToWorld(v(s * .038, .132, .482));
-        const direction = v(-s * .30, 0, 1).applyQuaternion(chest);
+        const target = bone('Chest').localToWorld(v(s * .035, .165, .521));
+        const direction = v(-s * .09, 0, 1).applyQuaternion(chest);
         limb(arms, side, target, v(s, -.26, 0).applyQuaternion(chest), up,
-          openHand(s, direction, v(s, .36, 0).applyQuaternion(chest)));
+          supportHand(s, direction, v(s, 0, 0).applyQuaternion(chest)));
       }
     },
     [[0, 'Sit back with your knees bent and arms extended', 'Bring your hands together and keep both feet anchored.'],

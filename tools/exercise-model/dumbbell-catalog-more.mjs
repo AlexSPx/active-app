@@ -39,7 +39,7 @@ export function createEntries(asset, helpers) {
         if (heads) {
           leg(side, v(s * .31, .074, -.75), yaw(s * .17), v(s * .15, 0, 1));
         } else {
-          leg(side, v(s * .26, .125, incline ? -.45 : -.55), pitch(.58).multiply(yaw(s * .10)),
+          leg(side, v(s * .26, .160, incline ? -.45 : -.55), pitch(.58).multiply(yaw(s * .10)),
             v(s * .12, -1, -.15));
         }
         const shoulder = point('Arm' + side);

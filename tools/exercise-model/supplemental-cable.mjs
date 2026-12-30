@@ -105,8 +105,8 @@ export function createEntries(asset, helpers) {
       sit(raised ? .66 : .555, raised ? -.11 : -.14, vertical ? .34 : bracedFoot.z, vertical ? .074 : bracedFoot.y,
         vertical ? -.11 * a : .12 - .17 * a, vertical ? 0 : bracedFootPitch);
       const shoulder = point('ArmL');
-      const y = shoulder.y + (vertical ? lerp(.572, -.112, a) : raised ? lerp(-.30, -.401, a) : lerp(-.24, .024, a));
-      const z = shoulder.z + (vertical ? lerp(.165, .23, a) : lerp(.48, raised ? .235 : .185, a));
+      const y = shoulder.y + (vertical ? lerp(.572, -.112, a) : raised ? lerp(-.3, -.32, a) : lerp(-.24, .024, a));
+      const z = shoulder.z + (vertical ? lerp(.165, .23, a) : raised ? lerp(.55, .21, a) : lerp(.48, .185, a));
       const center = v(0, y, z);
       const width = vertical ? .151 : raised ? .114 : lerp(.12, .285, a);
       const direction = vertical ? v(0, 1, .31) : v(0, -.17 + .41 * a, 1);

@@ -142,7 +142,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
     return { hand, offset: position.clone().applyQuaternion(hand) };
   }
 
-  function hold(center, width, direction, pole, { underhand = false, frame = yaw(0), alignWrist = false, alignment = 1 } = {}) {
+  function hold(center, width, direction, pole, { underhand = false, frame = yaw(0), alignWrist = false, alignment = 1, armFrame } = {}) {
     const inverse = frame.clone().invert();
     for (const [i, [side, sign]] of sides.entries()) {
       const contact = v(sign * width, 0, 0).applyQuaternion(frame).add(center);
@@ -152,7 +152,7 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
         const { hand, offset } = grip(i, along, underhand, frame);
         const wrist = contact.clone().sub(offset);
         if (pass && wrist.distanceTo(point('Arm' + side)) > armLength) break;
-        arm(side, wrist, guide, hand);
+        arm(side, wrist, guide, hand, { frame: armFrame });
         if (alignWrist) {
           const forearm = point('Hand' + side).sub(point('Forearm' + side)).applyQuaternion(inverse).normalize();
           along = direction.clone().lerp(forearm, alignment);
@@ -307,8 +307,10 @@ export function createEntries({ scene, onlyExercises }, { createDumbbellGripTrac
         ((incline ? -width : width) - offset.x - shoulder.x) ** 2 - (topZ - offset.z - shoulder.z) ** 2);
       const low = incline ? v(0, .898, .273) : onFloor ? v(0, .372, .043) : v(0, .730, .066);
       const center = v(0, topY, topZ).lerp(low, amount);
+      // Solve arm rotation in the chest frame so a vertical press stays clear of the inverted rest direction.
+      const armFrame = bone('Chest').getWorldQuaternion(new THREE.Quaternion());
       hold(center, width, direction, (sign) => v(sign * (onFloor ? .37 : .72), -.25, onFloor ? .92 : .78)
-        .applyQuaternion(frame), { frame, alignWrist: !incline, alignment: smoothstep(amount, 0, .25) });
+        .applyQuaternion(frame), { frame, armFrame, alignWrist: !incline, alignment: smoothstep(amount, 0, .25) });
       return [center, frame];
     }, incline ? inclineBench : onFloor ? floor : flatBench);
   }

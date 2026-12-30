@@ -149,7 +149,8 @@ export function createEntries({ scene, onlyExercises }) {
   }, [[0, 'Hold']],
     [[0, 'Brace on forearms and toes', 'Keep your elbows under your shoulders and your hips in line.']]);
 
-  const floorBack = .175;
+  // Pelvis height with the back supported and clearance for the glutes as a leg extends.
+  const floorBack = .131;
   const restingHead = -flat - .31;
   const planted = (side, s) => legs(side, v(s * .143, .073, .438), v(0, 1, 0), pitch(0));
   function sideHands(side, s) {
@@ -326,12 +327,12 @@ export function createEntries({ scene, onlyExercises }) {
   add('Superman', 'Superman', back, posterior,
     [[0, 0], [.25, 0], [1.35, 1], [3.35, 1], [4.45, 0], [4.75, 0]], (a) => {
       const angle = flat - .31 * a;
-      torso(v(0, .212 - .015 * a, 0), flat, flat - .10 * a, angle, flat + .075 - .29 * a);
+      torso(v(0, .164 - .017 * a, 0), flat, flat - .10 * a, angle, flat + .075 - .29 * a);
       sides.forEach((side, i) => {
         const s = i === 0 ? 1 : -1;
-        legs(side, v(s * .101, .095 + .30 * a, -.810 + .017 * a),
+        legs(side, v(s * .101, .043 + .30 * a, -.810 + .017 * a),
           v(0, -1, 0), pitch(3.01 - .30 * a), v(0, -1, 0));
-        arms(side, v(s * .183, palmHeight + .015 + (.456 - palmHeight) * a, .965 - .025 * a), v(s * .6, .2, 0),
+        arms(side, v(s * .183, palmHeight + (.414 - palmHeight) * a, .965 - .025 * a), v(s * .6, .2, 0),
           supportHand(s, v(0, .35 * a, 1), v(0, 1, 0), 1 - a), v(0, 0, 1), true);
       });
     }, [[0, 'Setup'], [.25, 'Lift'], [1.35, 'Hold'], [3.35, 'Lower']],
