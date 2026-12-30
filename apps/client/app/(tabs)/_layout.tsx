@@ -1,4 +1,4 @@
-import { GlassView } from 'expo-glass-effect'
+import { DockBackdrop } from '../../navigation/DockBackdrop'
 import type { BottomTabBarButtonProps, BottomTabBarProps } from 'expo-router/js-tabs'
 import { PlatformPressable } from 'expo-router/react-navigation'
 import { Link, Tabs, useFocusEffect, usePathname, useRouter } from 'expo-router'
@@ -197,18 +197,7 @@ export default function TabLayout() {
                 >
                   {({ pressed }) => (
                     <>
-                      {glassScheme && (
-                        <GlassView
-                          pointerEvents="none"
-                          colorScheme={glassScheme}
-                          style={{
-                            position: 'absolute',
-                            width: coachSize,
-                            height: coachSize,
-                            borderRadius: coachSize / 2,
-                          }}
-                        />
-                      )}
+                      {glassScheme && <DockBackdrop scheme={glassScheme} radius={coachSize / 2} />}
                       <MessageCircle
                         color={colors.foreground}
                         size={22}
@@ -237,16 +226,20 @@ export default function TabLayout() {
     ]
   )
 
+  const ios = Platform.OS === 'ios'
   const screenOptions = useMemo(
     () => ({
-      tabBarActiveTintColor: colors.onSecondaryContainer,
-      tabBarInactiveTintColor: colors.muted,
-      tabBarLabelPosition: 'beside-icon' as const,
+      tabBarActiveTintColor: ios ? colors.accent : colors.onSecondaryContainer,
+      tabBarInactiveTintColor: ios ? colors.foreground : colors.muted,
+      tabBarLabelPosition: ios ? ('below-icon' as const) : ('beside-icon' as const),
       tabBarHideOnKeyboard: true,
       tabBarAllowFontScaling: true,
-      tabBarLabelStyle: TAB_BAR_LABEL_STYLE,
-      tabBarIconStyle: TAB_BAR_ICON_STYLE,
-      tabBarButton: renderTabBarButton,
+      tabBarLabelStyle: ios
+        ? { fontSize: 10, fontWeight: '600' as const, lineHeight: 13 }
+        : TAB_BAR_LABEL_STYLE,
+      tabBarItemStyle: ios ? { flex: 1, flexBasis: 0, minWidth: 0 } : undefined,
+      tabBarIconStyle: ios ? { width: 24, height: 24 } : TAB_BAR_ICON_STYLE,
+      tabBarButton: ios ? undefined : renderTabBarButton,
       tabBarStyle: {
         height: tabBarHeight,
         paddingTop: 4,
@@ -259,7 +252,7 @@ export default function TabLayout() {
       sceneStyle: SCENE_STYLE,
       ...(Platform.OS === 'ios' ? { headerShown: false } : { header: renderTabHeader }),
     }),
-    [colors.onSecondaryContainer, colors.muted, tabBarHeight]
+    [ios, colors.accent, colors.foreground, colors.onSecondaryContainer, colors.muted, tabBarHeight]
   )
 
   return (
@@ -276,7 +269,7 @@ export default function TabLayout() {
               title: 'Today',
               tabBarLabel: 'Home',
               tabBarAccessibilityLabel: 'Home',
-              tabBarIcon: ({ color }) => <Home color={color} size={20} />,
+              tabBarIcon: ({ color }) => <Home color={color} size={ios ? 22 : 20} />,
             }}
           />
           <Tabs.Screen
@@ -284,7 +277,7 @@ export default function TabLayout() {
             options={{
               title: 'History',
               tabBarAccessibilityLabel: 'History',
-              tabBarIcon: ({ color }) => <Clock color={color} size={20} />,
+              tabBarIcon: ({ color }) => <Clock color={color} size={ios ? 22 : 20} />,
               // Use the nested stack header for History screens
               headerShown: false,
             }}
@@ -295,7 +288,7 @@ export default function TabLayout() {
               title: pathname.endsWith('/routines') ? 'Routines' : 'Workouts',
               tabBarLabel: 'Workouts',
               tabBarAccessibilityLabel: 'Workouts',
-              tabBarIcon: ({ color }) => <Dumbbell color={color} size={20} />,
+              tabBarIcon: ({ color }) => <Dumbbell color={color} size={ios ? 22 : 20} />,
             }}
           />
           <Tabs.Screen
@@ -303,7 +296,7 @@ export default function TabLayout() {
             options={{
               title: 'Exercises',
               tabBarAccessibilityLabel: 'Exercises',
-              tabBarIcon: ({ color }) => <Library color={color} size={20} />,
+              tabBarIcon: ({ color }) => <Library color={color} size={ios ? 22 : 20} />,
             }}
           />
         </Tabs>

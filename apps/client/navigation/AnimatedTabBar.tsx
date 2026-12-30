@@ -1,12 +1,14 @@
-import { GlassView, type GlassColorScheme } from 'expo-glass-effect'
+import { DockBackdrop, type DockBackdropProps } from './DockBackdrop'
+import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated'
+import { useCadenceColors } from '../components/ui/useCadenceColors'
 import { BottomTabBar, type BottomTabBarProps } from 'expo-router/js-tabs'
 import { useEffect, useRef } from 'react'
-import { View } from 'react-native'
+import { Platform, View } from 'react-native'
 import { haptics } from '../utils/haptics'
 import { dockShadow, useDockLayout } from './useDockLayout'
 
 export type AnimatedTabBarProps = BottomTabBarProps & {
-  glassScheme?: GlassColorScheme
+  glassScheme?: DockBackdropProps['scheme']
   onOpenCoach?: () => void
 }
 
@@ -23,6 +25,19 @@ export function AnimatedTabBar({
       haptics.selection()
     }
   }, [props.state.index])
+
+  if (Platform.OS === 'ios') {
+    return (
+      <View
+        className={glassScheme ? undefined : 'bg-navigation'}
+        style={{ borderRadius: height / 2, ...(!glassScheme && dockShadow) }}
+      >
+        {glassScheme && <DockBackdrop scheme={glassScheme} radius={height / 2} />}
+        <SelectionPill index={props.state.index} count={props.state.routes.length} />
+        <BottomTabBar {...props} />
+      </View>
+    )
+  }
 
   const descriptors = { ...props.descriptors }
   props.state.routes.forEach(({ key }, index) => {
@@ -45,14 +60,38 @@ export function AnimatedTabBar({
     }
   })
 
-  const tabs = <BottomTabBar {...props} descriptors={descriptors} />
-  return glassScheme ? (
-    <GlassView colorScheme={glassScheme} style={{ borderRadius: height / 2 }}>
-      {tabs}
-    </GlassView>
-  ) : (
+  return (
     <View className="rounded-full bg-navigation" style={dockShadow}>
-      {tabs}
+      <BottomTabBar {...props} descriptors={descriptors} />
+    </View>
+  )
+}
+
+function SelectionPill({ index, count }: { index: number; count: number }) {
+  const colors = useCadenceColors()
+  const reducedMotion = useReducedMotion()
+  const position = useAnimatedStyle(() => {
+    const start = `${(index * 100) / count}%` as const
+    return { start: reducedMotion ? start : withTiming(start, { duration: 210 }) }
+  })
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: 'absolute', top: 4, bottom: 4, left: 4, right: 4 }}
+    >
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            width: `${100 / count}%`,
+            borderRadius: 999,
+            backgroundColor: `${colors.foreground}14`,
+          },
+          position,
+        ]}
+      />
     </View>
   )
 }

@@ -1,18 +1,15 @@
-import {
-  isGlassEffectAPIAvailable,
-  isLiquidGlassAvailable,
-  type GlassColorScheme,
-} from 'expo-glass-effect'
+import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect'
 import { useEffect, useState } from 'react'
 import { AccessibilityInfo, Platform } from 'react-native'
+import type { DockBackdropProps } from './DockBackdrop'
 import { useUniwind } from 'uniwind'
 
-export function useDockGlass(): GlassColorScheme | undefined {
+export function useDockGlass(): DockBackdropProps['scheme'] | undefined {
   const { theme } = useUniwind()
   const [enabled, setEnabled] = useState(false)
 
   useEffect(() => {
-    if (Platform.OS !== 'ios' || !isGlassEffectAPIAvailable() || !isLiquidGlassAvailable()) return
+    if (Platform.OS !== 'ios') return
 
     let awaitingInitialValue = true
     const subscription = AccessibilityInfo.addEventListener(
@@ -31,5 +28,7 @@ export function useDockGlass(): GlassColorScheme | undefined {
     }
   }, [])
 
-  if (enabled) return theme.endsWith('dark') ? 'dark' : 'light'
+  if (!enabled) return undefined
+  if (!isGlassEffectAPIAvailable() || !isLiquidGlassAvailable()) return 'material'
+  return theme.endsWith('dark') ? 'dark' : 'light'
 }

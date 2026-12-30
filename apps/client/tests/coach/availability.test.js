@@ -1,3 +1,4 @@
+jest.mock('../../navigation/DockBackdrop', () => ({ DockBackdrop: () => null }))
 jest.mock('expo-image', () => ({ Image: 'Image' }))
 jest.mock('react-native', () => {
   const ReactNative = jest.requireActual('react-native')

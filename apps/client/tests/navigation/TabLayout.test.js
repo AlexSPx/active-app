@@ -1,3 +1,5 @@
+jest.mock('@expo/ui/swift-ui', () => ({ Host: 'SwiftHost', Capsule: 'Capsule' }))
+jest.mock('@expo/ui/swift-ui/modifiers', () => ({ foregroundStyle: (value) => value }))
 jest.mock('expo-image', () => ({ Image: 'Image' }))
 const React = require('react')
 const { act, create } = require('react-test-renderer')
@@ -461,6 +463,12 @@ test('iOS uses glass for the tabs and Coach until Reduce Transparency is enabled
     view = create(React.createElement(TabLayout))
   })
   expect(view.root.findAllByType('GlassView')).toHaveLength(2)
+  expect(view.root.findAllByType('GlassView').map((glass) => glass.props.glassEffectStyle)).toEqual(
+    ['regular', 'regular']
+  )
+  expect(options().tabBarLabelPosition).toBe('below-icon')
+  expect(options().tabBarItemStyle).toEqual({ flex: 1, flexBasis: 0, minWidth: 0 })
+  expect(options().tabBarButton).toBeUndefined()
   expect(options().headerShown).toBe(false)
   expect(view.root.findByType('Link').props.href).toBe('/coach')
   expect(view.root.findAllByType('LinearGradient')).toHaveLength(0)
@@ -474,13 +482,40 @@ test('iOS uses glass for the tabs and Coach until Reduce Transparency is enabled
   expect(bottomInset()).toBe(inset)
 })
 
-test('iOS retains the solid dock when Liquid Glass is unavailable', () => {
+test('older iOS uses native frosted material unless Reduce Transparency is enabled', async () => {
   Platform.OS = 'ios'
   require('expo-glass-effect').isLiquidGlassAvailable.mockReturnValueOnce(false)
-  act(() => {
+  await act(async () => {
     view = create(React.createElement(TabLayout))
   })
-  expect(AccessibilityInfo.isReduceTransparencyEnabled).not.toHaveBeenCalled()
   expect(view.root.findAllByType('GlassView')).toHaveLength(0)
+  expect(view.root.findAllByType('Capsule')).toHaveLength(2)
+  expect(view.root.findAllByType('LinearGradient')).toHaveLength(0)
+  const [, change] = AccessibilityInfo.addEventListener.mock.calls.find(
+    ([event]) => event === 'reduceTransparencyChanged'
+  )
+  act(() => change(true))
+  expect(view.root.findAllByType('Capsule')).toHaveLength(0)
   expect(view.root.findAllByType('LinearGradient')).toHaveLength(1)
+})
+
+test('iOS tab switches move just the highlight and leave all four labels and widths intact', () => {
+  Platform.OS = 'ios'
+  const { AnimatedTabBar } = require('../../navigation/AnimatedTabBar')
+  const routes = ['Home', 'History', 'Workouts', 'Exercises'].map((key) => ({ key }))
+  const descriptors = Object.fromEntries(
+    routes.map(({ key }) => [key, { options: { tabBarLabel: key } }])
+  )
+  const render = (index) =>
+    React.createElement(AnimatedTabBar, { state: { index, routes }, descriptors })
+  act(() => {
+    view = create(render(0))
+  })
+  for (const index of [3, 0, 2, 1, 0]) {
+    act(() => view.update(render(index)))
+    expect(bar().props.descriptors).toBe(descriptors)
+    const [pill, position] = view.root.findByType('AnimatedView').props.style
+    expect(pill.width).toBe('25%')
+    expect(position.start).toBe(`${index * 25}%`)
+  }
 })
