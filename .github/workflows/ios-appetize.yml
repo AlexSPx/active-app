@@ -76,7 +76,7 @@ jobs:
             xcrun simctl ui "$device" appearance light
             xcrun simctl status_bar "$device" override --time "9:41" --dataNetwork wifi \
               --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 \
-              --batteryState unplugged --batteryLevel 100
+              --batteryState discharging --batteryLevel 100
           fi
           bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
           launch=$(xcrun simctl launch --stderr="$RUNNER_TEMP/launch.log" "$device" "$bundle")
