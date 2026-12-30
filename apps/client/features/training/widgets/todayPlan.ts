@@ -15,8 +15,9 @@ export type TodayPlanProps = {
   url: string
   appearance: Record<AppearanceMode, WidgetColors>
   mode?: AppearanceMode
-  cycle: { current: number; total: number } | null
-  progress: { label: string; value: number | null } | null
+  // iOS widgets persist these props in UserDefaults, which cannot store null.
+  cycle?: { current: number; total: number }
+  progress?: { label: string; value?: number }
 }
 
 export const emptyTodayPlan: TodayPlanProps = {
@@ -27,8 +28,6 @@ export const emptyTodayPlan: TodayPlanProps = {
   actionLabel: 'Choose routine',
   url: 'activenext://routines',
   appearance,
-  cycle: null,
-  progress: null,
 }
 
 function getWeeklyProgress(
@@ -41,8 +40,8 @@ function getWeeklyProgress(
       day.dayType === 'WORKOUT' && day.workoutId ? [day.workoutId] : []
     )
   )
-  if (required.size === 0) return { label: 'No workouts in this routine', value: null }
-  if (records === null) return { label: 'Progress unavailable', value: null }
+  if (required.size === 0) return { label: 'No workouts in this routine' }
+  if (records === null) return { label: 'Progress unavailable' }
   const monday = startOfWeek(date)
   const nextMonday = new Date(monday)
   nextMonday.setDate(monday.getDate() + 7)

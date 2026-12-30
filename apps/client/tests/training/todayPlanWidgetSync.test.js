@@ -152,7 +152,7 @@ it.each(['ios', 'android'])(
     global.__widgetRecordsError = 'History unavailable'
     act(() => renderer.update(<TodayPlanWidgetSync />))
     expect(latestPlan().title).toBe('Choose a workout')
-    expect(latestPlan().progress).toEqual({ label: 'Progress unavailable', value: null })
+    expect(latestPlan().progress).toEqual({ label: 'Progress unavailable' })
   }
 )
 
@@ -169,4 +169,18 @@ it('publishes the selected Material palette and explicit mode to the widget', ()
       dark: { accent: '#d2bcff', onAccent: '#3d008f' },
     },
   })
+})
+
+it('omits null and undefined fields from iOS widget property lists', () => {
+  global.__widgetRoutine = null
+  act(() => {
+    renderer = create(<TodayPlanWidgetSync />)
+  })
+  const checkProps = (value) => {
+    expect(value).not.toBeNull()
+    expect(value).not.toBeUndefined()
+    if (typeof value === 'object') Object.values(value).forEach(checkProps)
+  }
+  checkProps(widget.updateSnapshot.mock.calls[0][0])
+  checkProps(widget.updateTimeline.mock.lastCall[0][0].props)
 })

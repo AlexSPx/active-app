@@ -105,8 +105,8 @@ it('shows the current cycle day, including rest days, and wraps on the next cycl
     label: 'Day 1 of 3',
     value: 1 / 3,
   })
-  expect(getTodayPlan(null, workouts, new Date(2026, 2, 29)).progress).toBeNull()
-  expect(getTodayPlan(routine, workouts, new Date(2026, 2, 27)).progress).toBeNull()
+  expect(getTodayPlan(null, workouts, new Date(2026, 2, 29)).progress).toBeUndefined()
+  expect(getTodayPlan(routine, workouts, new Date(2026, 2, 27)).progress).toBeUndefined()
 })
 
 it('counts each required workout once this local week and resets next Monday', () => {
@@ -142,7 +142,6 @@ it('keeps unknown history and empty weekly plans distinct from zero completed wo
   const date = new Date(2026, 2, 28)
   expect(getTodayPlan(flexible, workouts, date, null).progress).toEqual({
     label: 'Progress unavailable',
-    value: null,
   })
   expect(getTodayPlan(flexible, workouts, date, []).progress).toEqual({
     label: '0 of 2 workouts this week',
@@ -150,7 +149,6 @@ it('keeps unknown history and empty weekly plans distinct from zero completed wo
   })
   expect(getTodayPlan({ ...flexible, pattern: [] }, workouts, date, []).progress).toEqual({
     label: 'No workouts in this routine',
-    value: null,
   })
 })
 
@@ -170,6 +168,6 @@ it('provides a structured cycle counter for the split panel without inventing we
       new Date(2026, 2, 29),
       []
     ).cycle
-  ).toBeNull()
-  expect(getTodayPlan(null, workouts, new Date(2026, 2, 29)).cycle).toBeNull()
+  ).toBeUndefined()
+  expect(getTodayPlan(null, workouts, new Date(2026, 2, 29)).cycle).toBeUndefined()
 })

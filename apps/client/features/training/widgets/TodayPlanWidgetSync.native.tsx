@@ -63,7 +63,7 @@ export function TodayPlanWidgetSync() {
       const withAppearance = (plan: TodayPlanProps): TodayPlanProps => ({
         ...plan,
         appearance,
-        mode: mode === 'system' ? undefined : mode,
+        ...(mode === 'system' ? {} : { mode }),
       })
       if (isProfileTransitioning) {
         widget.updateSnapshot(withAppearance(emptyTodayPlan))
