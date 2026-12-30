@@ -1,3 +1,4 @@
+jest.mock('../../components/ui/CardActions', () => ({ CardActions: 'CardActions' }))
 jest.mock('react-native', () => {
   const React = require('react')
   return {
@@ -401,4 +402,36 @@ it('shows the gallery emblem on Home without replacing Resume', () => {
   act(() => button(tree, 'Resume workout').props.onPress())
   expect(onResume).toHaveBeenCalledTimes(1)
   expect(onStartWorkout).not.toHaveBeenCalled()
+})
+
+it('previews workout contents and reuses the visible actions for swipes and long press', () => {
+  const onDelete = jest.fn()
+  const onStartWorkout = jest.fn()
+  const renderer = render(WorkoutCard, {
+    workout,
+    onDelete,
+    onStartWorkout,
+    onEdit: jest.fn(),
+    onPress: jest.fn(),
+    isWorkoutRunning: false,
+  })
+  const card = renderer.root.findByType('CardActions').props
+  expect(card.detail).toBe('Bench press')
+  expect(card.actions.map((a) => a.label)).toEqual([
+    'View workout',
+    'Start workout',
+    'Edit',
+    'Delete',
+  ])
+  expect(card.swipeActions.map((a) => a.label)).toEqual(['Edit', 'Delete'])
+  expect(card.swipeActions[1].destructive).toBe(true)
+  act(() => card.swipeActions[1].onPress())
+  expect(onDelete).toHaveBeenCalledWith(workout.id)
+  expect(onStartWorkout).not.toHaveBeenCalled()
+  act(() =>
+    renderer.update(
+      React.createElement(WorkoutCard, { workout, onStartWorkout, isWorkoutRunning: true })
+    )
+  )
+  expect(renderer.root.findByType('CardActions').props.actions).toEqual([])
 })

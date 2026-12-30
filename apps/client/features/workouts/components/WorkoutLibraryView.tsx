@@ -9,6 +9,7 @@ import { WorkoutList } from './WorkoutList'
 import type { useWorkoutLibrary } from '../hooks/useWorkoutLibrary'
 
 export function WorkoutLibraryView({
+  tabs,
   workouts,
   loading,
   error,
@@ -29,11 +30,12 @@ export function WorkoutLibraryView({
   handleEditWorkout,
   navigateToNewWorkout,
   openWorkout,
-}: ReturnType<typeof useWorkoutLibrary>) {
+}: ReturnType<typeof useWorkoutLibrary> & { tabs?: React.ReactNode }) {
   const colors = useCadenceColors()
   if (loading && !workouts.length) {
     return (
       <View className="flex-1 items-center justify-center gap-field bg-background p-page">
+        {tabs}
         <LoadingSpinner />
         <UiText textRole="bodyMuted">Loading workouts…</UiText>
       </View>
@@ -42,6 +44,7 @@ export function WorkoutLibraryView({
   if (error) {
     return (
       <View className="flex-1 items-center justify-center gap-field bg-background p-page">
+        {tabs}
         <ErrorDisplay message={error} />
         <Button onPress={refetch}>Try Again</Button>
       </View>
@@ -59,20 +62,23 @@ export function WorkoutLibraryView({
         onCreateWorkout={navigateToNewWorkout}
         focusId={focusId}
         listHeader={
-          <View className="flex-row items-center justify-between gap-field">
-            <UiText textRole="meta" accessibilityRole="header">
-              {workouts.length} saved {workouts.length === 1 ? 'workout' : 'workouts'}
-            </UiText>
-            <Button
-              variant="ghost"
-              accessibilityLabel="Create workout"
-              onPress={navigateToNewWorkout}
-              className="flex-row gap-compact"
-            >
-              <Plus size={16} color={colors.accent} aria-hidden />
-              <UiText textRole="captionEmphasis">Create</UiText>
-            </Button>
-          </View>
+          <>
+            {tabs}
+            <View className="flex-row items-center justify-between gap-field">
+              <UiText textRole="meta" accessibilityRole="header">
+                {workouts.length} saved {workouts.length === 1 ? 'workout' : 'workouts'}
+              </UiText>
+              <Button
+                variant="ghost"
+                accessibilityLabel="Create workout"
+                onPress={navigateToNewWorkout}
+                className="flex-row gap-compact"
+              >
+                <Plus size={16} color={colors.accent} aria-hidden />
+                <UiText textRole="captionEmphasis">Create</UiText>
+              </Button>
+            </View>
+          </>
         }
         onDeleteWorkout={handleDeleteWorkout}
         refreshing={refreshing}

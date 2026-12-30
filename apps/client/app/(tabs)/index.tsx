@@ -1,7 +1,8 @@
+import { TodayNavigation } from '../../navigation/TodayNavigation'
 import { WorkoutCard } from '../../features/workouts/components/WorkoutCard'
 import { WorkoutEmblem } from '../../features/workouts/components/WorkoutEmblem'
 import { useTabContentInset } from '../../navigation/TabContentInset'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { Button, UiText } from '../../components/ui/Controls'
 import { Activity, CalendarDays, ChevronRight, Plus } from '../../components/ui/icons'
 import { useCadenceColors } from '../../components/ui/useCadenceColors'
@@ -13,7 +14,16 @@ import { WeeklyView } from '../../components/WeeklyView'
 import { TrainingWidgets } from '../../features/training/components/TrainingWidgets'
 import { useTrainingHomeController } from '../../features/training/hooks/useTrainingHomeController'
 
-export default function HomeScreen() {
+export default function HomePage() {
+  if (Platform.OS !== 'ios') return <HomeScreen />
+  return (
+    <TodayNavigation>
+      <HomeScreen />
+    </TodayNavigation>
+  )
+}
+
+function HomeScreen() {
   const bottomInset = useTabContentInset()
   const home = useTrainingHomeController()
   const colors = useCadenceColors()

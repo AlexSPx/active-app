@@ -1,3 +1,4 @@
+jest.mock('uniwind', () => ({ useUniwind: () => ({ theme: 'material-light' }) }))
 const React = require('react')
 const { create, act } = require('react-test-renderer')
 

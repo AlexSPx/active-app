@@ -1,3 +1,4 @@
+import { CardActions } from '../../../components/ui/CardActions'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 import Animated, {
   useAnimatedStyle,
@@ -103,9 +104,35 @@ export const WorkoutCard = memo(function WorkoutCard({
     accessibilityHint: onPress ? `${summary.counts}. ${summary.names}` : undefined,
   }
 
+  const managementActions = [
+    ...(onEdit ? [{ label: 'Edit', onPress: () => onEdit(workout) }] : []),
+    ...(onDelete
+      ? [{ label: 'Delete', destructive: true, onPress: () => onDelete(workout.id) }]
+      : []),
+  ]
+  const startActions = action.disabled
+    ? []
+    : [{ label: action.accessibilityLabel, onPress: action.onPress }]
+  const withActions = (card: React.ReactElement) => (
+    <CardActions
+      id={workout.id}
+      title={workout.title}
+      subtitle={summary.counts}
+      detail={summary.names}
+      actions={[
+        ...(onPress ? [{ label: 'View workout', onPress: handleOpen }] : []),
+        ...startActions,
+        ...managementActions,
+      ]}
+      swipeActions={managementActions.length ? managementActions : startActions}
+    >
+      {card}
+    </CardActions>
+  )
+
   if (sessionLabel !== undefined) {
     const size = compact ? 69 : 86
-    return (
+    return withActions(
       <View className="gap-2 overflow-hidden rounded-[17px] bg-featured px-[15px] py-[13px]">
         <WorkoutEmblem size={size} />
         <Pressable
@@ -143,7 +170,7 @@ export const WorkoutCard = memo(function WorkoutCard({
 
   const badge = <TrainingBadge index={index} />
 
-  return (
+  return withActions(
     <View className="min-h-[55px] flex-row items-center gap-3 py-[4px]">
       {onEdit || onDelete ? (
         <View className="-mx-[5px]">
@@ -151,12 +178,7 @@ export const WorkoutCard = memo(function WorkoutCard({
             label={`More actions for ${workout.title}`}
             trigger={badge}
             onOpen={() => haptics.light()}
-            actions={[
-              ...(onEdit ? [{ label: 'Edit', onPress: () => onEdit(workout) }] : []),
-              ...(onDelete
-                ? [{ label: 'Delete', destructive: true, onPress: () => onDelete(workout.id) }]
-                : []),
-            ]}
+            actions={managementActions}
           />
         </View>
       ) : (

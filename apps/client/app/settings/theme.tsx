@@ -1,8 +1,9 @@
+import { SegmentedPicker } from '../../components/ui/SegmentedPicker'
 import { useMemo } from 'react'
 import { Pressable, useColorScheme, useWindowDimensions, View } from 'react-native'
 import { Check, Play } from '../../components/ui/icons'
 import { SettingsPage } from '../../components/settings/SettingsPage'
-import { SegmentedSelection, UiText } from '../../components/ui/Controls'
+import { UiText } from '../../components/ui/Controls'
 import { useCadenceColors } from '../../components/ui/useCadenceColors'
 import { useSettingsStore } from '../../features/settings'
 import {
@@ -55,7 +56,7 @@ export default function ThemeSettingsScreen() {
         <UiText accessibilityRole="header" textRole="captionEmphasis">
           Mode
         </UiText>
-        <SegmentedSelection
+        <SegmentedPicker
           value={mode}
           options={modes}
           onValueChange={setMode}

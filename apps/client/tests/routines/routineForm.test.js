@@ -55,6 +55,9 @@ jest.mock('../../components/ui/useCadenceColors', () => ({
     foreground: '#2d2235',
   }),
 }))
+jest.mock('../../features/routines/components/RoutineSheet', () => ({
+  RoutineSheet: require('../../components/ui/CadenceOverlay').CadenceOverlay,
+}))
 jest.mock('../../components/ui/CadenceOverlay', () => ({
   CadenceOverlay: ({ children, ...props }) =>
     require('react').createElement('CadenceOverlay', props, props.open ? children : null),

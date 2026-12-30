@@ -1,3 +1,4 @@
+jest.mock('expo-image', () => ({ Image: 'Image' }))
 jest.mock('react-native', () => {
   const ReactNative = jest.requireActual('react-native')
   ReactNative.Platform.OS = 'ios'
@@ -34,6 +35,7 @@ jest.mock('../../features/workout-session', () => ({ RunningWorkoutStrip: () => 
 jest.mock('../../features/workout-session/stores/runningWorkoutStore', () => ({
   useRunningWorkoutStore: () => false,
 }))
+jest.mock('../../navigation/useDockGlass', () => ({ useDockGlass: () => undefined }))
 jest.mock('../../navigation/AnimatedTabBar', () => ({ AnimatedTabBar: () => null }))
 jest.mock('../../navigation/TabHeader', () => ({ TabHeader: () => null }))
 

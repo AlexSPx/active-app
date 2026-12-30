@@ -78,8 +78,8 @@ const {
   parseRestDuration,
 } = require('../../features/settings/inputs')
 const BodyScreen = require('../../app/settings/body').default
-const TimerScreen = require('../../app/settings/rest-timer').default
-const WorkoutLoggingScreen = require('../../app/settings/workout-logging').default
+const TimerScreen = require('../../app/settings/rest-timer.tsx').default
+const WorkoutLoggingScreen = require('../../app/settings/workout-logging.tsx').default
 const { Button: UiButton } = require('../../components/ui/Controls')
 
 let settings, update

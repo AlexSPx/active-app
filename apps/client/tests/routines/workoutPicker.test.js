@@ -1,3 +1,6 @@
+jest.mock('../../features/routines/components/RoutineSheet', () => ({
+  RoutineSheet: 'RoutineSheet',
+}))
 jest.mock('../../components/ui/Controls', () => {
   const React = require('react')
   const primitive = (name) =>
@@ -205,4 +208,17 @@ test('single-workout picker disables Done until a workout is selected', () => {
   expect(button(renderer, 'Done').props.disabled).toBe(true)
   act(() => workoutRow(renderer, 'Upper body').props.onPress())
   expect(button(renderer, 'Done').props.disabled).toBe(false)
+})
+
+test('Create workout waits for sheet dismissal and carries the filtered selection', () => {
+  const onCreateWorkout = jest.fn()
+  const { renderer } = renderPicker({ onCreateWorkout, selected: ['upper'] })
+  act(() => renderer.root.findByType('Input').props.onChangeText('lower'))
+  act(() => workoutRow(renderer, 'Lower body').props.onPress())
+  act(() => workoutRow(renderer, 'Create workout').props.onPress())
+  const sheet = renderer.root.findByType('RoutineSheet')
+  expect(sheet.props.open).toBe(false)
+  expect(onCreateWorkout).not.toHaveBeenCalled()
+  act(sheet.props.onClosed)
+  expect(onCreateWorkout).toHaveBeenCalledWith(['upper', 'lower'], 'lower')
 })

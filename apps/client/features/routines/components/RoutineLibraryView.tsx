@@ -8,12 +8,13 @@ import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import { RoutineList } from './RoutineList'
 import type { useRoutineLibrary } from '../hooks/useRoutineLibrary'
 
-type Props = ReturnType<typeof useRoutineLibrary>
+type Props = ReturnType<typeof useRoutineLibrary> & { tabs?: React.ReactNode }
 export function RoutineLibraryView(props: Props) {
   const colors = useCadenceColors()
   if (props.loading && !props.routines.length)
     return (
       <View className="flex-1 items-center justify-center gap-field bg-background">
+        {props.tabs}
         <LoadingSpinner />
         <UiText textRole="bodyMuted">Loading routines...</UiText>
       </View>
@@ -21,6 +22,7 @@ export function RoutineLibraryView(props: Props) {
   if (props.error)
     return (
       <View className="flex-1 items-center justify-center gap-field bg-background p-page">
+        {props.tabs}
         <ErrorDisplay message={props.error} />
         <Button onPress={() => void props.retry()}>Try Again</Button>
       </View>
@@ -45,6 +47,7 @@ export function RoutineLibraryView(props: Props) {
         onRefresh={() => void props.refresh()}
         listHeader={
           <View className="gap-compact">
+            {props.tabs}
             <View className="flex-row items-center justify-between gap-field">
               <UiText
                 textRole={props.activeRoutineId ? 'captionEmphasis' : 'meta'}

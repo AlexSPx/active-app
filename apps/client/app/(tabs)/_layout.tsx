@@ -1,18 +1,19 @@
+import { GlassView } from 'expo-glass-effect'
 import type { BottomTabBarButtonProps, BottomTabBarProps } from 'expo-router/js-tabs'
 import { PlatformPressable } from 'expo-router/react-navigation'
 import { Link, Tabs, useFocusEffect, usePathname, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Keyboard, Platform, Pressable, View, type LayoutChangeEvent } from 'react-native'
+import { useDockGlass } from '../../navigation/useDockGlass'
 import { dockShadow, useDockLayout } from '../../navigation/useDockLayout'
 import { LinearGradient } from 'expo-linear-gradient'
-import { MessageCircle } from 'lucide-react-native'
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
-import { Clock, Dumbbell, Home, Library } from '../../components/ui/icons'
+import { Clock, Dumbbell, Home, Library, MessageCircle } from '../../navigation/DockIcons'
 import { useCadenceColors } from '../../components/ui/useCadenceColors'
 import { RunningWorkoutStrip } from '../../features/workout-session'
 import { useRunningWorkoutStore } from '../../features/workout-session/stores/runningWorkoutStore'
@@ -101,6 +102,7 @@ export default function TabLayout() {
   const pathname = usePathname()
   const router = useRouter()
   const colors = useCadenceColors()
+  const glassScheme = useDockGlass()
   const nativeCoach = Platform.OS === 'android'
   const workoutRunning = useRunningWorkoutStore((state) => !!state.runningWorkout)
   const [keyboardVisible, setKeyboardVisible] = useState(false)
@@ -155,35 +157,65 @@ export default function TabLayout() {
             gap: CONTROLS_GAP,
           }}
         >
-          <LinearGradient
-            pointerEvents="none"
-            colors={[`${colors.background}00`, colors.background, colors.background]}
-            locations={[0, 0.5, 1]}
-            style={{
-              position: 'absolute',
-              top: -4,
-              bottom: -TAB_BAR_MARGIN,
-              left: -side,
-              right: -side,
-            }}
-          />
+          {!glassScheme && (
+            <LinearGradient
+              pointerEvents="none"
+              colors={[`${colors.background}00`, colors.background, colors.background]}
+              locations={[0, 0.5, 1]}
+              style={{
+                position: 'absolute',
+                top: -4,
+                bottom: -TAB_BAR_MARGIN,
+                left: -side,
+                right: -side,
+              }}
+            />
+          )}
           <RunningWorkoutStrip onHeightChange={handleRunningStripHeight} />
           <View
             onLayout={handleAndroidBarLayout}
             style={{ flexDirection: 'row', alignItems: 'center', gap }}
           >
             <View style={{ flex: 1 }}>
-              <AnimatedTabBar {...props} onOpenCoach={nativeCoach ? handleOpenCoach : undefined} />
+              <AnimatedTabBar
+                {...props}
+                glassScheme={glassScheme}
+                onOpenCoach={nativeCoach ? handleOpenCoach : undefined}
+              />
             </View>
             {!nativeCoach && (
               <Link href="/coach" asChild>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Open Coach"
-                  className="items-center justify-center rounded-full bg-navigation active:bg-raised"
-                  style={{ width: coachSize, height: coachSize, ...dockShadow }}
+                  className={
+                    glassScheme
+                      ? 'items-center justify-center'
+                      : 'items-center justify-center rounded-full bg-navigation active:bg-raised'
+                  }
+                  style={{ width: coachSize, height: coachSize, ...(!glassScheme && dockShadow) }}
                 >
-                  <MessageCircle color={colors.foreground} size={22} />
+                  {({ pressed }) => (
+                    <>
+                      {glassScheme && (
+                        <GlassView
+                          pointerEvents="none"
+                          colorScheme={glassScheme}
+                          style={{
+                            position: 'absolute',
+                            width: coachSize,
+                            height: coachSize,
+                            borderRadius: coachSize / 2,
+                          }}
+                        />
+                      )}
+                      <MessageCircle
+                        color={colors.foreground}
+                        size={22}
+                        opacity={pressed && glassScheme ? 0.6 : 1}
+                      />
+                    </>
+                  )}
                 </Pressable>
               </Link>
             )}
@@ -191,6 +223,7 @@ export default function TabLayout() {
         </View>
       ),
     [
+      glassScheme,
       hideDock,
       side,
       gap,
@@ -224,7 +257,7 @@ export default function TabLayout() {
         elevation: 0,
       },
       sceneStyle: SCENE_STYLE,
-      header: renderTabHeader,
+      ...(Platform.OS === 'ios' ? { headerShown: false } : { header: renderTabHeader }),
     }),
     [colors.onSecondaryContainer, colors.muted, tabBarHeight]
   )

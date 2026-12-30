@@ -3,7 +3,7 @@ import { Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, View } fro
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, TextField, UiText } from '../../../components/ui/Controls'
-import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
+import { RoutineSheet } from './RoutineSheet'
 import { Check, ChevronLeft, Plus, Search } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
 import type { ApiWorkout } from '../../../types/api'
@@ -75,7 +75,7 @@ function WorkoutPicker({
     const ids = new Set(workouts.map((workout) => workout.id))
     const allAvailable = selection.every((id) => ids.has(id))
     return (
-      <CadenceOverlay
+      <RoutineSheet
         open={open && !detourClosing}
         snapPoints={[84]}
         onOpenChange={changeOpen}
@@ -164,7 +164,7 @@ function WorkoutPicker({
             ＋ Create workout
           </Button>
         </View>
-      </CadenceOverlay>
+      </RoutineSheet>
     )
   }
 

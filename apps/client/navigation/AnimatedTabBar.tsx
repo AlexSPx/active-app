@@ -1,13 +1,21 @@
+import { GlassView, type GlassColorScheme } from 'expo-glass-effect'
 import { BottomTabBar, type BottomTabBarProps } from 'expo-router/js-tabs'
 import { useEffect, useRef } from 'react'
 import { View } from 'react-native'
 import { haptics } from '../utils/haptics'
 import { dockShadow, useDockLayout } from './useDockLayout'
 
-export type AnimatedTabBarProps = BottomTabBarProps & { onOpenCoach?: () => void }
+export type AnimatedTabBarProps = BottomTabBarProps & {
+  glassScheme?: GlassColorScheme
+  onOpenCoach?: () => void
+}
 
-export function AnimatedTabBar({ onOpenCoach: _onOpenCoach, ...props }: AnimatedTabBarProps) {
-  const { labelGap } = useDockLayout()
+export function AnimatedTabBar({
+  glassScheme,
+  onOpenCoach: _onOpenCoach,
+  ...props
+}: AnimatedTabBarProps) {
+  const { labelGap, height } = useDockLayout()
   const previousIndexRef = useRef(props.state.index)
   useEffect(() => {
     if (previousIndexRef.current !== props.state.index) {
@@ -37,9 +45,14 @@ export function AnimatedTabBar({ onOpenCoach: _onOpenCoach, ...props }: Animated
     }
   })
 
-  return (
+  const tabs = <BottomTabBar {...props} descriptors={descriptors} />
+  return glassScheme ? (
+    <GlassView colorScheme={glassScheme} style={{ borderRadius: height / 2 }}>
+      {tabs}
+    </GlassView>
+  ) : (
     <View className="rounded-full bg-navigation" style={dockShadow}>
-      <BottomTabBar {...props} descriptors={descriptors} />
+      {tabs}
     </View>
   )
 }

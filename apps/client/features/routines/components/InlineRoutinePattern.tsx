@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Keyboard, View } from 'react-native'
 import { ActionMenu } from '../../../components/ui/ActionMenu'
 import { Button, TextField, UiText } from '../../../components/ui/Controls'
-import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
+import { RoutineSheet } from './RoutineSheet'
 import { ChevronDown, Plus } from '../../../components/ui/icons'
 import type { RoutineWorkoutDraft } from '../../../lib/repositories/RoutineRepository'
 import type { Exercise, WorkoutExercise } from '../../../types/workout'
@@ -209,7 +209,7 @@ export function InlineRoutinePattern({
           </Button>
         )}
       </View>
-      <CadenceOverlay
+      <RoutineSheet
         title="Add exercises"
         open={!!picker}
         onOpenChange={(open) => {
@@ -251,7 +251,7 @@ export function InlineRoutinePattern({
             ? 'Add ' + selection.length + (selection.length === 1 ? ' exercise' : ' exercises')
             : 'Select exercises'}
         </Button>
-      </CadenceOverlay>
+      </RoutineSheet>
     </View>
   )
 }

@@ -1,16 +1,20 @@
+jest.mock('../../navigation/LibraryTabs', () => ({ LibraryTabs: () => null }))
 jest.mock('../../features/routines/components/RoutineList', () => ({
   RoutineList: (props) => require('react').createElement('RoutineList', props),
 }))
 jest.mock('react-native', () => {
   const React = require('react')
-  return Object.fromEntries(
-    ['View', 'Text', 'Pressable', 'ScrollView', 'TextInput', 'ActivityIndicator'].map((name) => [
-      name,
-      React.forwardRef((props, ref) =>
-        React.createElement(name, { ...props, ref }, props.children)
-      ),
-    ])
-  )
+  return {
+    Platform: { OS: 'android' },
+    ...Object.fromEntries(
+      ['View', 'Text', 'Pressable', 'ScrollView', 'TextInput', 'ActivityIndicator'].map((name) => [
+        name,
+        React.forwardRef((props, ref) =>
+          React.createElement(name, { ...props, ref }, props.children)
+        ),
+      ])
+    ),
+  }
 })
 jest.mock('uniwind', () => ({
   useCSSVariable: () => ['#faf7fc', '#2d2235', '#76627e', '#dcd0e4', '#624572', '#faf5fc'],

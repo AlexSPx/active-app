@@ -32,8 +32,8 @@ jest.mock('../../components/ui/ActionMenu', () => {
       ),
   }
 })
-jest.mock('../../components/ui/CadenceOverlay', () => ({
-  CadenceOverlay: ({ open, children }) => (open ? children : null),
+jest.mock('../../features/routines/components/RoutineSheet', () => ({
+  RoutineSheet: ({ open, children }) => (open ? children : null),
 }))
 jest.mock('../../components/ui/useCadenceColors', () => ({
   useCadenceColors: () => ({

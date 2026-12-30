@@ -1,3 +1,4 @@
+jest.mock('uniwind', () => ({ useUniwind: () => ({ theme: 'material-light' }) }))
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   default: {

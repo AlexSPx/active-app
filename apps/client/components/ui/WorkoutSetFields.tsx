@@ -1,14 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
-import { View, type TextInputInstance, type TextInputProps } from 'react-native'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Platform, View, type TextInputInstance, type TextInputProps } from 'react-native'
+import { SetKeyboardAccessory, type SetKeyboardAccessoryProps } from './SetKeyboardAccessory'
 import { TextField } from './Controls'
 
 function SetValueInput({
   completed,
+  accessory,
   inputRef,
   ...props
 }: TextInputProps & { inputRef?: React.Ref<TextInputInstance> } & {
   completed: boolean
+  accessory?: Omit<SetKeyboardAccessoryProps, 'id'>
 }) {
+  const id = useId()
+  const showAccessory = Platform.OS === 'ios' && accessory
   return (
     <View className="min-w-0 flex-1 items-center justify-center">
       {!completed && (
@@ -16,10 +21,12 @@ function SetValueInput({
       )}
       <TextField
         ref={inputRef}
+        inputAccessoryViewID={showAccessory ? id : undefined}
         {...props}
         appearance="compactSet"
         tone={completed ? 'session-complete' : 'default'}
       />
+      {showAccessory && <SetKeyboardAccessory id={id} {...accessory} />}
     </View>
   )
 }
@@ -79,6 +86,20 @@ export function StrengthTargetInput({
 
   return (
     <SetValueInput
+      accessory={
+        mode === 'session'
+          ? {
+              field: field === 'weight' ? weightUnit : field,
+              value: value ?? 0,
+              focused: isFocused,
+              onChange: (next) => {
+                setText(String(next))
+                lastReportedValue.current = next
+                onChange(next)
+              },
+            }
+          : undefined
+      }
       inputRef={inputRef}
       completed={completed}
       accessibilityLabel={accessibilityLabel}
@@ -184,6 +205,20 @@ export function DurationTargetInput(props: DurationTargetInputProps) {
   return (
     <SetValueInput
       completed={completed}
+      accessory={
+        props.mode === 'session'
+          ? {
+              field: 'duration',
+              value: props.seconds,
+              focused: false,
+              onChange: (next) => {
+                setDigits(secondsToDigits(next))
+                lastReportedSeconds.current = next
+                props.onChange(next)
+              },
+            }
+          : undefined
+      }
       inputRef={props.inputRef}
       style={{ fontSize: 13 }}
       accessibilityLabel={

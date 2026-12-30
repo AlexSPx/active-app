@@ -1,3 +1,4 @@
+import { CardActions } from '../../../components/ui/CardActions'
 import { memo, useCallback } from 'react'
 import { FlashList } from '@shopify/flash-list'
 import { Pressable, View } from 'react-native'
@@ -79,11 +80,12 @@ const ExerciseRow = memo(function ExerciseRow({
 }: ExerciseRowProps) {
   const colors = useCadenceColors()
   const muscle = exercise.primaryMuscles[0] || 'Other'
-  return (
+  const selection = { label: isSelected ? 'Deselect' : 'Select', onPress: () => onSelect(exercise) }
+  const row = (
     <View className="border-b border-divider py-[4px]">
       <Pressable
         className={`min-h-[52px] flex-row items-center justify-between gap-field rounded-control px-2 py-[6px] active:bg-raised ${isSelected ? 'bg-surface' : ''}`}
-        onPress={() => onSelect(exercise)}
+        onPress={selection.onPress}
         accessibilityRole="checkbox"
         accessibilityLabel={`${exercise.name}, ${muscle}${exercise.equipment ? `, equipment: ${exercise.equipment}` : ''}`}
         accessibilityState={{ checked: isSelected }}
@@ -108,5 +110,19 @@ const ExerciseRow = memo(function ExerciseRow({
         </View>
       </Pressable>
     </View>
+  )
+  return (
+    <CardActions
+      id={exercise.id}
+      title={exercise.name}
+      subtitle={[exercise.primaryMuscles.join(', ') || muscle, exercise.equipment]
+        .filter(Boolean)
+        .join(' · ')}
+      detail={exercise.secondaryMuscles?.join(', ')}
+      actions={[selection]}
+      swipeActions={[selection]}
+    >
+      {row}
+    </CardActions>
   )
 })

@@ -1,4 +1,4 @@
-import { SegmentedSelection } from '../../../components/ui/Controls'
+import { SegmentedPicker } from '../../../components/ui/SegmentedPicker'
 import type { RoutineType } from '../../../types/routine'
 
 export function PatternSelector({
@@ -9,7 +9,7 @@ export function PatternSelector({
   onChange: (type: RoutineType) => void
 }) {
   return (
-    <SegmentedSelection<RoutineType>
+    <SegmentedPicker<RoutineType>
       accessibilityLabel="Training pattern"
       value={value}
       options={[

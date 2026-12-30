@@ -1,3 +1,6 @@
+jest.mock('../../components/ui/MenuTrigger', () =>
+  jest.requireActual('../../components/ui/MenuTrigger.tsx')
+)
 jest.mock('react-native-reanimated', () => {
   const React = require('react')
   return {

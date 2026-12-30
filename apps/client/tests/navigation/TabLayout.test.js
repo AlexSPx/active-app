@@ -1,13 +1,28 @@
+jest.mock('expo-image', () => ({ Image: 'Image' }))
 const React = require('react')
 const { act, create } = require('react-test-renderer')
 
+jest.mock('expo-glass-effect', () => ({
+  GlassView: 'GlassView',
+  isLiquidGlassAvailable: jest.fn(() => true),
+  isGlassEffectAPIAvailable: jest.fn(() => true),
+}))
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }))
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }))
 
 jest.mock('react-native', () => ({
-  Pressable: (props) => require('react').createElement('Pressable', props, props.children),
+  Pressable: (props) =>
+    require('react').createElement(
+      'Pressable',
+      props,
+      typeof props.children === 'function' ? props.children({ pressed: false }) : props.children
+    ),
   View: (props) => require('react').createElement('View', props, props.children),
   Platform: { OS: 'android' },
+  AccessibilityInfo: {
+    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+    isReduceTransparencyEnabled: jest.fn(async () => false),
+  },
   AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
   Keyboard: { addListener: jest.fn(() => ({ remove: jest.fn() })) },
   useWindowDimensions: jest.fn(() => ({ width: 400, fontScale: 1 })),
@@ -92,6 +107,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 0, left: 0 }),
 }))
 jest.mock('uniwind', () => ({
+  useUniwind: () => ({ theme: 'light' }),
   useCSSVariable: () => [
     '#faf7fc',
     '#2d2235',
@@ -139,6 +155,7 @@ jest.mock('expo-router', () => {
   Tabs.Screen = (props) => React.createElement('TabScreen', props)
   return {
     Tabs,
+    Link: 'Link',
     usePathname: jest.fn(() => '/'),
     useSegments: () => ['(tabs)', 'index'],
     useFocusEffect: (callback) => React.useEffect(callback, [callback]),
@@ -162,7 +179,7 @@ jest.mock('../../features/workout-session/stores/runningWorkoutStore', () => ({
   useRunningWorkoutStore: (selector) => (selector ? selector(mockStore) : mockStore),
 }))
 
-const { Keyboard, useWindowDimensions } = require('react-native')
+const { AccessibilityInfo, Keyboard, Platform, useWindowDimensions } = require('react-native')
 const TabLayout = require('../../app/(tabs)/_layout').default
 const mockPush = jest.fn()
 const mockStore = {
@@ -178,6 +195,7 @@ beforeEach(() => {
   useWindowDimensions.mockReturnValue({ width: 400, fontScale: 1 })
 })
 afterEach(() => {
+  Platform.OS = 'android'
   act(() => view.unmount())
   jest.useRealTimers()
 })
@@ -215,7 +233,7 @@ test('Android tab header renders the page title and opens settings', () => {
 })
 
 test('library selection only navigates on a change of destination', () => {
-  const { WorkoutTabs } = require('../../navigation/WorkoutTabs')
+  const { WorkoutTabs } = require('../../navigation/WorkoutTabs.tsx')
   const onSelect = jest.fn()
   act(() => {
     view = create(React.createElement(WorkoutTabs, { current: 'Workouts', onSelect }))
@@ -435,4 +453,34 @@ test('the dock adapts to narrow screens and hides on session records', () => {
   act(() => view.update(React.createElement(TabLayout)))
   expect(view.root.findAllByType('BottomTabBar')).toHaveLength(0)
   expect(bottomInset()).toBe(0)
+})
+
+test('iOS uses glass for the tabs and Coach until Reduce Transparency is enabled', async () => {
+  Platform.OS = 'ios'
+  await act(async () => {
+    view = create(React.createElement(TabLayout))
+  })
+  expect(view.root.findAllByType('GlassView')).toHaveLength(2)
+  expect(options().headerShown).toBe(false)
+  expect(view.root.findByType('Link').props.href).toBe('/coach')
+  expect(view.root.findAllByType('LinearGradient')).toHaveLength(0)
+  const inset = bottomInset()
+  const [, change] = AccessibilityInfo.addEventListener.mock.calls.find(
+    ([event]) => event === 'reduceTransparencyChanged'
+  )
+  act(() => change(true))
+  expect(view.root.findAllByType('GlassView')).toHaveLength(0)
+  expect(view.root.findAllByType('LinearGradient')).toHaveLength(1)
+  expect(bottomInset()).toBe(inset)
+})
+
+test('iOS retains the solid dock when Liquid Glass is unavailable', () => {
+  Platform.OS = 'ios'
+  require('expo-glass-effect').isLiquidGlassAvailable.mockReturnValueOnce(false)
+  act(() => {
+    view = create(React.createElement(TabLayout))
+  })
+  expect(AccessibilityInfo.isReduceTransparencyEnabled).not.toHaveBeenCalled()
+  expect(view.root.findAllByType('GlassView')).toHaveLength(0)
+  expect(view.root.findAllByType('LinearGradient')).toHaveLength(1)
 })

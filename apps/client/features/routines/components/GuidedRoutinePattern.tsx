@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Keyboard, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import { ActionMenu } from '../../../components/ui/ActionMenu'
-import { CadenceOverlay } from '../../../components/ui/CadenceOverlay'
+import { RoutineSheet } from './RoutineSheet'
 import { Button, UiText } from '../../../components/ui/Controls'
 import { Dumbbell, Plus } from '../../../components/ui/icons'
 import { useCadenceColors } from '../../../components/ui/useCadenceColors'
@@ -209,7 +209,7 @@ export function GuidedRoutinePattern({
           <View className="items-center p-card">{addAction}</View>
         )}
       </View>
-      <CadenceOverlay
+      <RoutineSheet
         open={addingDay}
         onOpenChange={setAddingDay}
         title="Add day"
@@ -237,7 +237,7 @@ export function GuidedRoutinePattern({
         >
           Rest day
         </Button>
-      </CadenceOverlay>
+      </RoutineSheet>
       <RoutineEditorSheet
         open={!!picker && !loading}
         onOpenChange={(open) => {
