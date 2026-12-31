@@ -471,7 +471,9 @@ test('iOS uses glass for the tabs and Coach until Reduce Transparency is enabled
   expect(options().tabBarButton).toBeUndefined()
   expect(options().headerShown).toBe(false)
   expect(view.root.findByType('Link').props.href).toBe('/coach')
-  expect(view.root.findAllByType('LinearGradient')).toHaveLength(0)
+  expect(view.root.findByType('LinearGradient').props.style.height).toBeLessThan(
+    options().tabBarStyle.height
+  )
   const inset = bottomInset()
   const [, change] = AccessibilityInfo.addEventListener.mock.calls.find(
     ([event]) => event === 'reduceTransparencyChanged'
@@ -490,13 +492,26 @@ test('older iOS uses native frosted material unless Reduce Transparency is enabl
   })
   expect(view.root.findAllByType('GlassView')).toHaveLength(0)
   expect(view.root.findAllByType('Capsule')).toHaveLength(2)
-  expect(view.root.findAllByType('LinearGradient')).toHaveLength(0)
+  expect(view.root.findByType('LinearGradient').props.style.height).toBeLessThan(
+    options().tabBarStyle.height
+  )
   const [, change] = AccessibilityInfo.addEventListener.mock.calls.find(
     ([event]) => event === 'reduceTransparencyChanged'
   )
   act(() => change(true))
   expect(view.root.findAllByType('Capsule')).toHaveLength(0)
   expect(view.root.findAllByType('LinearGradient')).toHaveLength(1)
+})
+
+test('iOS keeps the dock aligned with Coach at accessibility text sizes', () => {
+  Platform.OS = 'ios'
+  useWindowDimensions.mockReturnValue({ width: 402, fontScale: 2.1 })
+  act(() => {
+    view = create(React.createElement(TabLayout))
+  })
+  expect(options().tabBarAllowFontScaling).toBe(false)
+  const coach = view.root.findByProps({ accessibilityLabel: 'Open Coach' })
+  expect(coach.props.style.height).toBe(options().tabBarStyle.height)
 })
 
 test('iOS tab switches move just the highlight and leave all four labels and widths intact', () => {

@@ -157,20 +157,19 @@ export default function TabLayout() {
             gap: CONTROLS_GAP,
           }}
         >
-          {!glassScheme && (
-            <LinearGradient
-              pointerEvents="none"
-              colors={[`${colors.background}00`, colors.background, colors.background]}
-              locations={[0, 0.5, 1]}
-              style={{
-                position: 'absolute',
-                top: -4,
-                bottom: -TAB_BAR_MARGIN,
-                left: -side,
-                right: -side,
-              }}
-            />
-          )}
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${colors.background}00`, colors.background, colors.background]}
+            locations={glassScheme ? [0, 0.75, 1] : [0, 0.5, 1]}
+            style={{
+              position: 'absolute',
+              // Fade the last few points of scrolling content without obscuring the glass.
+              ...(glassScheme ? { height: 32 } : { top: -4 }),
+              bottom: -TAB_BAR_MARGIN,
+              left: -side,
+              right: -side,
+            }}
+          />
           <RunningWorkoutStrip onHeightChange={handleRunningStripHeight} />
           <View
             onLayout={handleAndroidBarLayout}
@@ -233,7 +232,8 @@ export default function TabLayout() {
       tabBarInactiveTintColor: ios ? colors.foreground : colors.muted,
       tabBarLabelPosition: ios ? ('below-icon' as const) : ('beside-icon' as const),
       tabBarHideOnKeyboard: true,
-      tabBarAllowFontScaling: true,
+      // iOS tab buttons provide the system Large Content Viewer on long press.
+      tabBarAllowFontScaling: !ios,
       tabBarLabelStyle: ios
         ? { fontSize: 10, fontWeight: '600' as const, lineHeight: 13 }
         : TAB_BAR_LABEL_STYLE,

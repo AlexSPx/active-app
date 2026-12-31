@@ -39,7 +39,10 @@ function HomeScreen() {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: bottomInset }}
     >
-      <View className="mx-auto w-full max-w-3xl gap-[10px] px-page pb-section">
+      <View
+        className="mx-auto w-full max-w-3xl gap-[10px] px-page pb-section"
+        style={Platform.OS === 'ios' ? { marginTop: -8 } : undefined}
+      >
         <View className="flex-row items-center justify-between gap-compact">
           <UiText textRole="caption" className="min-w-0 shrink" numberOfLines={1}>
             {home.todayLabel}

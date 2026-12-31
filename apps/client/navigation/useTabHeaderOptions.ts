@@ -6,11 +6,10 @@ export function useTabHeaderOptions(): NativeStackNavigationOptions {
   const colors = useCadenceColors()
   const settings = useSettingsButton()
   return {
-    headerLargeTitleEnabled: true,
+    headerLargeTitleEnabled: false,
     headerTransparent: true,
     headerTintColor: colors.accent,
     headerTitleStyle: { color: colors.foreground },
-    headerLargeTitleStyle: { color: colors.foreground },
     contentStyle: { backgroundColor: colors.background },
     unstable_headerRightItems: () => [settings],
   }
